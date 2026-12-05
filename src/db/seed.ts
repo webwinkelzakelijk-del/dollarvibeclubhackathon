@@ -20,6 +20,12 @@ async function backfillSeedBrands(db: DB): Promise<void> {
       UPDATE room_versions v SET profile = jsonb_set(v.profile, '{brand}', ${JSON.stringify(b.profile.brand)}::jsonb)
       FROM rooms r
       WHERE r.slug = ${b.slug} AND r.is_seed = true AND v.room_id = r.id AND NOT (v.profile ? 'brand')`);
+    if (b.profile.building) {
+      await db.execute(sql`
+        UPDATE room_versions v SET profile = jsonb_set(v.profile, '{building}', ${JSON.stringify(b.profile.building)}::jsonb)
+        FROM rooms r
+        WHERE r.slug = ${b.slug} AND r.is_seed = true AND v.room_id = r.id AND NOT (v.profile ? 'building')`);
+    }
     // Refresh seed art when Lane E ships new renders (only the seed-sourced version; members' rooms untouched).
     const art = seedArtFor(b.slug);
     if (art) {

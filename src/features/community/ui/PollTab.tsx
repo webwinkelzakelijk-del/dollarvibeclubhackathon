@@ -1,4 +1,6 @@
 "use client";
+import "./base.css";
+import "./community.css";
 import { useCallback, useEffect, useState } from "react";
 import { useWorld } from "@/extensions/world-context";
 import type { RoomProps } from "@/extensions/types";

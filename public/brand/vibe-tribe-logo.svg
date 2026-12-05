@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 128" width="520" height="128" role="img" aria-label="Vibe Tribe">
+  <title>Vibe Tribe</title>
+  <defs>
+    <linearGradient id="vt-gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFE3A3"/>
+      <stop offset=".55" stop-color="#F2C06B"/>
+      <stop offset="1" stop-color="#D89A3A"/>
+    </linearGradient>
+    <linearGradient id="vt-teal" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#72C6BD"/>
+      <stop offset="1" stop-color="#9BE7DE"/>
+    </linearGradient>
+    <linearGradient id="vt-edge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#72C6BD" stop-opacity=".9"/>
+      <stop offset="1" stop-color="#72C6BD" stop-opacity=".15"/>
+    </linearGradient>
+  </defs>
+  <g>
+    <path d="M12 84 V91 L64 117 L116 91 V84 L64 110 Z" fill="url(#vt-edge)" opacity=".55"/>
+    <path d="M64 58 L116 84 L64 110 L12 84 Z" fill="#10151D" stroke="url(#vt-teal)" stroke-width="3.2" stroke-linejoin="round"/>
+    <path d="M38 71 L90 97 M90 71 L38 97" stroke="#72C6BD" stroke-opacity=".45" stroke-width="1.6" stroke-linecap="round"/>
+    <path d="M45 90 V52 A19 19 0 0 1 83 52 V90 H74 V54 A10 10 0 0 0 54 54 V90 Z" fill="url(#vt-gold)"/>
+    <path d="M45 90 V52 A19 19 0 0 1 64 33" fill="none" stroke="#FFF4D6" stroke-opacity=".7" stroke-width="1.4" stroke-linecap="round"/>
+    <circle cx="64" cy="24" r="3.4" fill="url(#vt-teal)"/>
+    <path d="M55 20 A12 12 0 0 1 73 20" fill="none" stroke="#72C6BD" stroke-opacity=".6" stroke-width="1.8" stroke-linecap="round"/>
+  </g>
+  <text x="140" y="80" xml:space="preserve" font-family="Geist, Inter, 'Segoe UI', Arial, sans-serif" font-size="52" font-weight="700" letter-spacing="1" fill="#F4F1E9">Vibe <tspan fill="url(#vt-gold)">Tribe</tspan></text>
+  <text x="142" y="106" font-family="Geist, Inter, 'Segoe UI', Arial, sans-serif" font-size="13.5" font-weight="600" letter-spacing="5.2" fill="#72C6BD">THE BUSINESS DISTRICT</text>
+</svg>

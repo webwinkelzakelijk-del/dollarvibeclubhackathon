@@ -73,16 +73,24 @@ export function ActorsLayer() {
 
   useEffect(() => {
     renderHooks.bump = () => bump();
-    renderHooks.onFrame = () => {
+    // ONE shared frame loop (engine.ts) calls this; write to the DOM only what actually changed.
+    const last = new Map<string, string>();
+    renderHooks.onFrame = (now: number) => {
       const { actors } = game().sim;
+      const grid = getGrid();
       for (const [id, el] of renderHooks.els) {
         const a = actors.get(id);
         if (!a) continue;
         const p = cellTop(a.x, a.y);
         // Rooms raised by votes (towers): stand on the raised floor.
-        const room = getGrid().roomAt.get(key(Math.floor(a.x), Math.floor(a.y)));
+        const room = grid.roomAt.get(key(Math.floor(a.x), Math.floor(a.y)));
         const raise = room ? (towerTiles(room.netVotes) - 1) * SLAB_HEIGHT * (TILE_W / 512) : 0;
-        el.style.transform = `translate3d(${p.x.toFixed(1)}px, ${(p.y - raise).toFixed(1)}px, 0)`;
+        const tf = `translate3d(${p.x.toFixed(1)}px, ${(p.y - raise).toFixed(1)}px, 0)`;
+        const sig = `${tf}|${a.moving ? 1 : 0}|${a.facing.left ? 1 : 0}`;
+        // now === 0: forced pass after a React render (className was reset) — always write.
+        if (now !== 0 && last.get(id) === sig) continue;
+        last.set(id, sig);
+        el.style.transform = tf;
         el.style.zIndex = String(Math.round(p.y) + 10000);
         el.classList.toggle(s.walking, a.moving);
         el.classList.toggle(s.facingLeft, a.facing.left);

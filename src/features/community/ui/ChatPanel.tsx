@@ -1,4 +1,6 @@
 "use client";
+import "./base.css";
+import "./chat.css";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useWorld } from "@/extensions/world-context";
 import { api, ApiError, getClientId, timeAgo } from "../client";
@@ -53,12 +55,13 @@ export function ChatPanel({ slug, onOpenChange }: { slug: string; onOpenChange?:
     [slug, clientId],
   );
 
-  // history
+  // history: fetched lazily, the first time the panel is actually visible (expanded, no profile on top)
+  const visible = !collapsed && !world.profileSlug;
+  const [historyWanted, setHistoryWanted] = useState(false);
+  if (visible && !historyWanted) setHistoryWanted(true);
   useEffect(() => {
-    if (!clientId) return;
+    if (!clientId || !historyWanted) return;
     let alive = true;
-    presence.current = new Map([[clientId, Date.now()]]);
-    typing.current.clear();
     api<{ messages: ChatMessage[]; canModerate: boolean }>(`/api/community/chat?room=${encodeURIComponent(slug)}`)
       .then((r) => {
         if (!alive) return;
@@ -70,7 +73,7 @@ export function ChatPanel({ slug, onOpenChange }: { slug: string; onOpenChange?:
     return () => {
       alive = false;
     };
-  }, [slug, clientId, viewer?.id]);
+  }, [slug, clientId, viewer?.id, historyWanted]);
 
   // heartbeats
   useEffect(() => {

@@ -8,6 +8,7 @@
  *  - Keep src/db/schema.ts (Drizzle typings) in sync with what you add here.
  */
 import { migrations as game } from "./lane-migrations/game";
+import { migrations as city } from "./lane-migrations/city";
 import { migrations as launches } from "./lane-migrations/launches";
 import { migrations as discovery } from "./lane-migrations/discovery";
 import { migrations as share } from "./lane-migrations/share";
@@ -206,4 +207,4 @@ CREATE INDEX IF NOT EXISTS leads_room ON leads (room_id, is_demo, created_at);
 ];
 
 /** Lanes A–E append to CORE above; lanes F–J use their own file in ./lane-migrations/. */
-export const MIGRATIONS: Migration[] = [...CORE, ...launches, ...discovery, ...community, ...share, ...game];
+export const MIGRATIONS: Migration[] = [...CORE, ...launches, ...discovery, ...community, ...share, ...game, ...city];
