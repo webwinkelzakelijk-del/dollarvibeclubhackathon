@@ -120,7 +120,6 @@ function create(): Store {
   };
   me.tx = me.x;
   me.ty = me.y;
-  const isPhone = typeof window !== "undefined" && window.innerWidth < 640;
   return {
     clientId,
     ui: {
@@ -130,7 +129,7 @@ function create(): Store {
       look,
       stamps: {},
       panel: null,
-      minimapOpen: !isPhone,
+      minimapOpen: false,
       actorIds: [clientId],
       humans: 1,
       prompt: null,

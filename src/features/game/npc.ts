@@ -94,7 +94,7 @@ export function npcAt(g: Grid, room: LiveRoom, now: number): NpcState {
 
 /** Which rooms get a resident right now (rotates hourly), given how many humans are online. */
 export function pickResidents(rooms: LiveRoom[], humans: number, now: number): LiveRoom[] {
-  const n = Math.max(0, Math.min(4, 6 - humans));
+  const n = Math.max(0, Math.min(6, 8 - humans));
   if (!n || !rooms.length) return [];
   const epoch = Math.floor(now / 3_600_000);
   return [...rooms].sort((a, b) => hash(a.slug + epoch) - hash(b.slug + epoch)).slice(0, n);

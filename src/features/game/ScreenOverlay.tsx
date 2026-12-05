@@ -7,7 +7,7 @@ import s from "./game.module.css";
 
 const STARS = (() => {
   const r = rng(42);
-  return Array.from({ length: 56 }, () => ({ x: r() * 100, y: Math.pow(r(), 1.8) * 55, d: r() * 5, size: 1 + r() * 1.6, dur: 3 + r() * 4 }));
+  return Array.from({ length: 40 }, () => ({ x: r() * 100, y: Math.pow(r(), 1.8) * 55, d: r() * 5, size: 1 + r() * 1.6, dur: 3 + r() * 4 }));
 })();
 
 /**
@@ -27,7 +27,7 @@ export function ScreenOverlay() {
   const my = 9 - Math.sin(t * Math.PI) * 4;
   return (
     <div className={s.sky} aria-hidden data-game-layer="night-sky" style={{ opacity: stars, transition: "opacity 1.2s ease" }}>
-      <div style={{ position: "absolute", inset: 0, mixBlendMode: "screen" }}>
+      <div style={{ position: "absolute", inset: 0 }}>
         {STARS.map((st, i) => (
           <span key={i} className={s.star} style={{ left: `${st.x}%`, top: `${st.y}%`, width: st.size, height: st.size, animationDelay: `${-st.d}s`, animationDuration: `${st.dur}s` }} />
         ))}
