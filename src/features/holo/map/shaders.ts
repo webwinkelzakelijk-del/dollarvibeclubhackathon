@@ -72,7 +72,7 @@ float holoRise(float p) { float q = 1.0 - p; return 1.0 - q * q * q; }
 /** 1 = fully visible, 0 = lost in the dark (vignette around the focus, district edge, distance fog). */
 float holoAtmos(vec3 wp) {
   float r = length(wp.xz - uFocus.xz) / max(uViewR, 1.0);
-  float vig = 1.0 - smoothstep(0.45, 1.35, r);
+  float vig = 1.0 - smoothstep(0.22, 1.05, r);
   float edge = 1.0 - smoothstep(uWorldR * 0.72, uWorldR * 1.02, max(abs(wp.x), abs(wp.z)));
   float fd = distance(cameraPosition, wp);
   float fog = 1.0 - smoothstep(uFogNear, uFogFar, fd);
@@ -128,7 +128,7 @@ void main() {
   float lit = clamp(dot(n, normalize(vec3(-0.55, 0.7, -0.45))), 0.0, 1.0);
 
   vec3 col = mix(uDeep * 0.55, uLand, smoothstep(0.15, 0.85, h));
-  col *= 0.55 + 0.75 * lit;
+  col *= 0.35 + 0.8 * lit * lit;
 
   // faint contour lines
   float c = h * uContours;
@@ -139,7 +139,7 @@ void main() {
   col += uGlow * line * 0.045 * (1.0 - water);
 
   // light pools from the road network
-  col += uGlow * d.b * d.b * 0.22 * uRoadGain;
+  col += uGlow * d.b * d.b * 0.035 * uRoadGain;
 
   // water: darker, slow shimmer streaks
   float sh = sin(vWorld.x * 0.045 + vWorld.z * 0.012 + uTime * 0.9 + sin(vWorld.z * 0.02 + uTime * 0.4) * 3.0);
@@ -218,7 +218,7 @@ void main() {
   float glow = exp(-d / (vCore * 1.8 + vWpp * 1.5));
   vec3 col = cls < 0.5 ? uCol0 : cls < 1.5 ? uCol1 : cls < 2.5 ? uCol2 : uCol3;
   float gain = cls < 0.5 ? uClassGain.x : cls < 1.5 ? uClassGain.y : cls < 2.5 ? uClassGain.z : uClassGain.w;
-  float I = core * 0.85 + glow * 0.4;
+  float I = core * 0.9 + glow * 0.22;
   // slow light sweeps along arterials and streets
   if (cls < 1.5 && uSweep > 0.0) {
     float period = cls < 0.5 ? 900.0 : 520.0;

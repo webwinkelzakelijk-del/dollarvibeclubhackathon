@@ -272,14 +272,14 @@ export function generateDistrict(opts: { seed?: number; lanes?: boolean; patchDe
 
   // ---------- neighbourhood patches (organic street grids, Voronoi-separated) ----------
   const seeds: { x: number; z: number; rot: number; sp: number; r: number }[] = [];
-  const want = Math.round(44 * (opts.patchDensity ?? 1));
+  const want = Math.round(64 * (opts.patchDensity ?? 1));
   for (let tries = 0; seeds.length < want && tries < 3000; tries++) {
     const x = (rnd() * 2 - 1) * MAP_HALF;
     const z = (rnd() * 2 - 1) * MAP_HALF;
     const r = Math.hypot(x, z);
     if (r < CORE_R + 160 || isWater(x, z)) continue;
-    if (seeds.some((s) => Math.hypot(s.x - x, s.z - z) < 380)) continue;
-    seeds.push({ x, z, rot: rnd() * Math.PI, sp: 58 + rnd() * 44, r: 230 + rnd() * 150 });
+    if (seeds.some((s) => Math.hypot(s.x - x, s.z - z) < 300)) continue;
+    seeds.push({ x, z, rot: rnd() * Math.PI, sp: 52 + rnd() * 40, r: 320 + rnd() * 160 });
   }
   const nearest = (x: number, z: number) => {
     let bi = -1;
@@ -313,11 +313,12 @@ export function generateDistrict(opts: { seed?: number; lanes?: boolean; patchDe
         }
         // random dropout of whole blocks: break the line at a few crossings
         const drop = new Set<number>();
-        for (let k = 0; k < pts.length; k++) if (k % Math.round(p.sp / 18) === 0 && rnd() < (cls === 2 ? 0.28 : 0.1)) drop.add(k);
+        for (let k = 0; k < pts.length; k++) if (k % Math.round(p.sp / 18) === 0 && rnd() < (cls === 2 ? 0.16 : 0.06)) drop.add(k);
         let gate = true;
         let idx = 0;
         pushRuns(roads, pts, cls, 200 + si * 50 + i, (x, z) => {
-          if (drop.has(idx)) gate = !gate || rnd() < 0.5;
+          if (drop.has(idx)) gate = !gate;
+          else if (!gate && idx % Math.round(p.sp / 18) === 0) gate = true;
           idx++;
           if (!gate) return false;
           const rr = Math.hypot(x - p.x, z - p.z);
