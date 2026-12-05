@@ -12,11 +12,25 @@ import { placeholderArt } from "./seed-art";
  *    They start UNPAID and UNCONNECTED so they experience the real member flow.
  *  - The ten demo brands, approved and placed on the p.10 square layout.
  */
-export const SEED_ACCOUNTS = ["admin", "tommy", "judge1", "judge2", "judge3", "judge4", "judge5"];
+/** Adds the brand kit to already-seeded demo rooms that predate it (idempotent, cheap). */
+async function backfillSeedBrands(db: DB): Promise<void> {
+  for (const b of SEED_BRANDS) {
+    if (!b.profile.brand) continue;
+    await db.execute(sql`
+      UPDATE room_versions v SET profile = jsonb_set(v.profile, '{brand}', ${JSON.stringify(b.profile.brand)}::jsonb)
+      FROM rooms r
+      WHERE r.slug = ${b.slug} AND r.is_seed = true AND v.room_id = r.id AND NOT (v.profile ? 'brand')`);
+  }
+}
+
+export const SEED_ACCOUNTS =["admin", "tommy", "judge1", "judge2", "judge3", "judge4", "judge5"];
 
 export async function seedIfEmpty(db: DB): Promise<void> {
   const [{ n }] = await db.select({ n: sql<number>`count(*)` }).from(schema.users);
-  if (Number(n) > 0) return;
+  if (Number(n) > 0) {
+    await backfillSeedBrands(db);
+    return;
+  }
   const password = process.env.SEED_PASSWORD || "vibetribe-demo";
 
   for (const username of SEED_ACCOUNTS) {
