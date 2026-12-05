@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useWorld } from "@/extensions/world-context";
 import { cellTop } from "@/lib/iso";
-import { api, fmt, loginHref } from "../client";
+import { api, fmt } from "../client";
+import { SignInLink } from "./SignInLink";
 import type { Goal } from "../shared";
 import { loadSummary, loadWallet, setGoal, setWalletBalance, useCommunity } from "../store";
 import { Coin } from "./Coin";
@@ -121,9 +122,7 @@ export function GoalBar() {
             </>
           ) : (
             <div style={{ fontSize: 13 }}>
-              <a className="vtc-link" href={loginHref()}>
-                Sign in
-              </a>{" "}
+              <SignInLink>Sign in</SignInLink>{" "}
               to pool coins — every member gets 100 free demo coins.
             </div>
           )}

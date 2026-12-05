@@ -540,7 +540,8 @@
   align-items: flex-start;
   gap: 8px;
   pointer-events: none;
-  max-width: min(360px, calc(100vw - 24px));
+  /* host dock (bottom-left) leaves ~100px for the zoom controls on the right */
+  width: min(340px, calc(100vw - 100px));
 }
 .vtc-hud > * {
   pointer-events: auto;
@@ -559,7 +560,7 @@
 
 /* goal bar */
 .vtc-goal {
-  width: min(340px, calc(100vw - 24px));
+  width: 100%;
   padding: 10px 12px 11px;
 }
 .vtc-goal-head {
@@ -669,7 +670,7 @@
 
 /* chat */
 .vtc-chat {
-  width: min(340px, calc(100vw - 24px));
+  width: 100%;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -1271,11 +1272,11 @@
 
 @media (max-width: 640px) {
   .vtc-chat-list {
-    height: 170px;
+    height: 180px;
   }
-  .vtc-goal,
-  .vtc-chat {
-    width: min(340px, calc(100vw - 28px));
+  /* phone: an open chat replaces the goal bar so the HUD never covers the room */
+  .vtc-hud.vtc-chat-open .vtc-goal {
+    display: none;
   }
 }
 @media (hover: none) {

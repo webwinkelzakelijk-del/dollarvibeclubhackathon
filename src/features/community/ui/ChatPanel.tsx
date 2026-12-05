@@ -1,19 +1,20 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useWorld } from "@/extensions/world-context";
-import { api, ApiError, getClientId, loginHref, timeAgo } from "../client";
+import { api, ApiError, getClientId, timeAgo } from "../client";
+import { SignInLink } from "./SignInLink";
 import { CHAT_MAX, PRESENCE_EVERY_MS, PRESENCE_TTL_MS, type ChatMessage } from "../shared";
 
 /** Live chat for the room the visitor is inside, + "N here" presence counter (ephemeral heartbeats). */
-export function ChatPanel({ slug }: { slug: string }) {
+export function ChatPanel({ slug, onOpenChange }: { slug: string; onOpenChange?: (open: boolean) => void }) {
   const world = useWorld();
   const room = world.roomBySlug(slug);
   const viewer = world.viewer;
-  const [clientId] = useState(() => getClientId());
+  const [clientId, setClientId] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [canModerate, setCanModerate] = useState(false);
-  const [collapsed, setCollapsed] = useState(() => typeof window !== "undefined" && window.innerWidth < 640);
+  const [collapsed, setCollapsed] = useState(false);
   const [unread, setUnread] = useState(0);
   const [text, setText] = useState("");
   const [err, setErr] = useState<string | null>(null);
@@ -26,6 +27,10 @@ export function ChatPanel({ slug }: { slug: string }) {
   const listRef = useRef<HTMLUListElement>(null);
   const collapsedRef = useRef(collapsed);
   collapsedRef.current = collapsed;
+  useEffect(() => {
+    onOpenChange?.(!collapsed);
+    return () => onOpenChange?.(false);
+  }, [collapsed, onOpenChange]);
 
   const beat = useCallback(
     (leaving = false) => {
@@ -35,8 +40,15 @@ export function ChatPanel({ slug }: { slug: string }) {
     [slug, clientId],
   );
 
+  // client-only bits (avoid SSR hydration mismatches on deep links)
+  useEffect(() => {
+    setClientId(getClientId());
+    if (window.innerWidth < 640) setCollapsed(true);
+  }, []);
+
   // history
   useEffect(() => {
+    if (!clientId) return;
     let alive = true;
     setLoaded(false);
     setMessages([]);
@@ -57,6 +69,7 @@ export function ChatPanel({ slug }: { slug: string }) {
 
   // heartbeats
   useEffect(() => {
+    if (!clientId) return;
     beat();
     const iv = window.setInterval(() => beat(), PRESENCE_EVERY_MS);
     const tick = window.setInterval(() => setNow(Date.now()), 2000);
@@ -113,7 +126,7 @@ export function ChatPanel({ slug }: { slug: string }) {
     if (el.scrollHeight - el.scrollTop - el.clientHeight < 120 || messages.length <= 50) el.scrollTop = el.scrollHeight;
   }, [messages, collapsed]);
 
-  presence.current.set(clientId, now);
+  if (clientId) presence.current.set(clientId, now);
   const here = [...presence.current.values()].filter((t) => now - t < PRESENCE_TTL_MS).length;
   const typers = [...typing.current.values()].filter((t) => t.until > now).map((t) => t.name);
 
@@ -230,9 +243,7 @@ export function ChatPanel({ slug }: { slug: string }) {
       ) : (
         <div className="vtc-chat-form" style={{ justifyContent: "center", fontSize: 13 }}>
           <span>
-            <a className="vtc-link" href={loginHref()}>
-              Sign in
-            </a>{" "}
+            <SignInLink>Sign in</SignInLink>{" "}
             to chat — you can read along as a guest.
           </span>
         </div>
@@ -240,9 +251,7 @@ export function ChatPanel({ slug }: { slug: string }) {
       {err && (
         <div className="vtc-error" style={{ padding: "0 10px 8px" }}>
           {err === "Sign in to chat" ? (
-            <a className="vtc-link" href={loginHref()}>
-              Sign in to chat
-            </a>
+            <SignInLink>Sign in to chat</SignInLink>
           ) : (
             err
           )}

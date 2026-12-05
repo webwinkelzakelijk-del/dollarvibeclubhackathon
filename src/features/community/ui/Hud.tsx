@@ -1,5 +1,5 @@
 "use client";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useWorld } from "@/extensions/world-context";
 import { applyWorldEvent, loadWallet } from "../store";
 import { ChatPanel } from "./ChatPanel";
@@ -9,6 +9,7 @@ import { GoalBar } from "./GoalBar";
 export function CommunityHud() {
   const world = useWorld();
   const viewerId = world.viewer?.id ?? null;
+  const [chatOpen, setChatOpen] = useState(false);
   useEffect(
     () =>
       world.onWorldEvent((e) => {
@@ -24,8 +25,8 @@ export function CommunityHud() {
     [world, viewerId],
   );
   return (
-    <div className="vtc-root vtc-hud">
-      {world.enteredSlug && <ChatPanel key={world.enteredSlug} slug={world.enteredSlug} />}
+    <div className={`vtc-root vtc-hud${chatOpen ? " vtc-chat-open" : ""}`}>
+      {world.enteredSlug && <ChatPanel key={world.enteredSlug} slug={world.enteredSlug} onOpenChange={setChatOpen} />}
       <GoalBar />
     </div>
   );
