@@ -9,6 +9,7 @@
  *   compass.current?.setHeading(deg);             // cheap, no re-render
  */
 import Link from "next/link";
+import { createPortal } from "react-dom";
 import {
   useEffect,
   useImperativeHandle,
@@ -175,11 +176,11 @@ export function MenuOverlay({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
-  if (!open) return null;
-  return (
+  if (!open || typeof document === "undefined") return null;
+  return createPortal(
     <div ref={ref} className="holo holo-menu holo-glass" role="dialog" aria-modal="true" aria-label="Menu">
       <div className="holo-menu-head">
-        <HoloLogo variant="outline" title="" className="holo-menu-logo" />
+        <HoloLogo title="" className="holo-menu-logo" />
         <Button variant="primary" cut="tr" onClick={onClose} sfx="close">
           Close
         </Button>
@@ -208,7 +209,8 @@ export function MenuOverlay({
           </>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -377,6 +379,8 @@ export function Minimap({
 export type CompassHandle = { setHeading: (deg: number) => void };
 
 const CARD = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+/** round SVG coords so server and client trig agree (hydration) */
+const r2 = (v: number) => Math.round(v * 100) / 100;
 
 export function Compass({
   ref,
@@ -421,10 +425,10 @@ export function Compass({
     ticks.push(
       <line
         key={a}
-        x1={70 + Math.sin(r) * r0}
-        y1={70 - Math.cos(r) * r0}
-        x2={70 + Math.sin(r) * 51}
-        y2={70 - Math.cos(r) * 51}
+        x1={r2(70 + Math.sin(r) * r0)}
+        y1={r2(70 - Math.cos(r) * r0)}
+        x2={r2(70 + Math.sin(r) * 51)}
+        y2={r2(70 - Math.cos(r) * 51)}
         stroke="currentColor"
         strokeOpacity={major ? 0.7 : 0.35}
         strokeWidth={1}
@@ -454,8 +458,8 @@ export function Compass({
                 ref={(el) => {
                   letters.current[i] = el;
                 }}
-                x={70 + Math.sin(r) * 64}
-                y={70 - Math.cos(r) * 64}
+                x={r2(70 + Math.sin(r) * 64)}
+                y={r2(70 - Math.cos(r) * 64)}
                 textAnchor="middle"
                 dominantBaseline="central"
                 className="holo-compass-letter"
