@@ -17,7 +17,7 @@ export function Wordmark({ className }: { className?: string }) {
   return (
     <span className={cx("inline-flex items-center gap-2 font-semibold tracking-tight text-[#F4F1E9]", className)}>
       <LogoMark />
-      <span className="text-[17px] max-[400px]:hidden">
+      <span className="text-[17px] max-[359px]:hidden">
         Vibe <span className="text-[#F2C06B]">Tribe</span>
       </span>
     </span>

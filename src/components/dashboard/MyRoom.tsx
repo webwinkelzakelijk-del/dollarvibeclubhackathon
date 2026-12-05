@@ -84,9 +84,11 @@ export function MyRoom({
       <ol className="space-y-3">
         {versions.map((v) => {
           const expanded = openId === v.id;
-          const canSubmit = v.status === "draft" || v.status === "changes_requested";
+          const newer = versions[0] && versions[0].version > v.version;
+          const stale = newer && (v.status === "draft" || v.status === "changes_requested");
+          const canSubmit = !stale && (v.status === "draft" || v.status === "changes_requested");
           return (
-            <li key={v.id} className={cx("vt-fade-up vt-ink overflow-hidden rounded-xl bg-[#151C26]", v.status === "superseded" && "opacity-70")}>
+            <li key={v.id} className={cx("vt-fade-up vt-ink overflow-hidden rounded-xl bg-[#151C26]", (v.status === "superseded" || stale) && "opacity-70")}>
               <div className="flex flex-wrap items-center gap-3 p-3 sm:flex-nowrap sm:p-4">
                 <button
                   type="button"
@@ -101,6 +103,7 @@ export function MyRoom({
                     <span className="font-mono text-sm font-semibold">v{v.version}</span>
                     <StatusPill status={v.status} />
                     <Pill tone="muted">{SOURCE_LABEL[v.source]}</Pill>
+                    {stale && <span className="text-[11px] text-[#F4F1E9]/45">replaced by v{versions[0].version}</span>}
                   </div>
                   <p className="mt-1 truncate text-sm text-[#F4F1E9]/80">
                     {v.profile.name} <span className="text-[#F4F1E9]/40">· {v.profile.tagline}</span>
@@ -127,9 +130,9 @@ export function MyRoom({
                 <div className="mx-3 mb-3 rounded-lg border-l-4 border-[#F08A7E] bg-[#F08A7E]/[0.08] px-4 py-3 sm:mx-4">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#F08A7E]">Note from the admin</p>
                   <p className="mt-1 whitespace-pre-line text-sm text-[#F4F1E9]/90">{v.adminNote}</p>
-                  <p className="mt-2 text-[12px] text-[#F4F1E9]/55">
+                  {!stale && (<p className="mt-2 text-[12px] text-[#F4F1E9]/55">
                     Ask your agent to update the room — it saves a new draft (v{(versions[0]?.version ?? v.version) + 1}) you can submit. Visitors keep seeing the last approved version meanwhile.
-                  </p>
+                  </p>)}
                 </div>
               )}
               {v.status === "submitted" && (
@@ -140,7 +143,7 @@ export function MyRoom({
                   Waiting for an admin. The result appears here live.
                 </p>
               )}
-              {v.status === "draft" && live && (
+              {v.status === "draft" && !stale && live && (
                 <p className="mx-3 mb-3 text-[12px] text-[#F4F1E9]/50 sm:mx-4">Private. Visitors keep seeing v{live.version} until this one is approved.</p>
               )}
 

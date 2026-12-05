@@ -10,6 +10,7 @@
     linear-gradient(90deg, rgba(244, 241, 233, 0.035) 1px, transparent 1px);
   background-size: auto, auto, 32px 32px, 32px 32px;
   color: #f4f1e9;
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
 }
 
 /* "Hand-drawn" card: crisp cream outline with a slate offset shadow, like an inked panel. */

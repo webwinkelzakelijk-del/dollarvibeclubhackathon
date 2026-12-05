@@ -38,9 +38,11 @@ export function LoginForm({ next, showDemo, demoPassword }: { next: string; show
 
   async function submit(e?: FormEvent, creds?: { username: string; password: string }) {
     e?.preventDefault();
+    const c = creds ?? { username, password };
+    if (!c.username || !c.password) return setError("Enter your username and password");
     setBusy(true);
     setError(null);
-    const r = await post("/api/auth/login", creds ?? { username, password });
+    const r = await post("/api/auth/login", c);
     if (r.ok) {
       window.location.assign(next);
       return;
@@ -55,7 +57,7 @@ export function LoginForm({ next, showDemo, demoPassword }: { next: string; show
         <Field label="Username" name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} required value={username} onChange={(e) => setUsername(e.target.value)} />
         <Field label="Password" name="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         <ErrorNote msg={error} />
-        <Button type="submit" size="lg" className="w-full" loading={busy} disabled={!username || !password}>
+        <Button type="submit" size="lg" className="w-full" loading={busy}>
           Sign in
         </Button>
       </form>
@@ -103,6 +105,7 @@ export function SignupForm({ next }: { next: string }) {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (!f.displayName || !f.email) return setError("Fill in every field");
     if (!/^[a-z0-9-]{3,24}$/i.test(f.username)) return setError("Username: 3–24 letters, numbers or dashes");
     if (f.password.length < 8) return setError("Password: at least 8 characters");
     setBusy(true);
@@ -135,7 +138,7 @@ export function SignupForm({ next }: { next: string }) {
         <Field label="Email" name="email" type="email" autoComplete="email" required value={f.email} onChange={set("email")} placeholder="you@business.com" />
         <Field label="Password" name="password" type="password" autoComplete="new-password" required value={f.password} onChange={set("password")} hint="At least 8 characters" />
         <ErrorNote msg={error} />
-        <Button type="submit" size="lg" className="w-full" loading={busy} disabled={!f.displayName || !f.username || !f.email || !f.password}>
+        <Button type="submit" size="lg" className="w-full" loading={busy}>
           Create account
         </Button>
       </form>

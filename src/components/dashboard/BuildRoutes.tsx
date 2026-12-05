@@ -52,7 +52,7 @@ export function BuildRoutes({ origin, locked }: { origin: string; locked: boolea
           }
         >
           <p>With the MCP server connected, just ask:</p>
-          <CopyField value="Build my Vibe Tribe room" />
+          <CopyField value="Build my Vibe Tribe room" multiline />
           <p>Your agent reads the art rules, draws the room, fills in your profile and saves a private draft here.</p>
         </RouteCard>
 
@@ -91,11 +91,11 @@ export function BuildRoutes({ origin, locked }: { origin: string; locked: boolea
           }
         >
           <p>Hand the PDF brief to any image-capable agent, then upload the transparent 512×512 PNG it makes.</p>
-          <div className="mt-auto flex flex-col gap-2 sm:flex-row lg:flex-col xl:flex-row">
-            <ButtonLink href={AGENT_ENDPOINTS.brief} external variant="outline" size="md" className="flex-1">
+          <div className="mt-auto flex flex-col gap-2">
+            <ButtonLink href={AGENT_ENDPOINTS.brief} external variant="outline" size="md" className="w-full">
               Download the PDF brief
             </ButtonLink>
-            <ButtonLink href={AGENT_ENDPOINTS.upload} variant="primary" size="md" className="flex-1">
+            <ButtonLink href={AGENT_ENDPOINTS.upload} variant="primary" size="md" className="w-full">
               Upload a transparent PNG
             </ButtonLink>
           </div>

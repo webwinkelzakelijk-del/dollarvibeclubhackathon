@@ -27,7 +27,7 @@ function MiniWorld() {
   const ox = 220;
   const oy = 120;
   return (
-    <svg viewBox="0 0 440 330" className="h-auto w-full max-w-[440px]" aria-hidden>
+    <svg viewBox="110 40 220 215" className="h-auto w-full max-w-[420px]" aria-hidden>
       {sorted.map((c, i) => {
         const sx = ox + ((c.x - c.y) * TW) / 2;
         const sy = oy + ((c.x + c.y) * TH) / 2;

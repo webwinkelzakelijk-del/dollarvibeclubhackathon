@@ -63,7 +63,7 @@ export function CheckoutModal({ open, onClose, onPaid, name }: { open: boolean; 
         </div>
       ) : (
         <div className="px-6 pb-6 pt-6">
-          <div className="mb-4 flex items-center gap-2 rounded-lg border border-dashed border-[#F2C06B]/60 bg-[#F2C06B]/10 px-3 py-2 text-[12px] font-semibold text-[#F2C06B]">
+          <div className="mb-4 mr-8 flex items-center gap-2 rounded-lg border border-dashed border-[#F2C06B]/60 bg-[#F2C06B]/10 px-3 py-2 text-[12px] font-semibold text-[#F2C06B]">
             <svg viewBox="0 0 16 16" className="h-4 w-4 shrink-0" aria-hidden>
               <path d="M8 1.5 15 14H1Z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
               <path d="M8 6v3.5M8 11.5v.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
