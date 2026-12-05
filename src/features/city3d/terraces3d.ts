@@ -168,14 +168,11 @@ export function buildTerraces(rooms: Pick<LiveRoom, "x" | "y">[], L: Layout, cit
     p.box(X + o, y + 0.05, Z + o, X + o + 0.012, y + 0.08, F, TEAL, SATIN, emitOf(TEAL, KIND.led, 0.8));
   }
 
-  // ---- TRIBE CENTER: the main plaza in the middle of the ground plate
-  plaza(p, glass, warm);
-  const kitPlaza = kit ? kitClone(kit, "plaza__center", TERRACE.plazaCentre.x, 0.0, TERRACE.plazaCentre.z) : null;
-  if (kitPlaza) {
-    kitPlaza.scale.setScalar(1.0);
-    kitPlaza.position.y = 0.1;
-    group.add(kitPlaza);
-  } else archFallback(p);
+  // ---- TRIBE CENTER: drawn by T-5's plaza module (src/features/terrace/plaza, mounted in mall-extras.ts),
+  // dais included; plaza() / archFallback() below are kept for reference
+  void plaza;
+  void archFallback;
+  void kitClone;
 
   // ---- maglev: elevated track + pylons over the moat
   const loop = [...L.loop, L.loop[0]];
