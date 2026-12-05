@@ -214,3 +214,29 @@
 [data-vtl-paused] .vtl-sign::after {
   animation-play-state: paused !important;
 }
+
+/* host quality tier (data-vtl-q on <html>): low = static, medium = no sweeps */
+[data-vtl-q="low"] .vtl-motion,
+[data-vtl-q="low"] .vtl-motion *,
+[data-vtl-q="low"] .vtl-motion::before,
+[data-vtl-q="low"] .vtl-motion::after,
+[data-vtl-q="low"] .vtl-sign::before,
+[data-vtl-q="low"] .vtl-sign::after,
+[data-vtl-q="low"] .vtl-bb-screen::after,
+[data-vtl-q="low"] .vtl-bb-progress,
+[data-vtl-q="low"] .vtl-bb-slide {
+  animation: none !important;
+}
+[data-vtl-q="low"] .vtl-shine,
+[data-vtl-q="low"] .vtl-bb-beam,
+[data-vtl-q="low"] .vtl-district .glow,
+[data-vtl-q="medium"] .vtl-shine,
+[data-vtl-q="medium"] .vtl-bb-screen::after {
+  display: none;
+}
+[data-vtl-q="low"] .vtl-sign,
+[data-vtl-q="low"] .vtl-bb-screen {
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
+}
+
+.vtl-bb-logo { flex: none; width: 34px; height: 34px; }

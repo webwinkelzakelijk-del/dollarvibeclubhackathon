@@ -26,7 +26,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ code: st
 main{max-width:420px;width:100%;border:1px solid rgba(244,241,233,.18);border-radius:20px;padding:24px;background:linear-gradient(180deg,#18212f,#10151D)}
 h1{margin:.2em 0;font-size:24px}.k{font-size:12px;letter-spacing:.18em;text-transform:uppercase;font-weight:700;margin:0}.ok{color:#72C6BD}.bad{color:#F08A7E}
 dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:18px 0}dt{color:rgba(244,241,233,.55)}dd{margin:0}.m{font-family:ui-monospace,monospace}small{color:rgba(244,241,233,.5)}a{color:#F2C06B}</style></head>
-<body><main>${body}</main></body></html>`,
+<body><main><img src="/brand/vibe-tribe-logo.svg" alt="Vibe Tribe" height="30" style="display:block;margin-bottom:18px">${body}</main></body></html>`,
     { status: r.valid ? 200 : 404, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } },
   );
 }

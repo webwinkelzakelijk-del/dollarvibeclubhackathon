@@ -121,8 +121,8 @@ export function FireworksShow({ x, y, shells: n, colors }: { x: number; y: numbe
 export type FireworksTarget = { key: string; x: number; y: number; colors: string[] };
 
 /** Lazy chunk: only loaded when a show is running (live launch or admin preview). */
-export default function FireworksLayer({ targets }: { targets: FireworksTarget[] }) {
-  const per = Math.max(2, Math.min(4, Math.floor(MAX_SHELLS / targets.length)));
+export default function FireworksLayer({ targets, maxShells = 4 }: { targets: FireworksTarget[]; maxShells?: number }) {
+  const per = Math.max(1, Math.min(maxShells, Math.floor(MAX_SHELLS / targets.length)));
   return (
     <>
       {targets.slice(0, 3).map((t) => (

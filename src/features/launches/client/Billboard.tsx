@@ -50,7 +50,7 @@ export default function PlazaBillboard() {
   const visit = (e: React.SyntheticEvent) => {
     e.stopPropagation();
     if (slot.id === "house") {
-      window.location.href = world.viewer?.role === "admin" ? "/admin/sponsors" : "/dashboard";
+      window.location.assign(world.viewer?.role === "admin" ? "/admin/sponsors" : "/dashboard");
       return;
     }
     const room = world.roomBySlug(slot.roomSlug);
@@ -78,7 +78,12 @@ export default function PlazaBillboard() {
             )}
           </div>
           <div className="vtl-bb-main">
-            <span className="vtl-bb-swatch" aria-hidden />
+            {slot.id === "house" ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src="/brand/vibe-tribe-mark.svg" alt="" width={34} height={34} className="vtl-bb-logo" />
+            ) : (
+              <span className="vtl-bb-swatch" aria-hidden />
+            )}
             <div className="vtl-bb-copy">
               <p className="vtl-bb-name">{slot.roomName}</p>
               <p className="vtl-bb-line">{slot.headline || slot.tagline}</p>

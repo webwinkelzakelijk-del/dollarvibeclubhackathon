@@ -35,6 +35,8 @@ export function TicketCard({ launch, ticket, holder }: { launch: LaunchDTO; tick
   return (
     <div className="relative overflow-hidden rounded-2xl border border-white/15 bg-[#0d121a] text-[#F4F1E9] shadow-[0_12px_30px_rgba(0,0,0,0.35)]">
       <div className="absolute inset-y-0 left-0 w-1.5" style={{ background: brand }} aria-hidden />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/brand/vibe-tribe-mark.svg" alt="Vibe Tribe" width={22} height={22} className="absolute right-3 top-3 opacity-80" />
       <div className="flex flex-col gap-4 p-4 pl-6 sm:flex-row sm:items-center">
         <div className="min-w-0 flex-1">
           <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#72C6BD]">Ticket · {launch.roomName}</p>

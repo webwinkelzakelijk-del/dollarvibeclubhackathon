@@ -27,7 +27,11 @@ let pauseCleanup: (() => void) | null = null;
 
 /** One listener for all of Lane G: pause CSS animations when the tab is hidden or zoomed far out. */
 function useMotionPause(world: WorldApi) {
-  const { camera } = world;
+  const { camera, quality = "high" } = world;
+  // Expose the host's quality tier to Lane G's CSS (low = static, medium = light).
+  useEffect(() => {
+    document.documentElement.setAttribute("data-vtl-q", quality);
+  }, [quality]);
   useEffect(() => {
     pauseRefs++;
     if (!pauseCleanup) {
@@ -101,6 +105,7 @@ export function SkySlot() {
     }
   }, [now, launches, world]);
 
+  const quality = world.quality ?? "high";
   const targets = useMemo(() => {
     const out: FireworksTarget[] = [];
     const seen = new Set<string>();
@@ -130,7 +135,8 @@ export function SkySlot() {
   return (
     <>
       <PlazaBillboard />
-      {targets.length > 0 && <FireworksLayer targets={targets} />}
+      {/* low tier: no particles at all; medium: a lighter show */}
+      {targets.length > 0 && quality !== "low" && <FireworksLayer targets={targets} maxShells={quality === "medium" ? 2 : 4} />}
     </>
   );
 }
