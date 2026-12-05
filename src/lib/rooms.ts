@@ -5,6 +5,7 @@ import type { Room, RoomVersion, User, VersionSource } from "@/db/schema";
 import { HttpError } from "./auth";
 import { newId, slugify } from "./crypto";
 import { emitEvent } from "./events";
+import { artHashOf, artUrls, ensureArtHashes, warmThumbs } from "./art";
 import { MainframeSchema, ProfileSchema, type Mainframe, type Profile } from "./profile";
 import { PLAZA_CELLS } from "./room-template";
 import { sanitizeSvg, SvgRejected } from "./svg-sanitize";
@@ -91,6 +92,7 @@ export async function createDraft(user: User, input: DraftInput): Promise<{ room
       artKind: input.art.kind,
       artSvg,
       artPng,
+      artHash: artHashOf({ artKind: input.art.kind, artSvg, artPng }),
       mainframe,
       profile,
     })
@@ -205,6 +207,7 @@ export async function approveVersion(admin: User, versionId: string, slot?: [num
     .where(eq(schema.roomVersions.id, versionId))
     .returning();
   [room] = await db.update(schema.rooms).set({ approvedVersionId: version.id }).where(eq(schema.rooms.id, room.id)).returning();
+  warmThumbs(version);
 
   await emitEvent(isNew ? "room.placed" : "room.approved", room.id, {
     versionId,
@@ -238,7 +241,13 @@ export type LiveRoom = {
   y: number;
   versionId: string;
   artKind: "svg" | "png";
+  /** Full art (animated SVG / PNG). Load only when zoomed in or inside the room. Immutable-cached. */
   artUrl: string;
+  /** 256 px PNG thumbnail for the zoomed-out map (fast). Immutable-cached. */
+  thumbUrl: string;
+  /** 512 px PNG thumbnail for mid zoom / retina. */
+  thumbUrl2x: string;
+  artHash: string | null;
   mainframe: Mainframe;
   profile: Profile;
   netVotes: number;
@@ -248,10 +257,16 @@ export type LiveRoom = {
 
 export async function listLiveRooms(): Promise<LiveRoom[]> {
   const db = await getDb();
+  await ensureArtHashes();
+  // Never select the art bytes here — the map only needs URLs (perf).
+  const v = schema.roomVersions;
   const rows = await db
-    .select({ room: schema.rooms, version: schema.roomVersions })
+    .select({
+      room: schema.rooms,
+      version: { id: v.id, artKind: v.artKind, artHash: v.artHash, mainframe: v.mainframe, profile: v.profile },
+    })
     .from(schema.rooms)
-    .innerJoin(schema.roomVersions, eq(schema.roomVersions.id, schema.rooms.approvedVersionId))
+    .innerJoin(v, eq(v.id, schema.rooms.approvedVersionId))
     .where(isNotNull(schema.rooms.gridX));
   const ids = rows.map((r) => r.room.id);
   const tallies = ids.length
@@ -269,7 +284,8 @@ export async function listLiveRooms(): Promise<LiveRoom[]> {
     y: room.gridY!,
     versionId: version.id,
     artKind: version.artKind,
-    artUrl: `/api/art/${version.id}`,
+    ...artUrls(version.id, version.artHash),
+    artHash: version.artHash,
     mainframe: version.mainframe,
     profile: version.profile,
     netVotes: net.get(room.id) ?? 0,

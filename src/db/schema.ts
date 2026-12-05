@@ -119,11 +119,25 @@ export const roomVersions = pgTable("room_versions", {
   mainframe: jsonb("mainframe").$type<Mainframe>().notNull(),
   profile: jsonb("profile").$type<Profile>().notNull(),
   adminNote: text("admin_note"),
+  /** sha256 (16 hex) of the art bytes — cache-busting key for immutable art URLs. */
+  artHash: text("art_hash"),
   createdAt: ts("created_at").notNull().defaultNow(),
   submittedAt: ts("submitted_at"),
   reviewedAt: ts("reviewed_at"),
   reviewedBy: text("reviewed_by"),
 });
+
+export const artThumbs = pgTable(
+  "art_thumbs",
+  {
+    versionId: text("version_id").notNull(),
+    width: integer("width").notNull(),
+    artHash: text("art_hash").notNull(),
+    png: bytea("png").notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.versionId, t.width] })],
+);
 
 export const votes = pgTable(
   "votes",
