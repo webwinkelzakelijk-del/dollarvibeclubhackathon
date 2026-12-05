@@ -49,7 +49,8 @@ export function cloneNode(packs: Packs, name: string, o: CloneOpts): THREE.Objec
   c.traverse((x) => {
     const mesh = x as THREE.Mesh;
     if (!mesh.isMesh) return;
-    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.castShadow = false;
+    mesh.receiveShadow = true;
     mesh.userData.kitShared = true;
     // materials stay the pack's own (flatten() maps them by name: Brand_*, LED_Brand, Glass, Sign_Face)
     const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
