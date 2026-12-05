@@ -65,15 +65,13 @@ function build(): { svg: string; mainframe: Mainframe } {
     <path d="M${px} ${py - 36} C ${px + 26} ${py - 56}, ${px + 30} ${py - 80}, ${px + 14} ${py - 92} C ${px + 6} ${py - 70}, ${px + 4} ${py - 54}, ${px} ${py - 36} Z" fill="#72C6BD" fill-opacity="0.35"/>
   </g>`;
 
-  // hanging sign on a post (front-right)
-  const [sx, sy] = P(0.9, 0.62);
+  // sign on a tall post in the back corner, readable above everything
+  const [sx, sy] = P(0.05, 0.05);
   const sign = `<g stroke="${O}" stroke-width="1.6" stroke-linejoin="round">
-    <line x1="${sx}" y1="${sy}" x2="${sx}" y2="${sy - 150}"/>
-    <line x1="${sx}" y1="${sy - 146}" x2="${sx - 58}" y2="${sy - 146}"/>
-    <rect x="${sx - 104}" y="${sy - 138}" width="92" height="34" rx="6" fill="#F2C06B"><animate attributeName="fill-opacity" values="1;0.8;1" dur="2.4s" repeatCount="indefinite"/></rect>
-    <line x1="${sx - 92}" y1="${sy - 146}" x2="${sx - 92}" y2="${sy - 138}"/><line x1="${sx - 24}" y1="${sy - 146}" x2="${sx - 24}" y2="${sy - 138}"/>
+    <line x1="${sx}" y1="${sy}" x2="${sx}" y2="${sy - 178}"/>
+    <rect x="${sx - 64}" y="${sy - 214}" width="128" height="40" rx="7" fill="#F2C06B"><animate attributeName="fill-opacity" values="1;0.82;1" dur="2.4s" repeatCount="indefinite"/></rect>
   </g>
-  <text x="${sx - 58}" y="${sy - 115.5}" text-anchor="middle" font-family="sans-serif" font-size="15" font-weight="700" fill="#10151D">OPEN</text>`;
+  <text x="${sx}" y="${sy - 187}" text-anchor="middle" font-family="sans-serif" font-size="18" font-weight="700" letter-spacing="1.5" fill="#10151D">OPEN</text>`;
 
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <style>.scan{animation:scan 2.2s ease-in-out infinite}@keyframes scan{0%,100%{opacity:.35}50%{opacity:1}}</style>
@@ -84,6 +82,7 @@ function build(): { svg: string; mainframe: Mainframe } {
   <polygon points="${floor}" fill="none" stroke="${O}" stroke-width="2" stroke-linejoin="round"/>
   <!-- shadows fall down-right -->
   ${shadow(0.28, 0.62, 0.14, 0.34, 0.12)}${shadow(0.66, 0.78, 0.12, 0.24, 0.16)}${shadow(0.04, 0.12, 0.42, 0.78, 0.1)}
+  ${sign}
   ${shelf}<g fill="none" stroke="${O}" stroke-width="1.2">${shelfLines}</g>${books.join("")}
   ${tower}${leds.join("")}
   ${desk}${stand}
@@ -95,7 +94,6 @@ function build(): { svg: string; mainframe: Mainframe } {
     <line x1="${scan2[0][0]}" y1="${scan2[0][1]}" x2="${scan2[1][0]}" y2="${scan2[1][1]}"/>
   </g>
   ${plant}
-  ${sign}
 </svg>`;
 
   // bounding box of the monitor + desk front, in canvas px

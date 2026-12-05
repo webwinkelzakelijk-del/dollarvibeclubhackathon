@@ -164,7 +164,7 @@ export type PreviewInput = {
   mainframe?: Mainframe | null;
   label?: string; // e.g. "DRAFT · v3"
   title?: string; // business name
-  /** Output width in px (default 840). */
+  /** Output width in px (default 600; keep small for 512 MiB instances). */
   width?: number;
 };
 
@@ -236,7 +236,7 @@ export async function renderRoomPreview(input: PreviewInput): Promise<RoomPrevie
   <text x="${vb.x + 20}" y="${vb.y + vb.h - 16}" font-family="Geist, sans-serif" font-size="10.5" fill="#6E7C8A">512×512 canvas · dashed diamonds = neighbour tiles · slab added by the world</text>
 </svg>`;
 
-  const outW = input.width ?? 840;
+  const outW = input.width ?? 600;
   const img = await renderAsync(composite, { fitTo: { mode: "width", value: outW }, font: fontOptions(), logLevel: "off" });
   return { png: Buffer.from(img.asPng()), width: img.width, height: img.height, checks, warnings };
 }
