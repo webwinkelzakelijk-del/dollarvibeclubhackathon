@@ -375,7 +375,9 @@
 .holo-hud {
   position: fixed;
   inset: 0;
-  z-index: 40;
+  /* in the world host: above the canvas + hover label, below the room view (6), hotspot (7),
+     host toasts (8) and the profile (50). Override with --holo-hud-z elsewhere. */
+  z-index: var(--holo-hud-z, 5);
   pointer-events: none;
   --hud-t: calc(var(--holo-frame-inset) + var(--holo-safe-t));
   --hud-r: calc(var(--holo-frame-inset) + var(--holo-safe-r));
@@ -383,7 +385,13 @@
   --hud-l: calc(var(--holo-frame-inset) + var(--holo-safe-l));
   --hud-pad: 22px;
   --hud-bar-h: 46px;
+  /* edge scrims: keep labels legible over bright roads (static, no blur, no pointer events) */
+  background:
+    linear-gradient(180deg, rgba(2, 8, 20, 0.62), rgba(2, 8, 20, 0) 150px),
+    linear-gradient(0deg, rgba(2, 8, 20, 0.66), rgba(2, 8, 20, 0) 170px),
+    linear-gradient(90deg, rgba(2, 8, 20, 0.5), rgba(2, 8, 20, 0) 260px);
 }
+.holo-hud.is-in-room { background: linear-gradient(180deg, rgba(2, 8, 20, 0.62), rgba(2, 8, 20, 0) 150px), linear-gradient(0deg, rgba(2, 8, 20, 0.66), rgba(2, 8, 20, 0) 140px); }
 .holo-hud-frame {
   position: absolute;
   top: var(--hud-t);
@@ -399,7 +407,19 @@
   bottom: var(--hud-b);
   left: var(--hud-l);
 }
-.holo-hud-inner > * { pointer-events: auto; }
+/* only real controls take the pointer: empty strips of the frame let the map drag (and never cover the hotspot) */
+.holo-hud-inner,
+.holo-hud-inner > * { pointer-events: none; }
+.holo-topbar-logo,
+.holo-topbar-nav > *,
+.holo-topbar-actions,
+.holo-regions-title,
+.holo-region,
+.holo-minimap,
+.holo-zoomscale,
+.holo-zoombtns,
+.holo-compass,
+.holo-bottombar-cell { pointer-events: auto; }
 .holo-hud-top {
   position: absolute;
   top: 12px;
@@ -455,10 +475,10 @@
   color: var(--holo-ice);
   line-height: 0;
   margin-right: auto;
-  transition: opacity 0.3s;
+  transition: filter 0.3s;
 }
 .holo-topbar-logo svg { height: 20px; width: auto; display: block; } /* 4 px per logo cell: crisp */
-.holo-topbar-logo:hover { opacity: 0.8; }
+.holo-topbar-logo:hover { filter: brightness(0.8); }
 .holo-topbar-nav { display: flex; gap: 22px; }
 .holo-navlink {
   color: var(--holo-ice);

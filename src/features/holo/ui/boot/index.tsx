@@ -75,9 +75,14 @@ export function HoloBoot({ short, progress, onDone }: BootProps) {
   const fallbackRef = useRef<HTMLDivElement>(null);
   const progressRef = useRef(progress);
   const onDoneRef = useRef(onDone);
+  // `short` may flip after mount (the host learns "returning visitor" in an effect): read it live
+  const shortRef = useRef(short);
+  const goShortRef = useRef<() => void>(() => {});
   useLayoutEffect(() => {
     progressRef.current = progress;
     onDoneRef.current = onDone;
+    if (short && !shortRef.current) goShortRef.current();
+    shortRef.current = short;
   });
   const startRef = useRef<() => void>(() => {});
   const [ready, setReady] = useState(false);
@@ -98,6 +103,7 @@ export function HoloBoot({ short, progress, onDone }: BootProps) {
     let dirty = true;
 
     const st = { on: short || reduce ? 1 : 0, off: 0, shown: 0, powered: short || reduce, exiting: false, done: false };
+    let pendingPowerOn = 0;
     const state: BootContentState = { progress: 0, log: [], prompt: false, promptOn: true, touch };
     let logIdx = 0;
     let typing = 0; // chars typed of the current last line
@@ -187,13 +193,24 @@ export function HoloBoot({ short, progress, onDone }: BootProps) {
         }
         dirty = true;
       };
-      const k = short ? 0.6 : 1; // returning visitors: same move, faster
+      const k = shortRef.current ? 0.6 : 1; // returning visitors: same move, faster
       g.timeline({ onUpdate: push, onComplete: done })
         .to(z, { zoom: 7, duration: 1.15 * k, ease: "power3.in" }, 0)
         .to(z, { flat: 1, duration: 0.6 * k, ease: "power2.inOut" }, 0.15 * k)
         .to(z, { tint: 1, duration: 0.6 * k, ease: "power2.inOut" }, 0.42 * k)
         .to(z, { grid: 1, duration: 0.4 * k, ease: "power1.out" }, 0.7 * k)
         .to(root, { autoAlpha: 0, duration: 0.3 * k, ease: "power1.out" }, 0.9 * k);
+    };
+    // switched to short after mount: skip the power-on, and leave on our own at 100%
+    goShortRef.current = () => {
+      window.clearTimeout(pendingPowerOn);
+      g.killTweensOf(st);
+      st.on = 1;
+      st.powered = true;
+      crt?.set({ on: 1 });
+      fb.style.transform = "";
+      if (state.prompt && !st.exiting) setTimeout(exit, 120);
+      dirty = true;
     };
     startRef.current = () => {
       if (state.prompt) exit();
@@ -219,7 +236,7 @@ export function HoloBoot({ short, progress, onDone }: BootProps) {
       const t = (now - t0) / 1000;
       if (st.powered && !st.exiting) {
         const target = Math.min(1, Math.max(0, progressRef.current));
-        const rate = short ? 2.2 : 0.42; // bar can never outrun the real progress
+        const rate = shortRef.current ? 2.2 : 0.42; // bar can never outrun the real progress
         st.shown = Math.min(target, st.shown + rate * dt);
         state.progress = st.shown;
         // boot log: next line starts once the current one is fully typed and its threshold is reached
@@ -234,7 +251,7 @@ export function HoloBoot({ short, progress, onDone }: BootProps) {
           const full = LOG[logIdx - 1].text;
           const shownLine = state.log[state.log.length - 1];
           if (shownLine.length < full.length) {
-            typing += dt * (short ? 400 : 90);
+            typing += dt * (shortRef.current ? 400 : 90);
             const n = Math.min(full.length, Math.floor(typing));
             if (n !== shownLine.length) state.log = [...state.log.slice(0, -1), full.slice(0, n)];
           }
@@ -247,7 +264,7 @@ export function HoloBoot({ short, progress, onDone }: BootProps) {
         if (st.shown >= 1 && !chimed) {
           chimed = true;
           holoSound.play("chime");
-          if (short) setTimeout(exit, 120);
+          if (shortRef.current) setTimeout(exit, 120);
           else {
             state.prompt = true;
             setReady(true);
@@ -274,7 +291,7 @@ export function HoloBoot({ short, progress, onDone }: BootProps) {
       glReady.then(() => {
         if (disposed) return;
         raf = requestAnimationFrame(frame);
-        if (!short && !reduce) setTimeout(powerOn, 150);
+        if (!shortRef.current && !reduce) pendingPowerOn = window.setTimeout(powerOn, 150);
       });
     });
 
@@ -288,12 +305,13 @@ export function HoloBoot({ short, progress, onDone }: BootProps) {
     return () => {
       disposed = true;
       cancelAnimationFrame(raf);
+      window.clearTimeout(pendingPowerOn);
       g.killTweensOf(st);
       window.removeEventListener("resize", layout);
       window.removeEventListener("keydown", onKey);
       crt?.dispose();
     };
-    // mount-once: `short` is read at mount, progress through a ref
+    // mount-once: `short`, progress and onDone are read through refs
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
