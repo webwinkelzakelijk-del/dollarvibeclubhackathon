@@ -10,17 +10,18 @@ import type { SVGProps } from "react";
 
 const U = 10; // svg units per grid cell
 
-/* 5-row glyphs ("#" = filled). The arch mark is drawn at half-cell resolution (10 rows). */
+/* 5-row glyphs ("#" = filled). The arch mark is drawn at half-cell resolution (10 rows).
+ * Rule: no two filled cells may touch only at a corner (the outline tracer needs a manifold). */
 const GLYPHS: Record<string, string[]> = {
-  V: ["#...#", "#...#", "#...#", "##.##", ".###."],
+  V: ["#...#", "#...#", "##.##", ".###.", "..#.."],
   I: ["#", "#", "#", "#", "#"],
-  B: ["####.", "#...#", "#####", "#...#", "####."],
+  B: ["####.", "#..#.", "#####", "#...#", "#####"],
   E: ["####", "#...", "###.", "#...", "####"],
   T: ["#####", "..#..", "..#..", "..#..", "..#.."],
-  R: ["####.", "#...#", "####.", "#.##.", "#..##"],
+  R: ["####.", "#..#.", "####.", "#.##.", "#..##"],
 };
 
-/** The arch: a solid gate block with a stepped round-arch doorway (half-cell grid). */
+/** The arch mark: a solid square block with a stepped round-arch window (half-cell grid). */
 const ARCH_HALF: string[] = [
   "##########",
   "##########",
@@ -30,8 +31,8 @@ const ARCH_HALF: string[] = [
   "##......##",
   "##......##",
   "##......##",
-  "##......##",
-  "##......##",
+  "##########",
+  "##########",
 ];
 
 type Cell = { x: number; y: number; s: number }; // top-left in grid units, size in grid units
@@ -104,7 +105,7 @@ function tracePath(rows: string[], ox: number, scale: number): string {
 type Piece = { d: string; cells: Cell[]; mark?: boolean };
 
 const LETTER_GAP = 1;
-const WORD_GAP = 1.5;
+const WORD_GAP = 2;
 
 function build(): { pieces: Piece[]; width: number } {
   const pieces: Piece[] = [];

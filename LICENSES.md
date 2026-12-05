@@ -19,7 +19,7 @@ Everything not listed here is original work written for Vibe Tribe and handed ov
 | Inter Tight | HOLO headings + body |
 | JetBrains Mono | HOLO HUD labels + numbers |
 | VT323 | CRT boot screen text |
-| Playfair Display | CRT boot screen wordmark (bold italic, rasterised at low resolution) |
+| Playfair Display | CRT boot screen wordmark (Black 900, slanted + rasterised at low resolution in canvas) |
 | Geist, Geist Mono | Legacy pages |
 
 ## Original artwork / sound (no third-party source)

@@ -33,6 +33,9 @@ const args = Object.fromEntries(
 );
 const BASE = args.base ?? "http://localhost:3145";
 const VIEW = args.view ?? "inside";
+/** --world holo: measure the holographic map world (components/world/holo) instead of the terrace engine */
+const WORLD = args.world ?? "classic";
+const entryUrl = (q) => (WORLD === "holo" ? `${BASE}/?world=holo&quality=${q}` : `${BASE}/?engine=3d${VIEW === "outside" ? "&arrival=1" : ""}`);
 const SCENARIOS = [
   { name: "desktop-high", vw: 1440, vh: 900, dpr: 1, touch: false, q: "high", cpu: 1 },
   { name: "desktop-low", vw: 1440, vh: 900, dpr: 1, touch: false, q: "low", cpu: 1 },
@@ -99,7 +102,7 @@ async function run(s) {
   });
 
   const t0 = Date.now();
-  await page.goto(`${BASE}/?engine=3d${VIEW === "outside" ? "&arrival=1" : ""}`, { waitUntil: "load", timeout: 120000 });
+  await page.goto(entryUrl(s.q), { waitUntil: "load", timeout: 120000 });
   loaded = true;
   await page.waitForFunction(() => window.__vt3d?.stats?.detailAt > 0, null, { timeout: 180000, polling: 250 });
   // settle: textures, lighting rig, post; then let any arrival / intro motion finish
@@ -123,7 +126,9 @@ async function run(s) {
     const f0 = v.stats.frames;
     await new Promise((r) => setTimeout(r, 2000));
     const idleFps = (v.stats.frames - f0) / 2;
-    // forced loop: fps + frame interval distribution + CPU ms in render()
+    // forced loop: fps + frame interval distribution + CPU ms in render() (ambient cap off: measure capacity)
+    const cap = v.stats.ambientFps;
+    v.stats.ambientFps = 0;
     ctx.setAnimating(true);
     await new Promise((r) => setTimeout(r, 400));
     const ints = [];
@@ -141,6 +146,7 @@ async function run(s) {
     const cpuFrame = frames ? (v.stats.totalMs - ta) / frames : 0;
     const fps = (frames * 1000) / (performance.now() - tStart);
     ctx.setAnimating(false);
+    v.stats.ambientFps = cap;
     ints.sort((a, b) => a - b);
     const p95 = ints[Math.floor(ints.length * 0.95)] ?? 0;
     // GPU memory estimate
@@ -255,7 +261,7 @@ async function run(s) {
 if (!args["no-warmup"]) {
   const ctx = await browser.newContext({ viewport: { width: 800, height: 600 } });
   const p = await ctx.newPage();
-  await p.goto(`${BASE}/?engine=3d`, { waitUntil: "load", timeout: 120000 }).catch(() => {});
+  await p.goto(entryUrl("high"), { waitUntil: "load", timeout: 120000 }).catch(() => {});
   await p.waitForFunction(() => window.__vt3d?.stats?.detailAt > 0, null, { timeout: 120000 }).catch(() => {});
   await ctx.close();
 }

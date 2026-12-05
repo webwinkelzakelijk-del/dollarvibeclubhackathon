@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { World } from "@/components/world/World";
-import { engine3dHint, likelyDaylight, loadWorld, siteOrigin, worldBootScript } from "@/components/world/server";
+import { engine3dHint, holoWorld, likelyDaylight, loadWorld, siteOrigin, worldBootScript } from "@/components/world/server";
+import { HoloWorld } from "@/components/world/holo/HoloWorld";
 
 export const dynamic = "force-dynamic";
 
@@ -21,8 +22,10 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** The world map (Lane C). Server renders the live rooms so the city paints on first load. */
 export default async function Home({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const sp = await searchParams;
   const { rooms, assets } = await loadWorld();
-  const engine3d = await engine3dHint(await searchParams);
+  if (await holoWorld(sp)) return <HoloWorld initialRooms={rooms} />;
+  const engine3d = await engine3dHint(sp);
   return (
     <>
       <World initialRooms={rooms} assets={assets} likelyDaylight={likelyDaylight()} engine3dHint={engine3d} />

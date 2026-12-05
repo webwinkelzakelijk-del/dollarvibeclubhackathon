@@ -120,3 +120,21 @@ export async function engine3dHint(searchParams?: Record<string, string | string
     return false;
   }
 }
+
+/**
+ * HOLO world (H-5): the new holographic map host (components/world/holo). Behind `?world=holo` (remembered in the
+ * `vt_world` cookie) until it passes the judge e2e; then flip HOLO_DEFAULT (or NEXT_PUBLIC_DEFAULT_WORLD=holo).
+ * `?world=classic` always opts out.
+ */
+const HOLO_DEFAULT = process.env.NEXT_PUBLIC_DEFAULT_WORLD ? process.env.NEXT_PUBLIC_DEFAULT_WORLD === "holo" : false;
+export async function holoWorld(searchParams?: Record<string, string | string[] | undefined>): Promise<boolean> {
+  const q = searchParams?.world;
+  if (q === "holo") return true;
+  if (q === "classic") return false;
+  try {
+    const c = (await cookies()).get("vt_world")?.value;
+    return c ? c === "holo" : HOLO_DEFAULT;
+  } catch {
+    return HOLO_DEFAULT;
+  }
+}

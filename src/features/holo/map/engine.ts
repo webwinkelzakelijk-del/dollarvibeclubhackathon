@@ -1,0 +1,737 @@
+/**
+ * H-2 — HOLO MAP ENGINE. `createHoloMap(canvas, opts)` -> HoloMap (contract: src/components/world/holo/contract.ts).
+ *
+ * Layers (one draw call each): terrain tiles (instanced slabs, relief + contours + water + reveal in one shader),
+ * roads (one merged ribbon mesh, additive, width/LOD in the vertex shader), lane layers (`layer(name)`).
+ * Post: UnrealBloomPass + OutputPass on medium+ tiers. Render on demand; ambient motion (road sweeps, water) capped
+ * at the tier's ambientFps; zero allocations per frame.
+ */
+import * as THREE from "three";
+import gsap from "gsap";
+import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import type { LiveRoom } from "@/lib/rooms";
+import type { HoloCameraState, HoloMap, HoloMapOptions, P3, Tier } from "@/components/world/holo/contract";
+import { HOLO_HEX } from "../tokens";
+import { CELL, CORE_R, MAP_HALF, generateDistrict, type District } from "./district";
+import { bakeData, bakeMinimap } from "./bake";
+import { HoloCamera, DEFAULT_DIST, type CamState } from "./camera";
+import { ROAD_FRAG, ROAD_VERT, TERRAIN_FRAG, TERRAIN_VERT, TILE, createSharedUniforms, type SharedUniforms, HOLO_COMMON } from "./shaders";
+
+type TierCfg = { dpr: number; bloom: boolean; ambientFps: number; lanes: boolean; dataRes: number; msaa: boolean; sweep: number };
+const TIER_CFG: TierCfg[] = [
+  { dpr: 0.75, bloom: false, ambientFps: 0, lanes: false, dataRes: 256, msaa: false, sweep: 0 },
+  { dpr: 1, bloom: false, ambientFps: 0, lanes: false, dataRes: 384, msaa: false, sweep: 0 },
+  { dpr: 1.25, bloom: true, ambientFps: 30, lanes: true, dataRes: 512, msaa: false, sweep: 1 },
+  { dpr: 1.5, bloom: true, ambientFps: 30, lanes: true, dataRes: 512, msaa: true, sweep: 1 },
+  { dpr: 2, bloom: true, ambientFps: 60, lanes: true, dataRes: 768, msaa: true, sweep: 1 },
+];
+
+export type HoloMapExtra = HoloMap & {
+  /** shared map uniforms + GLSL (reveal, vignette, fog) for lane shaders */
+  shared: SharedUniforms;
+  holoCommonGlsl: string;
+  /** ground point under css px, or null */
+  pickGround: (sx: number, sy: number) => P3 | null;
+  /** set a raycaster from css px (for the host's picking) */
+  setRaycaster: (rc: THREE.Raycaster, sx: number, sy: number) => void;
+  /** world -> css px (out.z > 1 when behind the camera) */
+  worldToScreen: (p: P3, out: { x: number; y: number; z: number }) => { x: number; y: number; z: number };
+  setRooms: (rooms: LiveRoom[]) => void;
+  /** highlight a subset on the minimap (null = all) */
+  setFilter: (slugs: string[] | null) => void;
+  district: District;
+};
+
+const ROAD_HALF = [2.8, 1.3, 0.7, 1.3];
+
+function buildRoads(d: District): THREE.BufferGeometry {
+  let nPts = 0;
+  let nIdx = 0;
+  for (const r of d.roads) {
+    const m = r.pts.length / 2;
+    nPts += m;
+    nIdx += (m - 1) * 6;
+  }
+  const pos = new Float32Array(nPts * 2 * 3);
+  const nor = new Float32Array(nPts * 2 * 2);
+  const road = new Float32Array(nPts * 2 * 4);
+  const side = new Float32Array(nPts * 2);
+  const idx = new Uint32Array(nIdx);
+  let v = 0;
+  let ii = 0;
+  for (const r of d.roads) {
+    const p = r.pts;
+    const m = p.length / 2;
+    let along = 0;
+    const base = v;
+    for (let i = 0; i < m; i++) {
+      const i0 = Math.max(0, i - 1);
+      const i1 = Math.min(m - 1, i + 1);
+      let tx = p[i1 * 2] - p[i0 * 2];
+      let tz = p[i1 * 2 + 1] - p[i0 * 2 + 1];
+      const tl = Math.hypot(tx, tz) || 1;
+      tx /= tl;
+      tz /= tl;
+      let nx = -tz;
+      let nz = tx;
+      if (i > 0) {
+        let sx = p[i * 2] - p[i0 * 2];
+        let sz = p[i * 2 + 1] - p[i0 * 2 + 1];
+        const sl = Math.hypot(sx, sz) || 1;
+        along += sl;
+        sx /= sl;
+        sz /= sl;
+        const dot = nx * -sz + nz * sx;
+        const sc = 1 / Math.max(0.5, Math.abs(dot));
+        nx *= sc;
+        nz *= sc;
+      }
+      for (let s = 0; s < 2; s++) {
+        pos[v * 3] = p[i * 2];
+        pos[v * 3 + 1] = 0;
+        pos[v * 3 + 2] = p[i * 2 + 1];
+        nor[v * 2] = nx;
+        nor[v * 2 + 1] = nz;
+        road[v * 4] = r.cls;
+        road[v * 4 + 1] = along;
+        road[v * 4 + 2] = ROAD_HALF[r.cls];
+        road[v * 4 + 3] = (r.seed * 0.618) % 1;
+        side[v] = s === 0 ? -1 : 1;
+        v++;
+      }
+    }
+    for (let i = 0; i < m - 1; i++) {
+      const a = base + i * 2;
+      idx[ii++] = a;
+      idx[ii++] = a + 2;
+      idx[ii++] = a + 1;
+      idx[ii++] = a + 1;
+      idx[ii++] = a + 2;
+      idx[ii++] = a + 3;
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  g.setAttribute("aNormal", new THREE.BufferAttribute(nor, 2));
+  g.setAttribute("aRoad", new THREE.BufferAttribute(road, 4));
+  g.setAttribute("aSide", new THREE.BufferAttribute(side, 1));
+  g.setIndex(new THREE.BufferAttribute(idx, 1));
+  return g;
+}
+
+function buildTiles(): THREE.InstancedBufferGeometry {
+  // unit slab: top quad (y=0) + four skirts down to y=-1; x,z in [0,1]
+  const P = [
+    // top
+    0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1,
+    // skirt bottoms
+    0, -1, 0, 1, -1, 0, 1, -1, 1, 0, -1, 1,
+  ];
+  const I = [
+    0, 3, 1, 1, 3, 2,
+    // north (z=0)
+    0, 1, 4, 1, 5, 4,
+    // east (x=1)
+    1, 2, 5, 2, 6, 5,
+    // south (z=1)
+    2, 3, 6, 3, 7, 6,
+    // west (x=0)
+    3, 0, 7, 0, 4, 7,
+  ];
+  const g = new THREE.InstancedBufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3));
+  g.setIndex(I);
+  const lo = Math.floor(-MAP_HALF / TILE);
+  const hi = Math.ceil(MAP_HALF / TILE);
+  const ids: number[] = [];
+  for (let j = lo; j < hi; j++) for (let i = lo; i < hi; i++) ids.push(i, j);
+  g.setAttribute("aTile", new THREE.InstancedBufferAttribute(new Float32Array(ids), 2));
+  g.instanceCount = ids.length / 2;
+  return g;
+}
+
+export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): HoloMapExtra {
+  let tier: Tier = opts.tier;
+  let cfg = TIER_CFG[tier];
+  const reduced = opts.reducedMotion;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: cfg.msaa && !cfg.bloom, powerPreference: "high-performance", alpha: false });
+  renderer.setClearColor(HOLO_HEX.bg, 1);
+  renderer.info.autoReset = false;
+  canvas.style.touchAction = "none";
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(HOLO_HEX.bg);
+  const shared = createSharedUniforms();
+  const cam = new HoloCamera();
+
+  // ---------- district + bakes ----------
+  const district = generateDistrict({ lanes: cfg.lanes, patchDensity: tier <= 1 ? 0.7 : 1 });
+  const N = cfg.dataRes;
+  const dataTex = new THREE.DataTexture(bakeData(district, N), N, N, THREE.RGBAFormat);
+  dataTex.minFilter = THREE.LinearFilter;
+  dataTex.magFilter = THREE.LinearFilter;
+  dataTex.wrapS = dataTex.wrapT = THREE.ClampToEdgeWrapping;
+  dataTex.needsUpdate = true;
+
+  // ---------- terrain ----------
+  const terrainMat = new THREE.ShaderMaterial({
+    uniforms: {
+      ...shared,
+      uData: { value: dataTex },
+      uMapHalf: { value: MAP_HALF },
+      uTexel: { value: 1 / N },
+      uDeep: { value: new THREE.Color(0x030d22) },
+      uLand: { value: new THREE.Color(0x0a2048) },
+      uGlow: { value: new THREE.Color(HOLO_HEX.glow) },
+      uWater: { value: new THREE.Color(0x01050f) },
+      uContours: { value: 26 },
+      uDetail: { value: 0 },
+      uCell: { value: CELL },
+      uCoreR: { value: CORE_R },
+    },
+    vertexShader: TERRAIN_VERT,
+    fragmentShader: TERRAIN_FRAG.replace(/}\s*$/, "  #include <colorspace_fragment>\n}\n"),
+  });
+  const terrain = new THREE.Mesh(buildTiles(), terrainMat);
+  terrain.frustumCulled = false;
+  terrain.renderOrder = 0;
+  scene.add(terrain);
+
+  // ---------- roads ----------
+  const roadMat = new THREE.ShaderMaterial({
+    uniforms: {
+      ...shared,
+      uHalo: { value: 2.6 },
+      uWidthScale: { value: 1 },
+      uCol0: { value: new THREE.Color(0x7cc4ff) },
+      uCol1: { value: new THREE.Color(HOLO_HEX.glow) },
+      uCol2: { value: new THREE.Color(0x2a74e0) },
+      uCol3: { value: new THREE.Color(HOLO_HEX.glow2) },
+      uClassGain: { value: new THREE.Vector4(1.0, 0.5, 0.22, 0.9) },
+      uSweep: { value: cfg.sweep },
+    },
+    vertexShader: ROAD_VERT,
+    fragmentShader: ROAD_FRAG.replace(/}\s*$/, "  #include <colorspace_fragment>\n}\n"),
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    transparent: true,
+    side: THREE.DoubleSide,
+  });
+  const roads = new THREE.Mesh(buildRoads(district), roadMat);
+  roads.frustumCulled = false;
+  roads.renderOrder = 1;
+  scene.add(roads);
+
+  // ---------- lane layers ----------
+  const layers = new Map<string, THREE.Group>();
+  const layer = (name: string) => {
+    let g = layers.get(name);
+    if (!g) {
+      g = new THREE.Group();
+      g.name = `layer:${name}`;
+      g.renderOrder = 2;
+      layers.set(name, g);
+      scene.add(g);
+    }
+    return g;
+  };
+
+  // ---------- post ----------
+  let composer: EffectComposer | null = null;
+  let bloom: UnrealBloomPass | null = null;
+  let W = Math.max(1, opts.width);
+  let H = Math.max(1, opts.height);
+  const setupPost = () => {
+    composer?.dispose();
+    composer = null;
+    bloom = null;
+    if (!cfg.bloom) return;
+    const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: cfg.msaa ? 4 : 0 });
+    composer = new EffectComposer(renderer, rt);
+    composer.addPass(new RenderPass(scene, cam.cam));
+    bloom = new UnrealBloomPass(new THREE.Vector2(W, H), 0.7, 0.5, 0.18);
+    composer.addPass(bloom);
+    composer.addPass(new OutputPass());
+    composer.setPixelRatio(renderer.getPixelRatio());
+    composer.setSize(W, H);
+  };
+  const setSize = (w: number, h: number) => {
+    W = Math.max(1, Math.round(w));
+    H = Math.max(1, Math.round(h));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, cfg.dpr));
+    renderer.setSize(W, H, false);
+    composer?.setPixelRatio(renderer.getPixelRatio());
+    composer?.setSize(W, H);
+    cam.setSize(W, H);
+    shared.uViewportH.value = H;
+    requestRender();
+  };
+
+  // ---------- rooms / minimap ----------
+  let rooms: LiveRoom[] = opts.rooms ?? [];
+  let filter: Set<string> | null = null;
+  let miniBase: HTMLCanvasElement | null = null;
+  let mini: HTMLCanvasElement | null = null;
+  let miniCtx: CanvasRenderingContext2D | null = null;
+  const MINI = 320;
+  const toMini = (v: number) => ((v + MAP_HALF) / (2 * MAP_HALF)) * MINI;
+  const fp = new THREE.Vector3();
+  const corners = [0, 0, 1, 0, 1, 1, 0, 1];
+  const drawMinimap = () => {
+    if (!miniCtx || !miniBase) return;
+    const c = miniCtx;
+    c.globalAlpha = 1;
+    c.drawImage(miniBase, 0, 0);
+    for (const r of rooms) {
+      const on = !filter || filter.has(r.slug);
+      c.fillStyle = on ? "#9fd2ff" : "rgba(110,127,166,0.5)";
+      c.fillRect(toMini((r.x - 0.5) * CELL) - 1, toMini((r.y - 0.5) * CELL) - 1, 2.2, 2.2);
+    }
+    c.strokeStyle = "rgba(220,230,255,0.9)";
+    c.lineWidth = 1;
+    c.beginPath();
+    for (let i = 0; i < 4; i++) {
+      const sx = corners[i * 2] * W;
+      const sy = corners[i * 2 + 1] * H;
+      if (!cam.groundAt(sx, Math.max(sy, H * 0.02), cam.cur, fp)) continue;
+      const x = toMini(Math.max(-MAP_HALF * 1.2, Math.min(MAP_HALF * 1.2, fp.x)));
+      const y = toMini(Math.max(-MAP_HALF * 1.2, Math.min(MAP_HALF * 1.2, fp.z)));
+      if (i === 0) c.moveTo(x, y);
+      else c.lineTo(x, y);
+    }
+    c.closePath();
+    c.stroke();
+    c.fillStyle = "rgba(95,182,255,0.10)";
+    c.fill();
+    // Tribe Center beacon
+    const g = c.createRadialGradient(MINI / 2, MINI / 2, 0, MINI / 2, MINI / 2, 14);
+    g.addColorStop(0, "rgba(220,230,255,0.9)");
+    g.addColorStop(0.25, "rgba(95,182,255,0.55)");
+    g.addColorStop(1, "rgba(47,139,255,0)");
+    c.fillStyle = g;
+    c.fillRect(MINI / 2 - 14, MINI / 2 - 14, 28, 28);
+    c.fillStyle = "#DCE6FF";
+    c.beginPath();
+    c.arc(toMini(cam.cur.x), toMini(cam.cur.z), 2.2, 0, Math.PI * 2);
+    c.fill();
+  };
+  const minimap = () => {
+    if (!mini) {
+      miniBase = bakeMinimap(district, MINI);
+      mini = document.createElement("canvas");
+      mini.width = mini.height = MINI;
+      miniCtx = mini.getContext("2d");
+      drawMinimap();
+    }
+    return mini;
+  };
+
+  // ---------- loop ----------
+  const frameCbs: ((dt: number, t: number) => void)[] = [];
+  const drawnCbs: ((t: number, full: boolean) => void)[] = [];
+  const camCbs: ((s: HoloCameraState) => void)[] = [];
+  const sub = <T,>(arr: T[], cb: T) => {
+    arr.push(cb);
+    return () => {
+      const i = arr.indexOf(cb);
+      if (i >= 0) arr.splice(i, 1);
+    };
+  };
+  const camState: HoloCameraState = { zoom: 1, metresPerPx: 1, heading: 0, tilt: 0, target: { x: 0, y: 0, z: 0 }, settled: true };
+  const stats = { frames: 0, drawCalls: 0, triangles: 0 };
+  let raf = 0;
+  let running = false;
+  let dirty = true;
+  let hostAnimating = false;
+  let animCount = 0;
+  let revealing = false;
+  let last = 0;
+  let lastDraw = 0;
+  let lastMove = 0;
+  let settledSent = true;
+  let miniT = 0;
+  const t0 = performance.now();
+  const keys = new Set<string>();
+
+  const emitCamera = (settled: boolean) => {
+    camState.zoom = DEFAULT_DIST / cam.cur.dist;
+    camState.metresPerPx = cam.metresPerPx();
+    camState.heading = ((cam.cur.heading % 360) + 360) % 360;
+    camState.tilt = cam.tilt01();
+    camState.target.x = cam.cur.x;
+    camState.target.z = cam.cur.z;
+    camState.settled = settled;
+    for (let i = 0; i < camCbs.length; i++) camCbs[i](camState);
+  };
+
+  const sstep = (a: number, b: number, x: number) => {
+    const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
+
+  const applyKeys = (dt: number) => {
+    if (!keys.size || cam.locked) return false;
+    const sp = cam.cur.dist * 0.9 * dt;
+    let dx = 0;
+    let dz = 0;
+    if (keys.has("ArrowLeft") || keys.has("a")) dx -= sp;
+    if (keys.has("ArrowRight") || keys.has("d")) dx += sp;
+    if (keys.has("ArrowUp") || keys.has("w")) dz -= sp;
+    if (keys.has("ArrowDown") || keys.has("s")) dz += sp;
+    if (dx || dz) {
+      const hd = THREE.MathUtils.degToRad(cam.cur.heading);
+      const c = Math.cos(hd);
+      const s = Math.sin(hd);
+      cam.panBy(dx * c + dz * s, -dx * s + dz * c);
+    }
+    if (keys.has("+") || keys.has("=")) cam.zoomAt(W / 2, H / 2, Math.exp(-1.6 * dt));
+    if (keys.has("-") || keys.has("_")) cam.zoomAt(W / 2, H / 2, Math.exp(1.6 * dt));
+    if (keys.has("q")) cam.goal.heading -= 60 * dt;
+    if (keys.has("e")) cam.goal.heading += 60 * dt;
+    return true;
+  };
+
+  const frame = (now: number) => {
+    raf = requestAnimationFrame(frame);
+    const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+    last = now;
+    const keyMove = applyKeys(dt);
+    const moving = cam.update(dt) || keyMove;
+    const t = (now - t0) / 1000;
+    for (let i = 0; i < frameCbs.length; i++) frameCbs[i](dt, t);
+    const full = dirty || moving || hostAnimating || revealing;
+    const amb = cfg.ambientFps > 0 && now - lastDraw >= 1000 / cfg.ambientFps - 2;
+    if (moving) {
+      lastMove = now;
+      settledSent = false;
+    }
+    if (!full && !amb) {
+      if (!settledSent && now - lastMove > 140) {
+        settledSent = true;
+        emitCamera(true);
+        drawMinimap();
+      }
+      if (cfg.ambientFps === 0 && settledSent) {
+        cancelAnimationFrame(raf);
+        running = false;
+      }
+      return;
+    }
+    // uniforms
+    shared.uTime.value = t;
+    shared.uFocus.value.copy(cam.target);
+    shared.uViewR.value = cam.viewRadius();
+    shared.uRoadGain.value = 0.42 + 0.58 * sstep(Math.log(300), Math.log(2600), Math.log(cam.cur.dist));
+    roadMat.uniforms.uWidthScale.value = 0.38 + 0.62 * sstep(Math.log(200), Math.log(1400), Math.log(cam.cur.dist));
+    terrainMat.uniforms.uDetail.value = 1 - sstep(Math.log(450), Math.log(1500), Math.log(cam.cur.dist));
+    shared.uFogNear.value = cam.cur.dist * 1.1;
+    shared.uFogFar.value = cam.cur.dist * 3.2 + 800;
+    renderer.info.reset();
+    if (composer) composer.render(dt);
+    else renderer.render(scene, cam.cam);
+    stats.frames++;
+    stats.drawCalls = renderer.info.render.calls;
+    stats.triangles = renderer.info.render.triangles;
+    lastDraw = now;
+    dirty = false;
+    for (let i = 0; i < drawnCbs.length; i++) drawnCbs[i](now, full);
+    if (moving) {
+      emitCamera(false);
+      if (mini && now - miniT > 90) {
+        miniT = now;
+        drawMinimap();
+      }
+    }
+  };
+  const requestRender = () => {
+    dirty = true;
+    settledSent = false;
+    lastMove = performance.now();
+    if (!running) {
+      running = true;
+      last = performance.now();
+      raf = requestAnimationFrame(frame);
+    }
+  };
+
+  // ---------- input ----------
+  const pointers = new Map<number, { x: number; y: number }>();
+  let pinchLen = 0;
+  const pinchAnchor = new THREE.Vector3();
+  const tmpP = new THREE.Vector3();
+  const rel = (e: PointerEvent | WheelEvent) => {
+    const r = canvas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  };
+  const mid = () => {
+    let x = 0;
+    let y = 0;
+    for (const p of pointers.values()) {
+      x += p.x;
+      y += p.y;
+    }
+    return { x: x / pointers.size, y: y / pointers.size };
+  };
+  const spread = () => {
+    const [a, b] = [...pointers.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
+  const onDown = (e: PointerEvent) => {
+    if (cam.locked || e.button > 0) return;
+    const p = rel(e);
+    pointers.set(e.pointerId, p);
+    try {
+      canvas.setPointerCapture(e.pointerId);
+    } catch {}
+    cam.releaseTilt();
+    if (pointers.size === 1) cam.dragStart(p.x, p.y, performance.now());
+    else if (pointers.size === 2) {
+      cam.dragEnd(performance.now());
+      cam.vx = cam.vz = 0;
+      pinchLen = spread();
+      const m = mid();
+      cam.groundAt(m.x, m.y, cam.cur, pinchAnchor);
+    }
+    requestRender();
+  };
+  const onMove = (e: PointerEvent) => {
+    if (!pointers.has(e.pointerId)) return;
+    const p = rel(e);
+    pointers.set(e.pointerId, p);
+    if (pointers.size === 1) cam.dragMove(p.x, p.y, performance.now());
+    else if (pointers.size === 2) {
+      const len = spread();
+      if (pinchLen > 0 && len > 0) {
+        cam.cur.dist = Math.min(4300, Math.max(110, (cam.cur.dist * pinchLen) / len));
+        pinchLen = len;
+      }
+      const m = mid();
+      if (cam.groundAt(m.x, m.y, cam.cur, tmpP)) {
+        cam.cur.x += pinchAnchor.x - tmpP.x;
+        cam.cur.z += pinchAnchor.z - tmpP.z;
+      }
+      cam.clampState(cam.cur);
+      Object.assign(cam.goal, cam.cur);
+    }
+    requestRender();
+  };
+  const onUp = (e: PointerEvent) => {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.delete(e.pointerId);
+    if (pointers.size === 0) cam.dragEnd(performance.now());
+    else if (pointers.size === 1) {
+      const [p] = [...pointers.values()];
+      cam.dragStart(p.x, p.y, performance.now());
+    }
+    requestRender();
+  };
+  const onWheel = (e: WheelEvent) => {
+    e.preventDefault();
+    if (cam.locked) return;
+    let dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
+    if (e.ctrlKey) dy *= 4; // trackpad pinch
+    const f = Math.exp(Math.max(-0.7, Math.min(0.7, dy * 0.0016)));
+    const p = rel(e);
+    cam.zoomAt(p.x, p.y, f);
+    requestRender();
+  };
+  const isTyping = () => {
+    const a = document.activeElement as HTMLElement | null;
+    return !!a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.tagName === "SELECT" || a.isContentEditable);
+  };
+  const KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "a", "d", "w", "s", "+", "=", "-", "_", "q", "e"]);
+  const onKey = (e: KeyboardEvent) => {
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (!KEYS.has(k) || isTyping() || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.type === "keydown") {
+      if (cam.locked) return;
+      keys.add(k);
+      if (k.startsWith("Arrow")) e.preventDefault();
+      requestRender();
+    } else keys.delete(k);
+  };
+  const onBlur = () => keys.clear();
+  const onVis = () => {
+    if (!document.hidden) {
+      last = performance.now();
+      requestRender();
+    }
+  };
+  const onLost = (e: Event) => {
+    e.preventDefault();
+    cancelAnimationFrame(raf);
+    running = false;
+  };
+  const onRestored = () => requestRender();
+  canvas.addEventListener("webglcontextlost", onLost);
+  canvas.addEventListener("webglcontextrestored", onRestored);
+  canvas.addEventListener("pointerdown", onDown);
+  canvas.addEventListener("pointermove", onMove);
+  canvas.addEventListener("pointerup", onUp);
+  canvas.addEventListener("pointercancel", onUp);
+  canvas.addEventListener("wheel", onWheel, { passive: false });
+  window.addEventListener("keydown", onKey);
+  window.addEventListener("keyup", onKey);
+  window.addEventListener("blur", onBlur);
+  document.addEventListener("visibilitychange", onVis);
+
+  // ---------- API ----------
+  const cellToWorld = (x: number, y: number): P3 => ({ x: (x - 0.5) * CELL, y: 0, z: (y - 0.5) * CELL });
+  const flyTo = (target: P3, o: { distance?: number; tilt?: number; ms?: number } = {}) => {
+    const ms = reduced ? 0 : o.ms ?? 1400;
+    requestRender();
+    return cam.flyTo(target.x, target.z, o.distance, o.tilt, ms).finally(requestRender);
+  };
+  let revealTween: gsap.core.Timeline | null = null;
+  const reveal = () => {
+    revealTween?.kill();
+    if (reduced) {
+      shared.uReveal.value = 1;
+      requestRender();
+      return Promise.resolve();
+    }
+    revealing = true;
+    requestRender();
+    shared.uReveal.value = 0;
+    const startDist = cam.cur.dist;
+    cam.cur.dist = cam.goal.dist = Math.min(4300, startDist * 1.22);
+    return new Promise<void>((resolve) => {
+      revealTween = gsap
+        .timeline({
+          onComplete: () => {
+            revealing = false;
+            revealTween = null;
+            requestRender();
+            resolve();
+          },
+        })
+        .to(shared.uReveal, { value: 1, duration: 3.8, ease: "power1.inOut" }, 0)
+        .to(cam.goal, { dist: startDist, duration: 2.6, ease: "expo.out" }, 0.15);
+    });
+  };
+  if (opts.startAt) {
+    shared.uReveal.value = 1;
+    cam.cur.x = cam.goal.x = opts.startAt.x;
+    cam.cur.z = cam.goal.z = opts.startAt.z;
+    cam.cur.dist = cam.goal.dist = 420;
+  }
+
+  const setTier = (t: Tier) => {
+    tier = t;
+    cfg = TIER_CFG[t];
+    roadMat.uniforms.uSweep.value = cfg.sweep;
+    setupPost();
+    setSize(W, H);
+  };
+
+  const v3 = new THREE.Vector3();
+  const v2 = new THREE.Vector2();
+  const map: HoloMapExtra = {
+    THREE,
+    renderer,
+    scene,
+    camera: () => cam.cam,
+    layer,
+    requestRender,
+    // counter semantics: every setAnimating(true) needs a matching setAnimating(false)
+    setAnimating: (on) => {
+      animCount = Math.max(0, animCount + (on ? 1 : -1));
+      hostAnimating = animCount > 0;
+      requestRender();
+    },
+    onFrame: (cb) => sub(frameCbs, cb),
+    onDrawn: (cb) => sub(drawnCbs, cb),
+    timeUniform: shared.uTime,
+    cellToWorld,
+    cellSize: CELL,
+    groundY: () => 0,
+    camera3: {
+      flyTo,
+      getState: () => ({ ...cam.cur, tilt: cam.tiltW > 0.5 ? cam.tilt01() : undefined }),
+      setState: (s, o) => {
+        const st = s as (Partial<CamState> & { tilt?: number }) | null;
+        if (!st || typeof st.x !== "number" || typeof st.z !== "number") return Promise.resolve();
+        if (typeof st.heading === "number") cam.goal.heading = st.heading;
+        return flyTo({ x: st.x, y: 0, z: st.z }, { distance: st.dist, tilt: st.tilt, ms: o?.ms ?? 900 });
+      },
+      setInputLocked: (l) => {
+        cam.locked = l;
+        if (l) {
+          pointers.clear();
+          cam.dragEnd(performance.now());
+          cam.vx = cam.vz = 0;
+          keys.clear();
+        }
+      },
+    },
+    onCamera: (cb) => sub(camCbs, cb),
+    reveal,
+    zoomBy: (steps) => {
+      cam.zoomAt(W / 2, H / 2, Math.pow(0.62, steps));
+      requestRender();
+    },
+    home: () => void flyTo({ x: 0, y: 0, z: 0 }, { distance: DEFAULT_DIST, ms: 1200 }),
+    minimap,
+    setSize,
+    setTier,
+    stats,
+    dispose: () => {
+      cancelAnimationFrame(raf);
+      running = false;
+      revealTween?.kill();
+      cam.cancelFlight();
+      gsap.killTweensOf(cam);
+      canvas.removeEventListener("webglcontextlost", onLost);
+      canvas.removeEventListener("webglcontextrestored", onRestored);
+      canvas.removeEventListener("pointerdown", onDown);
+      canvas.removeEventListener("pointermove", onMove);
+      canvas.removeEventListener("pointerup", onUp);
+      canvas.removeEventListener("pointercancel", onUp);
+      canvas.removeEventListener("wheel", onWheel);
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keyup", onKey);
+      window.removeEventListener("blur", onBlur);
+      document.removeEventListener("visibilitychange", onVis);
+      frameCbs.length = drawnCbs.length = camCbs.length = 0;
+      terrain.geometry.dispose();
+      terrainMat.dispose();
+      roads.geometry.dispose();
+      roadMat.dispose();
+      dataTex.dispose();
+      composer?.dispose();
+      renderer.dispose();
+    },
+    // extras
+    shared,
+    holoCommonGlsl: HOLO_COMMON,
+    pickGround: (sx, sy) => (cam.groundAt(sx, sy, cam.cur, v3) ? { x: v3.x, y: 0, z: v3.z } : null),
+    setRaycaster: (rc, sx, sy) => {
+      v2.set((sx / W) * 2 - 1, -(sy / H) * 2 + 1);
+      rc.setFromCamera(v2, cam.cam);
+    },
+    worldToScreen: (p, out) => {
+      v3.set(p.x, p.y, p.z).project(cam.cam);
+      out.x = (v3.x * 0.5 + 0.5) * W;
+      out.y = (-v3.y * 0.5 + 0.5) * H;
+      out.z = v3.z;
+      return out;
+    },
+    setRooms: (r) => {
+      rooms = r;
+      drawMinimap();
+    },
+    setFilter: (slugs) => {
+      filter = slugs ? new Set(slugs) : null;
+      drawMinimap();
+    },
+    district,
+  };
+
+  setupPost();
+  setSize(W, H);
+  cam.update(0);
+  emitCamera(true);
+  return map;
+}
