@@ -30,13 +30,14 @@ export const MALL_TEXTURE_SETS = {
   floorStone: { meters: 2.4 }, // light polished terrazzo, 4x4 tiles of 60 cm with joints
   floorGranite: { meters: 1.6 }, // dark polished granite, 2x2 slabs of 80 cm
   floorWood: { meters: 2.0 }, // light oak strip floor (store interiors)
-  wallCladding: { meters: 2.4 }, // charcoal cladding panels 1.2 m with open joints
+  wallCladding: { meters: 4.8 }, // anthracite composite panels 2.4 m, satin, fine joints
   metalBrushed: { meters: 0.6 }, // brushed aluminium (frames, trims, lift doors)
   steelPainted: { meters: 1.0 }, // dark powder-coated steel (posts, stairs, structure)
   shutterRibbed: { meters: 0.8 }, // ribbed roller shutter slats (horizontal ribs)
   stepGrooved: { meters: 0.4 }, // grooved aluminium escalator / stair treads (grooves along V)
   concreteColumn: { meters: 2.0 }, // smooth light concrete (columns, soffits)
   fabric: { meters: 0.5 }, // grey woven fabric (benches, store interiors)
+  facadeStone: { meters: 3.0 }, // warm light travertine panels 1.5 m with joints (exterior walls)
 } satisfies Record<string, TexSpec>;
 
 export type MallTextureSet = keyof typeof MALL_TEXTURE_SETS;
@@ -62,6 +63,8 @@ export type MallMaterials = {
   concreteColumn: THREE.MeshStandardMaterial;
   /** grey woven fabric with sheen (benches, interiors) */
   fabric: THREE.MeshPhysicalMaterial;
+  /** warm light travertine cladding panels (the mall's exterior walls) */
+  facadeStone: THREE.MeshStandardMaterial;
   /** shopfront / railing glass: cheap transparent physical glass with fresnel env reflections */
   glass: THREE.MeshPhysicalMaterial;
   /** dark tinted glass (lift shafts, dome panels seen from inside) */
@@ -154,7 +157,7 @@ function build(renderer: THREE.WebGLRenderer | null, quality: MallQuality, base:
   const floorStone = new THREE.MeshPhysicalMaterial({ ...pbr("floorStone", 0.8), clearcoat: hi ? 0.55 : 0, clearcoatRoughness: 0.14, envMapIntensity: 1.0 });
   const floorGranite = new THREE.MeshPhysicalMaterial({ ...pbr("floorGranite", 0.8), clearcoat: hi ? 0.7 : 0, clearcoatRoughness: 0.08 });
   const floorWood = new THREE.MeshStandardMaterial({ ...pbr("floorWood", 0.7) });
-  const wallCladding = new THREE.MeshStandardMaterial({ ...pbr("wallCladding", 0.45) });
+  const wallCladding = new THREE.MeshStandardMaterial({ ...pbr("wallCladding", 0.3) });
   const metalBrushed = new THREE.MeshPhysicalMaterial({
     ...pbr("metalBrushed", 0.6),
     // brushing runs along U (texture streaks are horizontal): stretched highlights along the frame
@@ -165,6 +168,7 @@ function build(renderer: THREE.WebGLRenderer | null, quality: MallQuality, base:
   const shutterRibbed = new THREE.MeshStandardMaterial({ ...pbr("shutterRibbed", 1.2) });
   const stepGrooved = new THREE.MeshStandardMaterial({ ...pbr("stepGrooved", 1.2) });
   const concreteColumn = new THREE.MeshStandardMaterial({ ...pbr("concreteColumn", 0.6) });
+  const facadeStone = new THREE.MeshStandardMaterial({ ...pbr("facadeStone", 0.7) });
   const fabric = new THREE.MeshPhysicalMaterial({ ...pbr("fabric", 1), sheen: hi ? 0.6 : 0, sheenRoughness: 0.7, sheenColor: new THREE.Color("#c9ccd2") });
 
   const glass = new THREE.MeshPhysicalMaterial({
@@ -195,7 +199,7 @@ function build(renderer: THREE.WebGLRenderer | null, quality: MallQuality, base:
   const rubber = new THREE.MeshStandardMaterial({ name: "mall-rubber", color: "#111214", metalness: 0, roughness: 0.55 });
   const ceilingWhite = new THREE.MeshStandardMaterial({ name: "mall-ceiling", color: "#eeeeea", metalness: 0, roughness: 0.85 });
 
-  const mats = { floorStone, floorGranite, floorWood, wallCladding, metalBrushed, steelPainted, shutterRibbed, stepGrooved, concreteColumn, fabric, glass, glassTinted, chrome, rubber, ceilingWhite };
+  const mats = { floorStone, floorGranite, floorWood, wallCladding, metalBrushed, steelPainted, shutterRibbed, stepGrooved, concreteColumn, fabric, facadeStone, glass, glassTinted, chrome, rubber, ceilingWhite };
   return {
     ...mats,
     maps,
