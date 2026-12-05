@@ -581,6 +581,36 @@
           "boat__buoy",
           "boat__buoy_flag"
         ]
+      },
+      "storefronts": {
+        "file": "library-storefronts.glb",
+        "bytes": 56012,
+        "nodes": [
+          "storefront__facade_n",
+          "storefront__glass_n",
+          "storefront__shutter_n",
+          "storefront__facade_m",
+          "storefront__glass_m",
+          "storefront__shutter_m",
+          "storefront__facade_w",
+          "storefront__glass_w",
+          "storefront__shutter_w",
+          "storefront__blade_sign",
+          "storefront__totem_sign"
+        ]
+      },
+      "interiors": {
+        "file": "library-interiors.glb",
+        "bytes": 43864,
+        "nodes": [
+          "interior__clothes_rack",
+          "interior__display_table",
+          "interior__wall_shelf",
+          "interior__mannequin",
+          "interior__counter",
+          "interior__plant",
+          "interior__poster"
+        ]
       }
     },
     "assets": {
@@ -3343,6 +3373,222 @@
         ],
         "origin": "foot",
         "source": "polyhaven/bronze_shark_statue"
+      },
+      "storefront__facade_n": {
+        "category": "storefronts",
+        "pack": "library-storefronts.glb",
+        "tris": 134,
+        "size": [
+          0.76,
+          0.695,
+          0.185
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "storefront__glass_n": {
+        "category": "storefronts",
+        "pack": "library-storefronts.glb",
+        "tris": 110,
+        "size": [
+          0.6225,
+          0.52,
+          0.0287
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "storefront__shutter_n": {
+        "category": "storefronts",
+        "pack": "library-storefronts.glb",
+        "tris": 288,
+        "size": [
+          0.61,
+          0.5075,
+          0.05
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "storefront__facade_m": {
+        "category": "storefronts",
+        "pack": "library-storefronts.glb",
+        "tris": 134,
+        "size": [
+          1.01,
+          0.695,
+          0.185
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "storefront__glass_m": {
+        "category": "storefronts",
+        "pack": "library-storefronts.glb",
+        "tris": 122,
+        "size": [
+          0.8725,
+          0.52,
+          0.0287
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "storefront__shutter_m": {
+        "category": "storefronts",
+        "pack": "library-storefronts.glb",
+        "tris": 288,
+        "size": [
+          0.86,
+          0.5075,
+          0.05
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "storefront__facade_w": {
+        "category": "storefronts",
+        "pack": "library-storefronts.glb",
+        "tris": 134,
+        "size": [
+          2.01,
+          0.695,
+          0.185
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "storefront__glass_w": {
+        "category": "storefronts",
+        "pack": "library-storefronts.glb",
+        "tris": 170,
+        "size": [
+          1.8725,
+          0.52,
+          0.0287
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "storefront__shutter_w": {
+        "category": "storefronts",
+        "pack": "library-storefronts.glb",
+        "tris": 288,
+        "size": [
+          1.86,
+          0.5075,
+          0.05
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "storefront__blade_sign": {
+        "category": "storefronts",
+        "pack": "library-storefronts.glb",
+        "tris": 28,
+        "size": [
+          0.0225,
+          0.19,
+          0.25
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "storefront__totem_sign": {
+        "category": "storefronts",
+        "pack": "library-storefronts.glb",
+        "tris": 38,
+        "size": [
+          0.125,
+          0.425,
+          0.075
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "interior__clothes_rack": {
+        "category": "interiors",
+        "pack": "library-interiors.glb",
+        "tris": 192,
+        "size": [
+          0.365,
+          0.2254,
+          0.1
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "interior__display_table": {
+        "category": "interiors",
+        "pack": "library-interiors.glb",
+        "tris": 180,
+        "size": [
+          0.3,
+          0.17,
+          0.175
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "interior__wall_shelf": {
+        "category": "interiors",
+        "pack": "library-interiors.glb",
+        "tris": 360,
+        "size": [
+          0.35,
+          0.44,
+          0.0975
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "interior__mannequin": {
+        "category": "interiors",
+        "pack": "library-interiors.glb",
+        "tris": 204,
+        "size": [
+          0.1427,
+          0.3775,
+          0.15
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "interior__counter": {
+        "category": "interiors",
+        "pack": "library-interiors.glb",
+        "tris": 72,
+        "size": [
+          0.375,
+          0.3025,
+          0.155
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "interior__plant": {
+        "category": "interiors",
+        "pack": "library-interiors.glb",
+        "tris": 200,
+        "size": [
+          0.1727,
+          0.305,
+          0.18
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "interior__poster": {
+        "category": "interiors",
+        "pack": "library-interiors.glb",
+        "tris": 24,
+        "size": [
+          0.155,
+          0.225,
+          0.0162
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
       }
     },
     "sources": [
