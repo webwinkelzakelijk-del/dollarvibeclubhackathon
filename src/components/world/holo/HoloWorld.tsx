@@ -279,6 +279,11 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
           mountMs: () => stats.firstFrameAt - t0,
           ctx: { THREE: map.THREE, scene: map.scene, renderer: map.renderer, requestRender: map.requestRender, setAnimating: map.setAnimating },
           standins: STANDINS,
+          /** e2e: which building (slug, "__hub") or null is under a CSS-px screen point — the same pick a click uses */
+          pick: (clientX: number, clientY: number) => {
+            const r = canvas.getBoundingClientRect();
+            return blocksRef.current?.pick(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1) ?? null;
+          },
         };
         // T-8 fps governor with hysteresis (drops / raises the tier from full-rate frames only)
         if (map.onDrawn && !qp) {
