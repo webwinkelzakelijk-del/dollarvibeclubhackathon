@@ -16,6 +16,10 @@ const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const kit = await loader.loadAsync("/city3d/kit.glb");
 const part = (name: string) => kit.scene.getObjectByName(name)!; // e.g. "glass-tower__ground"
 ```
+Node transforms are identity (POSITION is not quantized), so `part.clone()` +
+`position.set(...)` is safe. Ambient occlusion is baked into one shared 1024 px WebP atlas
+(`occlusionTexture`, **TEXCOORD_1**) -> GLTFLoader sets `material.aoMap` automatically;
+TEXCOORD_0 holds the 0..1 UVs of the Sign/Logo/Billboard quads. Materials are single-sided.
 Each node is one Mesh (multi-material) or a Group of primitives, one per material. Clone per
 building, or build InstancedMeshes per (node, material) primitive and colour instances with
 `setColorAt` for `Brand_Primary` / `Brand_Accent` / `LED_Brand` (keep draw calls ≤ 150).

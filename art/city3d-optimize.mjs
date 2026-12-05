@@ -3,20 +3,16 @@
 //   node art/city3d-optimize.mjs  (public/city3d/kit.raw.glb -> public/city3d/kit.glb)
 import fs from "node:fs";
 import { NodeIO } from "@gltf-transform/core";
-import { ALL_EXTENSIONS, EXTMeshoptCompression } from "@gltf-transform/extensions";
-import { dedup, prune, weld, quantize, reorder, textureCompress } from "@gltf-transform/functions";
+import { ALL_EXTENSIONS, EXTMeshoptCompression, EXTTextureWebP } from "@gltf-transform/extensions";
+import { dedup, prune, weld, quantize, reorder } from "@gltf-transform/functions";
 import { MeshoptEncoder, MeshoptDecoder } from "meshoptimizer";
 
 const [src = "public/city3d/kit.raw.glb", dst = "public/city3d/kit.glb"] = process.argv.slice(2);
 await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready]);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ "meshopt.encoder": MeshoptEncoder, "meshopt.decoder": MeshoptDecoder });
 const doc = await io.read(src);
-await doc.transform(dedup({ keepUniqueNames: true }), prune({ keepLeaves: true }), weld(), reorder({ encoder: MeshoptEncoder }), quantize());
-let tex = doc.getRoot().listTextures().length;
-if (tex) {
-  const sharp = (await import("sharp")).default;
-  await doc.transform(textureCompress({ encoder: sharp, targetFormat: "webp", resize: [1024, 1024] }));
-}
+await doc.transform(dedup({ keepUniqueNames: true }), prune({ keepLeaves: true, keepAttributes: true }), weld(), reorder({ encoder: MeshoptEncoder }), quantize({ pattern: /^(NORMAL|TEXCOORD_\d+)$/ }) /* POSITION stays float: node transforms stay identity, so clone().position.set() is safe */);
+// textures: Blender already exports the AO atlas as WebP (export_image_format="WEBP")
 doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.FILTER });
 await io.write(dst, doc);
 const root = doc.getRoot();

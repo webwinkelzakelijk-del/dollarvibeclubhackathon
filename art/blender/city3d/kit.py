@@ -241,13 +241,25 @@ os.makedirs(OUT_DIR, exist_ok=True)
 for o in list(bpy.context.scene.objects):
     if o.type in ("LIGHT", "EMPTY"):
         bpy.data.objects.remove(o, do_unlink=True)
+if vt.ARGS.get("ao", "1") == "1":
+    sys.path.insert(0, HERE)
+    import bake_ao
+    t0 = time.time()
+    img = bake_ao.bake(list(KIT.objects), size=int(vt.ARGS.get("ao_size", "1024")))
+    print(f"[kit] baked AO atlas {img.size[0]}px in {time.time() - t0:.1f}s", flush=True)
+# single-sided in glTF (closed meshes; face quads point at the camera) -> cheaper in three.js
+for o in KIT.objects:
+    for m in o.data.materials:
+        if m:
+            m.use_backface_culling = True
 bpy.ops.object.select_all(action="DESELECT")
 for o in KIT.objects:
     o.select_set(True)
 raw = os.path.join(OUT_DIR, "kit.raw.glb")
 bpy.ops.export_scene.gltf(filepath=raw, export_format="GLB", use_selection=True, export_apply=True,
                           export_yup=True, export_lights=False, export_cameras=False,
-                          export_materials="EXPORT", export_texcoords=True, export_normals=True)
+                          export_materials="EXPORT", export_texcoords=True, export_normals=True,
+                          export_image_format="WEBP", export_image_quality=72)
 with open(os.path.join(HERE, "kit-report.json"), "w") as f:
     json.dump(REPORT, f, indent=2)
 print(f"[kit] exported {len(KIT.objects)} nodes -> {raw}")
