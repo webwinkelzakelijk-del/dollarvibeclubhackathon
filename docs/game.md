@@ -58,3 +58,16 @@ viewer's local clock. The time-of-day control calls `setDaylightOverride`. All m
 
 ## Dev harness
 `/dev/game` — a stand-in host (pan/zoom/pinch, rooms, SSE, daylight) for isolated work; the screenshots in `docs/game-shots/` are from the real host at `/`.
+
+## Performance (budget pass, 5 Dec)
+- **Eager (first paint):** only `TileOverlay` (inline styles, no CSS module, no timers/animation/blend/backdrop-filter; renders
+  nothing by day for unvisited rooms) plus a tiny HUD placeholder with the exact bar size (no layout shift when the HUD arrives).
+- **Lazy (`next/dynamic`, `ssr:false`):** the engine + ActorsLayer (A*, residents, presence, the single shared rAF loop),
+  the HUD, the night sky (not loaded at all by day), and on first open: appearance panel, places panel, minimap.
+- One rAF loop for every visitor; it writes a transform only when it changed. CSS animations pause when the tab is hidden or
+  when zoomed far out. Presence heartbeats stop while the tab is hidden; a `hello` is sent on return.
+- The members' trail is fetched when the browser is idle (guests use localStorage).
+- The onboarding hint is a one-time host toast.
+- Measured (local prod build, 1440x900, `/`): the shared initial chunk that carried this lane went from 132 KB to 93 KB raw
+  (−39 KB); the lane's lazy chunks are 23 + 20 + 10 KB raw (≈ 21 KB gzip) after hydration. CPU profile while panning:
+  this lane's JS is 0.46 % of main-thread time (~0.3 ms/frame). CLS on desktop 0.015 → 0.005.

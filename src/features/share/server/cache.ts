@@ -5,7 +5,7 @@ import { shareOgCache } from "@/db/schema-share";
 import { sha256 } from "@/lib/crypto";
 
 /** Bump when the card/map layout changes so every cached image re-renders once. */
-export const RENDER_REV = "r8";
+export const RENDER_REV = "r10";
 
 const inflight = new Map<string, Promise<Buffer>>();
 
@@ -65,4 +65,17 @@ export async function cachedPng(key: string, render: () => Promise<Buffer>): Pro
     inflight.set(key, p);
   }
   return { png: await p, hit: false };
+}
+
+/**
+ * Get-or-make for intermediate rasters (per-room map tiles) used INSIDE a render: no render lock
+ * (the caller already holds it), no in-flight dedupe. Stored in the same table.
+ */
+export async function cachedRaster(key: string, make: () => Promise<Buffer | null>): Promise<Buffer | null> {
+  const db = await getDb();
+  const [row] = await db.select({ png: shareOgCache.png }).from(shareOgCache).where(eq(shareOgCache.key, key)).limit(1);
+  if (row) return row.png;
+  const png = await make();
+  if (png) await db.insert(shareOgCache).values({ key, png, bytes: png.length }).onConflictDoNothing().catch(() => {});
+  return png;
 }

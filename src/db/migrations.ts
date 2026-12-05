@@ -8,6 +8,7 @@
  *  - Keep src/db/schema.ts (Drizzle typings) in sync with what you add here.
  */
 import { migrations as game } from "./lane-migrations/game";
+import { migrations as city } from "./lane-migrations/city";
 import { migrations as launches } from "./lane-migrations/launches";
 import { migrations as discovery } from "./lane-migrations/discovery";
 import { migrations as share } from "./lane-migrations/share";
@@ -153,7 +154,57 @@ CREATE TABLE IF NOT EXISTS art_thumbs (
 );
 `,
   },
+  {
+    // Lane D2 — business layer: simulated plans, plot requests, owner analytics, lead capture.
+    id: "0401_d_business",
+    sql: `
+CREATE TABLE IF NOT EXISTS subscriptions (
+  id text PRIMARY KEY,
+  user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  plan text NOT NULL,
+  status text NOT NULL DEFAULT 'active',
+  started_at timestamptz NOT NULL DEFAULT now(),
+  cancelled_at timestamptz,
+  simulated boolean NOT NULL DEFAULT true,
+  custom_domain text
+);
+CREATE INDEX IF NOT EXISTS subscriptions_user ON subscriptions (user_id, status);
+
+CREATE TABLE IF NOT EXISTS plot_requests (
+  room_id text PRIMARY KEY REFERENCES rooms(id) ON DELETE CASCADE,
+  user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  version_id text,
+  x integer NOT NULL,
+  y integer NOT NULL,
+  size integer NOT NULL DEFAULT 1,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS analytics_events (
+  id bigserial PRIMARY KEY,
+  room_id text NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+  kind text NOT NULL,
+  client_hash text,
+  ref text,
+  is_demo boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS analytics_events_room_time ON analytics_events (room_id, is_demo, created_at);
+
+CREATE TABLE IF NOT EXISTS leads (
+  id text PRIMARY KEY,
+  room_id text NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+  name text NOT NULL,
+  email text NOT NULL,
+  message text NOT NULL DEFAULT '',
+  status text NOT NULL DEFAULT 'new',
+  is_demo boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS leads_room ON leads (room_id, is_demo, created_at);
+`,
+  },
 ];
 
 /** Lanes A–E append to CORE above; lanes F–J use their own file in ./lane-migrations/. */
-export const MIGRATIONS: Migration[] = [...CORE, ...launches, ...discovery, ...community, ...share, ...game];
+export const MIGRATIONS: Migration[] = [...CORE, ...launches, ...discovery, ...community, ...share, ...game, ...city];

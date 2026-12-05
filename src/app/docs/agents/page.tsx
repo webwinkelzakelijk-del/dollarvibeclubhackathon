@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { getOrigin } from "@/lib/oauth";
 import { CopyButton } from "./copy-button";
+import { KIT_SAMPLE_NAMES, listKits, type KitId } from "@/lib/room-kits";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -39,6 +40,15 @@ codex mcp add vibetribe --url ${mcp} --bearer-token-env-var VIBETRIBE_API_KEY`;
   }
 }`;
 
+  const kits = listKits();
+  const kitCurl = `curl -s -X POST ${origin}/api/v1/drafts \\
+  -H "Authorization: Bearer $VT" -H "Content-Type: application/json" \\
+  -d '{"kit": "cafe", "profile": {"name": "Bean & Byte", "tagline": "Specialty coffee, fast wifi.",
+       "ownerName": "Sam", "category": "Coffee", "country": "Belgium",
+       "story": "A neighbourhood coffee bar for people who build things.",
+       "cta": {"label": "See the menu", "url": "https://example.com"},
+       "brand": {"primary": "#C2622D", "accent": "#F6E3C8"}}}'`;
+
   const curlSteps: { title: string; note?: string; code: string }[] = [
     { title: "Set your key", note: "Create an API key in your dashboard. It is shown once.", code: `export VT=vt_live_YOUR_KEY\nexport BASE=${origin}` },
     { title: "Who am I + next steps", code: `curl -s $BASE/api/v1/me -H "Authorization: Bearer $VT"` },
@@ -70,6 +80,8 @@ codex mcp add vibetribe --url ${mcp} --bearer-token-env-var VIBETRIBE_API_KEY`;
 
   const tools: [string, string][] = [
     ["get_status", "Who you are, membership, your room + draft statuses, exact next steps."],
+    ["list_room_kits", "Ready-made branded pavilions per industry, with previews."],
+    ["create_room_from_kit", "One call: kit + profile + brand colours -> private draft + preview."],
     ["simulate_listing_payment", "The one-time $10 listing fee, simulated. Only after you say yes."],
     ["get_room_brief", "Template, art rules, palette, profile questions and an example room."],
     ["get_world", "Live rooms around Tribe Center and the open slots."],
@@ -117,6 +129,40 @@ codex mcp add vibetribe --url ${mcp} --bearer-token-env-var VIBETRIBE_API_KEY`;
         </section>
 
         <Steps />
+
+        {/* Kits */}
+        <section className="mt-14">
+          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[#72C6BD]">Fastest path</p>
+          <h2 className="mt-2 text-xl font-semibold sm:text-2xl">Pick a room kit</h2>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#F4F1E9]/65">
+            Seven ready-made glass pavilions, one per kind of business. Your agent picks the kit, applies your brand colours and logo, and saves a private draft in one call: <Kbd>create_room_from_kit</Kbd> over MCP or <Kbd>{`POST /api/v1/drafts { kit, profile }`}</Kbd>. No drawing needed. Members can also do it by hand at{" "}
+            <a className="text-[#72C6BD] hover:underline" href="/dashboard/kits">
+              /dashboard/kits
+            </a>
+            .
+          </p>
+          <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {kits.map((k) => {
+              const s = KIT_SAMPLE_NAMES[k.id as KitId];
+              return (
+                <figure key={k.id} className="overflow-hidden rounded-xl border border-[#F4F1E9]/10 bg-[#151C26]">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={`/api/v1/kits/${k.id}/preview.png?${new URLSearchParams({ name: s.name, category: s.category, size: "320" })}`} alt={`${k.name} kit preview`} width={320} height={320} loading="lazy" className="aspect-square w-full" />
+                  <figcaption className="border-t border-[#F4F1E9]/10 px-3 py-2">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="text-sm font-semibold">{k.name}</span>
+                      <code className="font-mono text-[11px] text-[#72C6BD]">{k.id}</code>
+                    </div>
+                    <div className="mt-0.5 truncate text-[11.5px] text-[#F4F1E9]/50">{k.industries.slice(0, 3).join(" · ")}</div>
+                  </figcaption>
+                </figure>
+              );
+            })}
+          </div>
+          <div className="mt-4">
+            <Code code={kitCurl} />
+          </div>
+        </section>
 
         {/* Clients */}
         <h2 className="mt-14 text-xl font-semibold sm:text-2xl">Connect in one command</h2>
@@ -252,7 +298,8 @@ codex mcp add vibetribe --url ${mcp} --bearer-token-env-var VIBETRIBE_API_KEY`;
         <div className="mt-6 rounded-xl border border-[#F4F1E9]/10 bg-[#151C26] p-4 font-mono text-[12.5px] leading-6 text-[#F4F1E9]/70">
           <div>GET  /api/v1/me</div>
           <div>GET  /api/v1/template</div>
-          <div>GET  /api/v1/drafts · POST /api/v1/drafts</div>
+          <div>GET  /api/v1/kits · GET /api/v1/kits/:id/preview.png</div>
+          <div>GET  /api/v1/drafts · POST /api/v1/drafts  ({"{ profile, mainframe, svg | pngBase64 }"} or {"{ kit, profile }"})</div>
           <div>GET  /api/v1/drafts/:id</div>
           <div>POST /api/v1/drafts/:id/submit</div>
           <div>GET  /api/v1/drafts/:id/preview.png</div>
