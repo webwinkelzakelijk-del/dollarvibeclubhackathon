@@ -58,6 +58,7 @@ export function ScreenOverlay() {
 function StampFx() {
   const fx = useGame((u) => u.stampFx);
   const world = useWorld();
+  // eslint-disable-next-line react-hooks/purity
   if (!fx || Date.now() - fx.at > 2600) return null;
   const room = world.roomBySlug(fx.slug);
   if (!room) return null;

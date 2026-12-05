@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { useWorld } from "@/extensions/world-context";
 import { AVATAR_COLORS, EMOTES, EMOTE_LABELS, HATS, HAT_LABELS, type Look } from "./looks";
@@ -234,15 +234,15 @@ function Joystick() {
 }
 
 function useCoarse() {
-  const [c, setC] = useState(false);
-  useEffect(() => {
-    const m = window.matchMedia("(pointer: coarse)");
-    setC(m.matches);
-    const f = () => setC(m.matches);
-    m.addEventListener("change", f);
-    return () => m.removeEventListener("change", f);
-  }, []);
-  return c;
+  return useSyncExternalStore(
+    (cb) => {
+      const m = window.matchMedia("(pointer: coarse)");
+      m.addEventListener("change", cb);
+      return () => m.removeEventListener("change", cb);
+    },
+    () => window.matchMedia("(pointer: coarse)").matches,
+    () => false,
+  );
 }
 
 /** Game HUD, docked bottom-right: hint, time, emotes, avatar, walk mode, follow, passport, minimap. */

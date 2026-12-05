@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useWorld } from "@/extensions/world-context";
 import type { WorldApi } from "@/extensions/types";
 import type { WorldEvent } from "@/lib/events";
@@ -191,10 +191,12 @@ function onChat(p: Record<string, unknown>) {
 export function useGameEngine(layerRef: React.RefObject<HTMLDivElement | null>) {
   const world = useWorld();
   const worldLatest = useRef(world);
-  worldLatest.current = world;
-  worldRef = world;
   const g = useMemo(() => buildGrid(world.rooms), [world.rooms]);
-  grid = g;
+  useLayoutEffect(() => {
+    worldLatest.current = world;
+    worldRef = world;
+    grid = g;
+  });
   usePassportSync(world);
 
   // Name follows the signed-in viewer.

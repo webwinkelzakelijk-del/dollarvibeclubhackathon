@@ -9,6 +9,8 @@ import { Lamps } from "./Lamps";
 import s from "./game.module.css";
 
 function ActorView({ a }: { a: Actor }) {
+  // Re-rendered by timers (renderHooks.bump) when emotes / bubbles expire.
+  // eslint-disable-next-line react-hooks/purity
   const now = Date.now();
   const emoteOn = a.emote && now - a.emote.at < 2400;
   const chatOn = a.chat && now - a.chat.at < 5000;
@@ -48,6 +50,7 @@ function ActorView({ a }: { a: Actor }) {
 
 function Marker() {
   const m = markerFx;
+  // eslint-disable-next-line react-hooks/purity
   if (!m || performance.now() - m.at > 900) return null;
   const p = cellTop(m.x, m.y);
   return (

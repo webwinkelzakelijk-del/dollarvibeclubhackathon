@@ -1,5 +1,5 @@
 "use client";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { WorldContext } from "@/extensions/world-context";
 import { EXTENSIONS } from "@/extensions/registry";
 import type { CameraState, HudDock, Viewer, WorldApi } from "@/extensions/types";
@@ -60,14 +60,16 @@ function Plaza() {
 export default function Harness() {
   const [rooms, setRooms] = useState<LiveRoom[]>([]);
   const [viewer, setViewer] = useState<Viewer>(null);
-  const [cam, setCam] = useState<CameraState>({ x: 0, y: 200, zoom: 0.6 });
+  const [cam, setCam] = useState<CameraState>(() => ({ x: 0, y: 220, zoom: window.innerWidth < 640 ? 0.32 : 0.62 }));
   const [animate, setAnimate] = useState(false);
   const [entered, setEntered] = useState<string | null>(null);
   const [profile, setProfile] = useState<string | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [hl, setHl] = useState<string[] | null>(null);
   const camRef = useRef(cam);
-  camRef.current = cam;
+  useLayoutEffect(() => {
+    camRef.current = cam;
+  }, [cam]);
   const camSubs = useRef(new Set<(c: CameraState) => void>());
   const evSubs = useRef(new Set<(e: WorldEvent) => void>());
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -77,13 +79,12 @@ export default function Harness() {
     setRooms(r.rooms ?? []);
   }, []);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void refresh();
     fetch("/api/auth/me")
       .then((r) => r.json())
       .then((d) => setViewer(d.user ?? null))
       .catch(() => {});
-    const w = window.innerWidth;
-    setCam({ x: 0, y: 220, zoom: w < 640 ? 0.32 : 0.62 });
   }, [refresh]);
   useEffect(() => {
     for (const f of camSubs.current) f(cam);
@@ -96,6 +97,10 @@ export default function Harness() {
         for (const f of evSubs.current) f(e);
       } catch {}
     });
+    // Dev only: inject a fake world event (e.g. Lane J's chat.message) from the console / Playwright.
+    (window as unknown as { __vtEmit?: (e: Partial<WorldEvent>) => void }).__vtEmit = (e) => {
+      for (const f of evSubs.current) f({ id: 0, roomId: null, payload: {}, createdAt: new Date().toISOString(), type: "x", ...e });
+    };
     return () => es.close();
   }, []);
 
