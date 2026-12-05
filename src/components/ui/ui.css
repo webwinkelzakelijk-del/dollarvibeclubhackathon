@@ -370,3 +370,40 @@ html.lenis, html.lenis body { height: auto; }
 
 /* SplitText masked lines keep descenders */
 .hp-line { padding-bottom: 0.08em; margin-bottom: -0.08em; }
+
+/* Owner console + content pages: feature lanes' own dashboard screens (space editor, launches, polls, kits,
+   showcase) still use the pre-HOLO gold Tailwind arbitraries. Remap them here instead of forking those files.
+   Gold stays only where a page opts in with .hp-keep-gold (sponsors / premium). */
+:where(.vt-console-body, .vt-page) :not(.hp-keep-gold, .hp-keep-gold *)[class*="bg-[#F2C06B]"]:not([class*="bg-[#F2C06B]/"]) {
+  background: linear-gradient(180deg, #4aa0ff, #1f6fe0) !important;
+  color: #fff !important;
+  border-color: #8cc8ff !important;
+  border-radius: 0 !important;
+  box-shadow: 0 0 16px -4px rgba(47, 139, 255, 0.7) !important;
+}
+:where(.vt-console-body, .vt-page) :not(.hp-keep-gold, .hp-keep-gold *)[class*="bg-[#F2C06B]/"] {
+  background-color: rgba(47, 139, 255, 0.12) !important;
+}
+:where(.vt-console-body, .vt-page) :not(.hp-keep-gold, .hp-keep-gold *)[class*="text-[#F2C06B]"] { color: #5fb6ff !important; }
+:where(.vt-console-body, .vt-page) :not(.hp-keep-gold, .hp-keep-gold *)[class*="border-[#F2C06B]"] { border-color: rgba(95, 182, 255, 0.55) !important; }
+:where(.vt-console-body, .vt-page) :not(.hp-keep-gold, .hp-keep-gold *)[class*="from-[#F"][class*="to-[#E"] {
+  background: linear-gradient(180deg, #4aa0ff, #1f6fe0) !important;
+  color: #fff !important;
+  border-radius: 0 !important;
+}
+:where(.vt-console-body) :is(button, a)[class*="rounded-full"]:not([aria-hidden]) { border-radius: 0; }
+
+/* Space editor (features/space, var-driven): HOLO palette + mono HUD labels, no fork of its CSS */
+.vt-console-body .vts-ed {
+  --ink: #dce6ff;
+  --mute: rgba(220, 230, 255, 0.62);
+  --line: rgba(120, 170, 255, 0.18);
+  --glass: rgba(14, 24, 48, 0.72);
+  --gold: #5fb6ff;
+  font-family: var(--hp-display);
+}
+.vt-console-body .vts-ed .vts-eyebrow {
+  font-family: var(--hp-mono);
+  font-weight: 500;
+  letter-spacing: 0.12em;
+}

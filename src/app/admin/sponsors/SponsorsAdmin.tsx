@@ -59,7 +59,7 @@ export default function SponsorsAdmin() {
   };
 
   return (
-    <main className="mx-auto max-w-6xl px-4 pb-24 pt-6 text-[#DCE6FF] sm:px-8">
+    <main className="hp-keep-gold mx-auto max-w-6xl px-4 pb-24 pt-6 text-[#DCE6FF] sm:px-8">
       <Link href="/admin" className="text-sm text-[#DCE6FF]/55 hover:text-[#DCE6FF]">
         ← Admin
       </Link>

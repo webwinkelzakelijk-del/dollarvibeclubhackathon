@@ -23,7 +23,7 @@ export function PlanCards({ current, action, className }: { current?: PlanId | n
           <section
             key={p.id}
             data-reveal=""
-            className={cx("vt-ink relative flex flex-col p-6 pt-5", p.recommended && "hp-glow", premium && "hp-gold")}
+            className={cx("vt-ink relative flex flex-col p-6 pt-5", p.recommended && "hp-glow", premium && "hp-gold hp-keep-gold")}
           >
             <div className="flex items-center justify-between gap-3">
               <span className="hp-tag">{String(i + 1).padStart(3, "0")}</span>
