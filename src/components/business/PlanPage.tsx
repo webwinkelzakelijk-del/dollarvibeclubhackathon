@@ -21,8 +21,8 @@ export type PlotDataDTO = {
 function FakeField({ label, value, className }: { label: string; value: string; className?: string }) {
   return (
     <label className={className}>
-      <span className="mb-1 block text-[11px] font-medium text-[#F4F1E9]/55">{label}</span>
-      <input readOnly value={value} className="h-10 w-full rounded-lg border border-white/10 bg-[#0B0F15] px-3 font-mono text-sm tracking-wider text-[#F4F1E9]/90 focus:outline-none" />
+      <span className="mb-1 block text-[11px] font-medium text-[#DCE6FF]/55">{label}</span>
+      <input readOnly value={value} className="h-10 w-full rounded-[2px] border border-white/10 bg-[#030B1C] px-3 font-mono text-sm tracking-wider text-[#DCE6FF]/90 focus:outline-none" />
     </label>
   );
 }
@@ -68,7 +68,7 @@ function PlanCheckout({ plan, current, name, onClose, onDone }: { plan: Plan | n
             <h2 id="plan-checkout-title" className="mt-5 text-xl font-semibold">
               You&apos;re on {plan.name}
             </h2>
-            <p className="mt-1.5 text-sm text-[#F4F1E9]/65">
+            <p className="mt-1.5 text-sm text-[#DCE6FF]/65">
               {isProOrAbove(plan.id) ? "Analytics, lead form, plot choice and your verified badge are on." : "Your listing stays on the map."}
             </p>
             <Button className="mt-6 w-full" size="lg" onClick={close}>
@@ -77,20 +77,20 @@ function PlanCheckout({ plan, current, name, onClose, onDone }: { plan: Plan | n
           </div>
         ) : (
           <div className="px-6 pb-6 pt-6">
-            <div className="mb-4 mr-8 flex items-center gap-2 rounded-lg border border-dashed border-[#F2C06B]/60 bg-[#F2C06B]/10 px-3 py-2 text-[12px] font-semibold text-[#F2C06B]">
+            <div className="mb-4 mr-8 flex items-center gap-2 rounded-[2px] border border-dashed border-[#5FB6FF]/60 bg-[#5FB6FF]/10 px-3 py-2 text-[12px] font-semibold text-[#5FB6FF]">
               Simulated checkout — no real money, no card is charged.
             </div>
             <h2 id="plan-checkout-title" className="text-xl font-semibold">
               {current ? `Switch to ${plan.name}` : `Start ${plan.name}`}
             </h2>
-            <div className="mt-3 flex items-center justify-between rounded-lg border border-white/10 bg-[#0B0F15]/70 px-4 py-3">
+            <div className="mt-3 flex items-center justify-between rounded-[2px] border border-white/10 bg-[#030B1C]/70 px-4 py-3">
               <div>
                 <p className="text-sm font-medium">Vibe Tribe {plan.name}</p>
-                <p className="text-xs text-[#F4F1E9]/50">{plan.blurb}</p>
+                <p className="text-xs text-[#DCE6FF]/50">{plan.blurb}</p>
               </div>
               <p className="whitespace-nowrap text-lg font-semibold">
                 {charge ? plan.price : "$0"}
-                <span className="text-xs font-normal text-[#F4F1E9]/50"> {charge ? plan.cadence : ""}</span>
+                <span className="text-xs font-normal text-[#DCE6FF]/50"> {charge ? plan.cadence : ""}</span>
               </p>
             </div>
             {charge && (
@@ -101,7 +101,7 @@ function PlanCheckout({ plan, current, name, onClose, onDone }: { plan: Plan | n
                 <FakeField label="CVC" value="123" className="col-span-3" />
               </div>
             )}
-            {error && <p className="mt-3 rounded-lg border border-[#F08A7E]/50 bg-[#F08A7E]/10 px-3 py-2 text-sm text-[#F08A7E]">{error}</p>}
+            {error && <p className="mt-3 rounded-[2px] border border-[#F08A7E]/50 bg-[#F08A7E]/10 px-3 py-2 text-sm text-[#F08A7E]">{error}</p>}
             <Button className="mt-5 w-full" size="lg" onClick={confirm} loading={busy}>
               {busy ? "Processing…" : charge ? `Pay ${plan.price} (simulated)` : `Switch to ${plan.name}`}
             </Button>
@@ -172,9 +172,9 @@ export function PlanPage({ initialPlan, initialPlot, preselect, name }: { initia
     <div className="mx-auto max-w-6xl px-4 pb-24 pt-8 sm:px-6 sm:pt-10">
       <header className="vt-fade-up mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#F2C06B]">Plan &amp; billing</p>
+          <p className="hp-label text-[#5FB6FF]">Plan &amp; billing</p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">{current ? `You're on ${current.name}` : "Choose your plan"}</h1>
-          <p className="mt-1 text-sm text-[#F4F1E9]/60">
+          <p className="mt-1 text-sm text-[#DCE6FF]/60">
             {state.subscription
               ? `${current?.price}${current?.cadence} · since ${new Date(state.subscription.startedAt).toLocaleDateString()} · simulated billing`
               : current
@@ -182,7 +182,7 @@ export function PlanPage({ initialPlan, initialPlot, preselect, name }: { initia
                 : "Start with the $10 listing or go straight to Pro."}
           </p>
         </div>
-        <span className="w-fit rounded-full border border-dashed border-[#F2C06B]/50 bg-[#F2C06B]/[0.07] px-3 py-1 text-[12px] font-medium text-[#F2C06B]">Simulated payments — no real money</span>
+        <span className="w-fit rounded-full border border-dashed border-[#5FB6FF]/50 bg-[#5FB6FF]/[0.07] px-3 py-1 text-[12px] font-medium text-[#5FB6FF]">Simulated payments — no real money</span>
       </header>
 
       <PlanCards
@@ -201,10 +201,10 @@ export function PlanPage({ initialPlan, initialPlot, preselect, name }: { initia
       />
 
       {/* Plot choice */}
-      <section className="vt-ink mt-10 rounded-2xl bg-[#141C29] p-5 sm:p-6" aria-labelledby="plot-title">
+      <section className="vt-ink mt-10 rounded-[3px] bg-[#0A1733] p-5 sm:p-6" aria-labelledby="plot-title">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#F2C06B]">Your plot</p>
+            <p className="hp-label text-[#5FB6FF]">Your plot</p>
             <h2 id="plot-title" className="mt-1 text-xl font-semibold tracking-tight">
               {plot.room?.placed ? "Your room is on the map" : "Choose where your room opens"}
             </h2>
@@ -212,7 +212,7 @@ export function PlanPage({ initialPlan, initialPlot, preselect, name }: { initia
           <TierLegend />
         </div>
         {plot.room?.placed ? (
-          <p className="mt-3 text-sm text-[#F4F1E9]/65">
+          <p className="mt-3 text-sm text-[#DCE6FF]/65">
             Placed at plot ({plot.room.gridX}, {plot.room.gridY}) — {TIERS[plotTier(plot.room.gridX!, plot.room.gridY!)].label}. Visit it at{" "}
             <a className="text-[#72C6BD] hover:underline" href={`/p/${plot.room.slug}`}>
               /p/{plot.room.slug}
@@ -221,7 +221,7 @@ export function PlanPage({ initialPlan, initialPlot, preselect, name }: { initia
           </p>
         ) : (
           <div className="mt-4 grid gap-5 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-            <div className="relative rounded-xl border border-white/[0.07] bg-[#0B0F15]/70 p-2">
+            <div className="relative rounded-[3px] border border-white/[0.07] bg-[#030B1C]/70 p-2">
               <SlotPicker
                 slots={slots}
                 occupied={plot.occupied}
@@ -232,10 +232,10 @@ export function PlanPage({ initialPlan, initialPlot, preselect, name }: { initia
                 className="h-[260px] sm:h-[300px]"
               />
               {!pro && (
-                <div className="absolute inset-0 grid place-items-center rounded-xl bg-[#0B0F15]/60 p-4 backdrop-blur-[2px]">
+                <div className="absolute inset-0 grid place-items-center rounded-[3px] bg-[#030B1C]/60 p-4 backdrop-blur-[2px]">
                   <div className="max-w-xs text-center">
                     <p className="font-semibold">Plot choice is part of Pro</p>
-                    <p className="mt-1 text-[13px] text-[#F4F1E9]/60">On Starter a curator places your room on a standard plot.</p>
+                    <p className="mt-1 text-[13px] text-[#DCE6FF]/60">On Starter a curator places your room on a standard plot.</p>
                     <Button className="mt-3" onClick={() => setCheckout(planById("pro") ?? null)}>
                       Upgrade to Pro
                     </Button>
@@ -246,17 +246,17 @@ export function PlanPage({ initialPlan, initialPlot, preselect, name }: { initia
             <div className="flex flex-col justify-center gap-3">
               {pro ? (
                 !plot.room ? (
-                  <p className="text-sm text-[#F4F1E9]/65">Build your room first — your first draft creates it. Then pick a plot here and the curator sees it preselected.</p>
+                  <p className="text-sm text-[#DCE6FF]/65">Build your room first — your first draft creates it. Then pick a plot here and the curator sees it preselected.</p>
                 ) : (
                   <>
-                    <p className="text-sm text-[#F4F1E9]/65">Tap an open plot. The curator sees your choice preselected when approving your room{state.plan === "flagship" ? "; Flagship reserves the 2×2 lot it anchors" : ""}.</p>
+                    <p className="text-sm text-[#DCE6FF]/65">Tap an open plot. The curator sees your choice preselected when approving your room{state.plan === "flagship" ? "; Flagship reserves the 2×2 lot it anchors" : ""}.</p>
                     {pick && pickTier && (
-                      <div className="rounded-xl border px-4 py-3" style={{ borderColor: `${pickTier.color}55`, background: `${pickTier.color}0f` }}>
-                        <p className="text-[12px] font-semibold uppercase tracking-[0.16em]" style={{ color: pickTier.color }}>
+                      <div className="rounded-[3px] border px-4 py-3" style={{ borderColor: `${pickTier.color}55`, background: `${pickTier.color}0f` }}>
+                        <p className="text-[12px] font-semibold hp-mono uppercase tracking-[0.12em]" style={{ color: pickTier.color }}>
                           {pickTier.label} plot · {pickTier.price}
                         </p>
                         <p className="mt-0.5 font-mono text-sm">
-                          ({pick[0]}, {pick[1]}) <span className="font-sans text-[12px] text-[#F4F1E9]/50">· included with your plan</span>
+                          ({pick[0]}, {pick[1]}) <span className="font-sans text-[12px] text-[#DCE6FF]/50">· included with your plan</span>
                         </p>
                       </div>
                     )}
@@ -281,7 +281,7 @@ export function PlanPage({ initialPlan, initialPlot, preselect, name }: { initia
                   </>
                 )
               ) : (
-                <ul className="space-y-1.5 text-[13px] text-[#F4F1E9]/65">
+                <ul className="space-y-1.5 text-[13px] text-[#DCE6FF]/65">
                   <li>Prime plots touch the Tribe Center plaza.</li>
                   <li>Central plots are one ring out.</li>
                   <li>Standard plots are further out and included with every plan.</li>
@@ -293,10 +293,10 @@ export function PlanPage({ initialPlan, initialPlot, preselect, name }: { initia
       </section>
 
       {state.plan === "flagship" && (
-        <section className="vt-ink mt-6 rounded-2xl bg-[#141C29] p-5 sm:p-6">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#F2C06B]">Flagship</p>
+        <section className="vt-ink mt-6 rounded-[3px] bg-[#0A1733] p-5 sm:p-6">
+          <p className="hp-label text-[#5FB6FF]">Flagship</p>
           <h2 className="mt-1 text-xl font-semibold tracking-tight">Custom domain</h2>
-          <p className="mt-1 text-sm text-[#F4F1E9]/60">Point a domain at your room profile (DNS setup is simulated in this demo).</p>
+          <p className="mt-1 text-sm text-[#DCE6FF]/60">Point a domain at your room profile (DNS setup is simulated in this demo).</p>
           <form
             className="mt-3 flex flex-col gap-2 sm:flex-row"
             onSubmit={(e) => {
@@ -309,17 +309,17 @@ export function PlanPage({ initialPlan, initialPlot, preselect, name }: { initia
               onChange={(e) => setDomain(e.target.value)}
               placeholder="visit.yourbusiness.com"
               aria-label="Custom domain"
-              className="h-11 flex-1 rounded-xl border border-white/10 bg-[#0B0F15] px-3 text-sm focus:border-[#72C6BD] focus:outline-none"
+              className="h-11 flex-1 rounded-[3px] border border-white/10 bg-[#030B1C] px-3 text-sm focus:border-[#72C6BD] focus:outline-none"
             />
             <Button type="submit" variant="teal" size="lg" loading={saving}>
               Save domain
             </Button>
           </form>
-          <p className="mt-3 text-[12.5px] text-[#F4F1E9]/50">Also included: a plaza billboard slot and a stop on the sponsored tour — the curators schedule both with you.</p>
+          <p className="mt-3 text-[12.5px] text-[#DCE6FF]/50">Also included: a plaza billboard slot and a stop on the sponsored tour — the curators schedule both with you.</p>
         </section>
       )}
 
-      <p className="mt-8 text-center text-[13px] text-[#F4F1E9]/45">
+      <p className="mt-8 text-center text-[13px] text-[#DCE6FF]/45">
         Comparing plans? <ButtonLink href="/pricing" variant="ghost" size="sm">See the pricing page</ButtonLink>
       </p>
 

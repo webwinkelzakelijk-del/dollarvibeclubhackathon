@@ -167,39 +167,39 @@ export function AudioSection({ ctx }: { ctx: Ctx }) {
   return (
     <Section id="audio" title="Audio introduction" sub="Up to 60 seconds in your own voice: who you are, what you build, who you'd love to work with. Visitors press “Hear from the owner”.">
       <div className="grid gap-4 lg:grid-cols-2">
-        <div className="rounded-2xl border border-white/[0.07] bg-[#0F151F] p-4">
-          <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#F4F1E9]/55">Record or upload</p>
+        <div className="rounded-[3px] border border-white/[0.07] bg-[#0F151F] p-4">
+          <p className="mb-3 hp-label text-[#DCE6FF]/55">Record or upload</p>
           {rec ? (
             <div className="flex items-center gap-4">
-              <button type="button" onClick={stop} className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-[#F08A7E] text-[#10151D] shadow-[0_0_0_6px_rgba(240,138,126,0.18)]" aria-label="Stop recording">
-                <span className="h-4 w-4 rounded-[3px] bg-[#10151D]" />
+              <button type="button" onClick={stop} className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-[#F08A7E] text-[#020814] shadow-[0_0_0_6px_rgba(240,138,126,0.18)]" aria-label="Stop recording">
+                <span className="h-4 w-4 rounded-[3px] bg-[#020814]" />
               </button>
               <div className="min-w-0 flex-1">
                 <p className="font-mono text-lg">
-                  0:{String(secs).padStart(2, "0")} <span className="text-sm text-[#F4F1E9]/45">/ 1:00</span>
+                  0:{String(secs).padStart(2, "0")} <span className="text-sm text-[#DCE6FF]/45">/ 1:00</span>
                 </p>
                 <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/10">
                   <div className="h-full rounded-full bg-[#72C6BD] transition-[width] duration-75" style={{ width: `${Math.min(100, level * 140)}%` }} />
                 </div>
                 <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/[0.06]">
-                  <div className="h-full bg-[#F2C06B]" style={{ width: `${(elapsed / (LIMITS.audioSeconds * 1000)) * 100}%` }} />
+                  <div className="h-full bg-[#5FB6FF]" style={{ width: `${(elapsed / (LIMITS.audioSeconds * 1000)) * 100}%` }} />
                 </div>
               </div>
             </div>
           ) : (
             <div className="flex flex-wrap items-center gap-2">
               <Button onClick={start} variant="teal">
-                <span className="h-2.5 w-2.5 rounded-full bg-[#10151D]" /> Record in browser
+                <span className="h-2.5 w-2.5 rounded-full bg-[#020814]" /> Record in browser
               </Button>
               <input ref={file} type="file" accept="audio/webm,audio/ogg,audio/mp4,audio/x-m4a,audio/mpeg,audio/wav" hidden onChange={(e) => e.target.files?.[0] && pickFile(e.target.files[0])} />
               <Button variant="outline" onClick={() => file.current?.click()}>
                 Upload a file
               </Button>
-              <span className="text-xs text-[#F4F1E9]/45">≤ 60 s · ≤ 1 MB · Opus/WebM, M4A, MP3, WAV</span>
+              <span className="text-xs text-[#DCE6FF]/45">≤ 60 s · ≤ 1 MB · Opus/WebM, M4A, MP3, WAV</span>
             </div>
           )}
           {take && (
-            <div className="mt-4 rounded-xl border border-[#72C6BD]/30 bg-[#72C6BD]/[0.05] p-3" style={{ ["--vts-muted" as string]: "rgba(244,241,233,.6)", color: "#F4F1E9" }}>
+            <div className="mt-4 rounded-[3px] border border-[#72C6BD]/30 bg-[#72C6BD]/[0.05] p-3" style={{ ["--vts-muted" as string]: "rgba(220,230,255,.6)", color: "#DCE6FF" }}>
               <AudioPlayer src={take.url} peaks={take.peaks} durationMs={take.durationMs} label={`New take · ${Math.round(take.blob.size / 1024)} KB`} />
               <div className="mt-3 flex gap-2">
                 <Button onClick={save} loading={busy}>
@@ -213,14 +213,14 @@ export function AudioSection({ ctx }: { ctx: Ctx }) {
           )}
           {err && <p className="mt-3 text-sm text-[#F08A7E]">{err}</p>}
         </div>
-        <div className="rounded-2xl border border-white/[0.07] bg-[#0F151F] p-4" style={{ ["--vts-muted" as string]: "rgba(244,241,233,.6)" }}>
-          <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#F4F1E9]/55">On your profile</p>
+        <div className="rounded-[3px] border border-white/[0.07] bg-[#0F151F] p-4" style={{ ["--vts-muted" as string]: "rgba(220,230,255,.6)" }}>
+          <p className="mb-3 hp-label text-[#DCE6FF]/55">On your profile</p>
           {data.audio ? (
             <>
               <AudioPlayer src={data.audio.url} peaks={data.audio.peaks} durationMs={data.audio.durationMs} label={`Hear from ${data.ownerName || data.roomName}`} />
               <div className="mt-3 flex flex-wrap items-center gap-3">
-                <label className="flex items-center gap-2 text-sm text-[#F4F1E9]/80">
-                  <input type="checkbox" className="h-4 w-4 accent-[#F2C06B]" checked={data.audio.showOnMap} onChange={(e) => toggleMap(e.target.checked)} />
+                <label className="flex items-center gap-2 text-sm text-[#DCE6FF]/80">
+                  <input type="checkbox" className="h-4 w-4 accent-[#5FB6FF]" checked={data.audio.showOnMap} onChange={(e) => toggleMap(e.target.checked)} />
                   Speaker icon on my building
                 </label>
                 <Button size="sm" variant="danger" onClick={remove}>
@@ -229,7 +229,7 @@ export function AudioSection({ ctx }: { ctx: Ctx }) {
               </div>
             </>
           ) : (
-            <p className="text-sm text-[#F4F1E9]/50">No introduction yet.</p>
+            <p className="text-sm text-[#DCE6FF]/50">No introduction yet.</p>
           )}
         </div>
       </div>

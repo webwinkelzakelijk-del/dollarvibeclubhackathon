@@ -1,25 +1,17 @@
-/* eslint-disable @next/next/no-img-element -- static brand SVG from /public/brand */
+import { HoloLogo, HoloMark } from "@/features/holo/ui/logo";
 import { cx } from "./cx";
 
-/**
- * The Vibe Tribe logo (code-drawn SVG in public/brand/): isometric plaza tile + golden arch + signal.
- * The wordmark is set in HTML with the page's Geist font so it matches public/brand/vibe-tribe-logo.svg exactly.
- */
+/** H-1's pixel arch mark, glowing. */
 export function LogoMark({ className }: { className?: string }) {
-  return <img src="/brand/vibe-tribe-mark.svg" alt="" width={32} height={32} className={cx("h-8 w-8 shrink-0", className)} aria-hidden />;
+  return <HoloMark title="" className={cx("h-7 w-7 shrink-0 text-[#5FB6FF] [filter:drop-shadow(0_0_5px_rgba(47,139,255,0.8))]", className)} />;
 }
 
+/** H-1's VIBE TRIBE pixel logotype + a mono district tag. */
 export function Wordmark({ className, tagline = true }: { className?: string; tagline?: boolean }) {
   return (
-    <span className={cx("inline-flex items-center gap-2 text-[#F4F1E9]", className)}>
-      <LogoMark />
-      <span className="flex flex-col leading-none max-[359px]:hidden">
-        <span className="text-[17px] font-bold tracking-tight">
-          Vibe{" "}
-          <span className="bg-gradient-to-br from-[#FFE3A3] via-[#F2C06B] to-[#D89A3A] bg-clip-text text-transparent">Tribe</span>
-        </span>
-        {tagline && <span className="mt-[3px] hidden text-[7.5px] font-semibold uppercase tracking-[0.32em] text-[#72C6BD] sm:block">The business district</span>}
-      </span>
+    <span className={cx("inline-flex flex-col justify-center gap-[5px] leading-none text-[#DCE6FF]", className)}>
+      <HoloLogo title="Vibe Tribe" className="h-[15px] w-auto [filter:drop-shadow(0_0_6px_rgba(47,139,255,0.55))] sm:h-[17px]" />
+      {tagline && <span className="hp-mono hidden text-[8px] font-medium uppercase tracking-[0.3em] text-[#6E7FA6] sm:block">Business district</span>}
     </span>
   );
 }
