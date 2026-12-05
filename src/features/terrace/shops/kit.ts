@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { createAtlasMaterial, createCityMaterial, type CityUniforms } from "@/features/city3d/materials";
 import { ArtAtlas, SignAtlas } from "./atlases";
 import { setInteriorNight } from "./glb";
+import { applyDetail } from "./detail";
 
 /**
  * T-2 — the shared storefront kit (create ONE per scene and pass it to every renderStorefront call).
@@ -32,6 +33,7 @@ export class StorefrontKit {
     this.uniforms = opts.uniforms ?? { uNight: { value: 1 }, uTime: { value: 0 }, uPulse: { value: 1 } };
     this.ownCity = !opts.cityMaterial;
     this.city = opts.cityMaterial ?? createCityMaterial(this.uniforms);
+    if (this.ownCity) applyDetail(this.city, "city"); // CC0 wood / concrete / brushed-metal detail
     this.ownGlass = !opts.glass;
     this.glass = opts.glass ?? new THREE.MeshStandardMaterial({ color: "#d6edf2", roughness: 0.1, metalness: 0.0, transparent: true, opacity: 0.07, depthWrite: false, envMapIntensity: 0.12, name: "storefront-glass" });
     this.art = new THREE.MeshBasicMaterial({ map: this.arts.texture, transparent: true, alphaTest: 0.45 });

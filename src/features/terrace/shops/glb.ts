@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import type { Rect } from "./atlases";
+import { applyDetail } from "./detail";
 
 /**
  * T-2 — the Blender storefront + interior kit (art/blender/storefronts/storefronts.py ->
@@ -97,6 +98,7 @@ export function flatMaterials(packs: Packs): { solid: THREE.MeshStandardMaterial
         .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n#ifdef USE_COLOR\ntotalEmissiveRadiance += vColor * uInteriorGlow;\n#endif");
     };
     solidMat.customProgramCacheKey = () => "storefront-kit-solid-v1";
+    applyDetail(solidMat, "solid", { scale: 4 });
     glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
     glowMat.name = "storefront-kit-glow";
   }
