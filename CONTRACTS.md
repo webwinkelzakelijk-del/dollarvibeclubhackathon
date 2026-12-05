@@ -47,6 +47,18 @@ Iso projection: `screenX = (x - y) * TILE_W/2`, `screenY = (x + y) * TILE_H/2` w
 - **Lane D — Member dashboard + admin queue:** `src/app/login/**`, `src/app/signup/**`, `src/app/dashboard/**`, `src/app/admin/**`, `src/app/api/keys/**`, `src/app/api/drafts/**`, `src/app/api/admin/**`, `src/components/ui/**`.
 - **Lane E — Room art:** `src/db/seed-art.ts`, `src/db/seed-art/**`.
 
+## World plugins (lanes F–J) — how feature lanes add to the world without editing Lane C's code
+- Geometry: `src/lib/iso.ts` (`TILE_W=256`, `cellTop`, `cellCenter`, `worldToCell`, `roomArtBox`, `roomCanvasToWorld`, `plazaArtBox`, `depth`). The host and all plugins use it.
+- Contract: `src/extensions/types.ts` (`WorldExtension` slots: GroundLayer, TileOverlay, ActorsLayer, SkyLayer, ScreenOverlay, Hud+hudDock, profileTabs, ProfileActions; `WorldApi`; `McpToolExtension`).
+- State/camera: `useWorld()` from `src/extensions/world-context.ts` — Lane C provides `WorldContext`.
+- Each lane owns exactly: `src/extensions/<lane>.tsx` (its WorldExtension), `src/extensions/mcp/<lane>.ts` (MCP tools; Lane A registers `MCP_TOOL_EXTENSIONS`), `src/db/lane-migrations/<lane>.ts` (+ `src/db/schema-<lane>.ts`), `src/features/<lane>/**`, `src/app/api/<lane>/**`, and any pages it lists in its spec. Registry files (`registry.ts`, `mcp-registry.ts`) are coordinator-owned and already import every lane.
+- Live events: `emitEvent()` (persisted, replayable) and `broadcast()` (ephemeral, e.g. avatar positions, chat typing) in `src/lib/events.ts`. Fan-out uses Postgres LISTEN/NOTIFY so it works across instances and after cold starts. Clients receive both via the host's single SSE connection: `useWorld().onWorldEvent(cb)`. Never open a second EventSource.
+- Lanes: F `game`, G `launches`, H `discovery`, I `share`, J `community`.
+
+## Production constraints (breezedeploy, https://vibetribe.apps.breezedeploy.dev)
+- 0.5 vCPU / 512 MiB RAM, scale-to-zero (cold starts; in-memory state is lost on idle and on every deploy). Store everything in Postgres (no disk, no object storage). Keep resvg/PDF work lean.
+- Deploy: `bash scripts/deploy.sh` (coordinator only). New deploys lock at 02:30 on 6 Dec 2026.
+
 ## Visual language
 Dark canvas `#10151D`, outline `#F4F1E9`, signs `#F2C06B`, active screens `#72C6BD`, shadows `#566675`.
 Hand-drawn line-art feel, light from upper-left. Motion is a judged bonus: CSS/SVG animation, no 3D models.
