@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { EXTENSIONS } from "@/extensions/registry";
 import type { HudDock, WorldApi } from "@/extensions/types";
 import { WorldContext } from "@/extensions/world-context";
@@ -121,12 +122,15 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
   const [daylightOverride, setDaylightOverride] = useState<number | null>(null);
   const daylight = daylightOverride ?? daylightAuto;
 
+  // latest-value refs for event handlers (synced before paint)
   const roomsRef = useRef(rooms);
-  roomsRef.current = rooms;
   const focusedRef = useRef(focused);
-  focusedRef.current = focused;
   const profileRef = useRef(profile);
-  profileRef.current = profile;
+  useLayoutEffect(() => {
+    roomsRef.current = rooms;
+    focusedRef.current = focused;
+    profileRef.current = profile;
+  }, [rooms, focused, profile]);
   const returnCam = useRef<CamState | null>(null);
   const eventListeners = useRef(new Set<(e: WorldEvent) => void>());
 
@@ -182,6 +186,7 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
       camera.set({ ...fit, z: fit.z * 1.6, y: fit.y - 60 });
       void camera.flyTo(fit, { duration: 1500 });
     }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reveal the stage once the camera is placed
     setReady(true);
     const t = window.setTimeout(() => setIntro(false), 2600);
     let lastSize = `${camera.vw}x${camera.vh}`;
@@ -260,6 +265,7 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
   // ?highlight=slug1,slug2 (collections / tours)
   useEffect(() => {
     const h = new URLSearchParams(window.location.search).get("highlight");
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the URL once on mount
     if (h) highlight(h.split(",").map((s) => s.trim()).filter(Boolean));
   }, [highlight]);
 
@@ -268,6 +274,7 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
     const tick = () => setDaylightAuto(daylightAt(new Date()));
     tick();
     const fromUrl = daylightFromUrl(window.location.search);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- URL override, client-only
     if (fromUrl != null) setDaylightOverride(fromUrl);
     const t = window.setInterval(tick, 60_000);
     return () => clearInterval(t);
@@ -766,6 +773,8 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
   const bounds = worldBounds(rooms);
   const plazaTop = cellTop(1, 1);
 
+  const moteW = Math.round(bounds.w / 512);
+  const moteH = Math.round(bounds.h / 512);
   const motes = useMemo(
     () =>
       Array.from({ length: 22 }, (_, i) => ({
@@ -778,7 +787,7 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
       })),
     // only reshuffle when the city grows noticeably
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [Math.round(bounds.w / 512), Math.round(bounds.h / 512)],
+    [moteW, moteH],
   );
 
   const hasTileOverlay = EXTENSIONS.some((e) => e.TileOverlay);
@@ -1005,7 +1014,7 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
         {/* ------------------------------------------- HUD ------------------------------------------- */}
         <div className="vt-dock vt-dock-top-left">
           <header className="vt-hud-left">
-            <a
+            <Link
               href="/"
               className="vt-wordmark"
               onClick={(e) => {
@@ -1015,7 +1024,7 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
               }}
             >
               <ArchGlyph /> Vibe Tribe
-            </a>
+            </Link>
             {focusedRoom ? (
               <div className="vt-title-row">
                 <button className="vt-back" onClick={() => void exitRoom()}>
