@@ -3,36 +3,33 @@
  *
  *   const blocks = mountBlocks(layerRoot, { rooms, tier, camera, requestRender, setAnimating, onFrame, camera3 })
  *
- * Draw calls: 1 InstancedMesh for every block (rooms + Tribe Center hub + mainframe pillar),
- * 1 InstancedMesh for every light pool, 1 merged mesh for the hub rings + beam, and 1 hologram panel
- * only while a room view is open. Zero per-frame allocations; everything animated runs on wall-clock
- * time (performance.now) so slow machines stay in sync; ambient motion is a single uTime uniform.
+ * Draw calls: 1 InstancedMesh for every building part (room bodies + setback crowns + antennas + the Tribe
+ * Center hub + the mainframe pillar), 1 InstancedMesh for every light pool, 1 InstancedMesh for the brand-name
+ * holograms (one canvas atlas), 1 merged mesh for the hub rings + beam, and 1 hologram panel only while a room
+ * view is open. Zero per-frame allocations; animations run on wall-clock time (performance.now) so slow
+ * machines stay in sync; ambient motion is the shared uTime uniform.
  */
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { LiveRoom } from "@/lib/rooms";
 import type { BlockInfo, BlocksHandle, BlocksOptions, P3, Tier } from "./types";
-import { BLOCK_FRAG, BLOCK_VERT, PANEL_FRAG, PANEL_VERT, POOL_FRAG, POOL_VERT, RING_FRAG, RING_VERT } from "./shaders";
 import {
-  BASE_H,
-  CELL,
-  FOOT,
-  HUB_FOOT,
-  HUB_H,
-  blockHeight,
-  clamp01,
-  defaultCellToWorld,
-  expoOut,
-  floorBand,
-  floorsFor,
-  seedOf,
-} from "./layout";
+  BLOCK_FRAG,
+  BLOCK_VERT,
+  LABEL_FRAG,
+  LABEL_VERT,
+  PANEL_FRAG,
+  PANEL_VERT,
+  POOL_FRAG,
+  POOL_VERT,
+  RING_FRAG,
+  RING_VERT,
+} from "./shaders";
+import { BASE_H, CELL, HUB_FOOT, HUB_H, HUB_ID, blockHeight, clamp01, defaultCellToWorld, expoOut, floorBand, floorsFor, seedOf } from "./layout";
 
 export type * from "./types";
-export { floorsFor, blockHeight, CELL } from "./layout";
+export { floorsFor, blockHeight, CELL, HUB_ID } from "./layout";
 
-import { HUB_ID } from "./layout";
-export { HUB_ID };
 const SLOT_HUB = 0;
 const SLOT_PILLAR = 1;
 const FIRST = 2;
@@ -43,6 +40,8 @@ const DEFAULT_SPONSORED = ["breezedeploy", "tommyyipxyz"];
 export const BUILD_MS = 2600;
 export const GROW_MS = 1300;
 const LIFT = 0.12; // hover lift, fraction of a cell
+const CROWN_H = 0.2; // setback crown height, fraction of a cell
+const ANTENNA_H = 0.42;
 
 const COLORS = {
   blue: new THREE.Color("#2F8BFF"),
@@ -52,11 +51,17 @@ const COLORS = {
   goldHi: new THREE.Color("#F2C06B"),
 };
 
+/** silhouette: 0 plain, 1 setback crown, 2 antenna, 3 crown + antenna (sponsors always 3) */
+type Style = 0 | 1 | 2 | 3;
+
 type Block = {
   slug: string;
   room: LiveRoom;
   idx: number;
   base: P3;
+  w: number;
+  d: number;
+  style: Style;
   floors: number;
   h: number;
   hFrom: number;
@@ -74,6 +79,9 @@ type Block = {
 };
 
 const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
+const frac = (x: number) => x - Math.floor(x);
+/** the map's bloom (medium+ tiers) roughly doubles perceived emission */
+const gainFor = (t: Tier) => (t >= 2 ? 0.44 : 1);
 
 export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): BlocksHandle {
   const cell = opts.cellSize ?? CELL;
@@ -83,6 +91,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
   let sponsored = new Set(opts.sponsored ?? DEFAULT_SPONSORED);
   const time = opts.timeUniform ?? { value: 0 };
   const ownsTime = !opts.timeUniform;
+  const gain = { value: gainFor(tier) };
   const requestRender = () => opts.requestRender?.();
 
   const root = new THREE.Group();
@@ -98,8 +107,10 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     side: THREE.FrontSide,
     uniforms: {
       uTime: time,
+      uGain: gain,
       uLift: { value: LIFT * cell },
       uFocus: { value: -1 },
+      uCap: { value: 1 },
       uDetail: { value: tier >= 2 ? 1 : 0 },
       uBlue: { value: COLORS.blue },
       uBlueHi: { value: COLORS.blueHi },
@@ -114,7 +125,30 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
-    uniforms: { uTime: time, uBlue: { value: COLORS.blue }, uGold: { value: COLORS.goldHi } },
+    uniforms: { uTime: time, uGain: gain, uBlue: { value: COLORS.blue }, uGold: { value: COLORS.goldHi } },
+  });
+  const labelCanvas = typeof document !== "undefined" ? document.createElement("canvas") : null;
+  const labelTex = labelCanvas ? new THREE.CanvasTexture(labelCanvas) : null;
+  if (labelTex) {
+    labelTex.colorSpace = THREE.SRGBColorSpace;
+    labelTex.anisotropy = 4;
+  }
+  const labelMat = new THREE.ShaderMaterial({
+    vertexShader: LABEL_VERT,
+    fragmentShader: LABEL_FRAG,
+    transparent: true,
+    depthWrite: false,
+    depthTest: false,
+    uniforms: {
+      uMap: { value: labelTex },
+      uRows: { value: 1 },
+      uW: { value: cell * 1.05 },
+      uLift: { value: LIFT * cell },
+      uNear: { value: cell * 5 },
+      uFar: { value: cell * 11 },
+      uTime: time,
+      uGain: gain,
+    },
   });
 
   /* ------------------------------------------------------------------ instanced meshes */
@@ -122,51 +156,55 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
   boxGeo.translate(0, 0.5, 0); // y spans 0..1 so scale.y = height
   const poolGeo = new THREE.PlaneGeometry(1, 1);
   poolGeo.rotateX(-Math.PI / 2);
+  const labelGeo = new THREE.PlaneGeometry(1, 1);
 
+  // capacity = buildings; the part mesh holds 3 * cap instances (body i, crown i + cap, antenna i + 2cap)
   let cap = 0;
-  let blockMesh: THREE.InstancedMesh;
-  let poolMesh: THREE.InstancedMesh;
-  let aState: THREE.InstancedBufferAttribute;
-  let aMeta: THREE.InstancedBufferAttribute;
-  let aPool: THREE.InstancedBufferAttribute;
+  let partMesh: THREE.InstancedMesh | null = null;
+  let poolMesh: THREE.InstancedMesh | null = null;
+  let labelMesh: THREE.InstancedMesh | null = null;
+  let aState!: THREE.InstancedBufferAttribute;
+  let aMeta!: THREE.InstancedBufferAttribute;
+  let aPool!: THREE.InstancedBufferAttribute;
+  let aLab!: THREE.InstancedBufferAttribute;
 
   function alloc(n: number) {
-    const old = cap ? { m: blockMesh.instanceMatrix.array, s: aState.array, me: aMeta.array, pm: poolMesh.instanceMatrix.array, p: aPool.array } : null;
-    if (cap) {
-      root.remove(blockMesh, poolMesh);
-      blockMesh.dispose();
-      poolMesh.dispose();
+    if (partMesh && poolMesh && labelMesh) {
+      root.remove(partMesh, poolMesh, labelMesh);
+      for (const m of [partMesh, poolMesh, labelMesh]) {
+        m.geometry.dispose();
+        m.dispose();
+      }
     }
     cap = n;
-    blockMesh = new THREE.InstancedMesh(boxGeo, blockMat, cap);
-    blockMesh.name = "holo-blocks:blocks";
-    blockMesh.frustumCulled = false;
-    blockMesh.renderOrder = 2;
-    poolMesh = new THREE.InstancedMesh(poolGeo, poolMat, cap);
-    poolMesh.name = "holo-blocks:pools";
-    poolMesh.frustumCulled = false;
-    poolMesh.renderOrder = 1;
-    aState = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4);
-    aMeta = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4);
-    aPool = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4);
-    aState.setUsage(THREE.DynamicDrawUsage);
-    aMeta.setUsage(THREE.DynamicDrawUsage);
-    aPool.setUsage(THREE.DynamicDrawUsage);
-    blockMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    // the attributes live on per-mesh geometry clones so reallocating never touches a mesh in flight
-    blockMesh.geometry = boxGeo.clone();
-    blockMesh.geometry.setAttribute("aState", aState);
-    blockMesh.geometry.setAttribute("aMeta", aMeta);
-    poolMesh.geometry = poolGeo.clone();
+    blockMat.uniforms.uCap.value = cap;
+    const mk = (geo: THREE.BufferGeometry, mat: THREE.Material, count: number, name: string, order: number) => {
+      const m = new THREE.InstancedMesh(geo.clone(), mat, count);
+      m.name = name;
+      m.frustumCulled = false;
+      m.renderOrder = order;
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      (m.instanceMatrix.array as Float32Array).fill(0);
+      return m;
+    };
+    const attr = (count: number) => {
+      const a = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4);
+      a.setUsage(THREE.DynamicDrawUsage);
+      return a;
+    };
+    partMesh = mk(boxGeo, blockMat, cap * 3, "holo-blocks:buildings", 2);
+    poolMesh = mk(poolGeo, poolMat, cap, "holo-blocks:pools", 1);
+    labelMesh = mk(labelGeo, labelMat, cap, "holo-blocks:labels", 5);
+    aState = attr(cap * 3);
+    aMeta = attr(cap * 3);
+    aPool = attr(cap);
+    aLab = attr(cap);
+    partMesh.geometry.setAttribute("aState", aState);
+    partMesh.geometry.setAttribute("aMeta", aMeta);
     poolMesh.geometry.setAttribute("aPool", aPool);
-    if (old) {
-      (blockMesh.instanceMatrix.array as Float32Array).set(old.m);
-      (aState.array as Float32Array).set(old.s);
-      (aMeta.array as Float32Array).set(old.me);
-      (poolMesh.instanceMatrix.array as Float32Array).set(old.pm);
-      (aPool.array as Float32Array).set(old.p);
-    }
-    root.add(poolMesh, blockMesh);
+    labelMesh.geometry.setAttribute("aLab", aLab);
+    labelMesh.visible = !!labelTex;
+    root.add(poolMesh, partMesh, labelMesh);
   }
 
   /* ------------------------------------------------------------------ hub rings + beam (one mesh) */
@@ -179,22 +217,28 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
   })();
   const hubH = HUB_H * cell;
   const beamH = cell * 6;
+  const ringMat = new THREE.ShaderMaterial({
+    vertexShader: RING_VERT,
+    fragmentShader: RING_FRAG,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    uniforms: { uTime: time, uGain: gain, uBlueHi: { value: COLORS.blueHi }, uIce: { value: COLORS.ice }, uBeamH: { value: beamH }, uGlow: { value: 1 } },
+  });
   const ringMesh = (() => {
     const parts: THREE.BufferGeometry[] = [];
-    const radii = [0.95, 1.25, 1.6];
-    radii.forEach((r, i) => {
+    [0.95, 1.25, 1.6].forEach((r, i) => {
       const g = new THREE.RingGeometry(r * cell - 0.05 * cell, r * cell, 96, 1);
       g.rotateX(-Math.PI / 2);
       g.translate(0, (0.15 + i * 0.42) * cell, 0);
-      // uv.x = angle 0..1, uv.y = radial 0..1 (RingGeometry gives planar uvs; rebuild)
+      // uv.x = angle 0..1, uv.y = radial 0..1
       const pos = g.attributes.position;
       const uv = g.attributes.uv;
       for (let k = 0; k < pos.count; k++) {
         const px = pos.getX(k);
         const pz = pos.getZ(k);
-        const ang = (Math.atan2(pz, px) / (Math.PI * 2) + 1) % 1;
-        const rr = Math.hypot(px, pz);
-        uv.setXY(k, ang, (rr - (r - 0.05) * cell) / (0.05 * cell));
+        uv.setXY(k, (Math.atan2(pz, px) / (Math.PI * 2) + 1) % 1, (Math.hypot(px, pz) - (r - 0.05) * cell) / (0.05 * cell));
       }
       g.setAttribute("aRing", new THREE.Float32BufferAttribute(new Array(pos.count).fill(0).flatMap(() => [0, i]), 2));
       parts.push(g);
@@ -203,20 +247,9 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     beam.translate(0, beamH / 2, 0);
     beam.setAttribute("aRing", new THREE.Float32BufferAttribute(new Array(beam.attributes.position.count).fill(0).flatMap(() => [1, 0]), 2));
     parts.push(beam);
-    const merged = mergeGeometries(parts, false)!;
+    const merged = mergeGeometries(parts.map((p) => (p.index ? p.toNonIndexed() : p)), false)!;
     parts.forEach((p) => p.dispose());
-    const m = new THREE.Mesh(
-      merged,
-      new THREE.ShaderMaterial({
-        vertexShader: RING_VERT,
-        fragmentShader: RING_FRAG,
-        transparent: true,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending,
-        uniforms: { uTime: time, uBlueHi: { value: COLORS.blueHi }, uIce: { value: COLORS.ice }, uBeamH: { value: beamH }, uGlow: { value: 1 } },
-      }),
-    );
+    const m = new THREE.Mesh(merged, ringMat);
     m.name = "holo-blocks:hub-rings";
     m.position.set(hubBase.x, hubBase.y, hubBase.z);
     m.renderOrder = 3;
@@ -228,12 +261,12 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
   /* ------------------------------------------------------------------ block bookkeeping */
   const blocks: Block[] = [];
   const bySlug = new Map<string, Block>();
-  let count = FIRST; // instance count incl. hub + pillar slots
+  let count = FIRST; // building count incl. hub + pillar slots
   const pillar = { on: 0, to: 0, x: 0, y: 0, z: 0, h: 0, w: 0 };
   let hubHover = 0;
   let hubHoverTo = 0;
-
-  alloc(Math.max(16, opts.rooms.length + FIRST + 16));
+  let highlightSet: Set<string> | null = null;
+  let focusedSlug: string | null = null;
 
   function writeMatrix(mesh: THREE.InstancedMesh, i: number, x: number, y: number, z: number, sx: number, sy: number, sz: number) {
     const e = mesh.instanceMatrix.array as Float32Array;
@@ -243,57 +276,162 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     e[o + 8] = 0; e[o + 9] = 0; e[o + 10] = sz; e[o + 11] = 0;
     e[o + 12] = x; e[o + 13] = y; e[o + 14] = z; e[o + 15] = 1;
   }
-
-  function writeBlock(b: Block) {
-    const w = FOOT * cell;
-    writeMatrix(blockMesh, b.idx, b.base.x, b.base.y, b.base.z, w, Math.max(0.001, b.h), w);
+  function writePart(i: number, hover: number, build: number, gold: number, dim: number, floorH: number, kind: number, flash: number, seed: number) {
     const s = aState.array as Float32Array;
     const m = aMeta.array as Float32Array;
+    const o = i * 4;
+    s[o] = hover; s[o + 1] = build; s[o + 2] = gold; s[o + 3] = dim;
+    m[o] = floorH; m[o + 1] = kind; m[o + 2] = flash; m[o + 3] = seed;
+  }
+  const crownH = () => CROWN_H * cell;
+  function topOf(b: Block) {
+    return b.h + (b.style & 1 ? crownH() : 0);
+  }
+
+  function writeBlock(b: Block) {
+    if (!partMesh || !poolMesh || !labelMesh) return;
+    const i = b.idx;
+    const bodyBuild = clamp01(b.build / 0.82);
+    const topBuild = clamp01((b.build - 0.82) / 0.18);
+    writeMatrix(partMesh, i, b.base.x, b.base.y, b.base.z, b.w, Math.max(0.001, b.h), b.d);
+    writePart(i, b.hover, bodyBuild, b.gold, b.dim, floorBand(cell), 0, b.flash, b.seed);
+    // setback crown
+    if (b.style & 1) {
+      writeMatrix(partMesh, i + cap, b.base.x, b.base.y + b.h, b.base.z, b.w * 0.62, crownH() * Math.max(0.001, topBuild), b.d * 0.62);
+      writePart(i + cap, b.hover, 1, b.gold, b.dim, crownH() * 2, 0, b.flash, b.seed);
+    } else writeMatrix(partMesh, i + cap, 0, -1e4, 0, 0, 0, 0);
+    // antenna (off-centre on the roof, pulses like the mainframe)
+    if (b.style & 2) {
+      const ah = ANTENNA_H * cell * (b.gold ? 1.3 : 1);
+      const ox = (frac(b.seed * 3.7) - 0.5) * b.w * 0.3;
+      const oz = (frac(b.seed * 5.3) - 0.5) * b.d * 0.3;
+      writeMatrix(partMesh, i + 2 * cap, b.base.x + ox, b.base.y + topOf(b), b.base.z + oz, 0.035 * cell, ah * Math.max(0.001, topBuild), 0.035 * cell);
+      writePart(i + 2 * cap, b.hover, 1, b.gold, b.dim, ah, 3, 0, b.seed);
+    } else writeMatrix(partMesh, i + 2 * cap, 0, -1e4, 0, 0, 0, 0);
+    // pool: wider + brighter for taller blocks; while building it swells in with the scan line
     const p = aPool.array as Float32Array;
-    const o = b.idx * 4;
-    s[o] = b.hover; s[o + 1] = b.build; s[o + 2] = b.gold; s[o + 3] = b.dim;
-    m[o] = floorBand(cell); m[o + 1] = 0; m[o + 2] = b.flash; m[o + 3] = b.seed;
-    // pool: brighter for taller blocks; while building it swells in with the scan line
-    const tall = Math.min(1, 0.55 + 0.06 * (b.floors - 1));
-    const r = FOOT * cell * (2.5 + 0.12 * Math.min(8, b.floors - 1));
-    writeMatrix(poolMesh, b.idx, b.base.x, b.base.y + 0.03 * cell, b.base.z, r, 1, r);
-    p[o] = tall * (0.25 + 0.75 * b.build) + b.flash * 0.4; p[o + 1] = b.gold; p[o + 2] = b.hover; p[o + 3] = b.dim;
+    const o = i * 4;
+    const tall = Math.min(1.2, 0.75 + 0.07 * (b.floors - 1));
+    const r = Math.max(b.w, b.d) * (2.7 + 0.12 * Math.min(8, b.floors - 1));
+    writeMatrix(poolMesh, i, b.base.x, b.base.y + 0.03 * cell, b.base.z, r, 1, r);
+    p[o] = tall * (0.2 + 0.8 * b.build) + b.flash * 0.5; p[o + 1] = b.gold; p[o + 2] = b.hover; p[o + 3] = b.dim;
+    // name hologram above the roof (hidden while building and in a room view)
+    const l = aLab.array as Float32Array;
+    writeMatrix(labelMesh, i, b.base.x, b.base.y, b.base.z, 1, 1, 1);
+    l[o] = i; l[o + 1] = b.hover; l[o + 2] = focusedSlug ? 1 : Math.max(b.dim, 1 - topBuild); l[o + 3] = topOf(b) + (b.style & 2 ? ANTENNA_H * cell * 0.6 : 0) + cell * 0.14;
+  }
+
+  function clearSlot(i: number) {
+    if (!partMesh || !poolMesh || !labelMesh) return;
+    for (const k of [i, i + cap, i + 2 * cap]) writeMatrix(partMesh, k, 0, -1e4, 0, 0, 0, 0);
+    writeMatrix(poolMesh, i, 0, -1e4, 0, 0, 0, 0);
+    (aLab.array as Float32Array)[i * 4 + 2] = 1;
   }
 
   function writeHub() {
+    if (!partMesh || !poolMesh || !labelMesh) return;
     const w = HUB_FOOT * cell;
-    writeMatrix(blockMesh, SLOT_HUB, hubBase.x, hubBase.y, hubBase.z, w, hubH, w);
-    const s = aState.array as Float32Array;
-    const m = aMeta.array as Float32Array;
+    const dim = focusedSlug ? 1 : 0;
+    writeMatrix(partMesh, SLOT_HUB, hubBase.x, hubBase.y, hubBase.z, w, hubH, w);
+    writePart(SLOT_HUB, hubHover, 1, 0, dim, hubH / 2, 1, 0, 0.37);
+    // hub crown: a slimmer bright tier on top
+    writeMatrix(partMesh, SLOT_HUB + cap, hubBase.x, hubBase.y + hubH, hubBase.z, w * 0.55, hubH * 0.35, w * 0.55);
+    writePart(SLOT_HUB + cap, hubHover, 1, 0, dim, hubH, 1, 0, 0.61);
+    writeMatrix(partMesh, SLOT_HUB + 2 * cap, 0, -1e4, 0, 0, 0, 0);
     const p = aPool.array as Float32Array;
-    s[0] = hubHover; s[1] = 1; s[2] = 0; s[3] = focusedSlug ? 1 : 0;
-    m[0] = hubH / 2; m[1] = 1; m[2] = 0; m[3] = 0.37;
     const r = HUB_FOOT * cell * 3.4;
     writeMatrix(poolMesh, SLOT_HUB, hubBase.x, hubBase.y + 0.03 * cell, hubBase.z, r, 1, r);
-    p[0] = 1.25; p[1] = 0; p[2] = hubHover; p[3] = focusedSlug ? 1 : 0;
+    p[0] = 1.25; p[1] = 0; p[2] = hubHover; p[3] = dim;
+    (aLab.array as Float32Array)[2] = 1;
+    (aLab.array as Float32Array)[SLOT_PILLAR * 4 + 2] = 1;
   }
 
   function writePillar() {
-    const o = SLOT_PILLAR * 4;
-    const s = aState.array as Float32Array;
-    const m = aMeta.array as Float32Array;
-    const p = aPool.array as Float32Array;
+    if (!partMesh || !poolMesh) return;
     const vis = pillar.on;
-    writeMatrix(blockMesh, SLOT_PILLAR, pillar.x, pillar.y, pillar.z, pillar.w * vis + 1e-4, Math.max(1e-4, pillar.h * vis), pillar.w * vis + 1e-4);
-    s[o] = 0; s[o + 1] = vis; s[o + 2] = 0; s[o + 3] = 0;
-    m[o] = pillar.h / 3 || 1; m[o + 1] = 2; m[o + 2] = 0; m[o + 3] = 0.71;
-    writeMatrix(poolMesh, SLOT_PILLAR, pillar.x, pillar.y + 0.035 * cell, pillar.z, pillar.w * 6 * vis + 1e-4, 1, pillar.w * 6 * vis + 1e-4);
-    p[o] = 0.9 * vis; p[o + 1] = 0; p[o + 2] = 0; p[o + 3] = 0;
+    writeMatrix(partMesh, SLOT_PILLAR, pillar.x, pillar.y, pillar.z, pillar.w * vis + 1e-4, Math.max(1e-4, pillar.h * vis), pillar.w * vis + 1e-4);
+    writePart(SLOT_PILLAR, 0, vis, 0, 0, pillar.h / 3 || 1, 2, 0, 0.71);
+    writeMatrix(partMesh, SLOT_PILLAR + cap, 0, -1e4, 0, 0, 0, 0);
+    writeMatrix(partMesh, SLOT_PILLAR + 2 * cap, 0, -1e4, 0, 0, 0, 0);
+    const p = aPool.array as Float32Array;
+    const o = SLOT_PILLAR * 4;
+    writeMatrix(poolMesh, SLOT_PILLAR, pillar.x, pillar.y + 0.035 * cell, pillar.z, pillar.w * 7 * vis + 1e-4, 1, pillar.w * 7 * vis + 1e-4);
+    p[o] = 1.1 * vis; p[o + 1] = 0; p[o + 2] = 0; p[o + 3] = 0;
   }
 
   function flush() {
-    blockMesh.count = count;
+    if (!partMesh || !poolMesh || !labelMesh) return;
+    partMesh.count = cap * 3;
     poolMesh.count = count;
-    blockMesh.instanceMatrix.needsUpdate = true;
+    labelMesh.count = count;
+    partMesh.instanceMatrix.needsUpdate = true;
     poolMesh.instanceMatrix.needsUpdate = true;
+    labelMesh.instanceMatrix.needsUpdate = true;
     aState.needsUpdate = true;
     aMeta.needsUpdate = true;
     aPool.needsUpdate = true;
+    aLab.needsUpdate = true;
+  }
+
+  function writeAll() {
+    for (const b of blocks) writeBlock(b);
+    for (let i = count; i < cap; i++) clearSlot(i);
+    writeHub();
+    writePillar();
+    flush();
+  }
+
+  /* ------------------------------------------------------------------ name hologram atlas */
+  const LW = 512;
+  const LH = 64;
+  let labelKey = "";
+  function drawLabels() {
+    if (!labelCanvas || !labelTex) return;
+    const key = cap + "|" + blocks.map((b) => `${b.idx}:${b.room.profile.name}:${b.gold}`).join(",");
+    if (key === labelKey) return;
+    labelKey = key;
+    const rows = Math.ceil(cap / 2);
+    labelCanvas.width = LW * 2;
+    labelCanvas.height = LH * rows;
+    labelMat.uniforms.uRows.value = rows;
+    const g = labelCanvas.getContext("2d");
+    if (!g) return;
+    g.clearRect(0, 0, labelCanvas.width, labelCanvas.height);
+    const css = getComputedStyle(document.documentElement);
+    const mono = (css.getPropertyValue("--font-holo-mono") || "").trim();
+    const fam = `${mono ? mono + ", " : ""}"JetBrains Mono", ui-monospace, monospace`;
+    g.textBaseline = "middle";
+    g.textAlign = "center";
+    for (const b of blocks) {
+      const x = (b.idx % 2) * LW + LW / 2;
+      const y = Math.floor(b.idx / 2) * LH + LH / 2;
+      const name = b.room.profile.name.toUpperCase();
+      let size = 34;
+      g.font = `700 ${size}px ${fam}`;
+      // letter-spaced HUD caps; shrink long names to fit
+      const spaced = name.split("").join(" ");
+      while (g.measureText(spaced).width > LW - 90 && size > 16) g.font = `700 ${(size -= 2)}px ${fam}`;
+      const tw = g.measureText(spaced).width;
+      const col = b.gold ? "#F2C06B" : "#DCE6FF";
+      g.shadowColor = b.gold ? "rgba(242,192,107,0.9)" : "rgba(95,182,255,0.95)";
+      g.shadowBlur = 12;
+      g.fillStyle = col;
+      g.fillText(spaced, x + 9, y + 1);
+      // square bullet + bracket ticks
+      g.fillRect(x - tw / 2 - 16, y - 5, 10, 10);
+      g.shadowBlur = 0;
+      g.globalAlpha = 0.55;
+      g.fillRect(x - tw / 2 - 26, y + 22, tw + 52, 2);
+      g.globalAlpha = 1;
+    }
+    labelTex.needsUpdate = true;
+  }
+
+  /* ------------------------------------------------------------------ rooms in / out */
+  function styleFor(slug: string, gold: number): { style: Style; w: number; d: number } {
+    const s = seedOf(slug);
+    const style = (gold ? 3 : Math.floor(frac(s * 9.13) * 4)) as Style;
+    return { style, w: cell * (0.46 + 0.18 * frac(s * 7.31)), d: cell * (0.46 + 0.18 * frac(s * 13.7)) };
   }
 
   function makeBlock(room: LiveRoom, idx: number): Block {
@@ -301,14 +439,12 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     const base = { x: c.x, y: groundY(c.x, c.z), z: c.z };
     const floors = floorsFor(room.netVotes);
     const h = blockHeight(floors, cell);
+    const gold = sponsored.has(room.slug) ? 1 : 0;
     return {
-      slug: room.slug, room, idx, base, floors, h, hFrom: h, hTo: h, growT0: -1,
-      build: 1, buildT0: -1, hover: 0, hoverTo: 0, flash: 0, dim: 0, dimTo: highlightSet && !highlightSet.has(room.slug) ? 1 : 0,
-      gold: sponsored.has(room.slug) ? 1 : 0, seed: seedOf(room.slug),
+      slug: room.slug, room, idx, base, ...styleFor(room.slug, gold), floors, h, hFrom: h, hTo: h, growT0: -1,
+      build: 1, buildT0: -1, hover: 0, hoverTo: 0, flash: 0, dim: 0, dimTo: 0, gold, seed: seedOf(room.slug),
     };
   }
-
-  let highlightSet: Set<string> | null = null;
 
   function update(rooms: LiveRoom[]) {
     const seen = new Set<string>();
@@ -316,16 +452,16 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       seen.add(room.slug);
       const b = bySlug.get(room.slug);
       if (b) {
-        b.room = room;
         if (room.x !== b.room.x || room.y !== b.room.y) {
           const c = cellToWorld(room.x, room.y);
           b.base = { x: c.x, y: groundY(c.x, c.z), z: c.z };
         }
+        b.room = room;
         const f = floorsFor(room.netVotes);
         if (f !== b.floors) grow(room.slug, f);
         continue;
       }
-      if (count >= cap) alloc(cap * 2);
+      if (count >= cap) alloc(Math.max(cap * 2, 16));
       const nb = makeBlock(room, count++);
       blocks.push(nb);
       bySlug.set(nb.slug, nb);
@@ -344,10 +480,9 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       count--;
     }
     if (focusedSlug && !bySlug.has(focusedSlug)) void focus(null);
-    for (const b of blocks) writeBlock(b);
-    writeHub();
-    writePillar();
-    flush();
+    applyDim(true);
+    drawLabels();
+    writeAll();
     syncFocusUniform();
     requestRender();
   }
@@ -367,6 +502,10 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     requestRender();
   }
 
+  function approach(cur: number, to: number, k: number): number {
+    return Math.abs(cur - to) > 0.002 ? cur + (to - cur) * k : to;
+  }
+
   function step(dt: number) {
     if (ownsTime && !opts.onFrame) time.value += dt;
     const t = now();
@@ -378,8 +517,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       let dirty = false;
       if (b.buildT0 >= 0) {
         const u = clamp01((t - b.buildT0) / BUILD_MS);
-        // power2.inOut: slow start, steady climb, settle
-        b.build = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+        b.build = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2; // power2.inOut
         if (u >= 1) {
           b.buildT0 = -1;
           b.build = 1;
@@ -396,23 +534,17 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
         }
         dirty = true;
       }
-      if (b.flash > 0.001) {
+      if (b.flash > 0) {
         b.flash *= Math.exp(-2.2 * dt);
         if (b.flash < 0.01) b.flash = 0;
         dirty = true;
       }
-      if (Math.abs(b.hover - b.hoverTo) > 0.002) {
-        b.hover += (b.hoverTo - b.hover) * kEase;
-        dirty = true;
-      } else if (b.hover !== b.hoverTo) {
-        b.hover = b.hoverTo;
+      if (b.hover !== b.hoverTo) {
+        b.hover = approach(b.hover, b.hoverTo, kEase);
         dirty = true;
       }
-      if (Math.abs(b.dim - b.dimTo) > 0.002) {
-        b.dim += (b.dimTo - b.dim) * kDim;
-        dirty = true;
-      } else if (b.dim !== b.dimTo) {
-        b.dim = b.dimTo;
+      if (b.dim !== b.dimTo) {
+        b.dim = approach(b.dim, b.dimTo, kDim);
         dirty = true;
       }
       if (dirty) {
@@ -420,21 +552,13 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
         busy = true;
       }
     }
-    if (Math.abs(hubHover - hubHoverTo) > 0.002) {
-      hubHover += (hubHoverTo - hubHover) * kEase;
-      writeHub();
-      busy = true;
-    } else if (hubHover !== hubHoverTo) {
-      hubHover = hubHoverTo;
+    if (hubHover !== hubHoverTo) {
+      hubHover = approach(hubHover, hubHoverTo, kEase);
       writeHub();
       busy = true;
     }
-    if (Math.abs(pillar.on - pillar.to) > 0.002) {
-      pillar.on += (pillar.to - pillar.on) * (1 - Math.exp(-7 * dt));
-      writePillar();
-      busy = true;
-    } else if (pillar.on !== pillar.to) {
-      pillar.on = pillar.to;
+    if (pillar.on !== pillar.to) {
+      pillar.on = approach(pillar.on, pillar.to, 1 - Math.exp(-7 * dt));
       writePillar();
       busy = true;
     }
@@ -469,18 +593,18 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
   const box = new THREE.Box3();
   const hit = new THREE.Vector3();
   const v3 = new THREE.Vector3();
+  const v3b = new THREE.Vector3();
 
   function raycast(ray: THREE.Ray): { slug: string; distance: number } | null {
     let best: string | null = null;
     let bestD = Infinity;
-    const half = (FOOT * cell) / 2;
     const lift = LIFT * cell;
     for (let i = 0; i < blocks.length; i++) {
       const b = blocks[i];
       if (b.build < 0.05) continue;
       const y0 = b.base.y + b.hover * lift;
-      box.min.set(b.base.x - half, y0, b.base.z - half);
-      box.max.set(b.base.x + half, y0 + b.h, b.base.z + half);
+      box.min.set(b.base.x - b.w / 2, y0, b.base.z - b.d / 2);
+      box.max.set(b.base.x + b.w / 2, y0 + topOf(b), b.base.z + b.d / 2);
       if (ray.intersectBox(box, hit)) {
         const d = hit.distanceTo(ray.origin);
         if (d < bestD) {
@@ -505,12 +629,20 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
   function pick(ndcX: number, ndcY: number): string | null {
     ndc.set(ndcX, ndcY);
     raycaster.setFromCamera(ndc, opts.camera());
+    if (focusedSlug && panel) {
+      // inside a room view only the mainframe hotspot reacts (brighter column under the pointer)
+      const on = mfHit() ? 1 : 0;
+      if (panel.mat.uniforms.uMfHover.value !== on) {
+        panel.mat.uniforms.uMfHover.value = on;
+        requestRender();
+      }
+    }
     return raycast(raycaster.ray)?.slug ?? null;
   }
 
   function hover(slug: string | null) {
-    if (slug === hoverSlug) return;
     if (focusedSlug) slug = null; // no hover lift inside a room view
+    if (slug === hoverSlug) return;
     if (hoverSlug === HUB_ID) hubHoverTo = 0;
     else if (hoverSlug) {
       const b = bySlug.get(hoverSlug);
@@ -557,53 +689,68 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     b.growT0 = now();
     if (up) b.flash = 1;
     kick();
-    if (focusedSlug === slug) placeRoomView(b);
   }
 
   /* ------------------------------------------------------------------ room view (hologram panel + mainframe) */
-  let focusedSlug: string | null = null;
   let savedCam: unknown = null;
   let panel: { mesh: THREE.Mesh; mat: THREE.ShaderMaterial; t0: number; dir: 1 | -1; ms: number; slug: string } | null = null;
   const textures = new Map<string, THREE.Texture>();
-  const loader = new THREE.TextureLoader();
   const panelGeo = new THREE.PlaneGeometry(1, 1);
 
   function syncFocusUniform() {
     const b = focusedSlug ? bySlug.get(focusedSlug) : null;
     blockMat.uniforms.uFocus.value = b ? b.idx : -1;
-    applyDim();
-    (ringMesh.material as THREE.ShaderMaterial).uniforms.uGlow.value = focusedSlug ? 0.35 : 1;
-    if (cap) {
-      writeHub();
-      flush();
-    }
+    ringMat.uniforms.uGlow.value = focusedSlug ? 0.3 : 1;
+    writeHub();
+    flush();
   }
 
   /** neighbours dim while a room view is open; otherwise the filter highlight decides */
-  function applyDim() {
+  function applyDim(snap = false) {
     for (const b of blocks) {
       b.dimTo = focusedSlug ? (b.slug === focusedSlug ? 0 : 1) : highlightSet && !highlightSet.has(b.slug) ? 1 : 0;
+      if (snap && b.buildT0 < 0 && b.dim === 0 && b.hover === 0) b.dim = b.dimTo;
     }
   }
 
+  /** Room art rasterised at 1024 px into a canvas texture: SVG art stays crisp at half the viewport. */
   function textureFor(room: LiveRoom, onReady: () => void): THREE.Texture | null {
+    if (typeof document === "undefined") return null;
     const key = room.versionId;
     const cached = textures.get(key);
     if (cached) return cached;
-    const url = room.thumbUrl2x || room.thumbUrl || room.artUrl;
-    if (!url) return null;
-    const tex = loader.load(url, () => onReady());
+    const cv = document.createElement("canvas");
+    cv.width = cv.height = 1024;
+    const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
+    tex.anisotropy = 8;
     textures.set(key, tex);
+    const urls = [room.artUrl, room.thumbUrl2x, room.thumbUrl].filter(Boolean);
+    const tryLoad = (k: number) => {
+      if (k >= urls.length) return;
+      const img = new Image();
+      img.decoding = "async";
+      img.onload = () => {
+        const g = cv.getContext("2d");
+        if (!g) return;
+        g.clearRect(0, 0, 1024, 1024);
+        g.imageSmoothingQuality = "high";
+        g.drawImage(img, 0, 0, 1024, 1024);
+        tex.needsUpdate = true;
+        tex.userData.ready = true;
+        onReady();
+      };
+      img.onerror = () => tryLoad(k + 1);
+      img.src = urls[k];
+    };
+    tryLoad(0);
     return tex;
   }
 
   function stepPanel(t: number): boolean {
     if (!panel) return false;
     const u = clamp01((t - panel.t0) / panel.ms);
-    const r = panel.dir > 0 ? expoOut(u) : 1 - u * u;
-    panel.mat.uniforms.uReveal.value = r;
+    panel.mat.uniforms.uReveal.value = panel.dir > 0 ? expoOut(u) : 1 - u * u;
     if (u >= 1 && panel.dir < 0) {
       root.remove(panel.mesh);
       panel.mat.dispose();
@@ -613,39 +760,50 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     return u < 1;
   }
 
-  /** Panel stands in the block, facing the camera horizontally; the mainframe pillar stands in front of it. */
+  /** visible world height at distance d in front of the camera */
+  function viewHeightAt(cam: THREE.Camera, d: number): number {
+    if ((cam as THREE.PerspectiveCamera).isPerspectiveCamera) {
+      const pc = cam as THREE.PerspectiveCamera;
+      return 2 * d * Math.tan(THREE.MathUtils.degToRad(pc.fov) / 2) / (pc.zoom || 1);
+    }
+    const oc = cam as THREE.OrthographicCamera;
+    return (oc.top - oc.bottom) / (oc.zoom || 1);
+  }
+
+  /**
+   * The hologram stands in front of the block, square to the camera, ~50 % of the viewport height; the
+   * mainframe pillar stands in front of it, under the art's mainframe (room.mainframe on the 512 canvas).
+   */
   function placeRoomView(b: Block) {
     if (!panel) return;
     const cam = opts.camera();
-    const size = Math.max(FOOT * cell * 1.55, 0.9 * cell);
-    const cy = b.base.y + Math.max(b.h * 0.5, size * 0.55);
-    panel.mesh.position.set(b.base.x, cy, b.base.z);
+    cam.updateMatrixWorld();
+    const center = v3b.set(b.base.x, b.base.y + Math.max(b.h * 0.5, cell * 0.45), b.base.z);
+    const toCam = v3.copy(cam.position).sub(center);
+    const dist0 = toCam.length();
+    toCam.normalize();
+    // pull the panel towards the camera, clear of the block's front face
+    const pull = Math.max(b.w, b.d) * 0.85;
+    panel.mesh.position.copy(center).addScaledVector(toCam, pull);
+    const size = viewHeightAt(cam, Math.max(1, dist0 - pull)) * 0.52;
     panel.mesh.scale.set(size, size, 1);
-    v3.set(cam.position.x, cy, cam.position.z);
-    panel.mesh.lookAt(v3);
-    // mainframe: map the room's mainframe box (512 canvas) to the panel's local x, stand it in front
-    const mf = b.room.mainframe;
-    const u = mf ? (mf.x + mf.w / 2) / 512 - 0.5 : 0.25;
-    const right = v3.set(1, 0, 0).applyQuaternion(panel.mesh.quaternion);
-    const fwdX = cam.position.x - b.base.x;
-    const fwdZ = cam.position.z - b.base.z;
-    const fl = Math.hypot(fwdX, fwdZ) || 1;
-    pillar.x = b.base.x + right.x * u * size + (fwdX / fl) * FOOT * cell * 0.75;
-    pillar.z = b.base.z + right.z * u * size + (fwdZ / fl) * FOOT * cell * 0.75;
-    pillar.y = groundY(pillar.x, pillar.z);
-    pillar.h = BASE_H * cell * 1.1;
-    pillar.w = 0.09 * cell;
-    writePillar();
+    panel.mesh.quaternion.copy(cam.quaternion);
+    panel.mesh.updateMatrixWorld();
+    // the MAINFRAME hotspot lives on the hologram: the art's own mainframe box (512 canvas, y down)
+    const mf = b.room.mainframe ?? { x: 330, y: 300, w: 80, h: 80 };
+    const pad = 6;
+    panel.mat.uniforms.uMf.value.set((mf.x - pad) / 512, 1 - (mf.y + mf.h + pad) / 512, (mf.x + mf.w + pad) / 512, 1 - (mf.y - pad) / 512);
   }
 
   async function focus(slug: string | null): Promise<void> {
-    if (slug === focusedSlug) return;
     if (slug === HUB_ID) slug = null;
+    if (slug === focusedSlug) return;
     const cam3 = opts.camera3;
     if (!slug) {
       if (!focusedSlug) return;
       const leaving = focusedSlug;
       focusedSlug = null;
+      applyDim();
       syncFocusUniform();
       pillar.to = 0;
       if (panel && panel.slug === leaving) {
@@ -653,6 +811,8 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
         panel.t0 = now();
         panel.ms = 380;
       }
+      for (const b of blocks) writeBlock(b);
+      flush();
       cam3?.setInputLocked?.(false);
       opts.onRoomView?.(null);
       kick();
@@ -665,19 +825,22 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     if (!b) return;
     hover(null);
     if (!focusedSlug && cam3) savedCam = cam3.getState();
-    // drop any previous panel instantly
     if (panel) {
       root.remove(panel.mesh);
       panel.mat.dispose();
       panel = null;
     }
+    pillar.to = 0;
+    pillar.on = 0;
+    writePillar();
     focusedSlug = slug;
+    applyDim();
     syncFocusUniform();
+    for (const x of blocks) writeBlock(x);
+    flush();
     cam3?.setInputLocked?.(true);
     kick();
-    const center = { x: b.base.x, y: b.base.y + Math.max(b.h * 0.5, cell * 0.45), z: b.base.z };
-    if (cam3) await cam3.flyTo(center, { distance: cell * 3.1, tilt: 0.55, ms: 1150 });
-    if (focusedSlug !== slug) return; // closed or switched during the flight
+    // start loading the art during the flight
     const mat = new THREE.ShaderMaterial({
       vertexShader: PANEL_VERT,
       fragmentShader: PANEL_FRAG,
@@ -691,53 +854,64 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
         uReveal: { value: 0 },
         uBlue: { value: COLORS.blue },
         uIce: { value: COLORS.ice },
+        uTeal: { value: new THREE.Color("#72C6BD") },
+        uMf: { value: new THREE.Vector4(0.6, 0.2, 0.8, 0.4) },
+        uMfHover: { value: 0 },
+        uGain: gain,
       },
     });
+    mat.depthTest = false;
     const tex = textureFor(b.room, () => {
       mat.uniforms.uHasMap.value = 1;
       requestRender();
     });
     if (tex) {
       mat.uniforms.uMap.value = tex;
-      if (tex.image && (tex.image as HTMLImageElement).complete) mat.uniforms.uHasMap.value = 1;
+      if (tex.userData.ready) mat.uniforms.uHasMap.value = 1;
+    }
+    const center = { x: b.base.x, y: b.base.y + Math.max(b.h * 0.5, cell * 0.45), z: b.base.z };
+    if (cam3) await cam3.flyTo(center, { distance: cell * 3.1, tilt: 0.7, ms: 1150 });
+    if (focusedSlug !== slug) {
+      mat.dispose();
+      return; // closed or switched during the flight
     }
     const mesh = new THREE.Mesh(panelGeo, mat);
     mesh.name = "holo-blocks:room-panel";
     mesh.renderOrder = 4;
+    mesh.frustumCulled = false;
     root.add(mesh);
     panel = { mesh, mat, t0: now(), dir: 1, ms: 900, slug };
     placeRoomView(b);
-    pillar.to = 1;
     opts.onRoomView?.(slug);
     kick();
   }
 
-  function click(ndcX: number, ndcY: number): boolean {
-    if (!focusedSlug || pillar.on < 0.5) return false;
-    ndc.set(ndcX, ndcY);
-    raycaster.setFromCamera(ndc, opts.camera());
-    const r = pillar.w * 2.2; // generous hotspot
-    box.min.set(pillar.x - r, pillar.y, pillar.z - r);
-    box.max.set(pillar.x + r, pillar.y + pillar.h * 1.15, pillar.z + r);
-    if (raycaster.ray.intersectBox(box, hit)) {
-      opts.onOpenProfile?.(focusedSlug);
-      return true;
-    }
-    return false;
+  /** the mainframe box on the open hologram, in panel-local units (-0.5..0.5), or null */
+  function mfLocal(): THREE.Vector4 | null {
+    if (!focusedSlug || !panel || panel.dir < 0 || panel.mat.uniforms.uReveal.value < 0.5) return null;
+    return panel.mat.uniforms.uMf.value as THREE.Vector4;
   }
 
-  /** CSS-px rect of the mainframe pillar (+ its glow) for the host's DOM button */
-  function mainframeAnchor(): { x: number; y: number; width: number; height: number } | null {
-    if (!focusedSlug || pillar.on < 0.05) return null;
-    const top = project(pillar.x, pillar.y + pillar.h * 1.15, pillar.z);
-    if (!top) return null;
-    const tx = top.x;
-    const ty = top.y;
-    const bot = project(pillar.x, pillar.y, pillar.z);
-    if (!bot) return null;
-    const height = Math.max(44, Math.abs(bot.y - ty));
-    const width = Math.max(44, height * 0.42);
-    return { x: (tx + bot.x) / 2 - width / 2, y: Math.min(ty, bot.y), width, height };
+  const panelHits: THREE.Intersection[] = [];
+  /** raycaster (already set) hits the mainframe box or its light column on the hologram */
+  function mfHit(): boolean {
+    const m = mfLocal();
+    if (!m || !panel) return false;
+    panelHits.length = 0;
+    raycaster.intersectObject(panel.mesh, false, panelHits);
+    const uv = panelHits[0]?.uv;
+    if (!uv) return false;
+    const grow = 0.04; // generous hotspot
+    return uv.x >= m.x - grow && uv.x <= m.z + grow && uv.y >= m.y - grow && uv.y <= 1;
+  }
+
+  function click(ndcX: number, ndcY: number): boolean {
+    if (!focusedSlug) return false;
+    ndc.set(ndcX, ndcY);
+    raycaster.setFromCamera(ndc, opts.camera());
+    if (!mfHit()) return false;
+    opts.onOpenProfile?.(focusedSlug);
+    return true;
   }
 
   /* ------------------------------------------------------------------ queries */
@@ -749,18 +923,41 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     return { x: (v3.x * 0.5 + 0.5) * vp.width, y: (-v3.y * 0.5 + 0.5) * vp.height };
   }
 
+  /** CSS-px rect of the MAINFRAME hotspot on the hologram (the art's mainframe box) for the host's DOM button */
+  function mainframeAnchor(): { x: number; y: number; width: number; height: number } | null {
+    const m = mfLocal();
+    if (!m || !panel) return null;
+    let x0 = Infinity;
+    let y0 = Infinity;
+    let x1 = -Infinity;
+    let y1 = -Infinity;
+    for (let k = 0; k < 4; k++) {
+      v3b.set((k & 1 ? m.z : m.x) - 0.5, (k & 2 ? m.w : m.y) - 0.5, 0);
+      panel.mesh.localToWorld(v3b);
+      const p = project(v3b.x, v3b.y, v3b.z);
+      if (!p) return null;
+      x0 = Math.min(x0, p.x);
+      y0 = Math.min(y0, p.y);
+      x1 = Math.max(x1, p.x);
+      y1 = Math.max(y1, p.y);
+    }
+    const width = Math.max(44, x1 - x0);
+    const height = Math.max(44, y1 - y0);
+    return { x: (x0 + x1) / 2 - width / 2, y: (y0 + y1) / 2 - height / 2, width, height };
+  }
+
   function info(slug: string): BlockInfo | null {
     if (slug === HUB_ID) {
       return {
         slug, name: "Tribe Center", category: "Vibe Tribe hub", floors: 1, netVotes: 0, gold: false,
-        base: { ...hubBase }, top: { x: hubBase.x, y: hubBase.y + hubH + hubHover * LIFT * cell, z: hubBase.z },
+        base: { ...hubBase }, top: { x: hubBase.x, y: hubBase.y + hubH * 1.35 + hubHover * LIFT * cell, z: hubBase.z },
       };
     }
     const b = bySlug.get(slug);
     if (!b) return null;
     return {
       slug, name: b.room.profile.name, category: b.room.profile.category, floors: b.floors, netVotes: b.room.netVotes,
-      gold: b.gold > 0.5, base: { ...b.base }, top: { x: b.base.x, y: b.base.y + b.h + b.hover * LIFT * cell, z: b.base.z },
+      gold: b.gold > 0.5, base: { ...b.base }, top: { x: b.base.x, y: b.base.y + topOf(b) + b.hover * LIFT * cell, z: b.base.z },
     };
   }
 
@@ -770,6 +967,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
   }
 
   /* ------------------------------------------------------------------ init */
+  alloc(Math.max(16, opts.rooms.length + FIRST + 16));
   update(opts.rooms);
 
   const handle: BlocksHandle & { step: typeof step } = {
@@ -792,13 +990,15 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       sponsored = new Set(slugs);
       for (const b of blocks) {
         b.gold = sponsored.has(b.slug) ? 1 : 0;
-        writeBlock(b);
+        Object.assign(b, styleFor(b.slug, b.gold));
       }
-      flush();
+      drawLabels();
+      writeAll();
       requestRender();
     },
     setTier(t) {
       tier = t;
+      gain.value = gainFor(t);
       blockMat.uniforms.uDetail.value = t >= 2 ? 1 : 0;
       ringMesh.visible = t >= 1;
       requestRender();
@@ -815,17 +1015,21 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       if (animating) opts.setAnimating?.(false);
       animating = false;
       layerRoot.remove(root);
-      blockMesh.geometry.dispose();
-      poolMesh.geometry.dispose();
-      blockMesh.dispose();
-      poolMesh.dispose();
+      for (const m of [partMesh, poolMesh, labelMesh]) {
+        if (!m) continue;
+        m.geometry.dispose();
+        m.dispose();
+      }
       boxGeo.dispose();
       poolGeo.dispose();
+      labelGeo.dispose();
       panelGeo.dispose();
       blockMat.dispose();
       poolMat.dispose();
+      labelMat.dispose();
+      labelTex?.dispose();
       ringMesh.geometry.dispose();
-      (ringMesh.material as THREE.Material).dispose();
+      ringMat.dispose();
       panel?.mat.dispose();
       textures.forEach((t) => t.dispose());
       textures.clear();
@@ -834,4 +1038,3 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
   handle.setTier(tier);
   return handle;
 }
-

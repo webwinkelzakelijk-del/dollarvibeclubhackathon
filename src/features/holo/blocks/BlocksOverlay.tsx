@@ -59,7 +59,7 @@ export function BlocksOverlay({ blocks, hovered, focused, onBack, onOpenProfile,
         const a = blocks.mainframeAnchor();
         if (a) {
           mf.current.style.opacity = "1";
-          mf.current.style.transform = `translate3d(${Math.round(a.x + a.width / 2)}px, ${Math.round(a.y) - 8}px, 0) translate(-50%, -100%)`;
+          mf.current.style.transform = `translate3d(${Math.round(a.x + a.width / 2)}px, ${Math.round(a.y + a.height) + 10}px, 0) translate(-50%, 0)`;
         } else mf.current.style.opacity = "0";
       }
       raf = requestAnimationFrame(tick);
