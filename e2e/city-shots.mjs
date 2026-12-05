@@ -84,7 +84,7 @@ async function run(name, viewport, phone) {
   };
   await zoom(1);
   await shot("3-city-mid");
-  await zoom(2);
+  await zoom(1);
   await shot("4-city-close");
 
   // 3. hover owner card: find a brand building the visitor can SEE (canvas on top, the map's own pick names a brand)
@@ -127,7 +127,10 @@ async function run(name, viewport, phone) {
 
   // 4. room transition burst -> strip, then inside the room
   const trFrames = [];
+  const onCanvas = await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.matches?.("canvas"), { x: px, y: py });
+  const openBtn = page.getByRole("button", { name: /open room/i }).first();
   if (phone) await page.touchscreen.tap(px, py);
+  else if (!onCanvas && (await openBtn.isVisible().catch(() => false))) await openBtn.click(); // the owner card covers the building
   else await page.mouse.click(px, py);
   const tStart = Date.now();
   for (let i = 0; i < 14; i++) {
@@ -145,7 +148,7 @@ async function run(name, viewport, phone) {
   const hs = page.locator("button.vt-hotspot").first();
   if (await hs.isVisible().catch(() => false)) {
     await hs.click();
-    await page.waitForTimeout(1500);
+    await page.waitForTimeout(3000); // the profile art reveals over ~2 s
     await shot("8-profile");
     summary[`${name}.profile`] = await page.locator('[role="dialog"][aria-label*="profile" i]').first().isVisible().catch(() => false);
   } else errors.push(`${name}: no mainframe hotspot visible in the room`);
