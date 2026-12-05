@@ -5,7 +5,7 @@ import type { CameraController } from "../camera";
 import type { LiveRoom } from "@/lib/rooms";
 import type { CityModule, EngineApi, Quality } from "./types";
 import type { Engine } from "./shell";
-import type { Early } from "./early";
+import { takeEarly, type Early } from "./early";
 
 /**
  * Mounts the three.js canvas UNDER the DOM world stage (pointer-events: none) and keeps it in sync
@@ -47,8 +47,7 @@ export default function Engine3DHost({
   });
 
   useEffect(() => {
-    const adopt = early && !early.adopted ? early : null;
-    if (adopt) adopt.adopted = true;
+    const adopt = early ? takeEarly() : null;
     const canvas = adopt ? adopt.canvas : canvasRef.current!;
     let disposed = false;
     let offCam = () => {};

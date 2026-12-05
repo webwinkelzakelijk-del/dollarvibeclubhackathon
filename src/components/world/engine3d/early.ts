@@ -48,6 +48,13 @@ export function getEarly(): Early | null {
   return early;
 }
 
+/** React adopts the early engine exactly once (returns null if there is none or it was taken). */
+export function takeEarly(): Early | null {
+  if (!early || early.adopted) return null;
+  early.adopted = true;
+  return early;
+}
+
 export function startEarly3d(): Early | null {
   if (tried || typeof window === "undefined") return early;
   const w = window as unknown as { __VT_BOOT?: Boot; __vtStartEarly?: () => void };
