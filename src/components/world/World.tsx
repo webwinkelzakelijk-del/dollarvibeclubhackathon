@@ -785,7 +785,11 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
         // terrace mall: click a store -> fly to its front; click it again (the door) -> go inside
         if (t?.kind === "room") {
           if (storeViewRef.current === t.slug) void enterStore(t.slug);
-          else void openStoreView(t.slug);
+          // no store view yet (the massing city is still loading): go straight inside, as before
+          else
+            void openStoreView(t.slug).then((ok) => {
+              if (!ok) void enterRoom(t.slug);
+            });
         }
         return;
       }

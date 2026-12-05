@@ -124,7 +124,7 @@ test("share link -> profile -> map -> room -> mainframe -> profile", async ({ pa
         continue;
       }
       // terrace mall: the click flies to the store view; the door (Enter) takes you inside
-      const enter = page.getByRole("button", { name: /^enter/i }).first();
+      const enter = page.locator("button.vt-store-enter").first();
       if (await enter.waitFor({ state: "visible", timeout: 2500 }).then(() => true, () => false)) {
         await page.waitForTimeout(700);
         await shot("3a-store-view");
