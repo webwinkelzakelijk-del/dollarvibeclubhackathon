@@ -1,0 +1,12 @@
+{
+  "name": "vibe-tribe-e2e",
+  "private": true,
+  "description": "Dev-only Playwright runner for the judge test (scripts/judge-e2e.ts). Not part of the app; installed on demand into e2e/node_modules.",
+  "type": "module",
+  "scripts": {
+    "test": "playwright test -c playwright.config.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.57.0"
+  }
+}
