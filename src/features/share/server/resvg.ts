@@ -62,10 +62,10 @@ async function transcodeWebp(svg: string): Promise<string> {
   if (!svg.includes("data:image/webp")) return svg;
   const found = [...svg.matchAll(WEBP_RE)];
   let out = svg;
-  let sharp: typeof import("sharp").default;
+  let sharp: typeof import("sharp");
   try {
     // Apache-2.0; installed with Next as its optional image dependency.
-    sharp = (await import("sharp")).default;
+    sharp = ((await import("sharp")) as unknown as { default: typeof import("sharp") }).default;
   } catch {
     for (const m of found) out = out.replace(m[0], "data:,");
     return out;
@@ -107,7 +107,7 @@ export async function logoDataUri(logo: string | null | undefined, px: number): 
     const buf = Buffer.from(m[2].replace(/\s+/g, ""), "base64");
     if (m[1] === "png") return logo;
     if (m[1] === "webp") {
-      const sharp = (await import("sharp")).default;
+      const sharp = ((await import("sharp")) as unknown as { default: typeof import("sharp") }).default;
       const png = await sharp(buf).resize(Math.ceil(px), Math.ceil(px), { fit: "inside" }).png().toBuffer();
       return `data:image/png;base64,${png.toString("base64")}`;
     }
