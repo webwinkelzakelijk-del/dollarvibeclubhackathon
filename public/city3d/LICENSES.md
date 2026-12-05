@@ -104,3 +104,10 @@ No CC-BY-NC, ShareAlike, editorial-only, game-ripped or AI-generated assets are 
 ## Tools (not shipped as assets)
 - Blender 5.2 (GPL) — used as a tool; its output is not covered by the GPL.
 - glTF-Transform (MIT), meshoptimizer (MIT), sharp (Apache-2.0) — build-time dev dependencies.
+
+## Storefront kit + textures (T-2)
+- `library-storefronts.glb`, `library-interiors.glb`: procedural, made for Vibe Tribe by `art/blender/storefronts/storefronts.py` (no third-party meshes). Owned by the project.
+- `tex/storefront-detail.webp`: greyscale detail derived from three **CC0 1.0** ambientCG materials (https://ambientcg.com/license), fetched by `art/storefronts/textures.mjs` (record: `art/storefronts/sources.json`):
+  - WoodFloor051 — https://ambientcg.com/view?id=WoodFloor051 (R channel: interior wood floors)
+  - Concrete034 — https://ambientcg.com/view?id=Concrete034 (G channel: charcoal cladding, plaster)
+  - Metal009 — https://ambientcg.com/view?id=Metal009 (B channel: brushed metal)

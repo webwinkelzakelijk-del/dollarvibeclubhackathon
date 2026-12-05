@@ -15,7 +15,8 @@ const kits = new WeakMap<CityStorefrontKit, StorefrontKit>();
 export function kitFor(k: CityStorefrontKit): StorefrontKit {
   let kit = kits.get(k);
   if (!kit) {
-    kit = new StorefrontKit({ cityMaterial: k.cityMat, glass: k.glass });
+    // own city-material instance (with CC0 triplanar detail) + own near-clear glass; night follows input.daylight
+    kit = new StorefrontKit();
     kit.onChange = () => k.requestRender();
     kits.set(k, kit);
   }

@@ -9,6 +9,6 @@
  * Every mesh uses one of kit.city / kit.glass / kit.art / kit.sign / kit.spill => merge per material.
  * Live build: hand `out.object` to Lane K's Construction (src/features/city3d/fx.ts).
  */
-export { renderStorefront } from "./storefront";
+export { renderStorefront, type StorefrontDoor } from "./storefront";
 export { createStorefrontKit, StorefrontKit } from "./kit";
 export { themeFor, kindFor, type UnitKind } from "./theme";

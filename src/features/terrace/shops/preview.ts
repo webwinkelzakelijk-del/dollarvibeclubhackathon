@@ -41,6 +41,7 @@ export function mountTerracePreview(host: HTMLElement, rooms: LiveRoom[]) {
   const edgeMat = new THREE.MeshStandardMaterial({ color: "#d4d8dc", roughness: 0.6 });
   const ledMat = new THREE.MeshBasicMaterial({ color: new THREE.Color("#72C6BD").multiplyScalar(1.4), toneMapped: false });
   const slots = terraceSlots(rooms);
+
   const levels = Math.max(...slots.map((s) => s.slot.level)) + 1;
   for (let L = 0; L < levels; L++) {
     const span = levelSpan(L);
@@ -202,6 +203,26 @@ export function mountTerracePreview(host: HTMLElement, rooms: LiveRoom[]) {
       else sponsored.add(slug);
       const s = slots.find((x) => x.slug === slug);
       if (s) build(keyOf(s), slug, s.slot);
+    },
+    /** debug: kit nodes + world bounds of a unit's props */
+    debugUnit(slug: string) {
+      const o = [...outs.values()].find((x) => (x.object as THREE.Object3D).userData.slug === slug)?.object as THREE.Object3D | undefined;
+      if (!o) return null;
+      const out: string[] = [];
+      o.traverse((c) => {
+        if ((c as THREE.Mesh).isMesh) {
+          const b = new THREE.Box3().setFromObject(c);
+          out.push(`${c.name} y${b.min.y.toFixed(2)}..${b.max.y.toFixed(2)} x${b.min.x.toFixed(2)}..${b.max.x.toFixed(2)} z${b.min.z.toFixed(2)}..${b.max.z.toFixed(2)}`);
+        }
+      });
+      const b = new THREE.Box3().setFromObject(o);
+      out.push(`unit x${b.min.x.toFixed(2)}..${b.max.x.toFixed(2)} z${b.min.z.toFixed(2)}..${b.max.z.toFixed(2)}`);
+      return out;
+    },
+    /** preview the door hover state on every store */
+    hoverDoors(on: boolean) {
+      for (const o of outs.values()) ((o as { door?: { setHover: (b: boolean) => void } }).door)?.setHover(on);
+      dirty = true;
     },
     stats() {
       return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, units: outs.size };
