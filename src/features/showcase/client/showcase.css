@@ -816,7 +816,7 @@
   background:
     radial-gradient(ellipse 60% 45% at 85% 0%, color-mix(in srgb, var(--vts-brand) 18%, transparent), transparent 70%),
     radial-gradient(ellipse 50% 40% at 5% 100%, rgba(114, 198, 189, 0.1), transparent 70%),
-    rgba(10, 13, 19, 0.96);
+    #0a0d13;
   font-family: var(--font-geist-sans), system-ui, sans-serif;
   animation: vts-fade 0.22s ease both;
   user-select: text;
@@ -1173,4 +1173,9 @@
   .vts-gh.is-loading {
     animation: none !important;
   }
+}
+.vts-preview-why span {
+  display: block;
+  margin-top: 2px;
+  opacity: 0.75;
 }

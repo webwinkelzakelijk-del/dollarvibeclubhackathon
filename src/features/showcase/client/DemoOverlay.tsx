@@ -181,7 +181,9 @@ export default function DemoOverlay({ project, brand, roomName, onClose }: { pro
                   Open demo ↗
                 </a>
               </div>
-              <p className="vts-preview-why">This demo opens in its own tab — {embed.reason.replace(/\.$/, "")}.</p>
+              <p className="vts-preview-why">
+                This site can&apos;t be shown inside another page, so the demo opens in its own tab. <span>{embed.reason}</span>
+              </p>
             </div>
           </article>
         )}

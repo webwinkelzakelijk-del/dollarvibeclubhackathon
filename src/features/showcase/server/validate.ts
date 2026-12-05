@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { checkUrl } from "@/lib/brand-import/net";
 import { LIMITS } from "../types";
 
 /**
@@ -8,7 +9,19 @@ import { LIMITS } from "../types";
  * and length-capped; React escapes on render, so no HTML ever reaches the page.
  */
 
-const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F​-‏‪-‮⁦-⁩﻿]/g;
+/** Control chars, zero-width chars and bidi overrides (built from code points to keep this file ASCII). */
+const STRIP_RANGES: [number, number][] = [
+  [0x00, 0x08],
+  [0x0b, 0x0c],
+  [0x0e, 0x1f],
+  [0x7f, 0x7f],
+  [0x200b, 0x200f],
+  [0x202a, 0x202e],
+  [0x2066, 0x2069],
+  [0xfeff, 0xfeff],
+];
+const hex4 = (n: number) => "\\" + "u" + n.toString(16).padStart(4, "0");
+const CONTROL = new RegExp(`[${STRIP_RANGES.map(([a, b]) => `${hex4(a)}-${hex4(b)}`).join("")}]`, "g");
 
 export function cleanLine(s: string): string {
   return s.replace(CONTROL, "").replace(/\s+/g, " ").trim();
@@ -28,11 +41,15 @@ const line = (max: number) => z.string().transform(cleanLine).pipe(z.string().ma
 const reqLine = (max: number, msg = "Required") => z.string().transform(cleanLine).pipe(z.string().min(1, msg).max(max));
 const block = (max: number) => z.string().transform(cleanBlock).pipe(z.string().max(max));
 
-/** http(s) only, no credentials, sane length. */
+/**
+ * http(s) only, no credentials, a public hostname, ports 80/443, sane length.
+ * Reuses Lane A's checkUrl (src/lib/brand-import/net.ts) so links never point at private networks.
+ */
 export function isWebUrl(v: string): boolean {
   try {
-    const u = new URL(v);
-    return (u.protocol === "https:" || u.protocol === "http:") && !u.username && !u.password && !!u.hostname && u.hostname.includes(".") && v.length <= 600;
+    if (v.length > 600) return false;
+    checkUrl(new URL(v));
+    return true;
   } catch {
     return false;
   }
