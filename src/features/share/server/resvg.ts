@@ -1,5 +1,6 @@
 import "server-only";
 import path from "node:path";
+import { svgHasExternalRefs } from "@/lib/svg-sanitize";
 import type { RoomArt } from "./data";
 
 /**
@@ -166,6 +167,9 @@ export async function logoDataUri(logo: string | null | undefined, px: number): 
       const png = await sharp(buf).resize(Math.ceil(px), Math.ceil(px), { fit: "inside" }).png().toBuffer();
       return `data:image/png;base64,${png.toString("base64")}`;
     }
+    // SECURITY (lane S): logos are member-supplied and never went through sanitizeSvg(); resvg
+    // would read <image href="/abs/path"> from local disk. Refuse anything but #refs / data: rasters.
+    if (svgHasExternalRefs(buf.toString("utf8"))) return null;
     const svg = await transcodeWebp(buf.toString("utf8"));
     const png = await svgToPng(svg, Math.ceil(px));
     return `data:image/png;base64,${png.toString("base64")}`;

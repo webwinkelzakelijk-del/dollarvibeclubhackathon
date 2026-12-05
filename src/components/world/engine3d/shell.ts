@@ -53,6 +53,8 @@ export async function createEngine(
   renderer.info.autoReset = false; // count draw calls across all passes of a frame
 
   const scene = new THREE.Scene();
+  /** false once the city module brings its own light rig */
+  let shellLights = true;
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
 
   // sky: tiny vertical gradient texture, recoloured on daylight change
@@ -176,7 +178,7 @@ export async function createEngine(
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, DPR_CAP[quality]));
     renderer.setSize(w, h, false);
     renderer.shadowMap.enabled = quality === "high";
-    sun.castShadow = quality === "high";
+    sun.castShadow = quality === "high" && shellLights;
     scene.traverse((o) => {
       const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
       if (m) for (const mm of Array.isArray(m) ? m : [m]) mm.needsUpdate = true;
@@ -237,7 +239,17 @@ export async function createEngine(
   let focused: string | null = null;
   try {
     const mod = await init.loadCity();
-    city = await mod.mountCity(ctx, rooms, { focused });
+    city = await mod.mountCity(ctx, rooms, { focused, daylight, quality });
+    // The city module lights its own scene (sun with a fitted shadow camera + hemisphere + PMREM environment).
+    // Two light rigs double the exposure (washed-out day), so the shell's rig steps aside.
+    let cityLights = 0;
+    scene.traverse((o) => {
+      if ((o as THREE.Light).isLight && o !== hemi && o !== sun) cityLights++;
+    });
+    if (cityLights > 0) {
+      scene.remove(hemi, sun, sun.target);
+      shellLights = false;
+    }
   } catch (e) {
     console.warn("[engine3d] city module failed, using the placeholder city", e);
     const ph = await import("./placeholder");
@@ -264,11 +276,13 @@ export async function createEngine(
       if (q === quality) return;
       quality = q;
       void applyQuality();
+      city?.setQuality?.(q);
     },
     setDaylight(d) {
       if (Math.abs(d - daylight) < 0.001) return;
       daylight = d;
       applyDaylight();
+      city?.setDaylight?.(d);
       for (const cb of settingsCbs) cb({ quality, daylight });
       requestRender();
     },
@@ -279,7 +293,9 @@ export async function createEngine(
     },
     setFocused(slug) {
       focused = slug;
-      city?.focus?.(slug);
+      if (slug) city?.focus?.(slug);
+      else if (city?.unfocus) city.unfocus();
+      else city?.focus?.(null);
       requestRender();
     },
     setHovered(slug) {

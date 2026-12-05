@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { broadcast } from "@/lib/events";
+import { clientKey, limit } from "@/lib/rate-limit";
 import { errorResponse, getCurrentUser, SESSION_COOKIE } from "@/lib/auth";
 import { REACTIONS, guestName, STYLES, TONES } from "@/features/game/looks";
 
@@ -27,6 +28,10 @@ const nameCache = new Map<string, { name: string; userId: string; until: number 
 export async function POST(req: Request) {
   try {
     const p = Body.parse(await req.json());
+    // SECURITY (lane S): unauthenticated fan-out to every viewer. Clients send ~4/s while moving.
+    const ip = clientKey(req);
+    limit(`avatar:${ip}:${p.clientId}`, 480, 60_000);
+    limit(`avatar:${ip}`, 3000, 60_000);
     let name = guestName(p.clientId);
     let userId: string | null = null;
     const cookie = req.headers.get("cookie") ?? "";
