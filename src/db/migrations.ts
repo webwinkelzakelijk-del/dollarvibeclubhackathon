@@ -204,6 +204,21 @@ CREATE TABLE IF NOT EXISTS leads (
 CREATE INDEX IF NOT EXISTS leads_room ON leads (room_id, is_demo, created_at);
 `,
   },
+  {
+    // Lane A4 — Brand Import proposals (so agents can reference an import by id instead of
+    // carrying a 150 KB logo through their context). Never applied automatically.
+    id: "0501_a_brand_imports",
+    sql: `
+CREATE TABLE IF NOT EXISTS brand_imports (
+  id text PRIMARY KEY,
+  user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  url text NOT NULL,
+  result jsonb NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS brand_imports_user ON brand_imports (user_id, created_at);
+`,
+  },
 ];
 
 /** Lanes A–E append to CORE above; lanes F–J use their own file in ./lane-migrations/. */
