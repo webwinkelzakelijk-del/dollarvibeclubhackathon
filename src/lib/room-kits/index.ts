@@ -9,6 +9,7 @@
  */
 import { Resvg } from "@resvg/resvg-js";
 import type { Mainframe } from "@/lib/profile";
+import { svgHasExternalRefs } from "@/lib/svg-sanitize";
 import { onColor } from "./iso";
 import { KITS, type KitDef } from "./kits";
 import { buildPavilion } from "./shell";
@@ -57,6 +58,8 @@ export function prepareLogo(logo?: string | null): string | undefined {
   try {
     const svg = Buffer.from(m[2], "base64").toString("utf8");
     if (/<\s*script|<\s*foreignObject|\son[a-z]+\s*=|javascript:/i.test(svg)) return undefined;
+    // SECURITY (lane S): resvg reads <image href="/local/path"> from disk; refuse external refs.
+    if (svgHasExternalRefs(svg)) return undefined;
     const png = new Resvg(svg, { fitTo: { mode: "width", value: 96 }, font: { loadSystemFonts: false } }).render().asPng();
     return `data:image/png;base64,${Buffer.from(png).toString("base64")}`;
   } catch {
