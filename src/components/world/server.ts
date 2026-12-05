@@ -19,13 +19,14 @@ export async function loadWorld(): Promise<{ rooms: LiveRoom[]; assets: WorldAss
   return {
     rooms,
     assets: {
-      plazaNight: asset("plaza-night.svg") ?? asset("plaza-night.webp") ?? asset("plaza.svg"),
-      plazaDay: asset("plaza-day.svg") ?? asset("plaza-day.webp") ?? asset("plaza.svg"),
+      plazaNight: asset("plaza-night.svg") ?? asset("plaza-night.webp"),
+      plazaDay: asset("plaza-day.svg") ?? asset("plaza-day.webp"),
+      plaza: asset("plaza.svg"),
       plinthNight: asset("plinth-night.webp"),
       plinthDay: asset("plinth-day.webp"),
       segmentNight: asset("segment-night.webp"),
       segmentDay: asset("segment-day.webp"),
-      lot: asset("lot-empty.webp"),
+      lot: asset("lot-empty.svg") ?? asset("lot-empty.webp"),
     },
   };
 }

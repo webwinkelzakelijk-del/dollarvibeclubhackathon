@@ -4,7 +4,7 @@ import { ART_SCALE, roomArtBox, SLAB_H, towerTiles, zIndexOf } from "./iso";
 import { brandOf } from "./daylight";
 
 /** Thickness (canvas px) of the base plinth under every room. Tower segments are SLAB_H each. */
-export const BASE_H = 40;
+export const BASE_H = 56;
 
 /**
  * Plinth body under a 512-canvas floor diamond. Colours come from CSS variables driven by daylight:
@@ -35,13 +35,19 @@ function Slab({ index, total, assets }: { index: number; total: number; assets: 
   const night = isBase ? assets.baseNight : assets.segNight;
   const day = isBase ? assets.baseDay : assets.segDay;
   if (night && day) {
-    // Lane E art: same 512-wide alignment as the room art, shifted down per tower segment.
+    // Lane E art (public/world/README.md): 512x512 canvas whose diamond top vertex is (256, 0),
+    // i.e. it hangs from the floor diamond's top vertex at room-canvas y = 256 (+ one SLAB_H per segment above it).
     return (
-      <div className={cls} style={{ top: index * SLAB_H, zIndex: total - index, width: 512, height: 512 + h }}>
+      <div className={`${cls} vt-slab-img`} style={{ top: 256 + index * SLAB_H, zIndex: total - index }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="vt-night-img" src={night} alt="" width={512} decoding="async" draggable={false} />
+        <img className="vt-night-img" src={night} alt="" width={512} height={512} decoding="async" draggable={false} />
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="vt-day-img" src={day} alt="" width={512} decoding="async" draggable={false} />
+        <img className="vt-day-img" src={day} alt="" width={512} height={512} decoding="async" draggable={false} />
+        {index === 0 && (
+          <svg className="vt-slab-brandedge" width={512} height={260} viewBox="0 0 512 260" aria-hidden>
+            <path className="vt-pl-edge" d="M0 128 L256 256 L512 128" />
+          </svg>
+        )}
       </div>
     );
   }

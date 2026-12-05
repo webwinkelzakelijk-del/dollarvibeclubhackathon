@@ -2591,3 +2591,30 @@ html:has(.vt-world) body {
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
   margin-bottom: 14px;
 }
+.vt-slab-img {
+  width: 512px;
+  height: 512px;
+}
+.vt-slab-img > img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 512px;
+  height: 512px;
+  max-width: none;
+}
+.vt-slab-brandedge {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+}
+.vt-slab-brandedge .vt-pl-edge {
+  stroke: transparent;
+}
+.vt-room.is-hover .vt-slab-brandedge .vt-pl-edge,
+.vt-room.is-focused .vt-slab-brandedge .vt-pl-edge,
+.vt-room.is-highlight .vt-slab-brandedge .vt-pl-edge,
+.vt-room.is-growing .vt-slab-brandedge .vt-pl-edge {
+  stroke: var(--brand);
+}

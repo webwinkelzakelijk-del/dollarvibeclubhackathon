@@ -86,7 +86,7 @@ type Props = {
   children?: ReactNode;
 };
 
-const NO_ASSETS: WorldAssets = { plazaNight: null, plazaDay: null, plinthNight: null, plinthDay: null, segmentNight: null, segmentDay: null, lot: null };
+const NO_ASSETS: WorldAssets = { plazaNight: null, plazaDay: null, plaza: null, plinthNight: null, plinthDay: null, segmentNight: null, segmentDay: null, lot: null };
 
 export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, children }: Props) {
   const slabAssets = useMemo(
@@ -854,7 +854,7 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
                 style={{ left: PLAZA_BOX.left, top: PLAZA_BOX.top, width: PLAZA_BOX.width, height: PLAZA_BOX.height, zIndex: PLAZA_Z }}
               >
                 <div className="vt-plaza-canvas" style={{ transform: `scale(${PLAZA_SCALE})` }}>
-                  <PlazaSlab />
+                  {!assets.plaza && <PlazaSlab />}
                   {assets.plazaNight && assets.plazaDay ? (
                     <>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -862,6 +862,10 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img className="vt-plaza-img vt-day-img" src={assets.plazaDay} alt="" width={1024} height={1024} decoding="async" draggable={false} />
                     </>
+                  ) : assets.plaza ? (
+                    // Lane E plaza: 1024x1080 canvas, diamond unchanged, includes its own plinth sides
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img className="vt-plaza-img" src={assets.plaza} alt="Tribe Center plaza" width={1024} height={1080} decoding="async" draggable={false} />
                   ) : (
                     <PlazaArt />
                   )}

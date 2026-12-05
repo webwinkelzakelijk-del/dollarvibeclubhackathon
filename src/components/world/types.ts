@@ -15,6 +15,8 @@ export type VoteState = { vote: number; netVotes: number; tiles: number; signedI
 export type WorldAssets = {
   plazaNight: string | null;
   plazaDay: string | null;
+  /** Single plaza art (1024x1080, draws its own plinth sides) when no night/day pair exists. */
+  plaza: string | null;
   plinthNight: string | null;
   plinthDay: string | null;
   segmentNight: string | null;
