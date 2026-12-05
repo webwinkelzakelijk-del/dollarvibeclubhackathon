@@ -2758,3 +2758,7 @@ html:has(.vt-world) body {
     padding: 3px 8px 3px 7px;
   }
 }
+/* calmer day promenade: the lawn seams read as a quiet grid, not a checkerboard */
+.vt-ground.vt-day-img {
+  filter: saturate(0.45) brightness(1.04);
+}
