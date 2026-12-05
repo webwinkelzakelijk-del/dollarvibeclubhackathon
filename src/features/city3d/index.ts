@@ -358,7 +358,7 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
       w.roughness = 0.25;
       w.metalness = 0.35;
     }
-    pools.material.opacity = 0.42 * night;
+    pools.material.opacity = (mall ? 0.18 : 0.42) * night;
     pools.visible = night > 0.05;
     ground.waterMat.color.set(daylight > 0.5 ? "#1fa3c2" : "#0b3a57"); // clean saturated blue-teal
     ground.waterMat.emissive.set(daylight > 0.5 ? "#000000" : "#06283c");

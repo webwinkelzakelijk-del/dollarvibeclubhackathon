@@ -175,7 +175,7 @@ export function applyMallLighting(scene: THREE.Scene, renderer: THREE.WebGLRende
       l.intensity = base * (1 - daylight);
     }
     // subtle halo on small hot spots only (Kevin: no haze over the glass, no white blobs)
-    if (bloom) bloom.strength = 0.12 + 0.16 * (1 - daylight);
+    if (bloom) bloom.strength = 0.08 + 0.1 * (1 - daylight);
     if (grade) grade.uniforms.uVignette.value = 0.24 + 0.14 * (1 - daylight);
   };
 
@@ -194,7 +194,7 @@ export function applyMallLighting(scene: THREE.Scene, renderer: THREE.WebGLRende
     c.addPass(new RenderPass(scene, camera));
     if (quality === "high") {
       // threshold above 1: LED colours (<= 1) stay crisp, only true HDR hot spots bloom; tight radius
-      bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.2, 0.15, 1.05);
+      bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.15, 0.12, 1.25);
       c.addPass(bloom);
     }
     c.addPass(new OutputPass());

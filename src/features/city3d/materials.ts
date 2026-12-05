@@ -52,13 +52,15 @@ varying vec3 vWorldPos;`,
         `#include <emissivemap_fragment>
 float kind = vEmit.a;
 float k = 0.0;
-if (kind > 0.5 && kind < 1.5) k = uNight * 1.15;                                  // lit windows
-else if (kind > 1.5 && kind < 2.5) k = (0.55 + 0.9 * uNight) * (1.0 + uPulse * 0.18 * sin(uTime * 1.6 + vWorldPos.x * 1.3 + vWorldPos.z * 0.7)); // LED strips
-else if (kind > 2.5) k = 0.15 + 0.85 * uNight;                                    // glowing street edges
+// Kevin: "too glowy" -> one global night curve: lit surfaces stay near their own colour (accents, not light
+// sources); only the strongest small LED gains (>= ~1.3) reach the bloom threshold
+if (kind > 0.5 && kind < 1.5) k = uNight * 0.7;                                   // lit windows / downlight lips
+else if (kind > 1.5 && kind < 2.5) k = (0.4 + 0.42 * uNight) * (1.0 + uPulse * 0.1 * sin(uTime * 1.6 + vWorldPos.x * 1.3 + vWorldPos.z * 0.7)); // LED strips
+else if (kind > 2.5) k = 0.12 + 0.48 * uNight;                                    // glowing edges / cornices
 totalEmissiveRadiance += vEmit.rgb * k;`,
       );
   };
-  m.customProgramCacheKey = () => "vt-city-v1";
+  m.customProgramCacheKey = () => "vt-city-v2";
   return m;
 }
 
@@ -69,7 +71,7 @@ export function createAtlasMaterial(tex: THREE.Texture, u: CityUniforms): THREE.
     shader.uniforms.uNight = u.uNight;
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", "#include <common>\nuniform float uNight;")
-      .replace("#include <dithering_fragment>", "#include <dithering_fragment>\ngl_FragColor.rgb *= 0.85 + 0.6 * uNight;");
+      .replace("#include <dithering_fragment>", "#include <dithering_fragment>\ngl_FragColor.rgb *= 0.88 + 0.04 * uNight; // signs = lit lightboxes: brand colour stays saturated, no white clipping");
   };
   m.customProgramCacheKey = () => "vt-atlas-v1";
   return m;
