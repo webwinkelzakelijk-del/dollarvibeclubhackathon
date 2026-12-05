@@ -28,9 +28,9 @@ export function mountCity(ctx: Scene3D, initial: LiveRoom[]): CityHandle {
     const c = document.createElement("canvas");
     c.width = c.height = 128;
     const g = c.getContext("2d")!;
-    g.fillStyle = "#1b232e";
+    g.fillStyle = "#ffffff";
     g.fillRect(0, 0, 128, 128);
-    g.strokeStyle = "#566675";
+    g.strokeStyle = "#b8bcc4";
     g.lineWidth = 3;
     g.strokeRect(0, 0, 128, 128);
     const t = new THREE.CanvasTexture(c);
@@ -104,7 +104,7 @@ export function mountCity(ctx: Scene3D, initial: LiveRoom[]): CityHandle {
 
   const offSettings = ctx.onSettings(({ daylight }) => {
     (arch.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.15 + (1 - daylight) * 0.6;
-    gridTex.image && (ground.material as THREE.MeshStandardMaterial).color.set(daylight > 0.5 ? 0xd9d3c7 : 0xffffff);
+    (ground.material as THREE.MeshStandardMaterial).color.set(0x1b232e).lerp(new THREE.Color(0xe6e1d7), daylight);
     ctx.requestRender();
   });
 

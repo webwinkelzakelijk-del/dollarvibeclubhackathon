@@ -11,7 +11,7 @@ import { orthoForDomCamera, worldToStagePx } from "@/lib/city3d";
 import type { LiveRoom } from "@/lib/rooms";
 import type { CityHandle, CityModule, Quality, Scene3D } from "./types";
 
-export type EngineStats = { frames: number; lastFrameMs: number; firstFrameAt: number; drawCalls: number; triangles: number };
+export type EngineStats = { frames: number; lastFrameMs: number; totalMs: number; firstFrameAt: number; drawCalls: number; triangles: number };
 
 export type Engine = {
   ctx: Scene3D;
@@ -87,7 +87,7 @@ export async function createEngine(
   let hidden = document.hidden;
   const frameCbs = new Set<(dt: number, t: number) => void>();
   const settingsCbs = new Set<(s: { quality: Quality; daylight: number }) => void>();
-  const stats: EngineStats = { frames: 0, lastFrameMs: 0, firstFrameAt: 0, drawCalls: 0, triangles: 0 };
+  const stats: EngineStats = { frames: 0, lastFrameMs: 0, totalMs: 0, firstFrameAt: 0, drawCalls: 0, triangles: 0 };
   let composer: { render: (dt?: number) => void; setSize: (w: number, h: number) => void; setPixelRatio: (r: number) => void; dispose?: () => void } | null = null;
   let bloomPass: { strength: number } | null = null;
 
@@ -102,6 +102,7 @@ export async function createEngine(
     if (composer) composer.render(dt);
     else renderer.render(scene, camera);
     stats.lastFrameMs = performance.now() - t0;
+    stats.totalMs += stats.lastFrameMs;
     stats.frames++;
     if (!stats.firstFrameAt) stats.firstFrameAt = performance.now();
     stats.drawCalls = renderer.info.render.calls;
