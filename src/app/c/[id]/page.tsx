@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { SiteHeader } from "@/components/ui/SiteHeader";
+import "@/components/ui/ui.css";
 import { notFound } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { getPublicCollection } from "@/features/discovery/collections";
@@ -28,7 +30,9 @@ export default async function CollectionPage({ params }: Props) {
   const countries = [...new Set(c.rooms.map((r) => r.profile.country))];
 
   return (
-    <main className="min-h-dvh bg-[#020814] font-sans text-[#DCE6FF]" style={{ backgroundImage: "radial-gradient(ellipse at 50% -10%, rgba(95,182,255,.16), transparent 55%), radial-gradient(ellipse at 80% 110%, rgba(114,198,189,.12), transparent 50%)" }}>
+    <div className="vt-page">
+    <SiteHeader />
+    <main>
       <div className="mx-auto max-w-5xl px-4 pb-20 pt-6 sm:px-6">
         <nav className="flex items-center justify-between gap-3">
           <Link href="/" className="text-sm font-semibold tracking-[0.18em] text-[#5FB6FF] uppercase">
@@ -98,5 +102,6 @@ export default async function CollectionPage({ params }: Props) {
         {c.missing > 0 && <p className="mt-6 text-sm text-[#DCE6FF]/50">{c.missing} room(s) in this collection are not on the map right now.</p>}
       </div>
     </main>
+    </div>
   );
 }

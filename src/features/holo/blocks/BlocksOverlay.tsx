@@ -4,7 +4,7 @@
  * "Back to map") and the "New neighbor moved in" toast. Positions are written straight to element
  * styles from a rAF loop that only runs while something is shown, so the camera never goes through React.
  */
-import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { holoTag } from "@/features/holo/tokens";
 import { holoSound } from "@/features/holo/ui/sound";
 import type { BlocksHandle } from "./types";
@@ -41,6 +41,9 @@ const chipStyle: CSSProperties = {
 export function BlocksOverlay({ blocks, hovered, focused, onBack, onOpenProfile, toasts = [], onToastClick, Tooltip, mainframeButton = false }: Props) {
   const chip = useRef<HTMLDivElement>(null);
   const mf = useRef<HTMLButtonElement>(null);
+  const art = useRef<HTMLDivElement>(null);
+  const mfGlow = useRef<HTMLDivElement>(null);
+  const [panelArt, setPanelArt] = useState<{ slug: string; url: string; name: string; mf: { x: number; y: number; w: number; h: number } } | null>(null);
   const hoverInfo = blocks && hovered ? blocks.info(hovered) : null;
   const focusInfo = blocks && focused ? blocks.info(focused) : null;
 
@@ -55,18 +58,33 @@ export function BlocksOverlay({ blocks, hovered, focused, onBack, onOpenProfile,
           chip.current.style.transform = `translate3d(${Math.round(a.x)}px, ${Math.round(a.y) - 14}px, 0) translate(-50%, -100%)`;
         } else chip.current.style.opacity = "0";
       }
+      if (focused) {
+        const p = blocks.roomPanel();
+        if (p && (!panelArt || panelArt.slug !== focused)) setPanelArt({ slug: focused, url: p.artUrl, name: p.name, mf: p.mainframe });
+        if (art.current) {
+          if (p) {
+            const r = p.rect;
+            art.current.style.opacity = "1";
+            art.current.style.transform = `translate3d(${Math.round(r.x)}px, ${Math.round(r.y)}px, 0)`;
+            art.current.style.width = `${Math.round(r.width)}px`;
+            art.current.style.height = `${Math.round(r.height)}px`;
+            art.current.style.clipPath = `inset(${((1 - p.reveal) * 100).toFixed(2)}% 0 0 0)`;
+            if (mfGlow.current) mfGlow.current.dataset.hover = p.mainframeHover ? "1" : "0";
+          } else art.current.style.opacity = "0";
+        }
+      }
       if (focused && mf.current) {
         const a = blocks.mainframeAnchor();
         if (a) {
           mf.current.style.opacity = "1";
-          mf.current.style.transform = `translate3d(${Math.round(a.x + a.width / 2)}px, ${Math.round(a.y) - 8}px, 0) translate(-50%, -100%)`;
+          mf.current.style.transform = `translate3d(${Math.round(a.x + a.width / 2)}px, ${Math.round(a.y + a.height) + 10}px, 0) translate(-50%, 0)`;
         } else mf.current.style.opacity = "0";
       }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [blocks, hovered, focused]);
+  }, [blocks, hovered, focused, panelArt]);
 
   // Esc = back to map
   useEffect(() => {
@@ -99,6 +117,32 @@ export function BlocksOverlay({ blocks, hovered, focused, onBack, onOpenProfile,
               </span>
             </div>
           )}
+        </div>
+      )}
+
+      {focusInfo && panelArt && panelArt.slug === focusInfo.slug && (
+        <div ref={art} className="holo-room-art" style={{ position: "fixed", left: 0, top: 0, opacity: 0, zIndex: 30, pointerEvents: "none", willChange: "transform, clip-path" }} data-testid="holo-room-art">
+          {/* eslint-disable-next-line @next/next/no-img-element -- room art is always an <img> (contract), immutable-cached */}
+          <img src={panelArt.url} alt={`${panelArt.name} room`} draggable={false} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain" }} />
+          <div style={{ position: "absolute", inset: 0, background: "repeating-linear-gradient(0deg, rgba(95,182,255,0.07) 0 1px, transparent 1px 3px)", mixBlendMode: "screen" }} />
+          <div
+            ref={mfGlow}
+            className="holo-mf-glow"
+            style={{
+              position: "absolute",
+              left: `${((panelArt.mf.x - 6) / 512) * 100}%`,
+              top: `${((panelArt.mf.y - 6) / 512) * 100}%`,
+              width: `${((panelArt.mf.w + 12) / 512) * 100}%`,
+              height: `${((panelArt.mf.h + 12) / 512) * 100}%`,
+            }}
+          />
+          <style>{`
+            .holo-mf-glow { box-shadow: 0 0 0 1px rgba(114,198,189,.9), 0 0 14px rgba(114,198,189,.45); animation: holoMfPulse 1.8s ease-in-out infinite; }
+            .holo-mf-glow::before { content: ""; position: absolute; left: 22%; right: 22%; bottom: 100%; height: 60vh; max-height: 220%; background: linear-gradient(to top, rgba(114,198,189,.32), rgba(114,198,189,0)); }
+            .holo-mf-glow[data-hover="1"] { box-shadow: 0 0 0 2px #72C6BD, 0 0 22px rgba(114,198,189,.7); }
+            @keyframes holoMfPulse { 50% { opacity: .55; } }
+            @media (prefers-reduced-motion: reduce) { .holo-mf-glow { animation: none; } }
+          `}</style>
         </div>
       )}
 

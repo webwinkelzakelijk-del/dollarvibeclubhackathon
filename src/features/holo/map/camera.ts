@@ -11,7 +11,7 @@ import * as THREE from "three";
 import gsap from "gsap";
 import { MAP_HALF } from "./district";
 
-export const DEFAULT_DIST = 3400;
+export const DEFAULT_DIST = 2000;
 export const MIN_DIST = 110;
 export const MAX_DIST = 4300;
 const PHI_CLOSE = THREE.MathUtils.degToRad(54);
