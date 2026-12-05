@@ -15,6 +15,8 @@ import type { HoloCameraState, HoloMap, HostBlocks, Tier } from "./contract";
 import { loadBlocks, loadMap, STANDINS } from "./lanes";
 import { CELL as CELL_M } from "@/features/holo/map/district";
 import { Boot, HowTo, Hud, holoToast } from "./lanes-ui";
+import { BlocksOverlay } from "@/features/holo/blocks/BlocksOverlay";
+import type { BlocksHandle } from "@/features/holo/blocks/types";
 import { prefersReducedMotion } from "@/features/holo/tokens";
 import { holoSound, useHoloSound } from "@/features/holo/ui/sound";
 import "../world.css";
@@ -407,12 +409,11 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      if (profileRef.current) closeProfile();
-      else if (roomViewRef.current) void exitRoom();
+      if (profileRef.current) closeProfile(); // room view: BlocksOverlay's Escape -> onBack
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [closeProfile, exitRoom]);
+  }, [closeProfile]);
 
   /* ----------------------------------------------- live data ---------------------------------------------- */
   const fetchWorld = useCallback(async (): Promise<LiveRoom[] | null> => {
@@ -551,11 +552,8 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
     );
 
   const roomViewRoom = roomView ? bySlug.get(roomView) : null;
-  const hoverRoom = hover && hover !== "__hub" ? bySlug.get(hover) : null;
   const profileRoom = profile ? bySlug.get(profile.slug) : null;
-  const phone = vpSize.w < 640;
   const minimap = engine?.map.minimap?.() ?? null;
-  const hoverGold = !!(hoverRoom && engine?.blocks.info(hoverRoom.slug)?.gold);
 
   return (
     <div
@@ -571,15 +569,6 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
         {overlays.map((o) => (
           <div key={o.slug} className="vt-tile-overlay hw-tile-overlay" data-slug={o.slug} style={{ transform: `translate3d(${o.x}px, ${o.y}px, 0)`, width: o.w, height: o.h }} />
         ))}
-      </div>
-
-      <div ref={labelRef} className="hw-label" aria-hidden>
-        {hoverRoom && (
-          <div className={`hw-label-chip holo-glass holo-cut holo-cut-br${hoverGold ? " is-gold" : ""}`}>
-            <span className="holo-label holo-label-sm">{hoverRoom.profile.category ?? "Room"}</span>
-            <strong>{hoverRoom.profile.name}</strong>
-          </div>
-        )}
       </div>
 
       {entry === "map" && (
@@ -602,27 +591,17 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
         />
       )}
 
-      {roomViewRoom && (
-        <section className={`hw-room holo-glass holo-cut holo-cut-tr${phone ? " is-phone" : ""}`} aria-label={`${roomViewRoom.profile.name} room`}>
-          <header>
-            <span className="holo-label holo-label-sm">{roomViewRoom.profile.category ?? "Room"}</span>
-            <h2>{roomViewRoom.profile.name}</h2>
-            <p className="holo-dim">{roomViewRoom.profile.tagline}</p>
-          </header>
-          {roomViewRoom.artUrl && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img className="hw-room-art" src={roomViewRoom.artUrl} alt={`${roomViewRoom.profile.name} room art`} />
-          )}
-          <div className="hw-room-actions">
-            <button type="button" className="holo-btn holo-cut holo-cut-br" onClick={(e) => openProfile(roomViewRoom.slug, null, e.currentTarget.getBoundingClientRect())}>
-              Open profile
-            </button>
-            <button type="button" className="holo-chip" onClick={() => void exitRoom()} aria-label="Back to world map">
-              ← Map
-            </button>
-          </div>
-        </section>
-      )}
+      {/* H-3's DOM layer: hover chip, room-view HUD (Back to map), the room art in the hologram panel */}
+      <BlocksOverlay
+        blocks={(engine?.blocks ?? null) as BlocksHandle | null}
+        hovered={hover}
+        focused={roomView}
+        onBack={() => {
+          if (!profileRef.current) void exitRoom();
+        }}
+        onOpenProfile={(slug) => openProfile(slug, null, hotspotRef.current?.getBoundingClientRect() ?? null)}
+        mainframeButton={false}
+      />
 
       {roomViewRoom && (
         // the MAINFRAME hotspot: a real DOM button over H-3's mainframe pillar (anchored every frame), or a visible
