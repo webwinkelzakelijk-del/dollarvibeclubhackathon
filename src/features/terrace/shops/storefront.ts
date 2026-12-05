@@ -459,6 +459,7 @@ function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null):
       for (let i = 0; i < uv.count; i++) uv.setXY(i, rr[0] + uv.getX(i) * (rr[2] - rr[0]), rr[1] + uv.getY(i) * (rr[3] - rr[1]));
       pg.translate(W / 2, doorH * 0.62, zF + 0.035); // in front of the glazing, at eye height on the door
       enterPlate = new THREE.Mesh(pg, enterMat);
+      enterPlate.visible = false; // T-8: opacity 0 until hover; update() shows it (no draw call meanwhile)
       enterPlate.userData.door = true;
       door.add(enterPlate);
     }
