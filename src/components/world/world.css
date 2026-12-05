@@ -2960,3 +2960,35 @@ html:has(.vt-world) body {
   height: 22px;
   margin: -3px 0;
 }
+
+/* ---- engine=3d: three.js canvas UNDER the DOM stage; overlays, plugins and HUD stay DOM ---- */
+.vt-canvas3d {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+.vt-canvas3d.is-ready {
+  opacity: 1;
+}
+.vt-3d-dim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: rgba(8, 11, 16, 0.55);
+  animation: vt-fade-in 0.35s ease both;
+}
+/* what the 3D scene replaces (only once the scene is up, so there is never an empty frame) */
+.vt-world.engine-3d-ready :is(.vt-ground, .vt-grid, .vt-plaza-glow, .vt-plaza, .vt-decor, .vt-mote) {
+  display: none;
+}
+.vt-world.engine-3d-ready .vt-room:not(.is-focused) {
+  display: none;
+}
+.vt-world.engine-3d-ready::after {
+  opacity: 0.6;
+}
