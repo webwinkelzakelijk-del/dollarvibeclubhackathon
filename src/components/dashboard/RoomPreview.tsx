@@ -4,7 +4,7 @@ import { cx } from "@/components/ui/cx";
 
 const W = 512;
 const SLAB = 28;
-const GOLD = "#F2C06B";
+const GOLD = "#5FB6FF";
 
 /** Readable ink (navy or white) on top of a brand colour. */
 export function inkOn(hex: string): string {
@@ -13,7 +13,7 @@ export function inkOn(hex: string): string {
     const v = c / 255;
     return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
   });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? "#10151D" : "#FFFFFF";
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? "#020814" : "#FFFFFF";
 }
 export const brandColor = (p: Profile) => p.brand?.primary ?? GOLD;
 const H = W + SLAB;
@@ -49,8 +49,8 @@ export function RoomTile({
         <path d={`M256 512 L512 384 L512 ${384 + SLAB} L256 ${512 + SLAB} Z`} fill="#111925" />
         <path d={`M0 ${384 + SLAB} L256 ${512 + SLAB} L512 ${384 + SLAB}`} fill="none" stroke={edge} strokeOpacity="0.35" strokeWidth="2" />
         <path d="M0 384 L256 512 L512 384" fill="none" stroke={edge} strokeWidth="3" className="vt-breathe" style={{ filter: `drop-shadow(0 0 6px ${edge})` }} />
-        <path d="M256 512 V540" stroke="#F4F1E9" strokeOpacity="0.12" strokeWidth="2" />
-        <path d="M256 256 L512 384 L256 512 L0 384 Z" fill="#1C2636" stroke="#F4F1E9" strokeOpacity="0.18" strokeWidth="2" />
+        <path d="M256 512 V540" stroke="#DCE6FF" strokeOpacity="0.12" strokeWidth="2" />
+        <path d="M256 256 L512 384 L256 512 L0 384 Z" fill="#1C2636" stroke="#DCE6FF" strokeOpacity="0.18" strokeWidth="2" />
       </svg>
       <img src={artUrl} alt={alt} className="absolute left-0 top-0 w-full select-none" style={{ aspectRatio: "1 / 1" }} draggable={false} loading="lazy" />
       {hotspot && mainframe && (
@@ -67,7 +67,7 @@ export function RoomTile({
           title="Mainframe — visitors tap here to open the profile"
         >
           {tag && (
-            <span className="absolute bottom-full left-1/2 mb-1 -translate-x-1/2 whitespace-nowrap rounded-full border border-white/20 bg-[#10151D]/90 px-1.5 py-px text-[8px] font-semibold text-white">
+            <span className="absolute bottom-full left-1/2 mb-1 -translate-x-1/2 whitespace-nowrap rounded-full border border-white/20 bg-[#020814]/90 px-1.5 py-px text-[8px] font-semibold text-white">
               Meet the owner
             </span>
           )}
@@ -87,10 +87,10 @@ function host(url?: string) {
 }
 
 function SectionLabel({ children, className }: { children: string; className: string }) {
-  return <p className={cx(className, "mb-0.5 font-bold uppercase tracking-[0.18em] text-[#10151D]/45")}>{children}</p>;
+  return <p className={cx(className, "mb-0.5 font-bold hp-mono uppercase tracking-[0.12em] text-[#5FB6FF]/70")}>{children}</p>;
 }
 
-/** The public profile a visitor sees after clicking the mainframe — cream card, navy ink, gold CTA. */
+/** The public profile a visitor sees after clicking the mainframe — HOLO dark card, ice ink, brand-colour CTA. */
 export function ProfileCard({ profile, compact, className }: { profile: Profile; compact?: boolean; className?: string }) {
   const p = profile;
   const loc = [p.region, p.country].filter(Boolean).join(", ");
@@ -99,50 +99,50 @@ export function ProfileCard({ profile, compact, className }: { profile: Profile;
     ? { h: "text-[15px]", body: "text-[10.5px] leading-[1.5]", label: "text-[8.5px]", gap: "gap-2.5", pad: "p-3", cta: "px-2.5 py-1 text-[10px]", metric: "text-[10.5px]" }
     : { h: "text-2xl", body: "text-[13px] leading-relaxed", label: "text-[10px]", gap: "gap-4", pad: "p-5 sm:p-6", cta: "px-4 py-2 text-sm", metric: "text-[13px]" };
   return (
-    <article className={cx("relative flex flex-col bg-[#F7F5F0] text-[#10151D]", t.gap, t.pad, className)} style={{ borderTop: `3px solid ${brand}` }}>
+    <article className={cx("relative flex flex-col bg-[#071330] text-[#DCE6FF] [background-image:linear-gradient(180deg,rgba(47,139,255,0.10),transparent_40%)]", t.gap, t.pad, className)} style={{ borderTop: `2px solid ${brand}`, boxShadow: `inset 0 12px 30px -24px ${brand}` }}>
       <header className="text-center">
         {p.brand?.logo && (
-          <img src={p.brand.logo} alt="" className={cx("mx-auto mb-2 rounded-lg object-contain", compact ? "h-7 w-7" : "h-12 w-12")} />
+          <img src={p.brand.logo} alt="" className={cx("mx-auto mb-2 rounded-[2px] object-contain", compact ? "h-7 w-7" : "h-12 w-12")} />
         )}
-        <p className={cx(t.label, "inline-flex items-center gap-1.5 font-bold uppercase tracking-[0.18em] text-[#10151D]/60")}>
+        <p className={cx(t.label, "inline-flex items-center gap-1.5 font-bold hp-mono uppercase tracking-[0.12em] text-[#DCE6FF]/60")}>
           <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ background: brand }} />
           {p.category}
         </p>
-        <h3 className={cx(t.h, "mt-1 font-extrabold uppercase leading-tight tracking-tight")}>{p.name}</h3>
-        {p.headline && <p className={cx(t.body, "font-semibold text-[#10151D]/80")}>{p.headline}</p>}
-        <p className={cx(t.body, "mt-0.5 text-[#10151D]/75")}>{p.tagline}</p>
-        <p className={cx(t.body, "mt-1 text-[#10151D]/55")}>
+        <h3 className={cx(t.h, "mt-1 font-extrabold uppercase leading-tight tracking-tight [text-shadow:0_0_16px_rgba(47,139,255,0.5)]")}>{p.name}</h3>
+        {p.headline && <p className={cx(t.body, "font-semibold text-[#DCE6FF]/80")}>{p.headline}</p>}
+        <p className={cx(t.body, "mt-0.5 text-[#DCE6FF]/75")}>{p.tagline}</p>
+        <p className={cx(t.body, "mt-1 text-[#DCE6FF]/55")}>
           by {p.ownerName}
           {loc && <> · 📍 {loc}</>}
         </p>
         {p.metric && (
-          <p className={cx(t.metric, "mt-1.5 font-semibold text-[#10151D]")}>
-            {p.metric.value} {p.metric.label} <span className="font-normal text-[#10151D]/55">· {p.metric.asOf}</span>
+          <p className={cx(t.metric, "mt-1.5 font-semibold text-[#8CCBFF]")}>
+            {p.metric.value} {p.metric.label} <span className="font-normal text-[#DCE6FF]/55">· {p.metric.asOf}</span>
           </p>
         )}
       </header>
 
       <div className="flex flex-col items-stretch gap-1.5">
-        <span className={cx(t.cta, "rounded-xl text-center font-semibold shadow-sm")} style={{ background: brand, color: inkOn(brand) }}>
+        <span className={cx(t.cta, "hp-mono text-center font-semibold uppercase tracking-[0.12em] [clip-path:polygon(8px_0,100%_0,100%_calc(100%-8px),calc(100%-8px)_100%,0_100%,0_8px)]")} style={{ background: brand, color: inkOn(brand) }}>
           {p.cta.label}
         </span>
-        {p.price && <span className={cx(t.body, "text-center text-[#10151D]/65")}>{p.price}</span>}
+        {p.price && <span className={cx(t.body, "text-center text-[#DCE6FF]/65")}>{p.price}</span>}
       </div>
 
       <section>
         <SectionLabel className={t.label}>Story</SectionLabel>
-        <p className={cx(t.body, "whitespace-pre-line text-[#10151D]/85")}>{p.story}</p>
+        <p className={cx(t.body, "whitespace-pre-line text-[#DCE6FF]/85")}>{p.story}</p>
       </section>
       {p.audience && (
         <section>
           <SectionLabel className={t.label}>Who it&apos;s for</SectionLabel>
-          <p className={cx(t.body, "text-[#10151D]/85")}>{p.audience}</p>
+          <p className={cx(t.body, "text-[#DCE6FF]/85")}>{p.audience}</p>
         </section>
       )}
       {p.problem && (
         <section>
           <SectionLabel className={t.label}>Problem it solves</SectionLabel>
-          <p className={cx(t.body, "text-[#10151D]/85")}>{p.problem}</p>
+          <p className={cx(t.body, "text-[#DCE6FF]/85")}>{p.problem}</p>
         </section>
       )}
       {p.featuredWork?.length > 0 && (
@@ -150,10 +150,10 @@ export function ProfileCard({ profile, compact, className }: { profile: Profile;
           <SectionLabel className={t.label}>Featured work</SectionLabel>
           <ul className={cx("grid gap-1.5", !compact && "sm:grid-cols-2")}>
             {p.featuredWork.map((f, i) => (
-              <li key={i} className="rounded-lg border border-[#10151D]/12 bg-white/50 px-2.5 py-1.5">
+              <li key={i} className="border border-[#5FB6FF]/20 bg-[#5FB6FF]/[0.05] px-2.5 py-1.5">
                 <p className={cx(t.body, "font-semibold")}>{f.title}</p>
-                {f.description && <p className={cx(t.body, "text-[#10151D]/60")}>{f.description}</p>}
-                {f.url && <p className={cx(t.body, "truncate text-[#1F6F68]")}>{host(f.url)}</p>}
+                {f.description && <p className={cx(t.body, "text-[#DCE6FF]/60")}>{f.description}</p>}
+                {f.url && <p className={cx(t.body, "truncate text-[#72C6BD]")}>{host(f.url)}</p>}
               </li>
             ))}
           </ul>
@@ -162,7 +162,7 @@ export function ProfileCard({ profile, compact, className }: { profile: Profile;
       {(p.contact?.email || p.contact?.url || p.website) && (
         <section>
           <SectionLabel className={t.label}>Contact</SectionLabel>
-          <div className={cx(t.body, "flex flex-wrap gap-x-3 gap-y-0.5 font-medium text-[#1F6F68]")}>
+          <div className={cx(t.body, "flex flex-wrap gap-x-3 gap-y-0.5 font-medium text-[#72C6BD]")}>
             {p.contact?.email && <span>{p.contact.email}</span>}
             {p.contact?.url && <span>{p.contact.label || host(p.contact.url)}</span>}
             {p.website && <span>{host(p.website)}</span>}
@@ -176,10 +176,10 @@ export function ProfileCard({ profile, compact, className }: { profile: Profile;
 function WorldBackdrop({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
     <div
-      className={cx("relative overflow-hidden bg-[#10151D]", className)}
+      className={cx("relative overflow-hidden bg-[#020814]", className)}
       style={{
         backgroundImage:
-          "radial-gradient(ellipse at 50% 55%, rgba(90,120,170,0.18), transparent 65%), linear-gradient(180deg, #0E1420, #10151D)",
+          "radial-gradient(ellipse at 50% 55%, rgba(90,120,170,0.18), transparent 65%), linear-gradient(180deg, #04112A, #020814)",
       }}
     >
       {children}
@@ -196,32 +196,32 @@ export function DevicePreviews({ artUrl, mainframe, profile, slug, className }: 
     <div className={cx("grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_200px]", className)}>
       {/* Desktop */}
       <figure className="min-w-0">
-        <div className="overflow-hidden rounded-xl border border-white/10 bg-[#0B0F15] shadow-[0_30px_60px_-30px_rgba(0,0,0,0.9)]">
-          <div className="flex items-center gap-2 border-b border-[#F4F1E9]/15 px-3 py-2">
+        <div className="overflow-hidden rounded-[3px] border border-white/10 bg-[#030B1C] shadow-[0_30px_60px_-30px_rgba(0,0,0,0.9)]">
+          <div className="flex items-center gap-2 border-b border-[#DCE6FF]/15 px-3 py-2">
             <span className="flex gap-1.5" aria-hidden>
-              <span className="h-2.5 w-2.5 rounded-full border border-[#F4F1E9]/40" />
-              <span className="h-2.5 w-2.5 rounded-full border border-[#F4F1E9]/40" />
-              <span className="h-2.5 w-2.5 rounded-full border border-[#F4F1E9]/40" />
+              <span className="h-2.5 w-2.5 rounded-full border border-[#DCE6FF]/40" />
+              <span className="h-2.5 w-2.5 rounded-full border border-[#DCE6FF]/40" />
+              <span className="h-2.5 w-2.5 rounded-full border border-[#DCE6FF]/40" />
             </span>
-            <span className="mx-auto max-w-[70%] truncate rounded-md bg-[#F4F1E9]/[0.06] px-3 py-0.5 font-mono text-[10px] text-[#F4F1E9]/55">{url}</span>
+            <span className="mx-auto max-w-[70%] truncate rounded-md bg-[#DCE6FF]/[0.06] px-3 py-0.5 font-mono text-[10px] text-[#DCE6FF]/55">{url}</span>
           </div>
           <div className="grid h-[320px] grid-cols-[1.05fr_1fr] sm:h-[340px]">
             <WorldBackdrop className="flex items-center justify-center p-4">
               <RoomTile artUrl={artUrl} mainframe={mainframe} className="max-w-[260px]" alt={`${profile.name} room`} tag brand={brandColor(profile)} />
             </WorldBackdrop>
-            <div className="min-w-0 overflow-y-auto bg-[#F4F1E9] [scrollbar-width:thin]">
+            <div className="min-w-0 overflow-y-auto bg-[#071330] [scrollbar-width:thin]">
               <ProfileCard profile={profile} compact />
             </div>
           </div>
         </div>
-        <figcaption className="mt-2 text-center text-[11px] text-[#F4F1E9]/45">Desktop</figcaption>
+        <figcaption className="mt-2 text-center text-[11px] text-[#DCE6FF]/45">Desktop</figcaption>
       </figure>
 
       {/* Phone */}
       <figure className="mx-auto w-[200px]">
-        <div className="relative h-[400px] overflow-hidden rounded-[30px] border border-white/15 bg-[#0B0F15] p-[6px] shadow-[0_30px_60px_-30px_rgba(0,0,0,0.9)]">
+        <div className="relative h-[400px] overflow-hidden rounded-[30px] border border-white/15 bg-[#030B1C] p-[6px] shadow-[0_30px_60px_-30px_rgba(0,0,0,0.9)]">
           <div className="absolute left-1/2 top-[10px] z-10 h-[14px] w-[64px] -translate-x-1/2 rounded-full bg-[#05070A]" aria-hidden />
-          <div className="flex h-full flex-col overflow-hidden rounded-[24px] bg-[#F4F1E9]">
+          <div className="flex h-full flex-col overflow-hidden rounded-[3px] bg-[#071330]">
             <WorldBackdrop className="flex shrink-0 items-end justify-center px-6 pb-2 pt-7">
               <RoomTile artUrl={artUrl} mainframe={mainframe} className="max-w-[130px]" alt={`${profile.name} room`} brand={brandColor(profile)} />
             </WorldBackdrop>
@@ -230,7 +230,7 @@ export function DevicePreviews({ artUrl, mainframe, profile, slug, className }: 
             </div>
           </div>
         </div>
-        <figcaption className="mt-2 text-center text-[11px] text-[#F4F1E9]/45">Phone</figcaption>
+        <figcaption className="mt-2 text-center text-[11px] text-[#DCE6FF]/45">Phone</figcaption>
       </figure>
     </div>
   );

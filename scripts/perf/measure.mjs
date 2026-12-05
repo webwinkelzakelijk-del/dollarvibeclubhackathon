@@ -14,6 +14,9 @@
 //   calls/tris draw calls + triangles of one frame of the default view
 //   jsGz       JS bytes over the wire (encoded) until detail+settle, split initial (<= load event) / lazy
 //   gpuMB      estimate: geometry buffers + textures (incl. mips, compressed sizes) + render targets
+// --world holo  measures the HOLO world (/?world=holo&quality=<q>, returning visitor so the boot is short and the
+//               how-to is skipped; waits for the entry tile reveal). first3d = first holo map frame. Gate (holo):
+//               calls < 80 high / < 50 low, fps >= 55 at desktop-low-4x. --slug <s> measures the /p/<slug> deep link.
 // Uses the locally installed Chrome (hardware GPU via ANGLE/D3D11) like the e2e scripts.
 import { createRequire } from "node:module";
 import fs from "node:fs";
@@ -33,6 +36,9 @@ const args = Object.fromEntries(
 );
 const BASE = args.base ?? "http://localhost:3145";
 const VIEW = args.view ?? "inside";
+const HOLO = args.world === "holo";
+const pageUrl = (q) =>
+  HOLO ? `${BASE}${args.slug ? `/p/${args.slug}` : "/"}?world=holo&boot=0&quality=${q}` : `${BASE}/?engine=3d${VIEW === "outside" ? "&arrival=1" : ""}`;
 const SCENARIOS = [
   { name: "desktop-high", vw: 1440, vh: 900, dpr: 1, touch: false, q: "high", cpu: 1 },
   { name: "desktop-low", vw: 1440, vh: 900, dpr: 1, touch: false, q: "low", cpu: 1 },
@@ -52,8 +58,12 @@ const browser = await chromium.launch({
 async function run(s) {
   const context = await browser.newContext({ viewport: { width: s.vw, height: s.vh }, deviceScaleFactor: s.dpr, hasTouch: s.touch, isMobile: s.touch });
   await context.addInitScript(
-    ({ q, view }) => {
+    ({ q, view, holo }) => {
       try {
+        if (holo) {
+          localStorage.setItem("vt_holo_seen", "1");
+          document.cookie = "vt_world=holo; path=/";
+        }
         localStorage.setItem("vt_engine", "3d");
         localStorage.setItem("vt_quality", q);
         if (view === "inside") localStorage.setItem("vt_arrived", "1");
@@ -68,7 +78,7 @@ async function run(s) {
         }).observe({ type: "longtask", buffered: true });
       } catch {}
     },
-    { q: s.q, view: VIEW },
+    { q: s.q, view: VIEW, holo: HOLO },
   );
   const page = await context.newPage();
   const errors = [];
@@ -99,9 +109,11 @@ async function run(s) {
   });
 
   const t0 = Date.now();
-  await page.goto(`${BASE}/?engine=3d${VIEW === "outside" ? "&arrival=1" : ""}`, { waitUntil: "load", timeout: 120000 });
+  await page.goto(pageUrl(s.q), { waitUntil: "load", timeout: 120000 });
   loaded = true;
   await page.waitForFunction(() => window.__vt3d?.stats?.detailAt > 0, null, { timeout: 180000, polling: 250 });
+  // holo: wait for the short boot + entry tile reveal to finish (performance mark set by the map engine)
+  if (HOLO) await page.waitForFunction(() => performance.getEntriesByName("holo:revealed").length > 0, null, { timeout: 60000, polling: 250 }).catch(() => {});
   // settle: textures, lighting rig, post; then let any arrival / intro motion finish
   await page.waitForTimeout(s.cpu > 1 ? 6000 : 3500);
 
@@ -111,7 +123,7 @@ async function run(s) {
     const nav = performance.getEntriesByType("navigation")[0];
     const fcp = performance.getEntriesByName("first-contentful-paint")[0]?.startTime ?? null;
     const mark = (n) => performance.getEntriesByName(n)[0]?.startTime ?? null;
-    const first3d = Math.min(...[mark("vt3d:early-frame"), v.stats.firstFrameAt || null].filter((x) => x != null));
+    const first3d = Math.min(...[mark("vt3d:early-frame"), mark("holo:first-frame"), v.stats.firstFrameAt || null].filter((x) => x != null));
     const raf = () => new Promise((r) => requestAnimationFrame(r));
     // one forced frame of the default view for calls / tris
     ctx.requestRender();
@@ -123,7 +135,9 @@ async function run(s) {
     const f0 = v.stats.frames;
     await new Promise((r) => setTimeout(r, 2000));
     const idleFps = (v.stats.frames - f0) / 2;
-    // forced loop: fps + frame interval distribution + CPU ms in render()
+    // forced loop: fps + frame interval distribution + CPU ms in render() (ambient cap off: measure capacity)
+    const cap = v.stats.ambientFps;
+    v.stats.ambientFps = 0;
     ctx.setAnimating(true);
     await new Promise((r) => setTimeout(r, 400));
     const ints = [];
@@ -141,6 +155,7 @@ async function run(s) {
     const cpuFrame = frames ? (v.stats.totalMs - ta) / frames : 0;
     const fps = (frames * 1000) / (performance.now() - tStart);
     ctx.setAnimating(false);
+    v.stats.ambientFps = cap;
     ints.sort((a, b) => a - b);
     const p95 = ints[Math.floor(ints.length * 0.95)] ?? 0;
     // GPU memory estimate
@@ -255,7 +270,7 @@ async function run(s) {
 if (!args["no-warmup"]) {
   const ctx = await browser.newContext({ viewport: { width: 800, height: 600 } });
   const p = await ctx.newPage();
-  await p.goto(`${BASE}/?engine=3d`, { waitUntil: "load", timeout: 120000 }).catch(() => {});
+  await p.goto(pageUrl("high"), { waitUntil: "load", timeout: 120000 }).catch(() => {});
   await p.waitForFunction(() => window.__vt3d?.stats?.detailAt > 0, null, { timeout: 120000 }).catch(() => {});
   await ctx.close();
 }
@@ -284,3 +299,18 @@ if (args.out) {
 const cols = ["scenario", "fcp", "first3d", "detail", "fps", "p95", "cpuFrame", "idleFps", "calls", "tris", "jsInitialKB", "jsTotalKB", "texKB", "glbKB", "gpuMB", "longTaskMs"];
 console.log("\n" + cols.join("\t"));
 for (const r of results) console.log(cols.map((c) => r[c] ?? "-").join("\t"));
+if (HOLO) {
+  // holo perf gate: < 80 draw calls high, < 50 low, 60 fps at low with 4x CPU (55 passes, frame jitter)
+  const fails = [];
+  for (const r of results) {
+    if (r.error) fails.push(`${r.scenario}: ${String(r.error).slice(0, 80)}`);
+    else {
+      const max = /-low/.test(r.scenario) ? 50 : 80;
+      if (r.calls >= max) fails.push(`${r.scenario}: ${r.calls} draw calls (budget < ${max})`);
+      if (r.scenario === "desktop-low-4x" && r.fps < 55) fails.push(`${r.scenario}: ${r.fps} fps (budget 60)`);
+      if (r.errors?.length) fails.push(`${r.scenario}: page errors ${r.errors.join(" | ").slice(0, 120)}`);
+    }
+  }
+  console.log(fails.length ? `\nHOLO GATE: FAIL\n  ${fails.join("\n  ")}` : "\nHOLO GATE: PASS");
+  if (fails.length) process.exitCode = 1;
+}

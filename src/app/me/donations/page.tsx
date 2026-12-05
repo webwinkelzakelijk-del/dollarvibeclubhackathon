@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { SiteHeader } from "@/components/ui/SiteHeader";
+import "@/components/ui/ui.css";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { myHistory } from "@/features/community/server/coins";
@@ -24,7 +26,9 @@ export default async function DonationsPage() {
   const received = h.received.reduce((a, d) => a + d.amount, 0);
 
   return (
-    <main className="vtc-root" style={{ minHeight: "100dvh", padding: "32px 16px 64px", background: "radial-gradient(ellipse 70% 40% at 20% 0%, rgba(242,192,107,.08), transparent 70%), #10151D" }}>
+    <div className="vt-page">
+    <SiteHeader user={user} />
+    <main className="vtc-root" style={{ padding: "32px 16px 64px" }}>
       <div style={{ maxWidth: 820, margin: "0 auto", display: "grid", gap: 22 }}>
         <nav className="vtc-row" style={{ fontSize: 13 }}>
           <Link className="vtc-link" href="/">
@@ -193,7 +197,7 @@ export default async function DonationsPage() {
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
             <tbody>
               {h.ledger.map((l) => (
-                <tr key={l.id} style={{ borderTop: "1px solid rgba(244,241,233,.1)" }}>
+                <tr key={l.id} style={{ borderTop: "1px solid rgba(220,230,255,.1)" }}>
                   <td style={{ padding: "7px 0" }}>{KIND[l.kind] ?? l.kind}</td>
                   <td className="vtc-muted">{date(l.createdAt)}</td>
                   <td style={{ textAlign: "right", fontWeight: 700, color: l.delta > 0 ? "var(--vtc-screen)" : "var(--vtc-line)" }}>
@@ -207,5 +211,6 @@ export default async function DonationsPage() {
         </section>
       </div>
     </main>
+    </div>
   );
 }

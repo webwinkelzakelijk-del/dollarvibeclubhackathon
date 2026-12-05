@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 type Point = { day: string; visitors: number; profileOpens: number; ctaClicks: number };
 const SERIES = [
   { key: "visitors", label: "Visitors", color: "#72C6BD" },
-  { key: "profileOpens", label: "Profile opens", color: "#F2C06B" },
+  { key: "profileOpens", label: "Profile opens", color: "#5FB6FF" },
   { key: "ctaClicks", label: "CTA clicks", color: "#A9B7FF" },
 ] as const;
 
@@ -57,15 +57,15 @@ export function LineChart({ data }: { data: Point[] }) {
         </defs>
         {[0, 0.25, 0.5, 0.75, 1].map((f) => (
           <g key={f}>
-            <line x1={pad.l} x2={W - pad.r} y1={y(max * f)} y2={y(max * f)} stroke="#F4F1E9" strokeOpacity={f === 0 ? 0.15 : 0.06} />
-            <text x={pad.l - 8} y={y(max * f) + 4} textAnchor="end" fontSize="10" fill="#F4F1E9" fillOpacity="0.45">
+            <line x1={pad.l} x2={W - pad.r} y1={y(max * f)} y2={y(max * f)} stroke="#DCE6FF" strokeOpacity={f === 0 ? 0.15 : 0.06} />
+            <text x={pad.l - 8} y={y(max * f) + 4} textAnchor="end" fontSize="10" fill="#DCE6FF" fillOpacity="0.45">
               {Math.round(max * f).toLocaleString()}
             </text>
           </g>
         ))}
         {data.map((d, i) =>
           i % every === 0 || i === data.length - 1 ? (
-            <text key={d.day} x={x(i)} y={H - 8} textAnchor="middle" fontSize="10" fill="#F4F1E9" fillOpacity="0.45">
+            <text key={d.day} x={x(i)} y={H - 8} textAnchor="middle" fontSize="10" fill="#DCE6FF" fillOpacity="0.45">
               {fmtDay(d.day, long)}
             </text>
           ) : null,
@@ -75,25 +75,25 @@ export function LineChart({ data }: { data: Point[] }) {
           <path key={s.key} d={path(s.key)} fill="none" stroke={s.color} strokeWidth={s.key === "visitors" ? 2.4 : 1.6} strokeLinejoin="round" strokeLinecap="round" />
         ))}
         {!long &&
-          data.map((d, i) => <circle key={d.day} cx={x(i)} cy={y(d.visitors)} r="3" fill="#10151D" stroke="#72C6BD" strokeWidth="2" />)}
+          data.map((d, i) => <circle key={d.day} cx={x(i)} cy={y(d.visitors)} r="3" fill="#020814" stroke="#72C6BD" strokeWidth="2" />)}
         {hover != null && (
           <g pointerEvents="none">
-            <line x1={x(hover)} x2={x(hover)} y1={pad.t} y2={H - pad.b} stroke="#F4F1E9" strokeOpacity="0.25" />
+            <line x1={x(hover)} x2={x(hover)} y1={pad.t} y2={H - pad.b} stroke="#DCE6FF" strokeOpacity="0.25" />
             {SERIES.map((s) => (
-              <circle key={s.key} cx={x(hover)} cy={y(data[hover][s.key])} r="4" fill={s.color} stroke="#10151D" strokeWidth="1.5" />
+              <circle key={s.key} cx={x(hover)} cy={y(data[hover][s.key])} r="4" fill={s.color} stroke="#020814" strokeWidth="1.5" />
             ))}
           </g>
         )}
       </svg>
-      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-[#F4F1E9]/65">
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-[#DCE6FF]/65">
         {SERIES.map((s) => (
           <span key={s.key} className="inline-flex items-center gap-1.5">
             <span className="h-0.5 w-4 rounded-full" style={{ background: s.color }} />
             {s.label}
-            {h && <b className="font-semibold text-[#F4F1E9]">{h[s.key].toLocaleString()}</b>}
+            {h && <b className="font-semibold text-[#DCE6FF]">{h[s.key].toLocaleString()}</b>}
           </span>
         ))}
-        {h && <span className="ml-auto text-[#F4F1E9]/45">{fmtDay(h.day, true)}</span>}
+        {h && <span className="ml-auto text-[#DCE6FF]/45">{fmtDay(h.day, true)}</span>}
       </div>
     </div>
   );

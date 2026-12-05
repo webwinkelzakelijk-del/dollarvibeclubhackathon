@@ -21,7 +21,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       {room ? (
         <AnalyticsView initial={await loadAnalytics(room, days)} rooms={rooms} locked={!isProOrAbove(plan.plan) && user.role !== "admin"} origin={origin} />
       ) : (
-        <p className="mx-auto max-w-md px-4 py-24 text-center text-[#F4F1E9]/60">No rooms yet.</p>
+        <p className="mx-auto max-w-md px-4 py-24 text-center text-[#DCE6FF]/60">No rooms yet.</p>
       )}
     </>
   );

@@ -5,17 +5,18 @@ import { cx } from "./cx";
 export type PillTone = "neutral" | "amber" | "teal" | "coral" | "muted";
 
 const TONE: Record<PillTone, string> = {
-  neutral: "border-[#F4F1E9]/30 text-[#F4F1E9]/85 bg-[#F4F1E9]/5",
-  amber: "border-[#F2C06B]/50 text-[#F2C06B] bg-[#F2C06B]/10",
+  neutral: "border-[#DCE6FF]/25 text-[#DCE6FF]/85 bg-[#DCE6FF]/[0.04]",
+  amber: "border-[#5FB6FF]/50 text-[#5FB6FF] bg-[#2F8BFF]/10",
   teal: "border-[#72C6BD]/50 text-[#72C6BD] bg-[#72C6BD]/10",
   coral: "border-[#F08A7E]/50 text-[#F08A7E] bg-[#F08A7E]/10",
-  muted: "border-[#566675]/60 text-[#9AA8B5] bg-[#566675]/15",
+  muted: "border-[#6E7FA6]/50 text-[#8E9DC0] bg-[#6E7FA6]/10",
 };
 
+/** HUD tag: square bullet + uppercase mono label. */
 export function Pill({ tone = "neutral", children, dot, className }: { tone?: PillTone; children: ReactNode; dot?: boolean; className?: string }) {
   return (
-    <span className={cx("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px] font-semibold tracking-wide", TONE[tone], className)}>
-      {dot && <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden />}
+    <span className={cx("hp-mono inline-flex items-center gap-1.5 whitespace-nowrap border px-2 py-[3px] text-[10px] font-medium hp-mono uppercase tracking-[0.12em]", TONE[tone], className)}>
+      {dot && <span className="hp-sq !h-[5px] !w-[5px]" aria-hidden />}
       {children}
     </span>
   );

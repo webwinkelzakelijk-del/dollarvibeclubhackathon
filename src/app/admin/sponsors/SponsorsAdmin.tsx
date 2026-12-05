@@ -28,10 +28,10 @@ const KIND_HINT: Record<SponsorKindT, string> = {
   column_wrap: "LED wraps around the dome's support columns.",
 };
 
-const input = "h-10 w-full min-w-0 rounded-lg border border-white/15 bg-[#0d121a] px-3 text-sm text-[#F4F1E9] focus:border-[#F2C06B] focus:outline-none";
-const label = "mb-1 block text-[11px] font-semibold uppercase tracking-[0.14em] text-[#F4F1E9]/55";
-const card = "rounded-2xl border border-white/10 bg-[#121924]/80 p-5";
-const gold = "inline-flex h-10 items-center justify-center rounded-lg bg-[#F2C06B] px-4 text-sm font-semibold text-[#10151D] disabled:opacity-60";
+const input = "h-10 w-full min-w-0 rounded-[2px] border border-white/15 bg-[#030B1C] px-3 text-sm text-[#DCE6FF] focus:border-[#F2C06B] focus:outline-none";
+const label = "mb-1 block hp-label text-[#DCE6FF]/55";
+const card = "rounded-[3px] border border-white/10 bg-[#121924]/80 p-5";
+const gold = "inline-flex h-10 items-center justify-center rounded-[2px] bg-[#F2C06B] px-4 text-sm font-semibold text-[#020814] disabled:opacity-60";
 
 function localInput(d: Date) {
   return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
@@ -59,14 +59,14 @@ export default function SponsorsAdmin() {
   };
 
   return (
-    <main className="mx-auto max-w-6xl px-4 pb-24 pt-6 text-[#F4F1E9] sm:px-8">
-      <Link href="/admin" className="text-sm text-[#F4F1E9]/55 hover:text-[#F4F1E9]">
+    <main className="hp-keep-gold mx-auto max-w-6xl px-4 pb-24 pt-6 text-[#DCE6FF] sm:px-8">
+      <Link href="/admin" className="text-sm text-[#DCE6FF]/55 hover:text-[#DCE6FF]">
         ← Admin
       </Link>
       <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight">Sponsorship</h1>
-          <p className="mt-1 max-w-2xl text-sm text-[#F4F1E9]/60">
+          <p className="mt-1 max-w-2xl text-sm text-[#DCE6FF]/60">
             Sell placements in the district: the Tribe Center billboard, named districts and sponsored guided-tour stops. Bookings create a{" "}
             <strong className="text-[#9EDDD6]">simulated invoice</strong>: no payment is taken.
           </p>
@@ -78,9 +78,9 @@ export default function SponsorsAdmin() {
           </div>
         )}
       </div>
-      {err && <p className="mt-6 rounded-xl border border-[#F08A7E]/40 p-3 text-sm text-[#F08A7E]">{err}</p>}
+      {err && <p className="mt-6 rounded-[3px] border border-[#F08A7E]/40 p-3 text-sm text-[#F08A7E]">{err}</p>}
       {!data ? (
-        <div className="mt-8 h-64 animate-pulse rounded-2xl bg-white/5" />
+        <div className="mt-8 h-64 animate-pulse rounded-[3px] bg-white/5" />
       ) : (
         <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
           <div className="space-y-6">
@@ -94,7 +94,7 @@ export default function SponsorsAdmin() {
         </div>
       )}
       {flash && (
-        <div role="status" className="fixed inset-x-0 bottom-6 z-50 mx-auto w-fit max-w-[90vw] rounded-xl bg-[#F2C06B] px-4 py-2 text-sm font-semibold text-[#10151D] shadow-lg">
+        <div role="status" className="fixed inset-x-0 bottom-6 z-50 mx-auto w-fit max-w-[90vw] rounded-[3px] bg-[#F2C06B] px-4 py-2 text-sm font-semibold text-[#020814] shadow-lg">
           {flash}
         </div>
       )}
@@ -104,9 +104,9 @@ export default function SponsorsAdmin() {
 
 function Stat({ label, value, gold }: { label: string; value: string; gold?: boolean }) {
   return (
-    <div className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2 text-right">
+    <div className="rounded-[3px] border border-white/10 bg-white/[0.03] px-4 py-2 text-right">
       <p className={`text-xl font-semibold tabular-nums ${gold ? "text-[#F2C06B]" : ""}`}>{value}</p>
-      <p className="text-[10px] uppercase tracking-[0.14em] text-[#F4F1E9]/50">{label}</p>
+      <p className="text-[10px] hp-mono uppercase tracking-[0.12em] text-[#DCE6FF]/50">{label}</p>
     </div>
   );
 }
@@ -150,14 +150,14 @@ function BookSlot({ data, onDone }: { data: Data; onDone: (m: string) => void })
             role="radio"
             aria-checked={f.kind === k}
             onClick={() => setF({ ...f, kind: k })}
-            className={`rounded-xl border px-3 py-2 text-left text-sm ${f.kind === k ? "border-[#F2C06B] bg-[#F2C06B]/10" : "border-white/10 hover:border-white/25"}`}
+            className={`rounded-[3px] border px-3 py-2 text-left text-sm ${f.kind === k ? "border-[#F2C06B] bg-[#F2C06B]/10" : "border-white/10 hover:border-white/25"}`}
           >
             <span className="block font-semibold">{KIND_LABEL[k]}</span>
-            <span className="text-xs text-[#F4F1E9]/50">{formatPrice(RATE[k])}/day</span>
+            <span className="text-xs text-[#DCE6FF]/50">{formatPrice(RATE[k])}/day</span>
           </button>
         ))}
       </div>
-      <p className="mt-2 text-xs text-[#F4F1E9]/50">{KIND_HINT[f.kind]}</p>
+      <p className="mt-2 text-xs text-[#DCE6FF]/50">{KIND_HINT[f.kind]}</p>
       <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <label className={label} htmlFor="sr">
@@ -190,11 +190,11 @@ function BookSlot({ data, onDone }: { data: Data; onDone: (m: string) => void })
           <input id="sh" maxLength={80} className={input} value={f.headline} onChange={(e) => setF({ ...f, headline: e.target.value })} placeholder="Ship to production from your agent" />
         </div>
       </div>
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white/[0.04] px-4 py-3">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[3px] bg-white/[0.04] px-4 py-3">
         <div className="text-sm">
-          <span className="text-[#F4F1E9]/60">Simulated invoice: </span>
+          <span className="text-[#DCE6FF]/60">Simulated invoice: </span>
           <strong className="tabular-nums">{formatPrice(days * RATE[f.kind])}</strong>
-          <span className="text-[#F4F1E9]/45">
+          <span className="text-[#DCE6FF]/45">
             {" "}
             ({days} day{days === 1 ? "" : "s"} × {formatPrice(RATE[f.kind])})
           </span>
@@ -223,29 +223,29 @@ function SlotList({ data, onChange }: { data: Data; onChange: (m: string) => voi
               <span className="h-8 w-1.5 shrink-0 rounded-full" style={{ background: s.brand }} />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold">
-                  {s.roomName} <span className="font-normal text-[#F4F1E9]/50">· {KIND_LABEL[s.kind]}</span>
+                  {s.roomName} <span className="font-normal text-[#DCE6FF]/50">· {KIND_LABEL[s.kind]}</span>
                 </p>
-                <p className="truncate text-xs text-[#F4F1E9]/50">
+                <p className="truncate text-xs text-[#DCE6FF]/50">
                   {new Date(s.startsAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })} –{" "}
                   {new Date(s.endsAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
                   {s.headline ? ` · “${s.headline}”` : ""}
                 </p>
               </div>
               {s.isDemo ? (
-                <span className="rounded-md border border-white/20 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#F4F1E9]/60">Demo</span>
+                <span className="rounded-md border border-white/20 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#DCE6FF]/60">Demo</span>
               ) : (
-                <span className="text-xs tabular-nums text-[#F4F1E9]/60">{formatPrice(s.priceCents)}</span>
+                <span className="text-xs tabular-nums text-[#DCE6FF]/60">{formatPrice(s.priceCents)}</span>
               )}
               <span
                 className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
-                  live ? "bg-[#72C6BD]/20 text-[#72C6BD]" : ended ? "bg-white/5 text-[#F4F1E9]/40" : "bg-[#F2C06B]/15 text-[#F2C06B]"
+                  live ? "bg-[#72C6BD]/20 text-[#72C6BD]" : ended ? "bg-white/5 text-[#DCE6FF]/40" : "bg-[#F2C06B]/15 text-[#F2C06B]"
                 }`}
               >
                 {live ? "Live" : ended ? "Ended" : "Booked"}
               </span>
               <button
                 type="button"
-                className="text-xs text-[#F4F1E9]/45 hover:text-[#F08A7E]"
+                className="text-xs text-[#DCE6FF]/45 hover:text-[#F08A7E]"
                 onClick={async () => {
                   if (!window.confirm("Remove this placement?")) return;
                   await api(`/api/launches/sponsors/slots/${s.id}`, { method: "DELETE" }).catch(() => {});
@@ -323,7 +323,7 @@ function DistrictBuilder({ data, onDone }: { data: Data; onDone: (m: string) => 
       }}
     >
       <h2 className="text-lg font-semibold">Name a district</h2>
-      <p className="mt-1 text-xs text-[#F4F1E9]/50">Pick cells on the map, name the area and choose who presents it. Visitors see a light boundary, a ground label and a chip when they pan into it.</p>
+      <p className="mt-1 text-xs text-[#DCE6FF]/50">Pick cells on the map, name the area and choose who presents it. Visitors see a light boundary, a ground label and a chip when they pan into it.</p>
       <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
           <label className={label} htmlFor="dn">
@@ -345,7 +345,7 @@ function DistrictBuilder({ data, onDone }: { data: Data; onDone: (m: string) => 
           </select>
         </div>
       </div>
-      <div className="mt-4 overflow-hidden rounded-xl border border-white/10 bg-[#0b1017]">
+      <div className="mt-4 overflow-hidden rounded-[3px] border border-white/10 bg-[#0b1017]">
         <svg viewBox={`${minX * S} ${minY * S} ${(maxX - minX) * S} ${(maxY - minY) * S}`} className="block h-auto w-full touch-manipulation" role="group" aria-label="District cell picker">
           {all.map(({ x, y }) => {
             const k = `${x},${y}`;
@@ -361,7 +361,7 @@ function DistrictBuilder({ data, onDone }: { data: Data; onDone: (m: string) => 
                   points={p}
                   fill={sel ? sponsorBrand : isPlaza ? "#2a3240" : room ? "#1d2633" : "#121821"}
                   fillOpacity={sel ? 0.55 : 1}
-                  stroke={sel ? sponsorBrand : other ? "#F2C06B" : "rgba(244,241,233,0.14)"}
+                  stroke={sel ? sponsorBrand : other ? "#F2C06B" : "rgba(220,230,255,0.14)"}
                   strokeWidth={sel ? 1.6 : 0.8}
                   strokeDasharray={other && !sel ? "3 2" : undefined}
                 >
@@ -374,7 +374,7 @@ function DistrictBuilder({ data, onDone }: { data: Data; onDone: (m: string) => 
         </svg>
       </div>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-[#F4F1E9]/50">
+        <p className="text-xs text-[#DCE6FF]/50">
           {cells.size} cell{cells.size === 1 ? "" : "s"} selected · dots are rooms (brand colour) · dashed = already in a district
         </p>
         <button className={gold} disabled={busy || !cells.size || name.trim().length < 2}>
@@ -398,16 +398,16 @@ function DistrictList({ data, onChange }: { data: Data; onChange: (m: string) =>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold">
                 {d.name}
-                {d.sponsor && <span className="font-normal text-[#F4F1E9]/55"> — presented by {d.sponsor.name}</span>}
+                {d.sponsor && <span className="font-normal text-[#DCE6FF]/55"> — presented by {d.sponsor.name}</span>}
               </p>
-              <p className="text-xs text-[#F4F1E9]/45">
+              <p className="text-xs text-[#DCE6FF]/45">
                 {d.cells.length} cells{d.endsAt ? ` · until ${new Date(d.endsAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}` : ""}
               </p>
             </div>
-            {d.isDemo && <span className="rounded-md border border-white/20 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#F4F1E9]/60">Demo</span>}
+            {d.isDemo && <span className="rounded-md border border-white/20 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#DCE6FF]/60">Demo</span>}
             <button
               type="button"
-              className="text-xs text-[#F4F1E9]/45 hover:text-[#F08A7E]"
+              className="text-xs text-[#DCE6FF]/45 hover:text-[#F08A7E]"
               onClick={async () => {
                 if (!window.confirm(`Remove district "${d.name}"?`)) return;
                 await api(`/api/launches/sponsors/districts/${d.id}`, { method: "DELETE" }).catch(() => {});

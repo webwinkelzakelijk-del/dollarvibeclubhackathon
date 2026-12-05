@@ -17,6 +17,7 @@ import { StoreBuild, type BuildFx } from "./store-build";
 import { adAnchors, type AdAnchor } from "./terrace-props";
 import { createStorefrontKit, fallbackStorefront, storefrontRenderer } from "./storefronts";
 import { mountMallExtras, type MallExtras } from "./mall-extras";
+import { watchShadowCasters } from "@/features/terrace/perf";
 import "@/features/terrace/shops/register";
 import { cellToTerrace, levelCount, storefrontHeight, storefrontTopY, terraceBounds, terraceFrame, terraceSlots, terraceTier, withSponsor, type StorefrontOutput, type TerraceSlot } from "@/lib/terraces";
 
@@ -528,6 +529,9 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
   // T-8: one draw call per shared material across all storefronts (originals stay for picking)
   // storefronts: T-2 merges them per material at the source ('storefronts-batched' under the scene) and hides
   // the per-store meshes; T-8's batchStatic must NOT re-merge this layer (double geometry, broken door picking)
+  // T-8: storefronts are merged per material at the source (T-2's StoreBatcher); a store coming or going
+  // re-bakes the static shadow map
+  const sfShadows = watchShadowCasters(storefrontLayer);
   function rebuildStorefronts() {
     if (!mall) return;
     const byslug = new Map(rooms.map((r) => [r.slug, r]));
@@ -953,6 +957,7 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
       disposed = true;
       mallExtras?.dispose();
       offSettings?.();
+      sfShadows();
       for (const s of storefronts.values()) s.out.dispose();
       sfKit.dispose();
       extras?.traverse((o) => (o as THREE.Mesh).geometry?.dispose());

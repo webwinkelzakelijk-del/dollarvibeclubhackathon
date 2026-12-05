@@ -32,6 +32,11 @@ const arg = (name: string, def?: string) => {
   return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith("--") ? argv[i + 1] : def;
 };
 const flag = (name: string) => argv.includes(`--${name}`);
+/**
+ * the world the judge journey (step 7) runs in. HOLO is the default world, so the default journey is "holo" (the
+ * holographic map, as a visitor without cookies gets it); JUDGE_ENGINE=2d / 3d runs the classic world (?world=classic).
+ */
+const JUDGE_ENGINE = process.env.JUDGE_ENGINE ?? "holo";
 const BASE = (arg("base") ?? process.env.JUDGE_BASE ?? "http://localhost:3000").replace(/\/+$/, "");
 const ADMIN_USER = arg("user") ?? process.env.JUDGE_USER ?? "judge1";
 const ADMIN_PASS = arg("password") ?? process.env.JUDGE_PASSWORD ?? "vibetribe-demo";
@@ -594,7 +599,9 @@ async function main() {
 /* ------------------------------- step 7: browser ------------------------------- */
 
 async function browserSteps() {
-  const projects = ["desktop-1440x900", "phone-390x844"];
+  // ENGINES (one engine; default JUDGE_ENGINE): which world the browser journey runs in ("holo" = the holographic map)
+  const engineTag = (process.env.ENGINES ?? JUDGE_ENGINE) === "2d" ? "" : `-${process.env.ENGINES ?? JUDGE_ENGINE}`;
+  const projects = ["desktop-1440x900", "phone-390x844"].map((p) => p + engineTag);
   const why = !BROWSER ? "--no-browser" : !S.shareSlug ? "no room slug to open (7.1)" : rows.find((r) => r.id === "7.1")?.status !== "PASS" ? "share route unavailable (7.1)" : null;
   if (why) {
     for (const p of projects) rows.push({ id: `7.${projects.indexOf(p) + 3}`, gate: "share", step: `Browser ${p}: share link -> profile -> map -> room -> mainframe`, status: "SKIP", ms: 0, detail: why });
@@ -614,7 +621,7 @@ async function browserSteps() {
   // Only the judge's share-link journey; other lanes' specs (e.g. connect) are run separately.
   const res = spawnSync(npx, ["--prefix", e2e, "playwright", "test", "share-link.spec.mjs", "-c", path.join(e2e, "playwright.config.mjs")], {
     cwd: e2e,
-    env: { ...process.env, BASE_URL: BASE, ROOM_SLUG: S.shareSlug!, ROOM_NAME: S.shareName ?? "", PW_JSON_OUT: report },
+    env: { ...process.env, ENGINES: process.env.ENGINES ?? JUDGE_ENGINE, BASE_URL: BASE, ROOM_SLUG: S.shareSlug!, ROOM_NAME: S.shareName ?? "", PW_JSON_OUT: report },
     encoding: "utf8",
     shell: process.platform === "win32",
     timeout: 600_000,

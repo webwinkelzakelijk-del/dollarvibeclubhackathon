@@ -89,17 +89,17 @@ export function ConnectAgent({
 
       <div className="grid gap-5 lg:grid-cols-2">
         {/* MCP */}
-        <section id="mcp" className="min-w-0 scroll-mt-32 rounded-xl border border-[#F4F1E9]/12 bg-[#0B0F15]/50 p-4 sm:p-5">
+        <section id="mcp" className="min-w-0 scroll-mt-32 rounded-[3px] border border-[#DCE6FF]/12 bg-[#030B1C]/50 p-4 sm:p-5">
           <div className="flex items-center justify-between gap-3">
             <h4 className="font-semibold">
               Option A · <span className="text-[#72C6BD]">Remote MCP server</span>
             </h4>
-            <span className="text-[11px] text-[#F4F1E9]/45">recommended</span>
+            <span className="text-[11px] text-[#DCE6FF]/45">recommended</span>
           </div>
-          <p className="mt-1 text-[13px] text-[#F4F1E9]/60">Paste this URL into your agent. It signs in with your Vibe Tribe account (OAuth).</p>
+          <p className="mt-1 text-[13px] text-[#DCE6FF]/60">Paste this URL into your agent. It signs in with your Vibe Tribe account (OAuth).</p>
           <CopyField className="mt-3" label="MCP server URL" value={mcpUrl} />
 
-          <div className="mt-4 flex gap-1 rounded-lg border border-[#F4F1E9]/12 bg-[#0B0F15] p-1" role="tablist" aria-label="Agent client">
+          <div className="mt-4 flex gap-1 rounded-[2px] border border-[#DCE6FF]/12 bg-[#030B1C] p-1" role="tablist" aria-label="Agent client">
             {CLIENTS.map((x) => (
               <button
                 key={x.id}
@@ -108,7 +108,7 @@ export function ConnectAgent({
                 onClick={() => setClient(x.id)}
                 className={cx(
                   "flex-1 rounded-md px-2 py-1.5 text-xs font-semibold transition-colors",
-                  client === x.id ? "bg-[#F4F1E9]/10 text-[#F4F1E9]" : "text-[#F4F1E9]/55 hover:text-[#F4F1E9]",
+                  client === x.id ? "bg-[#DCE6FF]/10 text-[#DCE6FF]" : "text-[#DCE6FF]/55 hover:text-[#DCE6FF]",
                 )}
               >
                 {x.label}
@@ -120,18 +120,18 @@ export function ConnectAgent({
               <CopyField key={cmd} value={cmd} multiline />
             ))}
           </div>
-          <p className="mt-2 text-[12px] text-[#F4F1E9]/55">{c.after}</p>
-          <Link href={AGENT_ENDPOINTS.docs} className="mt-3 inline-block text-[13px] font-semibold text-[#F2C06B] hover:underline">
+          <p className="mt-2 text-[12px] text-[#DCE6FF]/55">{c.after}</p>
+          <Link href={AGENT_ENDPOINTS.docs} className="mt-3 inline-block text-[13px] font-semibold text-[#5FB6FF] hover:underline">
             Full setup guide for every agent →
           </Link>
         </section>
 
         {/* API keys */}
-        <section id="api" className="min-w-0 scroll-mt-32 rounded-xl border border-[#F4F1E9]/12 bg-[#0B0F15]/50 p-4 sm:p-5">
+        <section id="api" className="min-w-0 scroll-mt-32 rounded-[3px] border border-[#DCE6FF]/12 bg-[#030B1C]/50 p-4 sm:p-5">
           <h4 className="font-semibold">
-            Option B · <span className="text-[#F2C06B]">API key</span>
+            Option B · <span className="text-[#5FB6FF]">API key</span>
           </h4>
-          <p className="mt-1 text-[13px] text-[#F4F1E9]/60">For agents that call HTTP directly. Send it as a Bearer token.</p>
+          <p className="mt-1 text-[13px] text-[#DCE6FF]/60">For agents that call HTTP directly. Send it as a Bearer token.</p>
 
           <form
             className="mt-3 flex gap-2"
@@ -145,7 +145,7 @@ export function ConnectAgent({
               value={name}
               maxLength={60}
               onChange={(e) => setName(e.target.value)}
-              className="h-10 min-w-0 flex-1 rounded-lg border-[1.5px] border-[#F4F1E9]/20 bg-[#0B0F15] px-3 text-sm focus:border-[#72C6BD] focus:outline-none"
+              className="h-10 min-w-0 flex-1 rounded-[2px] border-[1.5px] border-[#DCE6FF]/20 bg-[#030B1C] px-3 text-sm focus:border-[#72C6BD] focus:outline-none"
             />
             <Button type="submit" variant="teal" loading={creating}>
               Create key
@@ -153,7 +153,7 @@ export function ConnectAgent({
           </form>
 
           {fresh && (
-            <div className="vt-pop mt-3 rounded-lg border-[1.5px] border-[#72C6BD] bg-[#72C6BD]/[0.08] p-3">
+            <div className="vt-pop mt-3 rounded-[2px] border-[1.5px] border-[#72C6BD] bg-[#72C6BD]/[0.08] p-3">
               <p className="text-[12px] font-semibold text-[#72C6BD]">New key — copy it now. It won&apos;t be shown again.</p>
               <CopyField className="mt-2" value={fresh.key} />
             </div>
@@ -166,13 +166,13 @@ export function ConnectAgent({
             value={`curl ${origin}${AGENT_ENDPOINTS.apiMe} \\\n  -H "Authorization: Bearer ${keyForCurl}"`}
           />
 
-          <ul className="mt-4 divide-y divide-[#F4F1E9]/10 rounded-lg border border-[#F4F1E9]/10">
-            {keys.length === 0 && <li className="px-3 py-3 text-[13px] text-[#F4F1E9]/45">No keys yet.</li>}
+          <ul className="mt-4 divide-y divide-[#DCE6FF]/10 rounded-[2px] border border-[#DCE6FF]/10">
+            {keys.length === 0 && <li className="px-3 py-3 text-[13px] text-[#DCE6FF]/45">No keys yet.</li>}
             {keys.map((k) => (
               <li key={k.id} className="flex items-center gap-3 px-3 py-2.5">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{k.name}</p>
-                  <p className="font-mono text-[11.5px] text-[#F4F1E9]/50">
+                  <p className="font-mono text-[11.5px] text-[#DCE6FF]/50">
                     {k.prefix}… · {k.lastUsedAt ? <span className="text-[#72C6BD]">used <TimeAgo iso={k.lastUsedAt} /></span> : "never used"}
                   </p>
                 </div>
@@ -191,20 +191,20 @@ export function ConnectAgent({
 function ConnectionBanner({ connected }: { connected: boolean }) {
   if (connected)
     return (
-      <div className="vt-pop flex items-center gap-3 rounded-xl border-[1.5px] border-[#72C6BD] bg-[#72C6BD]/10 px-4 py-3">
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#72C6BD] text-[#10151D]">
+      <div className="vt-pop flex items-center gap-3 rounded-[3px] border-[1.5px] border-[#72C6BD] bg-[#72C6BD]/10 px-4 py-3">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#72C6BD] text-[#020814]">
           <svg viewBox="0 0 16 16" className="h-4 w-4" aria-hidden>
             <path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </span>
         <div>
           <p className="font-semibold text-[#72C6BD]">Agent connected ✓</p>
-          <p className="text-[13px] text-[#F4F1E9]/65">Your agent authenticated for real. The build routes below are unlocked.</p>
+          <p className="text-[13px] text-[#DCE6FF]/65">Your agent authenticated for real. The build routes below are unlocked.</p>
         </div>
       </div>
     );
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-dashed border-[#F4F1E9]/25 px-4 py-3">
+    <div className="flex items-center gap-3 rounded-[3px] border border-dashed border-[#DCE6FF]/25 px-4 py-3">
       <span className="vt-ring relative grid h-8 w-8 shrink-0 place-items-center rounded-full border-2 border-[#72C6BD]/70">
         <span className="h-2 w-2 rounded-full bg-[#72C6BD]" />
       </span>
@@ -217,7 +217,7 @@ function ConnectionBanner({ connected }: { connected: boolean }) {
             <span>.</span>
           </span>
         </p>
-        <p className="text-[13px] text-[#F4F1E9]/60">This flips to “connected” the moment your agent makes its first signed-in call (MCP or API key).</p>
+        <p className="text-[13px] text-[#DCE6FF]/60">This flips to “connected” the moment your agent makes its first signed-in call (MCP or API key).</p>
       </div>
     </div>
   );

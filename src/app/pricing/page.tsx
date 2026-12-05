@@ -32,33 +32,53 @@ export default async function PricingPage() {
     <div className="vt-page">
       <SiteHeader user={user} />
       <main className="mx-auto max-w-6xl px-4 pb-24 sm:px-6">
-        <section className="vt-fade-up mx-auto max-w-3xl pb-12 pt-14 text-center sm:pt-20">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#F2C06B]">Pricing</p>
-          <h1 className="mt-3 text-4xl font-semibold leading-[1.1] tracking-tight sm:text-5xl">A storefront in the district, priced like a website.</h1>
-          <p className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-[#F4F1E9]/65">
+        <section className="vt-fade-up mx-auto max-w-3xl pb-10 pt-14 text-center sm:pt-20">
+          <p className="hp-label text-[#5FB6FF]">Pricing</p>
+          <h1 data-split="" className="hp-glow-text mt-3 text-4xl font-semibold leading-[1.1] tracking-tight sm:text-5xl">A storefront in the district, priced like a website.</h1>
+          <p className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-[#DCE6FF]/65">
             Your agent designs the room. Visitors walk in, meet the owner and become customers. Pick the presence that fits your business.
           </p>
-          <p className="mt-5 inline-flex items-center gap-2 rounded-full border border-dashed border-[#F2C06B]/50 bg-[#F2C06B]/[0.07] px-3 py-1 text-[12px] font-medium text-[#F2C06B]">
+          <p className="mt-5 hp-mono inline-flex items-center gap-2 border border-dashed uppercase tracking-[0.1em] text-[10.5px] border-[#5FB6FF]/50 bg-[#5FB6FF]/[0.07] px-3 py-1 font-medium text-[#5FB6FF]">
+            <span className="hp-sq hp-pulse" aria-hidden />
             Demo pricing — all checkouts are simulated, no real money
           </p>
         </section>
+
+        <dl data-reveal="" className="vt-ink hp-flat mx-auto mb-10 grid max-w-3xl grid-cols-3 divide-x divide-[rgba(120,170,255,0.18)] text-center">
+          {[
+            ["001", "Rooms live", occupied.length],
+            ["002", "Open plots", slots.length],
+            ["003", "Listing fee", 10],
+          ].map(([n, label, v]) => (
+            <div key={label} className="px-2 py-4 sm:px-4">
+              <dt className="hp-label flex items-center justify-center gap-2 !text-[9.5px] sm:!text-[11px]">
+                <span className="hp-tag hidden sm:inline">{n}</span>
+                {label}
+              </dt>
+              <dd className="hp-mono hp-glow-text mt-1 text-2xl font-bold text-[#DCE6FF] sm:text-3xl">
+                {label === "Listing fee" && "$"}
+                <span data-count="">{v}</span>
+              </dd>
+            </div>
+          ))}
+        </dl>
 
         <PricingPlans signedIn={!!user} />
 
         <section className="mt-20 grid items-center gap-10 lg:grid-cols-[1fr_1.1fr]">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#F2C06B]">Location, location</p>
-            <h2 className="mt-2 text-3xl font-semibold tracking-tight">Plots closer to the plaza get more visitors.</h2>
-            <p className="mt-3 text-[15px] leading-relaxed text-[#F4F1E9]/65">
+            <p className="hp-label text-[#5FB6FF]">Location, location</p>
+            <h2 data-split="" className="mt-2 text-3xl font-semibold tracking-tight">Plots closer to the plaza get more visitors.</h2>
+            <p className="mt-3 text-[15px] leading-relaxed text-[#DCE6FF]/65">
               Every tour starts at Tribe Center. Pro and Flagship members choose their plot; Flagship rooms take a 2×2 corner lot.
             </p>
             <ul className="mt-6 space-y-3">
               {(Object.keys(TIERS) as PlotTier[]).map((t) => (
-                <li key={t} className="vt-ink flex items-center gap-4 rounded-xl bg-[#141C29] px-4 py-3">
+                <li key={t} data-reveal="" className="vt-ink flex items-center gap-4 rounded-[3px] bg-[#0A1733] px-4 py-3">
                   <span className="h-4 w-4 rotate-45 rounded-[3px] border-2" style={{ borderColor: TIERS[t].color, background: `${TIERS[t].color}33` }} />
                   <div className="flex-1">
                     <p className="font-semibold">{TIERS[t].label}</p>
-                    <p className="text-[13px] text-[#F4F1E9]/55">{TIERS[t].note}</p>
+                    <p className="text-[13px] text-[#DCE6FF]/55">{TIERS[t].note}</p>
                   </div>
                   <p className="font-semibold" style={{ color: TIERS[t].color }}>
                     {TIERS[t].price}
@@ -66,33 +86,34 @@ export default async function PricingPage() {
                 </li>
               ))}
             </ul>
-            <p className="mt-3 text-[12px] text-[#F4F1E9]/45">Plot choice is included with Pro and Flagship.</p>
+            <p className="mt-3 text-[12px] text-[#DCE6FF]/45">Plot choice is included with Pro and Flagship.</p>
           </div>
-          <div className="vt-ink rounded-2xl bg-[#0E1420] p-4 sm:p-6">
+          <div className="vt-ink rounded-[3px] bg-[#04112A] p-4 sm:p-6">
             <StaticSlotMap slots={slots} occupied={occupied} />
-            <p className="mt-2 text-center text-[12px] text-[#F4F1E9]/45">Live map of open plots right now</p>
+            <p className="mt-2 text-center text-[12px] text-[#DCE6FF]/45">Live map of open plots right now</p>
           </div>
         </section>
 
         <section className="mx-auto mt-20 max-w-3xl">
-          <h2 className="text-center text-3xl font-semibold tracking-tight">Questions</h2>
-          <div className="mt-8 divide-y divide-white/[0.07] rounded-2xl border border-white/[0.08] bg-[#141C29]/60">
+          <p className="hp-label text-center">003 / FAQ</p>
+          <h2 data-split="" className="mt-2 text-center text-3xl font-semibold tracking-tight">Questions</h2>
+          <div className="mt-8 divide-y divide-white/[0.07] vt-ink hp-flat">
             {FAQ.map(([q, a]) => (
-              <details key={q} className="group px-5 py-4 [&_summary::-webkit-details-marker]:hidden">
+              <details key={q} data-reveal="" className="group px-5 py-4 [&_summary::-webkit-details-marker]:hidden">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-medium">
                   {q}
-                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-white/15 text-[#F4F1E9]/60 transition-transform group-open:rotate-45">+</span>
+                  <span className="grid h-6 w-6 shrink-0 place-items-center border border-[#5FB6FF]/30 text-[#5FB6FF] text-[#DCE6FF]/60 transition-transform group-open:rotate-45">+</span>
                 </summary>
-                <p className="mt-2 text-[14px] leading-relaxed text-[#F4F1E9]/65">{a}</p>
+                <p className="mt-2 text-[14px] leading-relaxed text-[#DCE6FF]/65">{a}</p>
               </details>
             ))}
           </div>
         </section>
 
-        <section className="vt-ink-strong relative mt-20 overflow-hidden rounded-3xl bg-[#141C29] px-6 py-12 text-center sm:px-12">
-          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_120%,rgba(242,192,107,0.18),transparent_60%)]" aria-hidden />
+        <section className="vt-ink-strong relative mt-20 overflow-hidden rounded-[3px] bg-[#0A1733] px-6 py-12 text-center sm:px-12">
+          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_120%,rgba(95,182,255,0.18),transparent_60%)]" aria-hidden />
           <h2 className="relative text-3xl font-semibold tracking-tight">Open your room tonight.</h2>
-          <p className="relative mx-auto mt-2 max-w-md text-[15px] text-[#F4F1E9]/65">Sign up, connect your agent and ask it to build your storefront. A curator places it on the map.</p>
+          <p className="relative mx-auto mt-2 max-w-md text-[15px] text-[#DCE6FF]/65">Sign up, connect your agent and ask it to build your storefront. A curator places it on the map.</p>
           <div className="relative mt-6 flex flex-wrap justify-center gap-3">
             <ButtonLink href={user ? "/dashboard" : "/signup"} size="lg">
               Open your room
@@ -101,8 +122,8 @@ export default async function PricingPage() {
               Explore the map
             </ButtonLink>
           </div>
-          <p className="relative mt-4 text-[12px] text-[#F4F1E9]/40">
-            Agent setup guide: <Link href="/docs/agents" className="underline hover:text-[#F4F1E9]/70">/docs/agents</Link>
+          <p className="relative mt-4 text-[12px] text-[#DCE6FF]/40">
+            Agent setup guide: <Link href="/docs/agents" className="underline hover:text-[#DCE6FF]/70">/docs/agents</Link>
           </p>
         </section>
       </main>

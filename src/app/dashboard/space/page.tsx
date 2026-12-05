@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { PageHead } from "@/components/dashboard/console/PageHead";
+import { ButtonLink } from "@/components/ui/Button";
 import { redirect } from "next/navigation";
 import { getCurrentUser, HttpError } from "@/lib/auth";
 import { editorState, type EditorState } from "@/features/space/server/state";
@@ -23,13 +24,15 @@ export default async function SpacePage() {
   }
   if (!state)
     return (
-      <main className="vts-empty">
-        <span className="vts-boot-eyebrow">Space editor</span>
-        <h1>Your space starts with a room</h1>
-        <p>Build your room first (MCP, API key, a kit or a PNG upload). Once it exists you can furnish the plot, roof and facades, add screens and interior hotspots here.</p>
-        <Link href="/dashboard/build" className="vts-empty-cta">
-          Build my room
-        </Link>
+      <main className="mx-auto w-full max-w-5xl px-4 pb-16 pt-6 sm:px-8 sm:pt-10">
+        <PageHead eyebrow="Space editor" title="Your space starts with a room" sub="Build your room first (MCP, API key, a kit or a PNG upload). Once it exists you can furnish the plot, roof and facades, add screens and interior hotspots here." />
+        <section data-reveal="" className="vt-ink hp-glow flex flex-col items-start gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
+          <p className="hp-label flex items-center gap-2 text-[#8CCBFF]">
+            <span className="hp-sq hp-pulse" aria-hidden />
+            No room on your account yet
+          </p>
+          <ButtonLink href="/dashboard/build">Build my room</ButtonLink>
+        </section>
       </main>
     );
   return <SpaceEditorLoader initial={state} />;

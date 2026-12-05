@@ -19,7 +19,7 @@ async function settle(page) {
 /** Leave a focused room / store view (if any) and return to the whole world map. */
 async function backToMap(page) {
   for (let i = 0; i < 4; i++) {
-    const back = page.getByRole("button", { name: /world map|store front|back to mall/i }).first();
+    const back = page.getByRole("button", { name: /world map|back to map|store front|back to mall/i }).first();
     if (!(await back.isVisible().catch(() => false))) break;
     await back.click().catch(() => {});
     await page.waitForTimeout(900);
@@ -33,11 +33,19 @@ const profileDialog = (page) => page.locator('[role="dialog"][aria-label*="profi
 test("share link -> profile -> map -> room -> mainframe -> profile", async ({ page }, info) => {
   test.skip(!SLUG, "ROOM_SLUG not set");
   const shot = (n) => page.screenshot({ path: path.join(ART, `${info.project.name}-${n}.png`) });
-  // engines: "2d", "3d", "mall"; "terrace" = the 3D engine with the terrace mall layout
+  // engines: "2d", "3d", "mall"; "terrace" = the 3D engine with the terrace mall layout; "holo" = the holographic
+  // map world (components/world/holo), selected with the vt_world cookie (as ?world=holo does); "classic" = the
+  // classic world even when holo is the default
+  // "holo2d" = the holographic world's 2D fallback (features/holo/flat): vt_world=holo + the 2D engine
   const meta = info.project.metadata?.engine ?? "2d";
+  const holo = meta === "holo" || meta === "holo2d";
   const layout = meta === "terrace" ? "mall" : null;
-  const engine = layout ? "3d" : meta;
+  const engine = meta === "holo2d" ? "2d" : holo ? "3d" : layout ? "3d" : meta;
   const is3d = engine !== "2d";
+  {
+    const u = new URL(info.project.use.baseURL ?? process.env.BASE_URL ?? "http://localhost:3000");
+    await page.context().addCookies([{ name: "vt_world", value: holo ? "holo" : "classic", domain: u.hostname, path: "/" }]);
+  }
   // the engine choice is persisted the same way the ?engine= / ?layout= links do it
   await page.addInitScript(
     ([e, l]) => {
@@ -81,7 +89,7 @@ test("share link -> profile -> map -> room -> mainframe -> profile", async ({ pa
   const hotspot = page.locator(NAME ? `button[aria-label="Meet the owner of ${NAME.replace(/"/g, '\\"')}"]` : "button.vt-hotspot").first();
   {
     // 2D: the room tile; 3D: the room's overlay box (same cell box, the building is drawn by WebGL under it)
-    if (is3d) await page.waitForFunction(() => document.querySelector(".vt-world.engine-3d-ready"), null, { timeout: 30_000 });
+    if (is3d) await page.waitForFunction((h) => document.querySelector(h ? ".hw-root.is-ready" : ".vt-world.engine-3d-ready"), holo, { timeout: 30_000 });
     const roomTile = page.locator(is3d ? `.vt-tile-overlay[data-slug="${SLUG}"]` : `.vt-room[data-slug="${SLUG}"]`).first();
     const tile = (await roomTile.count()) ? roomTile : page.locator(`[data-slug="${SLUG}"]`).first();
     await expect(tile, "room tile rendered").toBeAttached();
