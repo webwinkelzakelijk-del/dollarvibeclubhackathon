@@ -297,11 +297,11 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     writePart(i, b.hover, bodyBuild, b.gold, b.dim, floorBand(cell), 0, b.flash, b.seed);
     // setback crown
     if (b.style & 1) {
-      writeMatrix(partMesh, i + cap, b.base.x, b.base.y + b.h, b.base.z, b.w * 0.62, crownH() * Math.max(0.001, topBuild), b.d * 0.62);
-      writePart(i + cap, b.hover, 1, b.gold, b.dim, crownH() * 2, 0, b.flash, b.seed);
+      writeMatrix(partMesh, i + cap, b.base.x, b.base.y + b.h, b.base.z, b.w * 0.62, crownH(), b.d * 0.62);
+      writePart(i + cap, b.hover, topBuild, b.gold, b.dim, crownH() * 2, 0, b.flash, b.seed);
     } else writeMatrix(partMesh, i + cap, 0, -1e4, 0, 0, 0, 0);
     // antenna (off-centre on the roof, pulses like the mainframe)
-    if (b.style & 2) {
+    if (b.style & 2 && topBuild > 0.02) {
       const ah = ANTENNA_H * cell * (b.gold ? 1.3 : 1);
       const ox = (frac(b.seed * 3.7) - 0.5) * b.w * 0.3;
       const oz = (frac(b.seed * 5.3) - 0.5) * b.d * 0.3;
