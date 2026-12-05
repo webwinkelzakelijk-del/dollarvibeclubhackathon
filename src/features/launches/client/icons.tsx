@@ -65,3 +65,13 @@ export const KIND_META: Record<UpdateKind, { label: string; color: string; Icon:
   milestone: { label: "Milestone", color: "#72C6BD", Icon: FlagIcon },
   update: { label: "Update", color: "#F4F1E9", Icon: MegaphoneIcon },
 };
+
+export function RocketGlyph({ size = 11 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M9.5 2.5c2.2-.6 3.6-.4 4 0 .4.4.6 1.8 0 4L9 11 5 7l4.5-4.5Z" />
+      <path d="M5 7 2.8 6.6 4.6 4.8l3 .2M9 11l.4 2.2 1.8-1.8-.2-3" />
+      <path d="M4.6 11.4c-.8.8-1.1 2.1-1.1 2.1s1.3-.3 2.1-1.1" />
+    </svg>
+  );
+}
