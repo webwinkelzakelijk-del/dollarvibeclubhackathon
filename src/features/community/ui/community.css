@@ -396,3 +396,121 @@
   gap: 8px;
   flex-wrap: wrap;
 }
+
+/* ============ inside the host's cream profile card (.vt-profile-inner): light theme ============ */
+.vt-profile-inner .vtc-root {
+  --vtc-line: #1b2029;
+  --vtc-ink: #ffffff;
+  --vtc-ink-2: #ffffff;
+  --vtc-ink-3: #e9e3d6;
+  color: #1b2029;
+}
+.vt-profile-inner .vtc-muted {
+  color: #5b6370;
+}
+.vt-profile-inner .vtc-btn {
+  border-color: rgba(27, 32, 41, 0.25);
+  background: #fff;
+  color: #1b2029;
+  box-shadow: 0 3px 0 rgba(27, 32, 41, 0.12);
+}
+.vt-profile-inner .vtc-btn:hover {
+  border-color: rgba(27, 32, 41, 0.5);
+  background: #fff;
+}
+.vt-profile-inner .vtc-btn--sign {
+  background: linear-gradient(180deg, #f8d48a, #f2c06b 55%, #e2aa50);
+  border-color: transparent;
+  box-shadow:
+    0 6px 0 #c98d3c,
+    0 12px 26px rgba(201, 141, 60, 0.35);
+}
+.vt-profile-inner .vtc-btn--sign:hover {
+  background: linear-gradient(180deg, #f8d48a, #f2c06b 55%, #e2aa50);
+  border-color: transparent;
+}
+.vt-profile-inner .vtc-btn--sign:active {
+  transform: translateY(4px);
+  box-shadow:
+    0 2px 0 #c98d3c,
+    0 6px 14px rgba(201, 141, 60, 0.3);
+}
+.vt-profile-inner .vtc-btn--screen {
+  background: #23756d;
+  color: #fff;
+  border-color: transparent;
+  box-shadow: none;
+}
+.vt-profile-inner .vtc-btn--ghost {
+  box-shadow: none;
+}
+.vt-profile-inner .vtc-input {
+  background: #fff;
+  color: #1b2029;
+  border-color: rgba(27, 32, 41, 0.2);
+}
+.vt-profile-inner .vtc-input::placeholder {
+  color: rgba(27, 32, 41, 0.42);
+}
+.vt-profile-inner .vtc-eyebrow,
+.vt-profile-inner .vtc-total-num,
+.vt-profile-inner .vtc-amt,
+.vt-profile-inner .vtc-sig,
+.vt-profile-inner .vtc-link,
+.vt-profile-inner .vtc-entry-by b {
+  color: #9a6514;
+}
+.vt-profile-inner .vtc-thanks {
+  background: rgba(114, 198, 189, 0.16);
+  border-left-color: #23756d;
+}
+.vt-profile-inner .vtc-thanks b,
+.vt-profile-inner .vtc-lead {
+  color: #1d6d65;
+}
+.vt-profile-inner .vtc-error {
+  color: #b2412c;
+}
+.vt-profile-inner .vtc-paper {
+  background-color: #fff;
+  border: 1px solid rgba(27, 32, 41, 0.1);
+  box-shadow: 0 12px 30px rgba(27, 32, 41, 0.08);
+}
+.vt-profile-inner .vtc-entry,
+.vt-profile-inner .vtc-note,
+.vt-profile-inner .vtc-opt {
+  background: #fff;
+  border-color: rgba(27, 32, 41, 0.12);
+  box-shadow: 0 3px 0 rgba(27, 32, 41, 0.06);
+}
+.vt-profile-inner .vtc-opt:not(:disabled):hover {
+  background: #fffaf0;
+}
+.vt-profile-inner .vtc-opt.vtc-mine {
+  border-color: #c98d3c;
+}
+.vt-profile-inner .vtc-opt-fill {
+  background: rgba(114, 198, 189, 0.3);
+}
+.vt-profile-inner .vtc-opt.vtc-mine .vtc-opt-fill {
+  background: rgba(242, 192, 107, 0.45);
+}
+.vt-profile-inner .vtc-empty {
+  border-color: rgba(27, 32, 41, 0.2);
+}
+.vt-profile-inner .vtc-rank {
+  border-color: rgba(27, 32, 41, 0.3);
+}
+.vt-profile-inner .vtc-rank.r1 {
+  border-color: transparent;
+}
+.vt-profile-inner .vtc-sbar {
+  background: #e9e3d6;
+}
+.vt-profile-inner .vtc-sim {
+  background: rgba(114, 198, 189, 0.22);
+  color: #1d6d65;
+}
+.vt-profile-inner .vtc-coin {
+  filter: drop-shadow(0 1px 0 rgba(27, 32, 41, 0.2));
+}

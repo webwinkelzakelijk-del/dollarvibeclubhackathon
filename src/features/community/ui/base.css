@@ -206,15 +206,13 @@
     animation: vtc-fade 0.001s both !important;
   }
 }
-/* glass panel (static HUD / cards only; animated modal overrides the blur) */
+/* glass panel — no backdrop-filter: it sits over the panning world and would re-blur every frame */
 .vtc-panel {
-  background: rgba(16, 21, 29, 0.78);
+  background: rgba(16, 21, 29, 0.9);
   border: 1px solid rgba(244, 241, 233, 0.16);
   border-radius: 18px;
   box-shadow:
     0 10px 30px rgba(0, 0, 0, 0.35),
     inset 0 1px 0 rgba(244, 241, 233, 0.06);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   color: var(--vtc-line);
 }
