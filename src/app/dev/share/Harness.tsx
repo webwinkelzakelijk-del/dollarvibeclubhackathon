@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { CameraState, WorldApi } from "@/extensions/types";
 import { WorldContext } from "@/extensions/world-context";
 import { extension } from "@/extensions/share";
@@ -16,23 +16,31 @@ export function Harness() {
   const [rooms, setRooms] = useState<LiveRoom[]>([]);
   const [cam, setCam] = useState<CameraState>({ x: 0, y: 140, zoom: 0.8 });
   const camRef = useRef(cam);
-  camRef.current = cam;
+  useEffect(() => {
+    camRef.current = cam;
+  }, [cam]);
   const camSubs = useRef(new Set<(c: CameraState) => void>());
   const evtSubs = useRef(new Set<(e: WorldEvent) => void>());
   const [profileSlug, setProfileSlug] = useState<string | null>(null);
-  const [vp, setVp] = useState({ w: 0, h: 0 });
-  useEffect(() => {
-    const on = () => setVp({ w: window.innerWidth, h: window.innerHeight });
-    on();
-    window.addEventListener("resize", on);
-    return () => window.removeEventListener("resize", on);
-  }, []);
+  const vpKey = useSyncExternalStore(
+    (cb) => {
+      window.addEventListener("resize", cb);
+      return () => window.removeEventListener("resize", cb);
+    },
+    () => `${window.innerWidth}x${window.innerHeight}`,
+    () => "0x0",
+  );
+  const [vw, vh] = vpKey.split("x").map(Number);
+  const vp = { w: vw, h: vh };
   const [toasts, setToasts] = useState<{ id: number; m: string }[]>([]);
 
   const refresh = useCallback(async () => {
     const r = await fetch("/api/world").then((r) => r.json());
     setRooms(r.rooms);
+    const slug = new URLSearchParams(location.search).get("slug");
+    if (slug) setProfileSlug((cur) => cur ?? slug);
   }, []);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- dev harness: initial fetch
   useEffect(() => void refresh(), [refresh]);
   useEffect(() => {
     const es = new EventSource("/api/events");
@@ -90,10 +98,7 @@ export function Harness() {
 
   // auto-open for screenshots
   useEffect(() => {
-    const q = new URLSearchParams(location.search);
-    const open = q.get("open");
-    const slug = q.get("slug");
-    if (slug && rooms.length) setProfileSlug(slug);
+    const open = new URLSearchParams(location.search).get("open");
     if (!open || !rooms.length) return;
     const t = setTimeout(() => document.querySelector<HTMLElement>(`[data-share="${open}"]`)?.click(), 400);
     return () => clearTimeout(t);
@@ -108,7 +113,7 @@ export function Harness() {
   return (
     <WorldContext.Provider value={api}>
       <div
-        style={{ position: "fixed", inset: 0, overflow: "hidden", background: "#10151D", touchAction: "none", cursor: drag.current ? "grabbing" : "grab" }}
+        style={{ position: "fixed", inset: 0, overflow: "hidden", background: "#10151D", touchAction: "none", cursor: "grab" }}
         onPointerDown={(e) => {
           drag.current = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y };
           (e.target as HTMLElement).setPointerCapture?.(e.pointerId);

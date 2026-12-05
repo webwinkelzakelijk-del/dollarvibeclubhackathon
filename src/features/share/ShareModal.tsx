@@ -1,7 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
 import { shareTargets, type ShareText } from "./links";
-import { CopyButton, Icon, Modal, TargetGlyph, cx, styles as s, useCopy } from "./ui";
+import { CopyButton, Icon, Modal, TargetGlyph, cx, styles as s, useCanShare, useCopy } from "./ui";
 
 /** Share sheet: native share (when available) + intent links + copy link. */
 export function ShareModal({
@@ -23,8 +22,7 @@ export function ShareModal({
   onCopied?: () => void;
 }) {
   const [copy, copied] = useCopy();
-  const [canNative, setCanNative] = useState(false);
-  useEffect(() => setCanNative(typeof navigator !== "undefined" && typeof navigator.share === "function"), []);
+  const canNative = useCanShare();
 
   const native = async () => {
     try {

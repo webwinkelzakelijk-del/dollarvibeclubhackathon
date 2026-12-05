@@ -7,7 +7,7 @@
   function originOf(script) {
     try {
       return new URL(script.src, location.href).origin;
-    } catch (e) {
+    } catch {
       return "";
     }
   }

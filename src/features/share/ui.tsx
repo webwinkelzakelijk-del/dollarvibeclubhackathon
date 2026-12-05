@@ -1,9 +1,21 @@
 "use client";
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import s from "./share.module.css";
 
 export { s as styles };
+
+const noSub = () => () => {};
+/** true after hydration (no setState-in-effect). */
+export function useMounted(): boolean {
+  return useSyncExternalStore(noSub, () => true, () => false);
+}
+export function useOrigin(): string {
+  return useSyncExternalStore(noSub, () => window.location.origin, () => "");
+}
+export function useCanShare(): boolean {
+  return useSyncExternalStore(noSub, () => typeof navigator.share === "function", () => false);
+}
 
 export function cx(...c: (string | false | null | undefined)[]): string {
   return c.filter(Boolean).join(" ");
@@ -27,8 +39,7 @@ export function Modal({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  const mounted = useMounted();
 
   useEffect(() => {
     if (!open) return;

@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import type { RoomProps } from "@/extensions/types";
 import { useWorld } from "@/extensions/world-context";
 import { EmbedModal } from "./EmbedModal";
@@ -7,13 +7,7 @@ import { roomShareText, worldShareText } from "./links";
 import { QrModal } from "./QrModal";
 import { ShareModal } from "./ShareModal";
 import { SnapshotModal, type SnapshotView } from "./SnapshotModal";
-import { Icon, styles as s } from "./ui";
-
-function useOrigin(): string {
-  const [o, setO] = useState("");
-  useEffect(() => setO(window.location.origin), []);
-  return o;
-}
+import { Icon, styles as s, useOrigin } from "./ui";
 
 /** Profile action row: Share · QR · Embed. */
 export function ProfileShareActions({ room }: RoomProps) {
@@ -56,6 +50,7 @@ export function ShareHud() {
   const world = useWorld();
   const origin = useOrigin();
   const [open, setOpen] = useState<null | "snap" | "share">(null);
+  const [snap, setSnap] = useState<{ n: number; view: SnapshotView | null }>({ n: 0, view: null });
   const close = useCallback(() => setOpen(null), []);
 
   const getView = useCallback((): SnapshotView | null => {
@@ -78,7 +73,11 @@ export function ShareHud() {
   return (
     <>
       <div className={s.hud}>
-        <button type="button" className={s.hudBtn} data-share="snap" onClick={() => setOpen("snap")} aria-label="Share a snapshot of the map" aria-haspopup="dialog">
+        <button type="button" className={s.hudBtn} data-share="snap"
+          onClick={() => {
+            setSnap((p) => ({ n: p.n + 1, view: getView() }));
+            setOpen("snap");
+          }} aria-label="Share a snapshot of the map" aria-haspopup="dialog">
           <Icon.camera className={s.shutter} />
           <span className={s.tip}>Snapshot</span>
         </button>
@@ -87,7 +86,7 @@ export function ShareHud() {
           <span className={s.tip}>Share the world</span>
         </button>
       </div>
-      <SnapshotModal open={open === "snap"} onClose={close} getView={getView} shareUrl={`${origin}/`} toast={(m) => world.toast(m)} />
+      <SnapshotModal key={snap.n} open={open === "snap"} onClose={close} view={snap.view} shareUrl={`${origin}/`} toast={(m) => world.toast(m)} />
       <ShareModal
         open={open === "share"}
         onClose={close}
