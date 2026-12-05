@@ -27,9 +27,9 @@ import {
 } from "./iso";
 import { PlazaArt, PlazaSlab } from "./Plaza";
 import { ProfilePanel } from "./ProfilePanel";
-import { RoomTile } from "./RoomTile";
+import { BASE_H, RoomTile } from "./RoomTile";
 import { SlotBoundary } from "./SlotBoundary";
-import type { LiveRoom, Toast, ToastTone, Viewer } from "./types";
+import type { LiveRoom, Toast, ToastTone, Viewer, WorldAssets } from "./types";
 
 export { useWorld } from "@/extensions/world-context";
 
@@ -80,12 +80,16 @@ type Props = {
   initialRooms: LiveRoom[];
   /** Deep link: open the world centred on this room with its profile already open. */
   initialSlug?: string | null;
-  /** /world/plaza.svg when Lane E's plaza art exists; otherwise the built-in arch is drawn. */
-  plazaUrl?: string | null;
+  /** Lane E world art in public/world/* (feature-detected on the server); vector fallbacks otherwise. */
+  assets?: WorldAssets;
   children?: ReactNode;
 };
 
-export function World({ initialRooms, initialSlug = null, plazaUrl = null, children }: Props) {
+const NO_ASSETS: WorldAssets = { plaza: null, slabBase: null, slabSegment: null, lot: null };
+
+export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, children }: Props) {
+  const plazaUrl = assets.plaza;
+  const slabAssets = useMemo(() => ({ base: assets.slabBase, segment: assets.slabSegment }), [assets.slabBase, assets.slabSegment]);
   const camera = useMemo(() => new CameraController(), []);
   const viewportRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -134,7 +138,10 @@ export function World({ initialRooms, initialSlug = null, plazaUrl = null, child
     const small = camera.vw < 640;
     const top = small ? 112 : 96;
     const bottom = small ? 96 : 72;
-    const z = Math.min((camera.vw - 32) / b.w, (camera.vh - top - bottom) / b.h, 1.2);
+    const fitW = (camera.vw - 32) / b.w;
+    const fitH = (camera.vh - top - bottom) / b.h;
+    // portrait phones: let the city bleed a little past the sides instead of floating tiny in the middle
+    const z = Math.min(camera.vh > camera.vw * 1.3 ? fitW * 1.3 : fitW, fitH, 1.2);
     return { x: b.cx, y: b.cy - (top - bottom) / 2 / z, z };
   }, [camera]);
 
@@ -267,7 +274,7 @@ export function World({ initialRooms, initialSlug = null, plazaUrl = null, child
         const lx = (w.x - box.left) / ART_SCALE;
         const ly = (w.y - box.top) / ART_SCALE + towerRaise(r.netVotes);
         if (inPolygon(lx, ly, ROOM_HIT_POLY)) return { kind: "room", slug: r.slug };
-        const s = tiles * SLAB_H;
+        const s = (tiles - 1) * SLAB_H + BASE_H;
         if (
           inPolygon(lx, ly, [
             [0, 384],
@@ -564,6 +571,14 @@ export function World({ initialRooms, initialSlug = null, plazaUrl = null, child
       setBuilding((b) => ({ ...b, ...Object.fromEntries(added.map((r) => [r.slug, true as const])) }));
       roomsRef.current = fresh;
       setRooms(fresh);
+      window.setTimeout(() => {
+        const vp = viewportRef.current;
+        if (!vp || camera.reducedMotion) return;
+        vp.classList.remove("is-shake");
+        void vp.offsetWidth;
+        vp.classList.add("is-shake");
+        window.setTimeout(() => vp.classList.remove("is-shake"), 500);
+      }, 2000);
       toast(`New neighbour moved in: ${nr.profile.name}`, { tone: "teal", action: { label: "Visit", slug: nr.slug }, durationMs: 9000 });
       window.setTimeout(
         () =>
@@ -754,6 +769,19 @@ export function World({ initialRooms, initialSlug = null, plazaUrl = null, child
               {lots.map((l) => {
                 const top = cellTop(l.x, l.y);
                 const isHover = hover?.kind === "lot" && hover.x === l.x && hover.y === l.y;
+                if (assets.lot)
+                  return (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      key={`${l.x},${l.y}`}
+                      className={`vt-lot vt-lot-img${isHover ? " is-hover" : ""}`}
+                      src={assets.lot}
+                      alt=""
+                      style={{ left: top.x - TILE_W / 2, top: top.y - TILE_H, width: TILE_W, height: TILE_W }}
+                      decoding="async"
+                      draggable={false}
+                    />
+                  );
                 return (
                   <svg
                     key={`${l.x},${l.y}`}
@@ -807,6 +835,7 @@ export function World({ initialRooms, initialSlug = null, plazaUrl = null, child
                     highlighted={!!highlighted?.has(r.slug)}
                     eager={dist < 4}
                     revealDelay={Math.round(dist * 110)}
+                    assets={slabAssets}
                   />
                 );
               })}

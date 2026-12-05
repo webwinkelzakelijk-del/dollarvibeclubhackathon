@@ -3,17 +3,28 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { headers } from "next/headers";
 import { listLiveRooms, type LiveRoom } from "@/lib/rooms";
+import type { WorldAssets } from "./types";
 
 /** Server-side data for the world page: live rooms + the plaza art URL if Lane E shipped one. */
-export async function loadWorld(): Promise<{ rooms: LiveRoom[]; plazaUrl: string | null }> {
+
+const asset = (file: string) => (existsSync(join(process.cwd(), "public", "world", file)) ? `/world/${file}` : null);
+
+export async function loadWorld(): Promise<{ rooms: LiveRoom[]; assets: WorldAssets }> {
   let rooms: LiveRoom[] = [];
   try {
     rooms = await listLiveRooms();
   } catch (e) {
     console.error("[world] failed to load rooms", e);
   }
-  const plazaUrl = existsSync(join(process.cwd(), "public", "world", "plaza.svg")) ? "/world/plaza.svg" : null;
-  return { rooms, plazaUrl };
+  return {
+    rooms,
+    assets: {
+      plaza: asset("plaza.svg") ?? asset("plaza.webp") ?? asset("plaza.png"),
+      slabBase: asset("slab-base.webp"),
+      slabSegment: asset("slab-segment.webp"),
+      lot: asset("lot-empty.webp"),
+    },
+  };
 }
 
 /** Absolute origin of this request (for absolute OG image URLs behind the proxy). */
