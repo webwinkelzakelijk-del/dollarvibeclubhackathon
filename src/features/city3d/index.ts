@@ -15,7 +15,7 @@ import { Construction, hoverRig } from "./fx";
 import { buildTerraces, terraceLayout } from "./terraces3d";
 import { amenityShowroom, createStorefrontKit, fallbackStorefront, storefrontRenderer } from "./storefronts";
 import "@/features/terrace/shops/register";
-import { amenitySlots, cellToTerrace, levelCount, storefrontHeight, storefrontTopY, terraceBounds, terraceSlots, terraceTier, withSponsor, type StorefrontOutput, type TerraceSlot } from "@/lib/terraces";
+import { amenitySlots, cellToTerrace, levelCount, storefrontHeight, storefrontTopY, terraceBounds, terraceFrame, terraceSlots, terraceTier, withSponsor, type StorefrontOutput, type TerraceSlot } from "@/lib/terraces";
 
 /** "mall" = the terrace mall (default on this branch); "streets" = the street-grid city. ?layout=streets overrides. */
 export function defaultLayout(): "mall" | "streets" {
@@ -69,6 +69,8 @@ export type CityHandle = {
   anchorOf?: (slug: string) => { sign: { x: number; y: number; z: number }; floor: { x: number; y: number; z: number } } | null;
   /** terrace mall: world bounds of the whole mall */
   bounds?: () => { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } };
+  /** terrace mall: what the default camera fits (plaza + nearest two levels) */
+  frame?: () => { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } } | null;
   /** terrace mall: the plaza stage LED wall (world rect facing +Z) for in-world billboard content */
   stageScreen?: () => { center: { x: number; y: number; z: number }; width: number; height: number; facing?: "+x" | "+z" };
   setSponsored?: (slugs: string[]) => void;
@@ -729,6 +731,7 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
       return { sign: { x: s.slot.position.x, y: s.out.topY, z: s.slot.box.z1 }, floor: { x: s.slot.position.x, y: s.slot.position.y, z: (s.slot.box.z0 + s.slot.box.z1) / 2 } };
     },
     bounds: () => terraceBounds(rooms),
+    frame: () => (mall ? terraceFrame(rooms) : null),
     stageScreen: () => ({ center: { x: TERRACE_PLAZA.x0 + 0.59, y: 1.0, z: TERRACE_PLAZA.z0 + 0.59 }, width: 1.56, height: 0.86, facing: "+x" as const }),
     setSponsored(slugs) {
       sponsored = new Set(slugs);
@@ -800,7 +803,12 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
     },
     hover(slug) {
       if (mall) {
-        for (const s of storefronts.values()) (s.out.object as THREE.Object3D).position.y = s.slug && s.slug === slug ? 0.04 : 0;
+        for (const s of storefronts.values()) {
+          // lift relative to the unit's own level (renderers place the object at slot.position.y)
+          const o = s.out.object as THREE.Object3D;
+          o.userData.baseY ??= o.position.y;
+          o.position.y = (o.userData.baseY as number) + (s.slug && s.slug === slug ? 0.04 : 0);
+        }
         ctx.requestRender();
         return;
       }
