@@ -44,7 +44,7 @@ export default async function SharedProfile({ params, searchParams }: Props) {
     <>
       <World initialRooms={rooms} initialSlug={slug} initialTab={typeof tab === "string" ? tab.slice(0, 40) : null} assets={assets} likelyDaylight={likelyDaylight()} engine3dHint={engine3d} />
       {/* places the camera + day/night before first paint (see components/world/boot.ts) */}
-      <script dangerouslySetInnerHTML={{ __html: worldBootScript(rooms, slug) }} />
+      <script dangerouslySetInnerHTML={{ __html: worldBootScript(rooms, slug, engine3d) }} />
     </>
   );
 }

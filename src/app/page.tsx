@@ -27,7 +27,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
     <>
       <World initialRooms={rooms} assets={assets} likelyDaylight={likelyDaylight()} engine3dHint={engine3d} />
       {/* places the camera + day/night before first paint (see components/world/boot.ts) */}
-      <script dangerouslySetInnerHTML={{ __html: worldBootScript(rooms, null) }} />
+      <script dangerouslySetInnerHTML={{ __html: worldBootScript(rooms, null, engine3d) }} />
     </>
   );
 }

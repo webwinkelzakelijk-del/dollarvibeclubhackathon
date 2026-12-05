@@ -50,6 +50,11 @@ export type CityHandle = {
   unfocus?: () => void;
   setDaylight?: (d: number) => void;
   setQuality?: (q: Quality) => void;
+  /**
+   * Optional live construction for a newly placed room (room.placed). Returns how long it takes (ms) until the
+   * building has landed, so the host's "New neighbour moved in" ticker lands with it.
+   */
+  construct?: (slug: string) => number | void | Promise<number | void>;
   /** Optional hover feedback (lift / glow). */
   hover?: (slug: string | null) => void;
   dispose: () => void;
@@ -63,6 +68,8 @@ export type CityModule = {
 export type EngineApi = {
   pick: (ndcX: number, ndcY: number) => string | null;
   buildingTopY: (slug: string) => number;
+  /** play the city's construction for a new room; resolves to its duration in ms (null if the city has none) */
+  construct?: (slug: string) => Promise<number | null>;
   /** bumps when buildings (heights) change, so labels can re-layout */
   version: number;
 };

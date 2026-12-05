@@ -21,7 +21,7 @@ export function likelyDaylight(): number {
 import { PLOT_OFFSET, PLOT_SCALE, roomArtBox, towerRaise, worldBounds } from "./iso";
 
 /** Inline boot script for the world page (camera + daylight before first paint). */
-export function worldBootScript(rooms: LiveRoom[], slug?: string | null): string {
+export function worldBootScript(rooms: LiveRoom[], slug?: string | null, engine3d = false): string {
   const r = slug ? rooms.find((x) => x.slug === slug) : undefined;
   const b = worldBounds(rooms);
   return bootScript({
@@ -32,6 +32,15 @@ export function worldBootScript(rooms: LiveRoom[], slug?: string | null): string
           return { box: { left: b.left + PLOT_OFFSET.x, top: b.top + PLOT_OFFSET.y }, raise: towerRaise(r.netVotes) * PLOT_SCALE, s: PLOT_SCALE };
         })()
       : null,
+    e3d: engine3d,
+    rooms: rooms.map((x) => ({
+      slug: x.slug,
+      x: x.x,
+      y: x.y,
+      netVotes: x.netVotes,
+      floors: (x.profile as { building?: { floors?: number } }).building?.floors ?? 2,
+      brand: x.profile.brand?.primary ?? "#F2C06B",
+    })),
   });
 }
 

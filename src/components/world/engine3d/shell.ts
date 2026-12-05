@@ -25,6 +25,7 @@ export type Engine = {
   pick: (ndcX: number, ndcY: number) => string | null;
   buildingTopY: (slug: string) => number;
   isDetailed: () => boolean;
+  construct: (slug: string) => Promise<number | null>;
   renderNow: () => void;
   stats: EngineStats;
   dispose: () => void;
@@ -399,6 +400,12 @@ export async function createEngine(
     pick: (x, y) => city.pick(x, y) ?? null,
     buildingTopY: (slug) => city.buildingTopY(slug) ?? 0.3,
     isDetailed: () => detailed,
+    async construct(slug) {
+      if (!city.construct) return null;
+      const ms = await city.construct(slug);
+      requestRender();
+      return typeof ms === "number" ? ms : 2500;
+    },
     renderNow,
     dispose() {
       disposed = true;
