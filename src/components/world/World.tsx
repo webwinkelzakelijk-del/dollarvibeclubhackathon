@@ -39,6 +39,7 @@ import { chooseEngine, hasWebGL2, markEngineFailed, MIN_FPS, setExplicitEngine, 
 import type { EngineApi } from "./engine3d/types";
 import { getEarly, startEarly3d } from "./engine3d/early";
 import { worldToStagePx } from "@/lib/city3d";
+import { cellToSlot, levelOfFloor, levelY, MALL_LEVELS, mallBounds, mallWorldToStagePx, slotLabelStagePx, tierOf, unitFootprint } from "@/lib/mall";
 
 /** engine=3d: three.js + the shell load only when the 3D engine is switched on. */
 // engine=3d: create the canvas and draw the massing city BEFORE hydration (see engine3d/early.ts)
@@ -76,8 +77,49 @@ const PLAZA_HIT: ReadonlyArray<readonly [number, number]> = [
 const PLAZA_SCALE = (PLAZA_BOX.width / 1024) * PLOT;
 /** the plaza is drawn at PLOT size too, centred on its 2x2 block (canvas centre 512,768) */
 const PLAZA_OFF = { x: (1 - PLOT) * 512 * (PLAZA_BOX.width / 1024), y: (1 - PLOT) * 768 * (PLAZA_BOX.width / 1024) };
+/* ------------------------------ mall mode (engine=mall): positions come from src/lib/mall.ts ------------------------------ */
+/** stage px of the centre of a unit's floor (front-of-house) */
+function mallFloorPx(r: { x: number; y: number }) {
+  const slot = cellToSlot(r.x, r.y);
+  const b = unitFootprint(slot).box;
+  return mallWorldToStagePx((b.x0 + b.x1) / 2, slot.position.y, (b.z0 + b.z1) / 2);
+}
+/** stage px of the top of a unit's sign (name pill anchor) */
+function mallSignPx(r: { x: number; y: number; netVotes: number }) {
+  return slotLabelStagePx(cellToSlot(r.x, r.y), tierOf(r.netVotes));
+}
+/** offset that moves a room's 2D interior (plinth + art, drawn at its iso cell) onto its mall unit */
+function mallShift(r: { x: number; y: number }) {
+  const f = mallFloorPx(r);
+  const c = cellCenter(r.x, r.y);
+  return { x: f.x - c.x, y: f.y - c.y };
+}
+const NO_SHIFT = { x: 0, y: 0 };
+/** whole-mall bounds in stage px (fit-to-screen + pan limits) */
+function mallStageBounds(cells: { x: number; y: number }[]) {
+  const b = mallBounds(cells);
+  const top = levelY(Math.min(b.maxFloor, 4)) + 1;
+  const pts = [
+    [b.x0, 0, b.z0],
+    [b.x1 + 1, 0, b.z1 + 1],
+    [b.x0, 0, b.z1 + 1],
+    [b.x1 + 1, 0, b.z0],
+    [b.x0, top, b.z0],
+    [b.x1 + 1, top, b.z0],
+    [b.x0, top, b.z1 + 1],
+  ].map(([x, y, z]) => mallWorldToStagePx(x, y, z));
+  const minX = Math.min(...pts.map((p) => p.x));
+  const maxX = Math.max(...pts.map((p) => p.x));
+  const minY = Math.min(...pts.map((p) => p.y));
+  const maxY = Math.max(...pts.map((p) => p.y));
+  return { minX, minY, maxX, maxY, cx: (minX + maxX) / 2, cy: (minY + maxY) / 2, w: maxX - minX, h: maxY - minY };
+}
+let mallActive = false; // module flag read by the geometric helpers below (one world per page)
+
 /** Geometric hit test of a room drawn as plinth + art (the interior view), in world px. */
-function hitInterior(r: LiveRoom, w: { x: number; y: number }): boolean {
+function hitInterior(r: LiveRoom, w0: { x: number; y: number }): boolean {
+  const sh = mallActive ? mallShift(r) : NO_SHIFT;
+  const w = { x: w0.x - sh.x, y: w0.y - sh.y };
   const box = roomArtBox(r.x, r.y);
   const lx = (w.x - box.left - PLOT_OFFSET.x) / PLOT_SCALE;
   const ly = (w.y - box.top - PLOT_OFFSET.y) / PLOT_SCALE + towerRaise(r.netVotes);
@@ -241,6 +283,9 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
   const engineApiRef = useRef<EngineApi | null>(null);
   const is3d = engineMode !== "2d"; // any WebGL engine (3d city or mall)
   const isMall = engineMode === "mall";
+  const isMallReady = isMall && !!engineApi;
+  mallActive = isMallReady;
+  const [mallLevel, setMallLevel] = useState<string | null>(null);
   /** CITY MODE: an extension draws each brand's building instead of plinth + room art. */
   const Exterior = useMemo(() => (EXTENSIONS.find((e) => e.RoomExterior)?.RoomExterior ?? null) as ExteriorComponent | null, [EXTENSIONS]);
   const cityMode = !!Exterior;
@@ -320,14 +365,18 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
   }, []);
 
   /* ------------------------------------------ camera ------------------------------------------ */
-  const fitCam = useCallback((): CamState => fitCamera(worldBounds(roomsRef.current), camera.vw, camera.vh), [camera]);
-  const roomCam = useCallback(
-    (r: LiveRoom): CamState => roomCamera(plotBox(r), towerRaise(r.netVotes) * PLOT_SCALE, PLOT_SCALE, camera.vw, camera.vh),
+  const fitCam = useCallback(
+    (): CamState => fitCamera(mallActive ? mallStageBounds(roomsRef.current) : worldBounds(roomsRef.current), camera.vw, camera.vh),
     [camera],
   );
+  const roomCam = useCallback((r: LiveRoom): CamState => {
+    const sh = mallActive ? mallShift(r) : NO_SHIFT;
+    const pb = plotBox(r);
+    return roomCamera({ left: pb.left + sh.x, top: pb.top + sh.y }, towerRaise(r.netVotes) * PLOT_SCALE, PLOT_SCALE, camera.vw, camera.vh);
+  }, [camera]);
 
   useEffect(() => {
-    camera.setBounds(worldBounds(rooms));
+    camera.setBounds(mallActive ? mallStageBounds(rooms) : worldBounds(rooms));
   }, [rooms, camera]);
 
   useLayoutEffect(() => {
@@ -508,8 +557,49 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
     setEngineMode(next);
   }, [engineMode, toast]);
   useEffect(() => {
-    if (engineMode === "2d") getEarly()?.dispose();
+    if (engineMode !== "3d") getEarly()?.dispose(); // the early engine is the 3D city's; 2D and mall drop it
   }, [engineMode]);
+  // engine=mall: once the mall is up, frame it (or the entered unit) with the mall's own projection
+  useEffect(() => {
+    if (!isMallReady) return;
+    camera.setBounds(mallStageBounds(roomsRef.current));
+    const f = focusedRef.current ? getRoom(focusedRef.current) : undefined;
+    void camera.flyTo(f ? roomCam(f) : fitCam(), { duration: 500 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isMallReady]);
+  const goLevel = useCallback(
+    (id: string | null) => {
+      setMallLevel(id);
+      engineApiRef.current?.setLevel?.(id);
+      const l = MALL_LEVELS.find((x) => x.id === id);
+      const p = mallWorldToStagePx(1, l ? levelY(l.floor) : 0, 1);
+      void camera.flyTo(l ? { x: p.x, y: p.y } : fitCam(), { duration: 600 });
+    },
+    [camera, fitCam],
+  );
+  const stepLevel = useCallback(
+    (dir: 1 | -1) => {
+      const i = mallLevel == null ? -1 : MALL_LEVELS.findIndex((l) => l.id === mallLevel);
+      const n = Math.max(-1, Math.min(MALL_LEVELS.length - 1, i + dir));
+      goLevel(n < 0 ? null : MALL_LEVELS[n].id);
+    },
+    [goLevel, mallLevel],
+  );
+  const stepLevelRef = useRef(stepLevel);
+  useEffect(() => {
+    stepLevelRef.current = isMallReady ? stepLevel : () => {};
+  }, [stepLevel, isMallReady]);
+  useEffect(() => {
+    if (!isMallReady) return;
+    const k = (e: KeyboardEvent) => {
+      if (profileRef.current) return;
+      if (e.key === "PageUp") (e.preventDefault(), stepLevel(1));
+      else if (e.key === "PageDown") (e.preventDefault(), stepLevel(-1));
+    };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [isMallReady, stepLevel]);
+
   // the 2D map stays mounted as a crossfading placeholder until 0.6 s after the first 3D frame
   const [twoDGoneRaw, setTwoDGone] = useState(false);
   // 3D first visits never render (= never download) 2D art: the placeholder is a CSS gradient + 3D massing.
@@ -597,6 +687,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
         if (f && hitInterior(f, w)) return { kind: "room", slug: f.slug };
         const slug = eng.pick((sx / camera.vw) * 2 - 1, -((sy / camera.vh) * 2 - 1));
         if (slug && getRoom(slug)) return { kind: "room", slug };
+        if (mallActive) return null;
         if (testPlaza()) return { kind: "plaza" };
         const c = worldToCell(w.x, w.y);
         if (lotSet.has(`${Math.floor(c.x)},${Math.floor(c.y)}`)) return { kind: "lot", x: Math.floor(c.x), y: Math.floor(c.y) };
@@ -694,6 +785,8 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
     const pointers = new Map<number, { x: number; y: number }>();
     let drag: { sx: number; sy: number; lx: number; ly: number; lt: number; vx: number; vy: number; moved: boolean; touch: boolean } | null = null;
     let pinch: { d: number; cx: number; cy: number } | null = null;
+    // two-finger vertical swipe (no pinch) = float one level up / down in the mall
+    let swipe: { d0: number; y0: number; y: number; d: number } | null = null;
     let hoverRaf = 0;
     let lastHover = "";
 
@@ -730,6 +823,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
         if (drag.touch) setHoverIfChanged(hitTest(p.x, p.y)); // mobile: press lifts
       } else if (pointers.size === 2) {
         pinch = pinchInfo();
+        swipe = { d0: pinch.d, y0: pinch.cy, y: pinch.cy, d: pinch.d };
         if (drag) drag.moved = true;
         setHoverIfChanged(null);
       }
@@ -747,6 +841,10 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
       pointers.set(e.pointerId, p);
       if (pinch && pointers.size >= 2) {
         const n = pinchInfo();
+        if (swipe) {
+          swipe.y = n.cy;
+          swipe.d = n.d;
+        }
         camera.zoomAt(n.d / pinch.d, n.cx, n.cy);
         camera.panBy(n.cx - pinch.cx, n.cy - pinch.cy);
         pinch = n;
@@ -780,6 +878,11 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
       pointers.delete(e.pointerId);
       vp.classList.remove("is-dragging");
       if (pinch) {
+        if (swipe && pointers.size < 2) {
+          const dy = swipe.y - swipe.y0;
+          if (Math.abs(dy) > 70 && Math.abs(swipe.d / swipe.d0 - 1) < 0.15) stepLevelRef.current(dy < 0 ? 1 : -1);
+          swipe = null;
+        }
         if (pointers.size < 2) pinch = null;
         if (pointers.size === 1) {
           const [q] = [...pointers.values()];
@@ -1089,7 +1192,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
       daylight,
       setDaylightOverride,
       quality,
-      engine: engineApi ? "3d" : "2d",
+      engine: engineApi ? (isMall ? "mall" : "3d") : "2d",
     }),
     [rooms, bySlug, viewer, refresh, cameraApi, focused, profile, enterRoom, exitRoom, openProfile, closeProfile, toast, highlight, daylight, quality, engineApi],
   );
@@ -1134,6 +1237,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
   const roofPx = (r: LiveRoom) => worldToStagePx(r.x + 0.5, (engineApi?.buildingTopY(r.slug) ?? 0.3) + 0.05, r.y + 0.5);
   const labelAt = (r: LiveRoom) => {
     const box = roomArtBox(r.x, r.y);
+    if (isMallReady && focused !== r.slug) return mallSignPx(r);
     if (engineApi && focused !== r.slug) return roofPx(r);
     if (cityMode && focused !== r.slug) return { x: box.left + box.width / 2, y: box.top + 128 - buildingHeight(r) - 6 };
     return { x: box.left + box.width / 2, y: box.top + PLOT_OFFSET.y + (70 - towerRaise(r.netVotes)) * PLOT_SCALE };
@@ -1152,6 +1256,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
             <SlotBoundary name="engine3d" onError={(e) => onEngineFail(e instanceof Error ? e.message : "crash")}>
               <Suspense fallback={null}>
                 <Engine3DHost
+                  key={engineMode}
                   camera={camera}
                   rooms={rooms}
                   quality={quality}
@@ -1270,6 +1375,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
                     hiDpi={quality === "high"}
                     Exterior={Exterior}
                     zoom={cityZoom}
+                    shift={isMallReady && focused === r.slug ? mallShift(r) : undefined}
                   />
                 );
               })}
@@ -1281,11 +1387,15 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
                 anchor above it. When a plugin renders something, the pill drops below the plugin's sign (CSS :has). */}
             <div className="vt-layer vt-layer-tiles">
               {rooms.map((r) => {
-                const box = roomArtBox(r.x, r.y);
+                const box0 = roomArtBox(r.x, r.y);
+                // mall: the box sits on the unit (its floor point (128,192) on the unit floor); interior: shifted with it
+                const mf = isMallReady ? mallFloorPx(r) : null;
+                const box = mf && focused !== r.slug ? { ...box0, left: mf.x - 128, top: mf.y - 192 } : isMallReady ? { ...box0, left: box0.left + mallShift(r).x, top: box0.top + mallShift(r).y } : box0;
+                const offLevel = isMallReady && mallLevel != null && levelOfFloor(cellToSlot(r.x, r.y).floor).id !== mallLevel;
                 return (
                   <div
                     key={r.id}
-                    className={`vt-tile-overlay${cityMode && focused !== r.slug ? " is-city" : ""}${focused && focused !== r.slug ? " is-dimmed" : ""}${focused ? " is-focus" : ""}${hoverRoom?.id === r.id ? " is-hover" : ""}${highlighted && !highlighted.has(r.slug) ? " is-faded" : ""}${highlighted?.has(r.slug) ? " is-on" : ""}`}
+                    className={`vt-tile-overlay${offLevel ? " is-offlevel" : ""}${cityMode && focused !== r.slug ? " is-city" : ""}${focused && focused !== r.slug ? " is-dimmed" : ""}${focused ? " is-focus" : ""}${hoverRoom?.id === r.id ? " is-hover" : ""}${highlighted && !highlighted.has(r.slug) ? " is-faded" : ""}${highlighted?.has(r.slug) ? " is-on" : ""}`}
                     data-slug={r.slug}
                     style={
                       {
@@ -1304,7 +1414,9 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
                       style={{
                         left: box.width / 2,
                         top:
-                          engineApi && focused !== r.slug
+                          isMallReady && focused !== r.slug
+                            ? mallSignPx(r).y - box.top
+                            : engineApi && focused !== r.slug
                             ? roofPx(r).y - box.top
                             : cityMode && focused !== r.slug
                               ? 128 - buildingHeight(r) - 6
@@ -1373,9 +1485,10 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
                   if (!e.InteriorOverlay) return null;
                   const IO = e.InteriorOverlay;
                   const rb = roomArtBox(focusedRoom.x, focusedRoom.y);
+                  const sh = isMallReady ? mallShift(focusedRoom) : NO_SHIFT;
                   const box = {
-                    left: rb.left + PLOT_OFFSET.x,
-                    top: rb.top + PLOT_OFFSET.y - towerRaise(focusedRoom.netVotes) * PLOT_SCALE,
+                    left: rb.left + PLOT_OFFSET.x + sh.x,
+                    top: rb.top + PLOT_OFFSET.y - towerRaise(focusedRoom.netVotes) * PLOT_SCALE + sh.y,
                     width: 512 * PLOT_SCALE,
                     height: 512 * PLOT_SCALE,
                   };
@@ -1387,7 +1500,15 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
                     </div>
                   );
                 })}
-              {focusedRoom && <MainframeHotspot ref={hotspotRef} room={focusedRoom} active={!profile} onOpen={(rect) => openProfile(focusedRoom.slug, null, rect)} />}
+              {focusedRoom && (
+                <MainframeHotspot
+                  ref={hotspotRef}
+                  room={focusedRoom}
+                  active={!profile}
+                  shift={isMallReady ? mallShift(focusedRoom) : NO_SHIFT}
+                  onOpen={(rect) => openProfile(focusedRoom.slug, null, rect)}
+                />
+              )}
             </div>
 
             {/* sky: plugin effects above everything in the world */}
@@ -1482,6 +1603,15 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
             </button>
           )}
           {hudFor("bottom-right")}
+          {isMallReady && (
+            <div className="vt-levels" role="group" aria-label="Mall levels">
+              {[...MALL_LEVELS].reverse().map((l) => (
+                <button key={l.id} className={mallLevel === l.id ? "is-on" : ""} aria-pressed={mallLevel === l.id} onClick={() => goLevel(mallLevel === l.id ? null : l.id)} title={`Level ${l.label}`}>
+                  {l.label === "Tower" ? "T" : l.label}
+                </button>
+              ))}
+            </div>
+          )}
           <button
             className="vt-daylight vt-engine-btn"
             onClick={toggleEngine}
@@ -1611,11 +1741,12 @@ function HoverLabel({ at, title, sub, cta, gold, brand }: { at: { x: number; y: 
   );
 }
 
-type HotspotProps = { room: LiveRoom; active: boolean; onOpen: (rect: DOMRect) => void; ref?: React.Ref<HTMLButtonElement> };
-function MainframeHotspot({ room, active, onOpen, ref }: HotspotProps) {
+type HotspotProps = { room: LiveRoom; active: boolean; onOpen: (rect: DOMRect) => void; shift?: { x: number; y: number }; ref?: React.Ref<HTMLButtonElement> };
+function MainframeHotspot({ room, active, onOpen, shift = NO_SHIFT, ref }: HotspotProps) {
   const m = room.mainframe;
   const raise = towerRaise(room.netVotes);
-  const p = plotToWorld(room.x, room.y, m.x, m.y - raise);
+  const p0 = plotToWorld(room.x, room.y, m.x, m.y - raise);
+  const p = { x: p0.x + shift.x, y: p0.y + shift.y };
   return (
     <button
       ref={ref}

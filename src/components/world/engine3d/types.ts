@@ -68,6 +68,8 @@ export type CityModule = {
 export type EngineApi = {
   pick: (ndcX: number, ndcY: number) => string | null;
   buildingTopY: (slug: string) => number;
+  /** mall: focus a level (floors above fade), null = whole mall */
+  setLevel?: (id: string | null) => void;
   /** play the city's construction for a new room; resolves to its duration in ms (null if the city has none) */
   construct?: (slug: string) => Promise<number | null>;
   /** bumps when buildings (heights) change, so labels can re-layout */
@@ -119,6 +121,14 @@ export type MallHandle = CityHandle & {
   palette?: string[];
   /** false = the mall renders its own pixel pipeline (the shell then just renders scene -> canvas at low res) */
   hibit?: boolean;
+  /**
+   * The mall's own frame (MALL-1's composable post pipeline: shading -> bloom/grade/vignette -> outlines ->
+   * quantise -> dither). Called instead of the shell's fallback; the renderer is already sized to the low-res
+   * target (width x height) and the canvas is integer-upscaled by CSS.
+   */
+  render?: (renderer: import("three").WebGLRenderer, scene: import("three").Scene, camera: import("three").OrthographicCamera, size: { width: number; height: number; scale: number }) => void;
+  /** called when the low-res size changes */
+  setSize?: (width: number, height: number, scale: number) => void;
 };
 
 export type MallModule = {

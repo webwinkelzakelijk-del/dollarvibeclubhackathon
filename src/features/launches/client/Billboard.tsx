@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useWorld } from "@/extensions/world-context";
 import { plazaArtBox } from "@/lib/iso";
 import { worldToStagePx } from "@/lib/city3d";
+import { mallWorldToStagePx } from "@/lib/mall";
 import { activeBillboard, BILLBOARD_ROTATE_MS, type SponsorSlotDTO } from "../sponsor-types";
 import { useLaunchEvents, useNow, useSponsors } from "./store";
 import { onColor } from "./brand";
@@ -51,7 +52,9 @@ const LOW_ROTATE_MS = 5 * 60_000;
 type Fit = { i: number; faded: boolean };
 
 /** Anchor (bottom-centre of the sign) in world px: on the 2D arch top, or above the 3D arch. */
-function billboardAnchor(is3d: boolean) {
+function billboardAnchor(is3d: boolean, mall = false) {
+  // host integration: engine=mall puts the screen above the atrium (main plaza) with the mall projection
+  if (mall) return mallWorldToStagePx(1, 1.05, 1);
   if (is3d) return worldToStagePx(1, ARCH_Y3D, 1);
   const box = plazaArtBox();
   return { x: box.left + box.width / 2, y: box.top + ARCH_TOP };
@@ -138,8 +141,8 @@ export default function PlazaBillboard() {
   const day = (world.daylight ?? 0) > 0.5;
 
   // Crowns the Tribe Center arch (above the 3D arch in engine=3d); constant on-screen size.
-  const is3d = world.engine === "3d";
-  const anchor = billboardAnchor(is3d);
+  const is3d = world.engine === "3d" || world.engine === "mall";
+  const anchor = billboardAnchor(is3d, world.engine === "mall");
   const ref = useRef<HTMLDivElement>(null);
   const fit = usePillAvoidance(ref, is3d);
   const place = PLACEMENTS[fit.i];

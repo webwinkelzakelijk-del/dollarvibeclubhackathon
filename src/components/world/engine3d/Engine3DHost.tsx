@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import type { CameraController } from "../camera";
 import type { LiveRoom } from "@/lib/rooms";
-import type { CityModule, EngineApi, Quality } from "./types";
+import type { CityModule, EngineApi, MallModule, Quality } from "./types";
 import type { Engine } from "./shell";
 import { takeEarly, type Early } from "./early";
 
@@ -24,6 +24,7 @@ export default function Engine3DHost({
   probe,
   onProbe,
   early,
+  variant = "city",
 }: {
   camera: CameraController;
   rooms: LiveRoom[];
@@ -38,6 +39,8 @@ export default function Engine3DHost({
   onProbe?: (fps: number) => void;
   /** engine started before hydration (engine3d/early.ts): adopt it instead of creating a new one */
   early?: Early | null;
+  /** "mall" = ?engine=mall: hi-bit pixel mall (MALL-1's mountMall) */
+  variant?: "city" | "mall";
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<Engine | null>(null);
@@ -85,9 +88,11 @@ export default function Engine3DHost({
           daylight: L.daylight,
           rooms: withSynthetic(L.rooms),
           loadCity: () => import("@/features/city3d") as Promise<CityModule>,
+          variant,
+          loadMall: () => import("@/features/mall") as Promise<MallModule>,
           onCityChange: () => {
             const e = engineRef.current;
-            if (e) onApi({ pick: e.pick, buildingTopY: e.buildingTopY, construct: e.construct, version: Date.now() });
+            if (e) onApi({ pick: e.pick, buildingTopY: e.buildingTopY, construct: e.construct, setLevel: e.setLevel, version: Date.now() });
           },
         });
         })();
@@ -99,7 +104,7 @@ export default function Engine3DHost({
         engine.renderNow();
         engine.setFocused(L.focused);
         offCam = camera.onCameraChange((s) => engine.setCamera(s.x, s.y, s.z));
-        onApi({ pick: engine.pick, buildingTopY: engine.buildingTopY, construct: engine.construct, version: Date.now() });
+        onApi({ pick: engine.pick, buildingTopY: engine.buildingTopY, construct: engine.construct, setLevel: engine.setLevel, version: Date.now() });
         // perf probes for tests: window.__vt3d
         (window as unknown as { __vt3d?: unknown }).__vt3d = { stats: engine.stats, mountMs: () => engine.stats.firstFrameAt - t0, ctx: engine.ctx };
         canvas.classList.add("is-ready");
@@ -148,13 +153,13 @@ export default function Engine3DHost({
     const e = engineRef.current;
     if (!e) return;
     e.setRooms(withSynthetic(rooms));
-    onApi({ pick: e.pick, buildingTopY: e.buildingTopY, construct: e.construct, version: Date.now() });
+    onApi({ pick: e.pick, buildingTopY: e.buildingTopY, construct: e.construct, setLevel: e.setLevel, version: Date.now() });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rooms]);
 
   // adopted early engine: its canvas lives outside React's tree (behind the transparent world)
   // (hidden by CSS when the early canvas is in use: html.vt-early3d)
-  return <canvas ref={canvasRef} className="vt-canvas3d" aria-hidden />;
+  return <canvas ref={canvasRef} className={`vt-canvas3d${variant === "mall" ? " is-pixel" : ""}`} aria-hidden />;
 }
 
 /** `?rooms3d=100`: add synthetic buildings around the district (perf testing only; 3D scene only). */

@@ -9,7 +9,9 @@
 import * as THREE from "three";
 import { orthoForDomCamera, worldToStagePx } from "@/lib/city3d";
 import type { LiveRoom } from "@/lib/rooms";
-import type { CityHandle, CityModule, Quality, Scene3D } from "./types";
+import type { CityHandle, CityModule, MallCamera, MallHandle, MallModule, Quality, Scene3D } from "./types";
+import { createHiBit, hibitScale, type HiBit } from "./hibit";
+import { MALL_CAMERA } from "./mallcam";
 
 export type EngineStats = { frames: number; lastFrameMs: number; totalMs: number; firstFrameAt: number; detailAt: number; drawCalls: number; triangles: number };
 
@@ -25,6 +27,7 @@ export type Engine = {
   pick: (ndcX: number, ndcY: number) => string | null;
   buildingTopY: (slug: string) => number;
   isDetailed: () => boolean;
+  setLevel: (id: string | null) => void;
   construct: (slug: string) => Promise<number | null>;
   renderNow: () => void;
   stats: EngineStats;
@@ -47,6 +50,9 @@ export async function createEngine(
     loadCity: () => Promise<CityModule>;
     /** the detailed city replaced the massing (building heights changed) */
     onCityChange?: () => void;
+    /** "mall": hi-bit pixel pipeline + the mall camera; the city module is MALL-1's mountMall */
+    variant?: "city" | "mall";
+    loadMall?: () => Promise<MallModule>;
   },
 ): Promise<Engine> {
   let quality = init.quality;
@@ -58,8 +64,36 @@ export async function createEngine(
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, DPR_CAP[quality]));
-  renderer.setSize(w, h, false);
+  const pixel = init.variant === "mall";
+  /* hi-bit: render at ~360 px on the short side, upscale by an integer factor with nearest filtering */
+  let pxScale = 1;
+  let rw = w;
+  let rh = h;
+  let hibit: HiBit | null = null;
+  let mallCam: MallCamera = MALL_CAMERA;
+  let mallRender: MallHandle["render"] | null = null;
+  let mallSetSize: MallHandle["setSize"] | null = null;
+  const sizeCanvas = () => {
+    if (!pixel) {
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, DPR_CAP[quality]));
+      renderer.setSize(w, h, false);
+      return;
+    }
+    pxScale = hibitScale(w, h);
+    rw = Math.ceil(w / pxScale);
+    rh = Math.ceil(h / pxScale);
+    renderer.setPixelRatio(1);
+    renderer.setSize(rw, rh, false);
+    // the canvas is a hair bigger than the viewport (<= 1 low-res px), centred, so the scale stays an integer
+    canvas.style.width = `${rw * pxScale}px`;
+    canvas.style.height = `${rh * pxScale}px`;
+    canvas.style.left = `${Math.floor((w - rw * pxScale) / 2)}px`;
+    canvas.style.top = `${Math.floor((h - rh * pxScale) / 2)}px`;
+    hibit?.setSize(rw, rh);
+    mallSetSize?.(rw, rh, pxScale);
+  };
+  if (pixel) hibit = createHiBit(Math.ceil(w / hibitScale(w, h)), Math.ceil(h / hibitScale(w, h)));
+  sizeCanvas();
   renderer.shadowMap.enabled = quality === "high";
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.info.autoReset = false; // count draw calls across all passes of a frame
@@ -113,7 +147,9 @@ export async function createEngine(
     for (const cb of frameCbs) cb(dt, t / 1000);
     const t0 = performance.now();
     renderer.info.reset();
-    if (composer) composer.render(dt);
+    if (mallRender) mallRender(renderer, scene, camera, { width: rw, height: rh, scale: pxScale });
+    else if (hibit) hibit.render(renderer, scene, camera);
+    else if (composer) composer.render(dt);
     else renderer.render(scene, camera);
     stats.lastFrameMs = performance.now() - t0;
     stats.totalMs += stats.lastFrameMs;
@@ -193,15 +229,14 @@ export async function createEngine(
   };
 
   const applyQuality = async () => {
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, DPR_CAP[quality]));
-    renderer.setSize(w, h, false);
+    sizeCanvas();
     renderer.shadowMap.enabled = quality === "high";
     sun.castShadow = quality === "high" && shellLights;
     scene.traverse((o) => {
       const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
       if (m) for (const mm of Array.isArray(m) ? m : [m]) mm.needsUpdate = true;
     });
-    if (quality === "high" && !composer) {
+    if (quality === "high" && !composer && !pixel) {
       // bloom is lazy: only the high tier downloads the post-processing code
       const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }] = await Promise.all([
         import("three/examples/jsm/postprocessing/EffectComposer.js"),
@@ -235,7 +270,7 @@ export async function createEngine(
   /* ------------------------------ camera ------------------------------ */
   let cam = { x: 0, y: 0, z: 1 };
   const applyCamera = () => {
-    const o = orthoForDomCamera(cam.x, cam.y, cam.z, w, h);
+    const o = pixel ? mallCam.orthoForDomCamera(cam.x, cam.y, cam.z, rw * pxScale, rh * pxScale) : orthoForDomCamera(cam.x, cam.y, cam.z, w, h);
     camera.left = o.left;
     camera.right = o.right;
     camera.top = o.top;
@@ -257,8 +292,41 @@ export async function createEngine(
   let rooms = init.rooms;
   let focused: string | null = null;
   let hovered: string | null = null;
-  const ph = await import("./placeholder");
-  let city: CityHandle = ph.mountCity(ctx, rooms);
+  let city: CityHandle;
+  if (pixel && init.loadMall) {
+    // mall: mount MALL-1's mall directly (no city massing); fall back to the stub if it fails
+    let m: MallHandle;
+    try {
+      m = await (await init.loadMall()).mountMall(ctx, rooms, { daylight, quality });
+    } catch (e) {
+      console.warn("[engine3d] mall module failed, using the stub mall", e);
+      m = (await import("./mallStub")).mountMall(ctx, rooms);
+    }
+    if (m.camera) mallCam = m.camera;
+    let mallLights = 0;
+    scene.traverse((o) => {
+      if ((o as THREE.Light).isLight && o !== hemi && o !== sun) mallLights++;
+    });
+    if (mallLights > 0) {
+      scene.remove(hemi, sun, sun.target);
+      shellLights = false;
+    }
+    const extra = m.paletteExtra?.() ?? rooms.map((r) => r.profile.brand?.primary).filter((x): x is string => !!x);
+    if (m.render) {
+      mallRender = m.render.bind(m);
+      mallSetSize = m.setSize?.bind(m) ?? null;
+      mallSetSize?.(rw, rh, pxScale);
+      hibit?.dispose();
+      hibit = null;
+    } else if (m.hibit === false) {
+      hibit?.dispose();
+      hibit = null;
+    } else hibit?.setPalette(extra, m.palette);
+    city = m;
+  } else {
+    const ph = await import("./placeholder");
+    city = ph.mountCity(ctx, rooms);
+  }
   let detailed = false;
   let disposed = false;
   requestRender();
@@ -295,8 +363,10 @@ export async function createEngine(
   };
   // after first paint (idle), so the massing frame is never delayed by the big chunk
   const ric = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
-  if (ric) ric(() => void upgrade(), { timeout: 400 });
-  else setTimeout(() => void upgrade(), 50);
+  if (!pixel) {
+    if (ric) ric(() => void upgrade(), { timeout: 400 });
+    else setTimeout(() => void upgrade(), 50);
+  } else detailed = true;
 
   /* ------------------------------ hover / press feedback ------------------------------ */
   // brand-colour rim (edges) + a soft additive brightening shell + a glow on the ground
@@ -362,7 +432,7 @@ export async function createEngine(
     setSize(nw, nh) {
       w = Math.max(1, nw);
       h = Math.max(1, nh);
-      renderer.setSize(w, h, false);
+      sizeCanvas();
       composer?.setPixelRatio(renderer.getPixelRatio());
       composer?.setSize(w, h);
       applyCamera();
@@ -400,6 +470,10 @@ export async function createEngine(
     pick: (x, y) => city.pick(x, y) ?? null,
     buildingTopY: (slug) => city.buildingTopY(slug) ?? 0.3,
     isDetailed: () => detailed,
+    setLevel(id) {
+      (city as MallHandle).setLevel?.(id);
+      requestRender();
+    },
     async construct(slug) {
       if (!city.construct) return null;
       const ms = await city.construct(slug);
@@ -416,6 +490,7 @@ export async function createEngine(
       cancelAnimationFrame(raf);
       document.removeEventListener("visibilitychange", onVis);
       city.dispose();
+      hibit?.dispose();
       composer?.dispose?.();
       skyTex.dispose();
       renderer.dispose();
