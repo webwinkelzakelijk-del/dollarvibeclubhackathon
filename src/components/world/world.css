@@ -3391,3 +3391,21 @@ html.vt-early3d .vt-canvas3d:not(.vt-canvas3d-early) {
 .vt-arrival.is-pinned .vt-arrival-kicker {
   display: none;
 }
+
+/* T-9 weather picker in the tools rail: same 44 px glass button as its neighbours (the component styles inline) */
+.vt-weather > button:first-child {
+  width: 44px !important;
+  height: 44px !important;
+  border-radius: 14px !important;
+  border: 1px solid var(--vt-line) !important;
+  background: var(--vt-glass) !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  font-size: 19px !important;
+  line-height: 1;
+}
+.vt-weather [role="menu"] {
+  right: 52px !important;
+  backdrop-filter: blur(10px);
+}

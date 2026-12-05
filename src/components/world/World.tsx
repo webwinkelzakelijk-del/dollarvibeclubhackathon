@@ -40,6 +40,7 @@ import type { EngineApi } from "./engine3d/types";
 import { getEarly, startEarly3d } from "./engine3d/early";
 import { worldToStagePx } from "@/lib/city3d";
 import { cellToTerrace } from "@/lib/terraces";
+import { WeatherPicker } from "@/features/terrace/world/WeatherPicker";
 
 /** engine=3d: three.js + the shell load only when the 3D engine is switched on. */
 // engine=3d: create the canvas and draw the massing city BEFORE hydration (see engine3d/early.ts)
@@ -1911,6 +1912,8 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
           >
             {daylight >= 0.5 ? <MoonGlyph /> : <SunGlyph />}
           </button>
+          {/* T-9 weather (the 3D mall world only): Live or one of six fixed states */}
+          {engineApi?.anchorOf && <WeatherPicker className="vt-weather" />}
           <div className="vt-zoom" role="group" aria-label="Zoom">
             <button aria-label="Zoom out" onClick={() => void camera.zoomTo(camera.getCamera().z / 1.5, { duration: 320 })}>
               −
