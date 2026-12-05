@@ -11,6 +11,7 @@ import { CityLife, type Quality } from "./life";
 import { buildKitCity, createLedMaterial, loadKit } from "./kit";
 import { buildSpaces, screenClick, type SpaceLayer } from "./space";
 import { buildExtras, EXTRA_PACKS } from "./extras";
+import { Construction, hoverRig } from "./fx";
 import { createAtlasMaterial, createCityMaterial, type CityUniforms } from "./materials";
 
 /**
@@ -52,6 +53,8 @@ export type CityHandle = {
   buildingTopStagePx: (slug: string) => { x: number; y: number } | null;
   /** hide the entered room's building (the DOM shows the interior); null restores all */
   focus: (slug: string | null) => void;
+  /** finish any running live-construction animation immediately */
+  skipConstruction: () => void;
   unfocus: () => void;
   /** hover feedback: brand-colour outline */
   hover: (slug: string | null) => void;
@@ -162,6 +165,12 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
   root.add(life.group);
 
   const entries = new Map<string, Entry>();
+  // live construction / vote growth (kit mode: the building is rendered alone with a clip plane)
+  ctx.renderer.localClippingEnabled = true;
+  const fx = new Map<string, { c: Construction; owned: THREE.Material[] }>();
+  const pendingFx: { slug: string; mode: "build" | "grow"; from: number }[] = [];
+  let mountedReady = false;
+  let hoverState: { slug: string; dispose: () => void; group: THREE.Group; owned: THREE.Material[] } | null = null;
   const kitEmissive: THREE.MeshStandardMaterial[] = [];
   const kitGold: THREE.MeshStandardMaterial[] = [];
   // night fill: lifts the city out of black without washing the LEDs (cool moonlight)
@@ -352,7 +361,11 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
     body.userData.slug = r.slug;
     group.add(body);
     if (!prev) buildings.add(group);
-    const rise = !kit && prev && b.floors !== prev.b.floors ? { from: (KIT.groundFloorHeight + prev.b.floors * KIT.floorHeight) / built.topY, t: 0 } : null;
+    const rise = kit ? null : prev && b.floors !== prev.b.floors ? { from: (KIT.groundFloorHeight + prev.b.floors * KIT.floorHeight) / built.topY, t: 0 } : !prev && mountedReady ? { from: 0.02, t: 0 } : null;
+    if (kit && mountedReady) {
+      if (!prev) pendingFx.push({ slug: r.slug, mode: "build", from: 0 });
+      else if (b.floors > prev.b.floors) pendingFx.push({ slug: r.slug, mode: "grow", from: prev.top });
+    }
     const e: Entry = { room: r, b, group, body, top: built.height, sig: signature(r, b) + b.floors, rise };
     entries.set(r.slug, e);
     if (rise) startAnim();
@@ -409,7 +422,8 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
       kitGroup.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
       kitOwned.forEach((m) => m.dispose());
     }
-    const list = [...entries.values()].filter((e) => e.room.slug !== hidden).map((e) => ({ slug: e.room.slug, b: e.b, pos: e.group.position.clone(), slot: slots.get(e.room.slug) ?? null }));
+    const animating = new Set([...fx.keys(), ...pendingFx.map((x) => x.slug)]);
+    const list = [...entries.values()].filter((e) => e.room.slug !== hidden && !animating.has(e.room.slug)).map((e) => ({ slug: e.room.slug, b: e.b, pos: e.group.position.clone(), slot: slots.get(e.room.slug) ?? null }));
     const out = buildKitCity(kit, list, uniforms, decalMat, ledMat);
     kitGroup = out.group;
     kitOwned = out.materials;
@@ -420,6 +434,30 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
       e.top = h;
       e.body.scale.y = h;
     }
+    while (pendingFx.length) {
+      const job = pendingFx.shift()!;
+      const e = entries.get(job.slug);
+      if (!e) continue;
+      fx.get(job.slug)?.c.dispose();
+      const one = buildKitCity(kit, [{ slug: job.slug, b: e.b, pos: e.group.position.clone(), slot: slots.get(job.slug) ?? null }], uniforms, decalMat, ledMat);
+      const h = one.heights.get(job.slug) ?? e.top;
+      e.top = h;
+      e.body.scale.y = h;
+      const c = new Construction(one.group, e.group.position.x, e.group.position.z, 0.025 + h, e.b.floors, e.b.led ?? e.b.facade, editor ? "low" : quality, job.from, job.mode);
+      fx.set(job.slug, { c, owned: one.materials });
+      root.add(c.group);
+      startAnim();
+    }
+  }
+  function finishFx(slug: string) {
+    const f = fx.get(slug);
+    if (!f) return;
+    root.remove(f.c.group);
+    f.c.group.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+    f.c.dispose();
+    f.owned.forEach((m) => m.dispose());
+    fx.delete(slug);
+    rebuildKit(lastSlots);
   }
 
   // ---------------------------------------------------------------- library extras (lazy packs)
@@ -460,6 +498,7 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
   }
 
   sync(rooms);
+  mountedReady = true;
   fitShadow();
   // first frame uses the kit; the library packs stream in afterwards and upgrade the city in place
   if (kit)
@@ -482,7 +521,7 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
   let lifeAcc = 0;
   let unFrame: (() => void) | null = null;
   function wantsFrames() {
-    return (life.animated && quality !== "low") || !!spaces?.animated || [...entries.values()].some((e) => e.rise);
+    return (life.animated && quality !== "low") || !!spaces?.animated || fx.size > 0 || [...entries.values()].some((e) => e.rise);
   }
   function frame(dt: number) {
     dt = Math.min(dt, 0.1);
@@ -495,6 +534,7 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
       life.update(lifeAcc);
       lifeAcc = 0;
     }
+    for (const [slug, f] of fx) if (f.c.update(dt)) finishFx(slug);
     for (const e of entries.values()) {
       if (!e.rise) continue;
       e.rise.t = Math.min(1, e.rise.t + dt / 1.1);
@@ -593,23 +633,47 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
       ctx.requestRender();
     },
     hover(slug) {
+      if (hoverState?.slug === slug) return;
       if (focusMesh) {
         root.remove(focusMesh);
         focusMesh.geometry.dispose();
         (focusMesh.material as THREE.Material).dispose();
         focusMesh = null;
       }
+      if (hoverState) {
+        root.remove(hoverState.group);
+        hoverState.group.traverse((o) => (o as THREE.Mesh).geometry !== undefined && !(o as THREE.Mesh).userData.shared && (o as THREE.Mesh).geometry.dispose());
+        hoverState.dispose();
+        hoverState.owned.forEach((m) => m.dispose());
+        const prevE = entries.get(hoverState.slug);
+        if (prevE) prevE.group.visible = prevE.room.slug !== hidden;
+        hoverState = null;
+      }
       const e = slug ? entries.get(slug) : null;
-      if (!e) {
+      if (!e || fx.has(e.room.slug)) {
         ctx.requestRender();
         return;
       }
-      const box = new THREE.Box3().setFromObject(e.body);
-      const size = box.getSize(new THREE.Vector3()).multiplyScalar(1.04);
-      const geo = new THREE.EdgesGeometry(new THREE.BoxGeometry(size.x, size.y, size.z));
-      focusMesh = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: e.b.facade, toneMapped: false, transparent: true, opacity: 0.9 }));
-      focusMesh.position.copy(box.getCenter(new THREE.Vector3()));
-      root.add(focusMesh);
+      let copy: THREE.Object3D;
+      let owned: THREE.Material[] = [];
+      if (kit) {
+        const one = buildKitCity(kit, [{ slug: e.room.slug, b: e.b, pos: e.group.position.clone(), slot: lastSlots.get(e.room.slug) ?? null }], uniforms, decalMat, ledMat);
+        copy = one.group;
+        owned = one.materials;
+      } else {
+        const m = new THREE.Mesh(e.body.geometry, cityMat);
+        m.userData.shared = true;
+        m.position.copy(e.group.position);
+        copy = m;
+      }
+      const rig = hoverRig(copy, e.b.led ?? e.b.facade);
+      hoverState = { slug: e.room.slug, group: rig.group, dispose: rig.dispose, owned };
+      if (!kit) e.group.visible = false;
+      root.add(rig.group);
+      ctx.requestRender();
+    },
+    skipConstruction() {
+      for (const f of fx.values()) f.c.skip();
       ctx.requestRender();
     },
     unfocus() {
