@@ -1,0 +1,125 @@
+/* Lane J — plaza celebration (lazy, only when a goal is reached). */
+.vtc-celebrate {
+  position: absolute;
+  inset: 0;
+}
+.vtc-jet {
+  position: absolute;
+  left: 50%;
+  top: 75%;
+  width: 3px;
+  height: 230px;
+  margin-left: -1.5px;
+  margin-top: -230px;
+  border-radius: 3px;
+  background: linear-gradient(to top, rgba(114, 198, 189, 0), rgba(114, 198, 189, 0.8) 45%, rgba(244, 241, 233, 0.95));
+  box-shadow: 0 0 12px rgba(114, 198, 189, 0.7);
+  transform-origin: 50% 100%;
+  animation: vtc-jet 2.6s var(--vtc-ease) var(--delay, 0s) both;
+  rotate: var(--rot, 0deg);
+}
+@keyframes vtc-jet {
+  0% {
+    transform: scaleY(0);
+    opacity: 0;
+  }
+  35% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleY(1);
+    opacity: 0;
+  }
+}
+.vtc-ring {
+  position: absolute;
+  left: 50%;
+  top: 75%;
+  width: 360px;
+  height: 180px;
+  margin: -90px 0 0 -180px;
+  border: 1.5px solid rgba(242, 192, 107, 0.85);
+  border-radius: 50%;
+  animation: vtc-ring 2.6s var(--vtc-ease) var(--delay, 0s) both;
+}
+@keyframes vtc-ring {
+  from {
+    transform: scale(0.1);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+.vtc-burst {
+  position: absolute;
+  left: 50%;
+  top: 75%;
+  width: 12px;
+  height: 12px;
+  margin: -6px;
+  animation: vtc-burst 3.2s var(--vtc-ease) var(--delay, 0s) both;
+}
+@keyframes vtc-burst {
+  0% {
+    transform: translate(calc(var(--bx) * 0.2), 0) scale(0.4);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--bx), var(--by)) scale(1);
+    opacity: 0;
+  }
+}
+.vtc-banner {
+  position: absolute;
+  left: 50%;
+  top: 6%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  text-align: center;
+  padding: 14px 26px 15px;
+  border-radius: 18px;
+  background: rgba(16, 21, 29, 0.84);
+  border: 1px solid rgba(242, 192, 107, 0.6);
+  box-shadow:
+    0 0 40px rgba(242, 192, 107, 0.25),
+    0 18px 40px rgba(0, 0, 0, 0.4);
+  animation: vtc-banner 9s var(--vtc-ease) both;
+}
+.vtc-banner b {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--vtc-sign);
+}
+.vtc-banner span {
+  display: block;
+  margin-top: 6px;
+  color: var(--vtc-line);
+  font-weight: 600;
+  font-size: 18px;
+}
+@keyframes vtc-banner {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 12px);
+  }
+  8% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -8px);
+  }
+}
