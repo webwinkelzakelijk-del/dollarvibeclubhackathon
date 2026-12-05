@@ -1,54 +1,35 @@
 import * as THREE from "three";
 import type { LiveRoom } from "@/lib/rooms";
-import {
-  FRONT_Z,
-  LEVEL_DEPTH,
-  PLAZA,
-  TERRACE,
-  VOID_X0,
-  VOID_X1,
-  levelBackZ,
-  levelCount,
-  levelFrontZ,
-  levelY,
-  shopfrontZ,
-} from "@/lib/terraces";
+import { PLAZA, TERRACE, levelCount, levelFrontEdges, levelPlate, levelX, levelY, levelZ } from "@/lib/terraces";
 import type { Ground, Layout } from "./ground";
 import type { Kit } from "./kit";
 import { kitClone } from "./kitprops";
 import { emitOf, KIND, Parts, T, type PBR } from "./parts";
 
 /**
- * T-1 — the TERRACE MALL structure in the city's look (clean white/light-grey architecture, glass
- * railings, brand-free LED fascia in teal/gold, Windows-style warm emissives at night):
- *   terrace platforms stepping up and back, slab edges with LED fascia strips, glass railings,
- *   end-bay escalators + stairs, the Tribe Center plaza in the void (kit plaza__center gold arch,
- *   fountain, event stage + LED wall, seating, planters), activity zones in front of every row,
- *   a promenade + quay, the water ring and the maglev loop (boats + train run on them via CityLife).
+ * T-1 — the TERRACE MALL structure, blocked out to match Kevin's reference
+ * (C:\Users\Kevin\vibe-tribe-concepts\out\21-kevin-terrace-mall.jpg):
+ *   large floor plates stepping up and back toward the far corner, every level's two back walls
+ *   dark charcoal (storefronts are recessed into them by T-2), open front edges with low glass
+ *   railings on dark slab edges, dark metal staircases in the end bays, light-grey walkways, and
+ *   strongly coloured activity zones fenced by low glass (courts, gym on dark red, arcade on red,
+ *   lounge on wood, café on white). Tribe Center (gold arch, fountain, stage + LED wall, seating)
+ *   is the big zone in the middle of the ground plate. Water ring + maglev outside.
  * One merged mesh on the shared city material + one glass mesh + the kit plaza clone.
  */
 const MATTE: PBR = [0.85, 0];
 const SATIN: PBR = [0.45, 0.2];
+const METAL: PBR = [0.35, 0.7];
+const CHARCOAL = "#262a31";
+const SLAB_EDGE = "#1b1e24";
+const WALK = "#cdd1d6";
 const TEAL = "#72c6bd";
 const GOLD = "#f2c06b";
-const SLAB = "#eef0f2";
-const SLAB_EDGE = "#d7dbe0";
-const FLOOR = "#e4e7ea";
-const MASS = "#c9ced4";
-const PROM = "#d9dde2";
-/** end bay at each row end (stairs / escalators) */
-export const END_BAY = 1.0;
-
-export function terraceExtent() {
-  const half = TERRACE.plazaWidth / 2 + TERRACE.wingUnits * TERRACE.unitWidth + END_BAY;
-  return { x0: TERRACE.plazaCentre.x - half, x1: TERRACE.plazaCentre.x + half };
-}
 
 /** A Layout (cells) around the terrace mall, so CityLife's boats + maglev and the shadow fit work unchanged. */
 export function terraceLayout(rooms: Pick<LiveRoom, "x" | "y">[]): Layout {
   const L = levelCount(rooms);
-  const ex = terraceExtent();
-  const land = { x0: Math.floor(ex.x0 - 0.6), z0: Math.floor(levelBackZ(L - 1) - 0.6), x1: Math.ceil(ex.x1 + 0.6) - 1, z1: Math.ceil(FRONT_Z + 0.9) - 1 };
+  const land = { x0: Math.floor(levelX(L - 1) - 0.8), z0: Math.floor(levelZ(L - 1) - 0.8), x1: Math.ceil(TERRACE.front + 1.2) - 1, z1: Math.ceil(TERRACE.front + 1.2) - 1 };
   const water = { x0: land.x0 - 3, z0: land.z0 - 3, x1: land.x1 + 3, z1: land.z1 + 3 };
   const o = 0.55;
   const TY = 0.42;
@@ -56,7 +37,6 @@ export function terraceLayout(rooms: Pick<LiveRoom, "x" | "y">[]): Layout {
   const channels = [
     { a: new THREE.Vector3(water.x0 + 0.5, -0.1, land.z1 + 2.2), b: new THREE.Vector3(water.x1 + 0.5, -0.1, land.z1 + 2.2) },
     { a: new THREE.Vector3(land.x1 + 2.2, -0.1, water.z1 + 0.5), b: new THREE.Vector3(land.x1 + 2.2, -0.1, water.z0 + 0.5) },
-    { a: new THREE.Vector3(water.x1 + 0.5, -0.1, land.z0 - 1.9), b: new THREE.Vector3(water.x0 + 0.5, -0.1, land.z0 - 1.9) },
   ];
   return { rooms: new Set(), lots: [], parks: [], land, water, lanes: [], loop, channels };
 }
@@ -67,98 +47,66 @@ export function buildTerraces(rooms: Pick<LiveRoom, "x" | "y">[], L: Layout, cit
   const p = new Parts();
   const glass = new Parts();
   const levels = levelCount(rooms);
-  const ex = terraceExtent();
   const { land, water } = L;
-  const ledTeal = emitOf(TEAL, KIND.led, 1.3);
-  const ledGold = emitOf(GOLD, KIND.led, 1.4);
+  const F = TERRACE.front;
+  const D = TERRACE.unitDepth;
+  const H = TERRACE.levelHeight;
   const warm = emitOf("#ffcf8a", KIND.window, 1.1);
 
-  // ---- island base, promenade + quay with a teal light edge
+  // ---- island base + promenade with a teal light edge
   p.box(water.x0, -0.7, water.z0, water.x1 + 1, -0.22, water.z1 + 1, "#4a4036", MATTE);
-  p.box(land.x0, -0.16, land.z0, land.x1 + 1, 0, land.z1 + 1, PROM, MATTE);
+  p.box(land.x0, -0.16, land.z0, land.x1 + 1, 0, land.z1 + 1, "#b9bec4", MATTE);
   const e = 0.012;
-  const lx0 = land.x0,
-    lx1 = land.x1 + 1,
-    lz0 = land.z0,
-    lz1 = land.z1 + 1;
   for (const [a, b, c, d] of [
-    [lx0, lz1 - e, lx1, lz1 + e],
-    [lx1 - e, lz0, lx1 + e, lz1],
-    [lx0, lz0 - e, lx1, lz0 + e],
-    [lx0 - e, lz0, lx0 + e, lz1],
+    [land.x0, land.z1 + 1 - e, land.x1 + 1, land.z1 + 1 + e],
+    [land.x1 + 1 - e, land.z0, land.x1 + 1 + e, land.z1 + 1],
   ])
     p.box(a, -0.004, b, c, 0.008, d, TEAL, SATIN, emitOf(TEAL, KIND.edge, 0.9));
 
-  // ---- terrace levels
+  // ---- levels
   for (let Lv = 0; Lv < levels; Lv++) {
     const y = levelY(Lv);
-    const fz = levelFrontZ(Lv);
-    const bz = levelBackZ(Lv);
-    const hasVoid = Lv < TERRACE.plazaLevels;
-    const spans: [number, number][] = hasVoid
-      ? [
-          [ex.x0, VOID_X0],
-          [VOID_X1, ex.x1],
-        ]
-      : [[ex.x0, ex.x1]];
-    for (const [x0, x1] of spans) {
-      if (Lv > 0) {
-        // solid terrace mass under this level (front face = the riser behind the row below)
-        p.box(x0, 0, bz, x1, y - TERRACE.slab, fz, MASS, MATTE);
-        // slab with a light top + an edge band carrying the LED fascia
-        p.box(x0, y - TERRACE.slab, bz, x1, y, fz, SLAB_EDGE, SATIN);
-        p.box(x0, y - TERRACE.slab * 0.62, fz, x1, y - TERRACE.slab * 0.42, fz + 0.012, TEAL, SATIN, ledTeal);
-        // glass railing on the front edge (+ steel handrail)
-        glass.box(x0, y, fz - 0.012, x1, y + 0.13, fz, "#cfe7ee", [0.05, 0.1]);
-        p.box(x0, y + 0.13, fz - 0.016, x1, y + 0.142, fz + 0.004, "#bfc7cf", [0.3, 0.8]);
-      }
-      // walkable floor (pavers) on top
-      p.box(x0, y, bz, x1, y + 0.012, fz, FLOOR, [0.6, 0.05]);
-      // gold inlay line along the storefront row
-      p.box(x0, y + 0.012, shopfrontZ(Lv) + 0.04, x1, y + 0.016, shopfrontZ(Lv) + 0.055, GOLD, SATIN, emitOf(GOLD, KIND.edge, 0.6));
+    for (const r of levelPlate(Lv)) {
+      // solid dark mass under the plate (its front faces are the back walls of the level below)
+      if (Lv > 0) p.box(r.x0, 0, r.z0, r.x1, y - TERRACE.slab, r.z1, CHARCOAL, MATTE);
+      // dark slab + light-grey walkway on top
+      if (Lv > 0) p.box(r.x0, y - TERRACE.slab, r.z0, r.x1, y, r.z1, SLAB_EDGE, SATIN);
+      p.box(r.x0, y, r.z0, r.x1, y + 0.012, r.z1, WALK, [0.6, 0.05]);
     }
-    if (hasVoid && Lv > 0) {
-      // void edges: slab faces with gold LED + glass railings looking down onto the plaza
-      for (const [vx, dir] of [
-        [VOID_X0, 1],
-        [VOID_X1, -1],
-      ] as const) {
-        const fx = vx + (dir === 1 ? 0 : 0);
-        p.box(fx - (dir === 1 ? 0.012 : 0), y - TERRACE.slab * 0.62, bz, fx + (dir === 1 ? 0 : 0.012), y - TERRACE.slab * 0.42, fz, GOLD, SATIN, ledGold);
-        glass.box(vx - (dir === 1 ? 0.012 : 0), y, bz, vx + (dir === 1 ? 0 : 0.012), y + 0.13, fz, "#cfe7ee", [0.05, 0.1]);
-        p.box(vx - (dir === 1 ? 0.016 : -0.004), y + 0.13, bz, vx + (dir === 1 ? 0.004 : 0.016), y + 0.142, fz, "#bfc7cf", [0.3, 0.8]);
-      }
+    // front edges: teal LED strip on the dark slab edge + low glass railing + handrail
+    for (const { a, b } of levelFrontEdges(Lv)) {
+      const alongX = a[1] === b[1];
+      const [x0, z0, x1, z1] = alongX ? [a[0], a[1], b[0], a[1] + 0.02] : [a[0], a[1], a[0] + 0.02, b[1]];
+      p.box(x0, y - TERRACE.slab * 0.6, z0, x1, y - TERRACE.slab * 0.45, z1, TEAL, SATIN, emitOf(TEAL, KIND.led, 1.2));
+      glass.box(x0, y, z0, x1, y + 0.16, z1, "#cfe7ee", [0.05, 0.1]);
+      p.box(x0, y + 0.16, z0 - 0.004, x1, y + 0.175, z1 + 0.004, "#3a3f47", METAL);
     }
-    // activity zones in front of each wing row
-    zones(p, Lv, y, fz, warm);
-    // end bays: escalator + stairs to the next level
+    // back-wall facade band (dark wall plane behind the storefront recesses, to the next level floor)
+    const X = levelX(Lv),
+      Z = levelZ(Lv);
+    p.box(X, y, Z - 0.04, F, y + H, Z, CHARCOAL, MATTE);
+    p.box(X - 0.04, y, Z, X, y + H, F, CHARCOAL, MATTE);
+    // corner pier + end-bay piers (full facade depth)
+    p.box(X, y, Z, X + D, y + H, Z + D, CHARCOAL, MATTE);
+    // end bays: dark metal staircases up to the next level, against the back walls
     if (Lv < levels - 1) {
-      for (const cx of [ex.x0 + END_BAY / 2, ex.x1 - END_BAY / 2]) {
-        escalator(p, glass, cx - 0.2, y, shopfrontZ(Lv) + 0.25, levelY(Lv + 1), levelFrontZ(Lv + 1) - 0.12);
-        stairs(p, cx + 0.22, y, shopfrontZ(Lv) + 0.25, levelY(Lv + 1), levelFrontZ(Lv + 1) - 0.12);
-      }
+      stairsAlong(p, "x", F - TERRACE.endBay + 0.1, F - 0.25, Z + 0.32, y, y + H);
+      stairsAlong(p, "z", F - TERRACE.endBay + 0.1, F - 0.25, X + 0.32, y, y + H);
     }
-    // planters along the railings (every ~2 units, skipping the void)
-    for (let x = ex.x0 + 0.5; x < ex.x1; x += 4.2) {
-      if (hasVoid && x > VOID_X0 - 0.3 && x < VOID_X1 + 0.3) continue;
-      planter(p, x, y, fz - 0.18);
-    }
+    // activity zones on the open floor of this level
+    zonesFor(p, glass, Lv, y, warm);
   }
-
-  // back wall behind the top level
+  // top level's outer back walls a bit taller (the mall's outer wall)
   const top = levels - 1;
-  p.box(ex.x0, 0, levelBackZ(top) - 0.15, ex.x1, levelY(top) + 0.95, levelBackZ(top), MASS, MATTE);
-  p.box(ex.x0, levelY(top) + 0.95, levelBackZ(top) - 0.15, ex.x1, levelY(top) + 1.0, levelBackZ(top) + 0.01, TEAL, SATIN, ledTeal);
-  // side walls (terrace ends)
-  for (let Lv = 1; Lv < levels; Lv++) {
-    for (const x of [ex.x0, ex.x1]) p.box(x - 0.02, 0, levelBackZ(Lv), x + 0.02, levelY(Lv), levelFrontZ(Lv), SLAB_EDGE, SATIN);
-  }
+  p.box(levelX(top), levelY(top) + H, levelZ(top) - 0.04, F, levelY(top) + H + 0.25, levelZ(top), CHARCOAL, MATTE);
+  p.box(levelX(top) - 0.04, levelY(top) + H, levelZ(top), levelX(top), levelY(top) + H + 0.25, F, CHARCOAL, MATTE);
+  p.box(levelX(top), levelY(top) + H + 0.18, levelZ(top), F, levelY(top) + H + 0.2, levelZ(top) + 0.02, TEAL, SATIN, emitOf(TEAL, KIND.led, 1.2));
 
-  // ---- TRIBE CENTER plaza in the void
-  plaza(p, warm);
+  // ---- TRIBE CENTER: the main plaza in the middle of the ground plate
+  plaza(p, glass, warm);
   const kitPlaza = kit ? kitClone(kit, "plaza__center", TERRACE.plazaCentre.x, 0.0, TERRACE.plazaCentre.z) : null;
   if (kitPlaza) {
-    kitPlaza.scale.setScalar(1.35);
+    kitPlaza.scale.setScalar(1.6);
     group.add(kitPlaza);
   } else archFallback(p);
 
@@ -177,9 +125,7 @@ export function buildTerraces(rooms: Pick<LiveRoom, "x" | "y">[], L: Layout, cit
     const n = Math.max(2, Math.round(len / 1.4));
     for (let j = 0; j < n; j++) {
       const t = j / n;
-      const x = a.x + (b.x - a.x) * t;
-      const z = a.z + (b.z - a.z) * t;
-      p.box(x - 0.025, -0.16, z - 0.025, x + 0.025, a.y - 0.03, z + 0.025, "#cfd6dc", SATIN);
+      p.box(a.x + (b.x - a.x) * t - 0.025, -0.16, a.z + (b.z - a.z) * t - 0.025, a.x + (b.x - a.x) * t + 0.025, a.y - 0.03, a.z + (b.z - a.z) * t + 0.025, "#cfd6dc", SATIN);
     }
   }
 
@@ -189,13 +135,12 @@ export function buildTerraces(rooms: Pick<LiveRoom, "x" | "y">[], L: Layout, cit
   mesh.castShadow = true;
   mesh.matrixAutoUpdate = false;
   group.add(mesh);
-  const glassMat = new THREE.MeshStandardMaterial({ color: "#d6eef2", transparent: true, opacity: 0.32, roughness: 0.05, metalness: 0.1, depthWrite: false });
+  const glassMat = new THREE.MeshStandardMaterial({ color: "#d6eef2", transparent: true, opacity: 0.3, roughness: 0.05, metalness: 0.1, depthWrite: false });
   const gmesh = new THREE.Mesh(glass.build(), glassMat);
   gmesh.name = "terrace-glass";
   gmesh.renderOrder = 3;
   group.add(gmesh);
 
-  // water
   const waterMat = new THREE.MeshStandardMaterial({ color: "#1f5d77", roughness: 0.12, metalness: 0.35, emissive: "#0a2533", emissiveIntensity: 0.6 });
   const wgeo = new THREE.PlaneGeometry(water.x1 + 1 - water.x0, water.z1 + 1 - water.z0, 1, 1);
   wgeo.rotateX(-Math.PI / 2);
@@ -218,161 +163,196 @@ export function buildTerraces(rooms: Pick<LiveRoom, "x" | "y">[], L: Layout, cit
   };
 }
 
-/* ------------------------------------------------------------------ pieces */
-function plaza(p: Parts, warm: ReturnType<typeof emitOf>) {
-  const { x0, x1, z0, z1 } = PLAZA;
-  // polished plaza floor + gold border inlay
-  p.box(x0, 0, z0, x1, 0.014, z1, "#f2f3f4", [0.25, 0.1]);
-  const g = emitOf(GOLD, KIND.edge, 0.8);
-  p.box(x0 + 0.08, 0.014, z0 + 0.08, x1 - 0.08, 0.018, z0 + 0.1, GOLD, SATIN, g);
-  p.box(x0 + 0.08, 0.014, z1 - 0.1, x1 - 0.08, 0.018, z1 - 0.08, GOLD, SATIN, g);
-  p.box(x0 + 0.08, 0.014, z0 + 0.08, x0 + 0.1, 0.018, z1 - 0.08, GOLD, SATIN, g);
-  p.box(x1 - 0.1, 0.014, z0 + 0.08, x1 - 0.08, 0.018, z1 - 0.08, GOLD, SATIN, g);
-  // event stage + LED wall against the riser at the back of the plaza
-  const sx0 = x0 + 0.7;
-  const sx1 = x1 - 0.7;
-  p.box(sx0, 0, z0, sx1, 0.09, z0 + 0.55, "#2b313a", SATIN);
-  p.box(sx0, 0.09, z0 + 0.52, sx1, 0.1, z0 + 0.55, GOLD, SATIN, emitOf(GOLD, KIND.led, 1.6));
-  p.box(sx0 + 0.15, 0.1, z0 + 0.02, sx1 - 0.15, 1.15, z0 + 0.08, "#10151d", SATIN);
-  p.box(sx0 + 0.2, 0.15, z0 + 0.081, sx1 - 0.2, 1.1, z0 + 0.085, "#1a3a4a", [0.2, 0.1], emitOf(TEAL, KIND.led, 0.9));
-  // seating islands + planters around the fountain
-  for (const [cx, cz] of [
-    [x0 + 0.55, z1 - 0.7],
-    [x1 - 0.55, z1 - 0.7],
-    [x0 + 0.55, z0 + 1.3],
-    [x1 - 0.55, z0 + 1.3],
-  ]) {
-    p.box(cx - 0.28, 0.014, cz - 0.08, cx + 0.28, 0.07, cz + 0.08, "#b48a63", MATTE);
-    planter(p, cx, 0.014, cz + 0.22);
+/* ------------------------------------------------------------------ zones */
+type Z = { x0: number; z0: number; x1: number; z1: number; kind: string };
+
+/** Activity zones per level: level 0 around the plaza; upper levels along each arm's open floor. */
+function zonesFor(p: Parts, glass: Parts, Lv: number, y: number, warm: ReturnType<typeof emitOf>) {
+  const F = TERRACE.front;
+  const D = TERRACE.unitDepth;
+  const out: Z[] = [];
+  const kinds = ["court", "gym", "arcade", "lounge", "cafe", "turf"];
+  if (Lv === 0) {
+    const X = levelX(0) + D + 0.45,
+      Zb = levelZ(0) + D + 0.45;
+    const g = 0.4;
+    // around the plaza (PLAZA is the centre): back strip, left strip, front-right corner zones
+    out.push({ x0: PLAZA.x0, z0: Zb, x1: PLAZA.x1, z1: PLAZA.z0 - g, kind: "court" });
+    out.push({ x0: X, z0: PLAZA.z0, x1: PLAZA.x0 - g, z1: PLAZA.z1, kind: "arcade" });
+    out.push({ x0: PLAZA.x1 + g, z0: Zb, x1: F - 0.4, z1: PLAZA.z0 + 2.2, kind: "turf" });
+    out.push({ x0: X, z0: PLAZA.z1 + g, x1: PLAZA.x0 + 2.2, z1: F - 0.4, kind: "lounge" });
+    out.push({ x0: PLAZA.x1 + g, z0: PLAZA.z0 + 2.6, x1: F - 0.4, z1: F - 0.4, kind: "cafe" });
+    out.push({ x0: PLAZA.x0 + 2.6, z0: PLAZA.z1 + g, x1: PLAZA.x1, z1: F - 0.4, kind: "gym" });
+  } else {
+    // arm A (along X): open floor between the storefront line (Z + D) and the front edge (Zp)
+    const Zs = levelZ(Lv) + D + 0.35;
+    const Zp = levelZ(Lv - 1) - 0.3;
+    const Xs = levelX(Lv) + D + 0.35;
+    const Xp = levelX(Lv - 1) - 0.3;
+    const segs = (u0: number, u1: number) => {
+      const n = Math.max(1, Math.round((u1 - u0) / 3.2));
+      const w = (u1 - u0) / n;
+      return Array.from({ length: n }, (_, i) => [u0 + i * w + 0.2, u0 + (i + 1) * w - 0.2] as const);
+    };
+    if (Zp - Zs > 0.5) segs(Xs, F - TERRACE.endBay).forEach(([a, b], i) => out.push({ x0: a, z0: Zs, x1: b, z1: Zp, kind: kinds[(Lv * 2 + i) % kinds.length] }));
+    if (Xp - Xs > 0.5) segs(Zp + 0.6, F - TERRACE.endBay).forEach(([a, b], i) => out.push({ x0: Xs, z0: a, x1: Xp, z1: b, kind: kinds[(Lv * 2 + i + 3) % kinds.length] }));
   }
-  // warm uplights along the plaza front
-  for (let x = x0 + 0.4; x < x1; x += 0.8) p.box(x - 0.03, 0.014, z1 - 0.12, x + 0.03, 0.05, z1 - 0.06, "#fff3d2", SATIN, warm);
+  for (const z of out) zone(p, glass, z, y, warm);
+}
+
+const FLOOR: Record<string, string> = { court: "#2f6fd6", turf: "#3f9a4a", gym: "#6e1f2b", arcade: "#c23b3b", lounge: "#b5885c", cafe: "#f2f2f0" };
+
+function zone(p: Parts, glass: Parts, z: Z, y: number, warm: ReturnType<typeof emitOf>) {
+  const { x0, x1, z0, z1, kind } = z;
+  if (x1 - x0 < 0.4 || z1 - z0 < 0.4) return;
+  const top = y + 0.02;
+  p.box(x0, y + 0.012, z0, x1, top, z1, FLOOR[kind] ?? "#cccccc", [0.75, 0]);
+  // low glass fence on the sides away from the camera only (never in front of a storefront)
+  glass.box(x0, top, z0, x1, top + 0.1, z0 + 0.012, "#cfe7ee", [0.05, 0.1]);
+  glass.box(x0, top, z0, x0 + 0.012, top + 0.1, z1, "#cfe7ee", [0.05, 0.1]);
+  const cx = (x0 + x1) / 2;
+  const cz = (z0 + z1) / 2;
+  const line = (a: number, b: number, c: number, d: number) => p.box(a, top, b, c, top + 0.003, d, "#ffffff", MATTE);
+  switch (kind) {
+    case "court":
+    case "turf": {
+      const m = 0.12;
+      line(x0 + m, z0 + m, x1 - m, z0 + m + 0.015);
+      line(x0 + m, z1 - m - 0.015, x1 - m, z1 - m);
+      line(x0 + m, z0 + m, x0 + m + 0.015, z1 - m);
+      line(x1 - m - 0.015, z0 + m, x1 - m, z1 - m);
+      if (x1 - x0 > z1 - z0) {
+        line(cx - 0.008, z0 + m, cx + 0.008, z1 - m);
+        p.box(cx - 0.006, top, z0 + m, cx + 0.006, top + 0.11, z1 - m, "#e9ecef", SATIN); // net
+      } else {
+        line(x0 + m, cz - 0.008, x1 - m, cz + 0.008);
+        p.box(x0 + m, top, cz - 0.006, x1 - m, top + 0.11, cz + 0.006, "#e9ecef", SATIN);
+      }
+      if (kind === "court") {
+        // hoops at both ends
+        for (const hx of [x0 + 0.2, x1 - 0.2]) {
+          p.box(hx - 0.012, top, cz - 0.012, hx + 0.012, top + 0.4, cz + 0.012, "#1d2229", METAL);
+          p.box(hx - 0.01, top + 0.34, cz - 0.1, hx + 0.01, top + 0.46, cz + 0.1, "#f4f5f6", SATIN);
+        }
+      }
+      break;
+    }
+    case "gym": {
+      for (let x = x0 + 0.25; x < x1 - 0.15; x += 0.42)
+        for (let zz = z0 + 0.3; zz < z1 - 0.2; zz += 0.55) {
+          p.box(x - 0.08, top, zz - 0.14, x + 0.08, top + 0.06, zz + 0.14, "#1a1d23", SATIN);
+          p.box(x - 0.06, top + 0.06, zz - 0.14, x + 0.06, top + 0.24, zz - 0.11, "#8a939e", METAL);
+          p.box(x - 0.07, top + 0.22, zz - 0.16, x + 0.07, top + 0.24, zz - 0.09, "#1a1d23", SATIN);
+        }
+      break;
+    }
+    case "arcade": {
+      for (let x = x0 + 0.2; x < x1 - 0.1; x += 0.3) {
+        const col = ["#2f6fd6", "#c23b3b", "#f2c06b", "#7c5cff"][Math.round(x * 3.3) & 3];
+        p.box(x - 0.1, top, z0 + 0.08, x + 0.1, top + 0.36, z0 + 0.26, "#15171c", SATIN);
+        p.box(x - 0.085, top + 0.18, z0 + 0.262, x + 0.085, top + 0.31, z0 + 0.268, col, SATIN, emitOf(col, KIND.led, 1.2));
+      }
+      for (let zz = z0 + 0.5; zz < z1 - 0.2; zz += 0.34) p.box(x0 + 0.08, top, zz - 0.11, x0 + 0.26, top + 0.42, zz + 0.11, "#e9ecef", SATIN, emitOf("#ffffff", KIND.window, 0.4)); // vending
+      break;
+    }
+    case "lounge": {
+      for (let x = x0 + 0.35; x < x1 - 0.2; x += 0.75) {
+        p.box(x - 0.22, top, cz - 0.08, x + 0.22, top + 0.08, cz + 0.08, "#3a4352", MATTE);
+        p.box(x - 0.22, top + 0.08, cz - 0.08, x + 0.22, top + 0.16, cz - 0.05, "#3a4352", MATTE);
+        p.box(x - 0.08, top, cz + 0.16, x + 0.08, top + 0.05, cz + 0.26, "#f4f5f6", SATIN);
+      }
+      break;
+    }
+    case "cafe": {
+      for (let x = x0 + 0.25; x < x1 - 0.1; x += 0.42)
+        for (let zz = z0 + 0.25; zz < z1 - 0.15; zz += 0.42) {
+          p.geo(new THREE.CylinderGeometry(0.08, 0.08, 0.012, 14), T(x, top + 0.09, zz), "#1d2229", SATIN);
+          p.geo(new THREE.CylinderGeometry(0.01, 0.01, 0.09, 6), T(x, top + 0.045, zz), "#9aa3ad", METAL);
+          p.geo(new THREE.CylinderGeometry(0.035, 0.035, 0.05, 10), T(x + 0.11, top + 0.025, zz), "#c23b3b", MATTE);
+          p.geo(new THREE.CylinderGeometry(0.035, 0.035, 0.05, 10), T(x - 0.11, top + 0.025, zz), "#c23b3b", MATTE);
+        }
+      p.box(x0 + 0.05, top, z0 + 0.05, x0 + 0.1, top + 0.22, z0 + 0.1, "#fff3d2", SATIN, warm);
+      break;
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ plaza */
+function plaza(p: Parts, glass: Parts, warm: ReturnType<typeof emitOf>) {
+  const { x0, x1, z0, z1 } = PLAZA;
+  const c = TERRACE.plazaCentre;
+  p.box(x0, 0.012, z0, x1, 0.026, z1, "#f2f3f4", [0.25, 0.1]);
+  const g = emitOf(GOLD, KIND.edge, 0.9);
+  p.box(x0, 0.026, z0, x1, 0.03, z0 + 0.04, GOLD, SATIN, g);
+  p.box(x0, 0.026, z1 - 0.04, x1, 0.03, z1, GOLD, SATIN, g);
+  p.box(x0, 0.026, z0, x0 + 0.04, 0.03, z1, GOLD, SATIN, g);
+  p.box(x1 - 0.04, 0.026, z0, x1, 0.03, z1, GOLD, SATIN, g);
+  // event stage + LED wall at the back corner of the plaza, facing the camera diagonal
+  const sx = x0 + 1.0;
+  const sz = z0 + 1.0;
+  const stage = new THREE.BoxGeometry(2.2, 0.12, 0.9);
+  stage.rotateY(-Math.PI / 4);
+  p.geo(stage, T(sx, 0.09, sz), "#2b313a", SATIN);
+  const wall = new THREE.BoxGeometry(2.0, 1.1, 0.08);
+  wall.rotateY(-Math.PI / 4);
+  p.geo(wall, T(sx - 0.28, 0.7, sz - 0.28), "#10151d", SATIN);
+  const screen = new THREE.PlaneGeometry(1.86, 0.98);
+  screen.rotateY(Math.PI / 4);
+  p.geo(screen, T(sx - 0.235, 0.7, sz - 0.235), "#1a3a4a", [0.2, 0.1], emitOf(TEAL, KIND.led, 0.9));
+  // seating islands + planters
+  for (const [cx, cz] of [
+    [x1 - 0.7, c.z],
+    [c.x, z1 - 0.7],
+    [x1 - 0.8, z1 - 0.8],
+  ]) {
+    p.box(cx - 0.32, 0.026, cz - 0.09, cx + 0.32, 0.09, cz + 0.09, "#b48a63", MATTE);
+    p.geo(new THREE.CylinderGeometry(0.11, 0.1, 0.12, 14), T(cx, 0.09, cz + 0.26), "#f4f5f6", MATTE);
+    p.geo(new THREE.IcosahedronGeometry(0.14, 1), T(cx, 0.26, cz + 0.26), "#5fae58", [0.8, 0]);
+  }
+  // warm uplights around the plaza edge
+  for (let t = 0.4; t < x1 - x0; t += 0.9) {
+    p.box(x0 + t - 0.03, 0.026, z1 - 0.1, x0 + t + 0.03, 0.06, z1 - 0.05, "#fff3d2", SATIN, warm);
+    p.box(x1 - 0.1, 0.026, z0 + t - 0.03, x1 - 0.05, 0.06, z0 + t + 0.03, "#fff3d2", SATIN, warm);
+  }
+  void glass;
 }
 
 function archFallback(p: Parts) {
   const c = TERRACE.plazaCentre;
-  const arch = new THREE.TorusGeometry(0.6, 0.06, 12, 48, Math.PI);
+  const arch = new THREE.TorusGeometry(0.9, 0.08, 12, 48, Math.PI);
   arch.rotateY(Math.PI / 4);
   p.geo(arch, T(c.x, 0.05, c.z), "#e2b25a", [0.25, 1], emitOf(GOLD, KIND.edge, 0.6));
-  p.geo(new THREE.CylinderGeometry(0.42, 0.45, 0.07, 40), T(c.x, 0.05, c.z), "#d9d4c9", MATTE);
-  p.geo(new THREE.CylinderGeometry(0.38, 0.38, 0.02, 40), T(c.x, 0.08, c.z), "#3b7f8f", [0.1, 0.3], emitOf(TEAL, KIND.edge, 0.5));
+  p.geo(new THREE.CylinderGeometry(0.6, 0.64, 0.08, 40), T(c.x, 0.05, c.z), "#d9d4c9", MATTE);
+  p.geo(new THREE.CylinderGeometry(0.55, 0.55, 0.02, 40), T(c.x, 0.09, c.z), "#3b7f8f", [0.1, 0.3], emitOf(TEAL, KIND.edge, 0.5));
 }
 
-function planter(p: Parts, x: number, y: number, z: number) {
-  p.geo(new THREE.CylinderGeometry(0.075, 0.065, 0.08, 12), T(x, y + 0.04, z), "#f4f5f6", MATTE);
-  p.geo(new THREE.IcosahedronGeometry(0.09, 1), T(x, y + 0.15, z), "#5fae58", [0.8, 0]);
-}
-
-/** Activity zones on the open floor in front of a row (deterministic per level/wing). */
-function zones(p: Parts, Lv: number, y: number, fz: number, warm: ReturnType<typeof emitOf>) {
-  const z1 = fz - 0.3;
-  const z0 = shopfrontZ(Lv) + 0.25;
-  if (z1 - z0 < 0.3) return;
-  const ex = terraceExtent();
-  const wings: [number, number][] =
-    Lv < TERRACE.plazaLevels
-      ? [
-          [ex.x0 + END_BAY + 0.2, VOID_X0 - 0.2],
-          [VOID_X1 + 0.2, ex.x1 - END_BAY - 0.2],
-        ]
-      : [
-          [ex.x0 + END_BAY + 0.2, VOID_X0 - 0.2],
-          [VOID_X0 + 0.2, VOID_X1 - 0.2],
-          [VOID_X1 + 0.2, ex.x1 - END_BAY - 0.2],
-        ];
-  const kinds = ["lounge", "court", "food", "gym", "display", "turf"] as const;
-  wings.forEach(([x0, x1], wi) => {
-    // two zones per wing
-    const mid = (x0 + x1) / 2;
-    for (const [a, b, k] of [
-      [x0, mid - 0.1, kinds[(Lv * 3 + wi * 2) % kinds.length]],
-      [mid + 0.1, x1, kinds[(Lv * 3 + wi * 2 + 1) % kinds.length]],
-    ] as const)
-      zone(p, k, a, b, y, z0, z1, warm);
-  });
-}
-
-function zone(p: Parts, k: string, x0: number, x1: number, y: number, z0: number, z1: number, warm: ReturnType<typeof emitOf>) {
-  const top = y + 0.014;
-  const cx = (x0 + x1) / 2;
-  const cz = (z0 + z1) / 2;
-  switch (k) {
-    case "court": {
-      p.box(x0, y + 0.012, z0, x1, top + 0.004, z1, "#3b7bf5", [0.7, 0]);
-      const lw = 0.012;
-      for (const [a, b, c, d] of [
-        [x0 + 0.05, z0 + 0.05, x1 - 0.05, z0 + 0.05 + lw],
-        [x0 + 0.05, z1 - 0.05 - lw, x1 - 0.05, z1 - 0.05],
-        [x0 + 0.05, z0 + 0.05, x0 + 0.05 + lw, z1 - 0.05],
-        [x1 - 0.05 - lw, z0 + 0.05, x1 - 0.05, z1 - 0.05],
-        [cx - lw / 2, z0 + 0.05, cx + lw / 2, z1 - 0.05],
-      ])
-        p.box(a, top + 0.004, b, c, top + 0.007, d, "#ffffff", MATTE);
-      p.box(cx - 0.006, top, z0 + 0.05, cx + 0.006, top + 0.09, z1 - 0.05, "#f4f5f6", SATIN);
-      break;
-    }
-    case "turf": {
-      p.box(x0, y + 0.012, z0, x1, top + 0.004, z1, "#4fb05a", [0.9, 0]);
-      p.box(cx - 0.006, top + 0.004, z0 + 0.05, cx + 0.006, top + 0.007, z1 - 0.05, "#ffffff", MATTE);
-      for (const gx of [x0 + 0.06, x1 - 0.06]) p.box(gx - 0.01, top, cz - 0.12, gx + 0.01, top + 0.09, cz + 0.12, "#f4f5f6", SATIN);
-      break;
-    }
-    case "lounge": {
-      p.box(x0, y + 0.012, z0, x1, top + 0.003, z1, "#c9a27a", [0.8, 0]);
-      for (let x = x0 + 0.25; x < x1 - 0.15; x += 0.6) {
-        p.box(x - 0.18, top, cz - 0.05, x + 0.18, top + 0.05, cz + 0.05, "#3a4352", MATTE);
-        p.box(x - 0.18, top + 0.05, cz - 0.05, x + 0.18, top + 0.1, cz - 0.03, "#3a4352", MATTE);
-        p.box(x - 0.06, top, cz + 0.12, x + 0.06, top + 0.04, cz + 0.2, "#f4f5f6", SATIN);
-      }
-      break;
-    }
-    case "food": {
-      p.box(x0, y + 0.012, z0, x1, top + 0.003, z1, "#e9e3d6", [0.8, 0]);
-      for (let x = x0 + 0.2; x < x1 - 0.1; x += 0.35)
-        for (const z of [cz - 0.12, cz + 0.12]) {
-          p.geo(new THREE.CylinderGeometry(0.06, 0.06, 0.012, 12), T(x, top + 0.06, z), "#f4f5f6", SATIN);
-          p.geo(new THREE.CylinderGeometry(0.008, 0.008, 0.06, 6), T(x, top + 0.03, z), "#9aa3ad", SATIN);
-        }
-      p.box(x0 + 0.05, top, z0 + 0.04, x0 + 0.08, top + 0.18, z0 + 0.07, "#fff3d2", SATIN, warm);
-      break;
-    }
-    case "gym": {
-      p.box(x0, y + 0.012, z0, x1, top + 0.004, z1, "#2b313a", [0.9, 0]);
-      for (let x = x0 + 0.2; x < x1 - 0.1; x += 0.32) {
-        p.box(x - 0.05, top, cz - 0.1, x + 0.05, top + 0.05, cz + 0.1, "#1d2229", SATIN);
-        p.box(x - 0.04, top + 0.05, cz - 0.1, x + 0.04, top + 0.14, cz - 0.08, "#9aa3ad", [0.3, 0.8]);
-      }
-      break;
-    }
-    default: {
-      // product display plinths
-      for (let x = x0 + 0.2; x < x1 - 0.1; x += 0.4) {
-        p.box(x - 0.07, top, cz - 0.07, x + 0.07, top + 0.12, cz + 0.07, "#f4f5f6", SATIN);
-        p.box(x - 0.05, top + 0.12, cz - 0.05, x + 0.05, top + 0.13, cz + 0.05, "#fff3d2", SATIN, warm);
-      }
-    }
-  }
-}
-
-function escalator(p: Parts, glass: Parts, x: number, y0: number, z0: number, y1: number, z1: number) {
-  const len = Math.hypot(z0 - z1, y1 - y0);
-  const ang = Math.atan2(y1 - y0, z0 - z1);
-  const mid = new THREE.Vector3(x, (y0 + y1) / 2, (z0 + z1) / 2);
-  const m = (off: number) => new THREE.Matrix4().makeTranslation(mid.x, mid.y + off, mid.z).multiply(new THREE.Matrix4().makeRotationX(ang));
-  p.geo(new THREE.BoxGeometry(0.2, 0.05, len), m(-0.02), "#c9ced4", SATIN);
-  p.geo(new THREE.BoxGeometry(0.15, 0.012, len), m(0.01), "#2b313a", SATIN);
-  glass.geo(new THREE.BoxGeometry(0.21, 0.12, len), m(0.08), "#cfe7ee", [0.05, 0.1]);
-  p.geo(new THREE.BoxGeometry(0.22, 0.012, len), m(0.14), "#72c6bd", SATIN, emitOf("#72c6bd", KIND.led, 1.1));
-}
-
-function stairs(p: Parts, x: number, y0: number, z0: number, y1: number, z1: number) {
-  const n = 9;
+/** Dark metal straight flight against a back wall: runs along X (or Z) from u0 to u1, rising y0 -> y1. */
+function stairsAlong(p: Parts, axis: "x" | "z", u0: number, u1: number, w: number, y0: number, y1: number) {
+  const n = 12;
+  const half = 0.18;
   for (let i = 0; i < n; i++) {
-    const t0 = i / n;
-    const t1 = (i + 1) / n;
-    p.box(x - 0.1, y0, z0 + (z1 - z0) * t0, x + 0.1, y0 + (y1 - y0) * t1, z0 + (z1 - z0) * t1, "#eef0f2", SATIN);
+    const a = u0 + ((u1 - u0) * i) / n;
+    const b = u0 + ((u1 - u0) * (i + 1)) / n;
+    const top = y0 + ((y1 - y0) * (i + 1)) / n;
+    if (axis === "x") p.box(a, top - 0.03, w - half, b, top, w + half, "#2a2e35", METAL);
+    else p.box(w - half, top - 0.03, a, w + half, top, b, "#2a2e35", METAL);
   }
-  p.box(x + 0.1, y0, Math.min(z0, z1), x + 0.112, y1 + 0.13, Math.max(z0, z1), "#bfc7cf", [0.3, 0.8]);
+  // stringers + handrail
+  const len = Math.hypot(u1 - u0, y1 - y0);
+  const ang = Math.atan2(y1 - y0, u1 - u0);
+  for (const off of [-half, half]) {
+    const g = new THREE.BoxGeometry(len, 0.05, 0.02);
+    g.rotateZ(ang);
+    if (axis === "z") g.rotateY(-Math.PI / 2);
+    const mx = axis === "x" ? (u0 + u1) / 2 : w + off;
+    const mz = axis === "x" ? w + off : (u0 + u1) / 2;
+    p.geo(g, T(mx, (y0 + y1) / 2 - 0.03, mz), "#1d2026", METAL);
+    const r = new THREE.BoxGeometry(len, 0.015, 0.015);
+    r.rotateZ(ang);
+    if (axis === "z") r.rotateY(-Math.PI / 2);
+    p.geo(r, T(mx, (y0 + y1) / 2 + 0.2, mz), "#1d2026", METAL);
+  }
+  // top landing
+  if (axis === "x") p.box(u1, y1 - 0.03, w - half, u1 + 0.25, y1, w + half, "#2a2e35", METAL);
+  else p.box(w - half, y1 - 0.03, u1, w + half, y1, u1 + 0.25, "#2a2e35", METAL);
 }
-
-export { LEVEL_DEPTH };

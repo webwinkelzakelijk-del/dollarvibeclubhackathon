@@ -36,39 +36,43 @@ const MATTE: PBR = [0.85, 0];
 
 export const fallbackStorefront: StorefrontRenderer = (kit, input) => {
   const { slot, room, tier } = input;
-  const { x0, x1, z0, z1 } = slot.box;
-  const y = slot.position.y + 0.012;
+  const W = slot.width;
+  const D = TERRACE.unitDepth;
+  const H = TERRACE.levelHeight;
   const h = storefrontHeight(tier);
-  const fh = TERRACE.fasciaHeight * (slot.anchor || slot.premium ? 1.3 : 1);
-  const gh = h - fh; // glass height
-  const brand = room?.profile.brand?.primary ?? (slot.premium ? "#F2C06B" : "#9aa3ad");
-  const t = 0.025;
+  const fh = TERRACE.fasciaHeight;
+  const gh = h - fh; // opening (glass) height
+  const brand = room?.profile.brand?.primary ?? "#F2C06B";
+  const pil = 0.08; // dark pilaster between neighbours
+  const ow = W - 2 * pil; // opening width
   const p = new Parts();
-  const warm = emitOf("#ffcf8a", KIND.window, 0.9);
-  // floor + back wall + dividing walls
-  p.box(x0, y, z0, x1, y + 0.01, z1, room ? "#efe7da" : "#c9ced4", MATTE);
-  p.box(x0, y, z0, x1, y + h, z0 + t, "#f4f5f6", MATTE);
-  p.box(x0, y, z0, x0 + t, y + h, z1, "#e9ecef", MATTE);
-  p.box(x1 - t, y, z0, x1, y + h, z1, "#e9ecef", MATTE);
-  // fascia band (brand colour) + LED underline
-  p.box(x0, y + gh, z1 - 0.06, x1, y + h, z1, room ? brand : "#2b313a", SATIN);
-  p.box(x0, y + gh - 0.012, z1 - 0.004, x1, y + gh, z1 + 0.004, brand, SATIN, emitOf(brand, KIND.led, 1.3));
-  if (slot.premium === "prime" || slot.premium === "sponsored" || slot.anchor) {
-    // gold frame around the shopfront
-    const g = emitOf("#F2C06B", KIND.led, 1.1);
-    p.box(x0, y, z1 - 0.01, x0 + 0.03, y + h + 0.02, z1 + 0.012, "#F2C06B", SATIN, g);
-    p.box(x1 - 0.03, y, z1 - 0.01, x1, y + h + 0.02, z1 + 0.012, "#F2C06B", SATIN, g);
-    p.box(x0, y + h, z1 - 0.01, x1, y + h + 0.025, z1 + 0.012, "#F2C06B", SATIN, g);
-  }
+  const warm = emitOf("#ffd9a0", KIND.window, 1.0);
+  const CH = "#262a31";
+  // LOCAL frame: u along the wall (-W/2..W/2), z from -D (back) to 0 (opening line), y up from the floor
+  // dark facade wall around the opening (pilasters + band above, up to the next level)
+  p.box(-W / 2, 0, -0.06, -W / 2 + pil, H, 0, CH, MATTE);
+  p.box(W / 2 - pil, 0, -0.06, W / 2, H, 0, CH, MATTE);
+  p.box(-W / 2 + pil, gh, -0.06, W / 2 - pil, H, 0, CH, MATTE);
   if (room) {
-    // counter + shelves, warm interior light
-    const cx = (x0 + x1) / 2;
-    p.box(cx - 0.22, y, z0 + 0.32, cx + 0.22, y + 0.12, z0 + 0.44, brand, SATIN);
-    p.box(x0 + t, y + gh - 0.03, z0 + t, x1 - t, y + gh - 0.02, z1 - 0.06, "#fff3d2", SATIN, warm);
-    if (tier >= 3) p.box(x0 + t, y + gh * 0.55, z0 + t, x1 - t, y + gh * 0.55 + 0.03, z0 + 0.35, "#d7dbe0", SATIN); // mezzanine
+    // bright interior: floor, light back + side walls, warm ceiling light
+    const floorCol = ["#2f6fd6", "#c9a27a", "#f2f2f0", "#9aa3ad"][Math.abs(hash(room.slug)) % 4];
+    p.box(-ow / 2, 0, -D, ow / 2, 0.012, -0.06, floorCol, MATTE);
+    p.box(-ow / 2, 0, -D, ow / 2, gh, -D + 0.03, "#f4f1ea", MATTE);
+    p.box(-ow / 2, 0, -D, -ow / 2 + 0.03, gh, -0.06, "#ece7de", MATTE);
+    p.box(ow / 2 - 0.03, 0, -D, ow / 2, gh, -0.06, "#ece7de", MATTE);
+    p.box(-ow / 2, gh - 0.02, -D, ow / 2, gh, -0.06, "#fff3d2", SATIN, warm);
+    // category props: counter + display tables + shelves
+    p.box(-0.25, 0, -D + 0.35, 0.25, 0.13, -D + 0.5, brand, SATIN);
+    for (const ux of [-ow / 2 + 0.25, ow / 2 - 0.25]) p.box(ux - 0.14, 0, -0.55, ux + 0.14, 0.1, -0.35, "#f4f5f6", SATIN);
+    p.box(-ow / 2 + 0.04, 0.05, -D + 0.04, -ow / 2 + 0.16, gh * 0.75, -0.35, "#b5885c", MATTE);
   } else {
-    // hoarding across the opening
-    p.box(x0 + t, y, z1 - 0.03, x1 - t, y + gh, z1 - 0.01, slot.premium ? "#10151d" : "#4a5563", MATTE);
+    // closed dark shutter
+    p.box(-ow / 2, 0, -0.1, ow / 2, gh, -0.07, slot.premium ? "#1b1e24" : "#3a3f47", MATTE);
+    for (let y = 0.08; y < gh; y += 0.08) p.box(-ow / 2, y, -0.072, ow / 2, y + 0.008, -0.068, "#2a2e35", MATTE);
+  }
+  if (slot.premium === "prime" || slot.premium === "sponsored" || slot.anchor) {
+    const g = emitOf("#F2C06B", KIND.led, 1.1);
+    p.box(-ow / 2 - 0.02, gh + 0.02, -0.005, ow / 2 + 0.02, gh + fh + 0.02, 0.012, "#F2C06B", SATIN, g);
   }
   const group = new THREE.Group();
   group.name = `storefront-${slot.order}`;
@@ -76,37 +80,48 @@ export const fallbackStorefront: StorefrontRenderer = (kit, input) => {
   body.castShadow = body.receiveShadow = true;
   group.add(body);
   if (room) {
-    const glass = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0 - 2 * t, gh, 0.01), kit.glass);
-    glass.position.set((x0 + x1) / 2, y + gh / 2, z1 - 0.03);
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(ow, gh), kit.glass);
+    glass.position.set(0, gh / 2, -0.065);
     glass.renderOrder = 3;
     group.add(glass);
-    // the room art on the back wall (the shop's interior)
-    const art = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(0.6, x1 - x0 - 0.2), Math.min(0.6, x1 - x0 - 0.2) * 0.75), new THREE.MeshBasicMaterial({ map: kit.image(room.artUrl), toneMapped: false }));
-    art.position.set((x0 + x1) / 2, y + gh * 0.52, z0 + t + 0.004);
+    const aw = Math.min(ow - 0.2, 1.4);
+    const art = new THREE.Mesh(new THREE.PlaneGeometry(aw, Math.min(gh - 0.12, aw * 0.6)), new THREE.MeshBasicMaterial({ map: kit.image(room.artUrl), toneMapped: false }));
+    art.position.set(0, gh * 0.55, -D + 0.035);
     group.add(art);
   }
-  // fascia sign (camera-readable, on the fascia's front face)
+  // BIG fascia sign on the dark wall above the opening
   const label = room ? (room.profile.building?.signText ?? room.profile.name) : slot.premium ? "PREMIUM SPOT AVAILABLE" : "AVAILABLE";
-  const sign = kit.signTexture(label, room ? "#ffffff" : slot.premium ? "#F2C06B" : "#d7dbe0", room ? brand : "#2b313a");
-  const sw = Math.min(x1 - x0 - 0.06, (fh - 0.025) * sign.aspect);
+  const styles: [string, string][] = [
+    [room ? "#ffffff" : "#F2C06B", room ? brand : "#10151d"],
+    ["#ffffff", "#10151d"],
+    ["#10151d", "#ffffff"],
+  ];
+  const [fg, bg] = room ? styles[Math.abs(hash(room.slug)) % 3] : [slot.premium ? "#F2C06B" : "#c9ced4", "#10151d"];
+  const sign = kit.signTexture(label, fg, bg);
+  const sh0 = room ? fh - 0.05 : 0.12;
+  const sw = Math.min(ow - 0.05, sh0 * sign.aspect);
   const sh = sw / sign.aspect;
   const signMesh = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), new THREE.MeshBasicMaterial({ map: sign.texture, toneMapped: false, transparent: true }));
-  signMesh.position.set((x0 + x1) / 2, y + gh + fh / 2, z1 + 0.003);
+  signMesh.position.set(0, gh + fh / 2 + 0.01, 0.015);
   signMesh.renderOrder = 4;
   group.add(signMesh);
   if (slot.premium === "sponsored") {
     const b = kit.signTexture("SPONSORED", "#10151d", "#F2C06B", { badge: true });
-    const bh = 0.06;
+    const bh = 0.07;
     const bm = new THREE.Mesh(new THREE.PlaneGeometry(bh * b.aspect, bh), new THREE.MeshBasicMaterial({ map: b.texture, toneMapped: false }));
-    bm.position.set(x1 - (bh * b.aspect) / 2 - 0.04, y + h + 0.06, z1 + 0.004);
+    bm.position.set(ow / 2 - (bh * b.aspect) / 2, gh + fh + 0.08, 0.016);
     group.add(bm);
   }
-  const pick = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, h, z1 - z0), new THREE.MeshBasicMaterial({ visible: false }));
-  pick.position.set((x0 + x1) / 2, y + h / 2, (z0 + z1) / 2);
+  const pick = new THREE.Mesh(new THREE.BoxGeometry(W, h, D), new THREE.MeshBasicMaterial({ visible: false }));
+  pick.position.set(0, h / 2, -D / 2);
   group.add(pick);
+  // place: local +z (outward) -> slot.facing
+  group.position.set(slot.position.x, slot.position.y + 0.012, slot.position.z);
+  if (slot.facing === "+x") group.rotation.y = Math.PI / 2;
+  group.updateMatrixWorld(true);
   return {
     object: group,
-    topY: y + h + (slot.premium === "sponsored" ? 0.1 : 0.02),
+    topY: slot.position.y + h + (slot.premium === "sponsored" ? 0.15 : 0.03),
     pickables: [pick],
     dispose: () =>
       group.traverse((o) => {
@@ -118,6 +133,12 @@ export const fallbackStorefront: StorefrontRenderer = (kit, input) => {
       }),
   };
 };
+
+function hash(s: string) {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+  return h;
+}
 
 /** Default kit helpers (sign textures + images), cached. */
 export function createStorefrontKit(cityMat: THREE.Material, requestRender: () => void, anisotropy = 8): StorefrontKit & { dispose: () => void } {
