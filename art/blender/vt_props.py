@@ -247,3 +247,55 @@ def wall_panel(name, x0, y0, x1, y1, h, color="#3A4658", t=0.1, trim="#2B3442"):
     o = box(name, (L, t, h), ((x0 + x1) / 2, (y0 + y1) / 2, 0), toon(f"{name}_m", color), rot_z=ang)
     box(f"{name}_trim", (L + 0.02, t + 0.04, 0.06), ((x0 + x1) / 2, (y0 + y1) / 2, h), toon(f"{name}_t", trim), rot_z=ang)
     return o
+
+
+def laptop(name, loc, z, facing="x", w=0.5, d=0.34, tilt=18, body="#B9C2CC", screen="#72C6BD"):
+    """Open laptop on a surface at height z. Screen faces `facing`; returns (base, screen_plane, lid)."""
+    x, y = loc
+    bm = toon(f"{name}_b", body)
+    rz = 0.0 if facing == "x" else -90.0
+    g = vt.group(f"{name}_g", (x, y, z), rz)
+    base = box(f"{name}_base", (d, w, 0.03), (0, 0, 0), bm)
+    base.parent = g
+    hinge = vt.group(f"{name}_hinge", (-d / 2, 0, 0.03))
+    hinge.parent = g
+    hinge.rotation_euler = (0, math.radians(-tilt), 0)
+    lid = box(f"{name}_lid", (0.025, w, d * 0.95), (0, 0, 0), bm)
+    lid.parent = hinge
+    scr = plane(f"{name}_screen", w - 0.06, d * 0.95 - 0.06, (0.0135, 0, d * 0.95 / 2), emit(f"{name}_s", screen, 1.0), "x")
+    scr.parent = hinge
+    vt.bpy.context.view_layer.update()
+    return base, scr, lid
+
+
+def board(name, loc, w, h, z0, facing="y", frame="#6E4A33", surface="#C9A27A", legs=True):
+    """Pin board / notice board on legs; returns the surface plane (anchor-ready)."""
+    x, y = loc
+    fm = toon(f"{name}_f", frame)
+    if facing == "y":
+        box(f"{name}_frame", (w + 0.1, 0.06, h + 0.1), (x, y, z0 - 0.05), fm)
+        s = plane(f"{name}_surf", w, h, (x, y - 0.031, z0 + h / 2), toon(f"{name}_s", surface, shade=0.7), "y")
+        if legs:
+            for sx in (-1, 1):
+                box(f"{name}_leg{sx}", (0.07, 0.07, z0), (x + sx * (w / 2 - 0.05), y + 0.02, 0), fm)
+    else:
+        box(f"{name}_frame", (0.06, w + 0.1, h + 0.1), (x, y, z0 - 0.05), fm)
+        s = plane(f"{name}_surf", w, h, (x + 0.031, y, z0 + h / 2), toon(f"{name}_s", surface, shade=0.7), "x")
+        if legs:
+            for sy in (-1, 1):
+                box(f"{name}_leg{sy}", (0.07, 0.07, z0), (x - 0.02, y + sy * (w / 2 - 0.05), 0), fm)
+    return s
+
+
+def disc_face(name, center, r, facing, mat):
+    """Round face (clock / speaker cone) as a thin cylinder facing +X or -Y;
+    returns the square quad plane enclosing it (invisible helper for anchors)."""
+    x, y, z = center
+    if facing == "x":
+        d = cyl(f"{name}", r, 0.02, (x, y, z), mat, seg=32, rot=(0, 90, 0))
+        q = plane(f"{name}_q", 2 * r, 2 * r, (x + 0.021, y, z), None, "x")
+    else:
+        d = cyl(f"{name}", r, 0.02, (x, y, z), mat, seg=32, rot=(90, 0, 0))
+        q = plane(f"{name}_q", 2 * r, 2 * r, (x, y - 0.011, z), None, "y")
+    q.hide_render = True
+    return d, q

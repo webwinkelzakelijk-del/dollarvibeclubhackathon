@@ -77,7 +77,7 @@ def parse_args():
 STATE = {"anchors": {}, "mainframe": [], "tiles": 1, "mats": {}, "mask": []}
 
 
-def begin(tiles=1, floor=True, floor_style="planks", floor_colors=None):
+def begin(tiles=1, floor=True, floor_style="pavers", floor_colors=None, center_y=None, lines=True):
     """Reset the scene and build the shared camera, lights, world and render settings.
     tiles=1 -> 512 canvas room; tiles=2 -> 1024 canvas plaza (2x2 tiles)."""
     parse_args()
@@ -122,8 +122,8 @@ def begin(tiles=1, floor=True, floor_style="planks", floor_colors=None):
     sc.world = world
     world.use_nodes = True
     bg = world.node_tree.nodes.get("Background")
-    bg.inputs[0].default_value = (*hex_rgb("#2B3A55"), 1)
-    bg.inputs[1].default_value = 0.6
+    bg.inputs[0].default_value = (*hex_rgb("#5A6A8A"), 1)
+    bg.inputs[1].default_value = 0.5
 
     # --- camera
     cam_data = bpy.data.cameras.new("VT_Cam")
@@ -139,14 +139,16 @@ def begin(tiles=1, floor=True, floor_style="planks", floor_colors=None):
     up = m @ Vector((0, 1, 0))
     fwd = m @ Vector((0, 0, -1))
     # The floor centre sits 1/4 canvas below the image centre -> shift camera up.
-    offset = cam_data.ortho_scale * 0.25
+    # center_y = canvas y of the floor centre (rooms: 3/4 of the canvas height)
+    cy = (0.75 * CANVAS * tiles) if center_y is None else center_y
+    offset = cam_data.ortho_scale * (cy / (CANVAS * tiles) - 0.5)
     cam.location = up * offset - fwd * 60.0
     sc.camera = cam
 
     # --- sun: from the screen's upper-left, shadows fall down-right (world +X)
     sun_d = bpy.data.lights.new("VT_Sun", "SUN")
-    sun_d.energy = 3.2
-    sun_d.color = hex_rgb("#DCE6FF")
+    sun_d.energy = 3.4
+    sun_d.color = hex_rgb("#FFF1DC")
     sun_d.angle = math.radians(2.0)
     sun = bpy.data.objects.new("VT_Sun", sun_d)
     sc.collection.objects.link(sun)
@@ -162,7 +164,7 @@ def begin(tiles=1, floor=True, floor_style="planks", floor_colors=None):
     fill.rotation_euler = Vector((-1.0, 0.35, -0.15)).normalized().to_track_quat("-Z", "Y").to_euler()
 
     # --- Freestyle ink lines
-    sc.render.use_freestyle = True
+    sc.render.use_freestyle = bool(lines)
     sc.render.line_thickness_mode = "ABSOLUTE"
     sc.render.line_thickness = 1.0
     vl = sc.view_layers[0]
@@ -216,14 +218,77 @@ def _setup_lines():
         st.use_chaining = True
         return ls
 
-    lineset("ink", "#151B25", 1.5, select_silhouette=True, select_border=True, select_crease=True,
-            select_material_boundary=False, select_edge_mark=True)
-    lineset("rim", PAL["outline"], 2.0, select_external_contour=True)
+    # concept-10: soft, thin, warm-dark contour lines only (no heavy ink)
+    ls = lineset("ink", "#2A2430", 0.9, select_silhouette=True, select_border=True, select_crease=True,
+                 select_external_contour=True)
+    ls.linestyle.alpha = 0.55
 
 
 # --------------------------------------------------------------- materials ---
-def toon(name, color, shade=0.52, tint="#3B4A6B", spec=False):
-    """Flat 3-band toon material: lit / mid / shadow, shadow tinted night-blue."""
+# Concept-10 look: soft (eased) toon ramp, cool shadow tint, gentle painterly
+# mottling from object-space noise. Every material is an emission of the final
+# colour so palette values come out exactly (Standard view transform).
+SHADOW_TINT = "#7F8CB8"
+
+
+def _soft_shader(nt, lit_socket, shade=0.5, tint=SHADOW_TINT, mottle=0.12):
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    diff = nt.nodes.new("ShaderNodeBsdfDiffuse")
+    diff.inputs["Color"].default_value = (1, 1, 1, 1)
+    s2r = nt.nodes.new("ShaderNodeShaderToRGB")
+    nt.links.new(diff.outputs[0], s2r.inputs[0])
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.interpolation = "EASE"
+    els = ramp.color_ramp.elements
+    els[0].position = 0.02
+    els[0].color = (0, 0, 0, 1)
+    els[1].position = 0.62
+    els[1].color = (1, 1, 1, 1)
+    e = els.new(0.16)
+    e.color = (0.42, 0.42, 0.42, 1)
+    e = els.new(0.34)
+    e.color = (0.78, 0.78, 0.78, 1)
+    nt.links.new(s2r.outputs["Color"], ramp.inputs["Fac"])
+    # painterly mottling
+    if mottle > 0:
+        tc = nt.nodes.new("ShaderNodeTexCoord")
+        noise = nt.nodes.new("ShaderNodeTexNoise")
+        noise.inputs["Scale"].default_value = 7.0
+        noise.inputs["Detail"].default_value = 3.0
+        nt.links.new(tc.outputs["Object"], noise.inputs["Vector"])
+        mr = nt.nodes.new("ShaderNodeMapRange")
+        mr.inputs["To Min"].default_value = 1.0 - mottle
+        mr.inputs["To Max"].default_value = 1.0 + mottle * 0.6
+        nt.links.new(noise.outputs["Fac"], mr.inputs["Value"])
+        mul = nt.nodes.new("ShaderNodeMix")
+        mul.data_type = "RGBA"
+        mul.blend_type = "MULTIPLY"
+        mul.inputs[0].default_value = 1.0
+        nt.links.new(lit_socket, mul.inputs[6])
+        nt.links.new(mr.outputs["Result"], mul.inputs[7])
+        lit_socket = mul.outputs[2]
+    sh = nt.nodes.new("ShaderNodeMix")
+    sh.data_type = "RGBA"
+    sh.blend_type = "MULTIPLY"
+    sh.inputs[0].default_value = 1.0
+    nt.links.new(lit_socket, sh.inputs[6])
+    t = hex_rgb(tint)
+    sh.inputs[7].default_value = (t[0] * shade * 1.6, t[1] * shade * 1.6, t[2] * shade * 1.6, 1)
+    mix = nt.nodes.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    mix.blend_type = "MIX"
+    nt.links.new(ramp.outputs["Color"], mix.inputs[0])
+    nt.links.new(sh.outputs[2], mix.inputs[6])
+    nt.links.new(lit_socket, mix.inputs[7])
+    em = nt.nodes.new("ShaderNodeEmission")
+    em.inputs["Strength"].default_value = 1.0
+    nt.links.new(mix.outputs[2], em.inputs["Color"])
+    nt.links.new(em.outputs[0], out.inputs["Surface"])
+    return mix
+
+
+def toon(name, color, shade=0.5, tint=SHADOW_TINT, mottle=0.1):
+    """Soft toon material with a cool shadow tint and painterly mottling."""
     key = ("toon", name)
     if key in STATE["mats"]:
         return STATE["mats"][key]
@@ -231,36 +296,9 @@ def toon(name, color, shade=0.52, tint="#3B4A6B", spec=False):
     mat.use_nodes = True
     nt = mat.node_tree
     nt.nodes.clear()
-    out = nt.nodes.new("ShaderNodeOutputMaterial")
-    diff = nt.nodes.new("ShaderNodeBsdfDiffuse")
-    diff.inputs["Color"].default_value = (1, 1, 1, 1)
-    s2r = nt.nodes.new("ShaderNodeShaderToRGB")
-    nt.links.new(diff.outputs[0], s2r.inputs[0])
-    ramp = nt.nodes.new("ShaderNodeValToRGB")
-    ramp.color_ramp.interpolation = "CONSTANT"
-    els = ramp.color_ramp.elements
-    els[0].position = 0.0
-    els[0].color = (0, 0, 0, 1)
-    els[1].position = 0.12
-    els[1].color = (0.5, 0.5, 0.5, 1)
-    e = els.new(0.30)
-    e.color = (0.78, 0.78, 0.78, 1)
-    e = els.new(0.50)
-    e.color = (1, 1, 1, 1)
-    nt.links.new(s2r.outputs["Color"], ramp.inputs["Fac"])
-    base = hex_rgb(color)
-    shadow_c = tuple(b * shade * 0.75 + t * 0.25 for b, t in zip(base, hex_rgb(tint)))
-    mix = nt.nodes.new("ShaderNodeMix")
-    mix.data_type = "RGBA"
-    mix.blend_type = "MIX"
-    mix.inputs[6].default_value = (*shadow_c, 1)
-    mix.inputs[7].default_value = (*base, 1)
-    nt.links.new(ramp.outputs["Color"], mix.inputs[0])
-    # warm practical light leaks in a little: add light colour * small factor
-    em = nt.nodes.new("ShaderNodeEmission")
-    em.inputs["Strength"].default_value = 1.0
-    nt.links.new(mix.outputs[2], em.inputs["Color"])
-    nt.links.new(em.outputs[0], out.inputs["Surface"])
+    rgb = nt.nodes.new("ShaderNodeRGB")
+    rgb.outputs[0].default_value = (*hex_rgb(color), 1)
+    _soft_shader(nt, rgb.outputs[0], shade, tint, mottle)
     STATE["mats"][key] = mat
     return mat
 
@@ -283,52 +321,49 @@ def emit(name, color, strength=1.0):
     return mat
 
 
-def floor_mat(style, c1, c2, tiles=1):
-    """Toon floor with a procedural plank / flagstone pattern in object space."""
-    mat = toon("VT_Floor", c1, shade=0.6)
+FLOOR_STYLES = {
+    # style: (colour1, colour2, mortar, brick width, row height, mortar size, scale, mapping scale)
+    "pavers": ("#DCD2BF", "#CFC4AE", "#A39680", 1.0, 0.92, 0.022, 1.0, (1, 1, 1)),
+    "planks": ("#B58A5E", "#A87C52", "#6E4E33", 1.8, 0.3, 0.012, 1.0, (1, 1, 1)),
+    "mat": ("#3C4350", "#383F4B", "#2A3039", 1.0, 1.0, 0.01, 1.0, (1, 1, 1)),
+    "grass": ("#7FA65A", "#76A052", "#6A944A", 1.0, 1.0, 0.0, 1.0, (1, 1, 1)),
+    "stone": ("#D3CBBE", "#C7BEAF", "#9A8F7E", 1.3, 0.65, 0.02, 1.0, (1, 1, 1)),
+}
+
+
+def tex_mat(name, c1, c2, mortar, bw=1.0, rh=1.0, ms=0.02, scale=1.0, mscale=(1, 1, 1), shade=0.55, mottle=0.12, offset=0.5):
+    key = ("tex", name)
+    if key in STATE["mats"]:
+        return STATE["mats"][key]
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
     nt = mat.node_tree
-    mix = [n for n in nt.nodes if n.bl_idname == "ShaderNodeMix"][0]
+    nt.nodes.clear()
     tc = nt.nodes.new("ShaderNodeTexCoord")
-    base1 = hex_rgb(c1)
-    base2 = hex_rgb(c2)
-    if style == "planks":
-        mapping = nt.nodes.new("ShaderNodeMapping")
-        mapping.inputs["Scale"].default_value = (1.0, 4.0, 1.0)
-        nt.links.new(tc.outputs["Object"], mapping.inputs["Vector"])
-        tex = nt.nodes.new("ShaderNodeTexBrick")
-        tex.offset = 0.5
-        tex.squash = 1.0
-        tex.inputs["Scale"].default_value = 1.0
-        tex.inputs["Brick Width"].default_value = 1.6
-        tex.inputs["Row Height"].default_value = 1.0
-        tex.inputs["Mortar Size"].default_value = 0.035
-        tex.inputs["Mortar Smooth"].default_value = 0.0
-        nt.links.new(mapping.outputs["Vector"], tex.inputs["Vector"])
-    else:  # flagstones / plaza paving
-        mapping = nt.nodes.new("ShaderNodeMapping")
-        mapping.inputs["Scale"].default_value = (1.0, 1.0, 1.0)
-        nt.links.new(tc.outputs["Object"], mapping.inputs["Vector"])
-        tex = nt.nodes.new("ShaderNodeTexBrick")
-        tex.offset = 0.5
-        tex.inputs["Scale"].default_value = 1.4
-        tex.inputs["Brick Width"].default_value = 1.0
-        tex.inputs["Row Height"].default_value = 0.5
-        tex.inputs["Mortar Size"].default_value = 0.04
-        nt.links.new(mapping.outputs["Vector"], tex.inputs["Vector"])
-    tex.inputs["Color1"].default_value = (*base1, 1)
-    tex.inputs["Color2"].default_value = (*base2, 1)
-    tex.inputs["Mortar"].default_value = (*hex_rgb("#1A212C"), 1)
+    mapping = nt.nodes.new("ShaderNodeMapping")
+    mapping.inputs["Scale"].default_value = mscale
+    nt.links.new(tc.outputs["Object"], mapping.inputs["Vector"])
+    tex = nt.nodes.new("ShaderNodeTexBrick")
+    tex.offset = offset
+    tex.inputs["Scale"].default_value = scale
+    tex.inputs["Brick Width"].default_value = bw
+    tex.inputs["Row Height"].default_value = rh
+    tex.inputs["Mortar Size"].default_value = ms
+    tex.inputs["Mortar Smooth"].default_value = 0.2
     tex.inputs["Bias"].default_value = 0.0
-    # lit colour = brick texture; shadow colour = brick * shade tint
-    shade = nt.nodes.new("ShaderNodeMix")
-    shade.data_type = "RGBA"
-    shade.blend_type = "MULTIPLY"
-    shade.inputs[0].default_value = 1.0
-    nt.links.new(tex.outputs["Color"], shade.inputs[6])
-    shade.inputs[7].default_value = (*hex_rgb("#55628A"), 1)
-    nt.links.new(shade.outputs[2], mix.inputs[6])
-    nt.links.new(tex.outputs["Color"], mix.inputs[7])
+    tex.inputs["Color1"].default_value = (*hex_rgb(c1), 1)
+    tex.inputs["Color2"].default_value = (*hex_rgb(c2), 1)
+    tex.inputs["Mortar"].default_value = (*hex_rgb(mortar), 1)
+    nt.links.new(mapping.outputs["Vector"], tex.inputs["Vector"])
+    _soft_shader(nt, tex.outputs["Color"], shade, SHADOW_TINT, mottle)
+    STATE["mats"][key] = mat
     return mat
+
+
+def floor_mat(style, c1=None, c2=None, tiles=1):
+    s = FLOOR_STYLES.get(style, FLOOR_STYLES["pavers"])
+    a, b, mortar, bw, rh, ms, scale, msc = s
+    return tex_mat(f"VT_Floor_{style}", c1 or a, c2 or b, mortar, bw, rh, ms, scale, msc, shade=0.55, mottle=0.14)
 
 
 # ------------------------------------------------------------------ meshes ---
@@ -355,7 +390,7 @@ def _mesh_obj(name, bm, mat, lines=True, smooth=False):
 
 
 def make_floor(tiles=1, style="planks", colors=None):
-    c1, c2 = colors or (PAL["floor"], PAL["floor2"])
+    c1, c2 = colors or (None, None)
     size = TILE * tiles
     bm = bmesh.new()
     bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=size / 2)
@@ -510,7 +545,7 @@ def anchor_point(name, world_co):
     STATE["anchors"][name] = {"type": "point", "x": x, "y": y}
 
 
-def anchor_quad(name, obj_or_corners):
+def anchor_quad(name, obj_or_corners, mask_obj=None):
     """Record a planar rectangle as an affine frame: origin = top-left corner,
     u = vector to top-right, v = vector to bottom-left (canvas units).
     Overlays use matrix(ux uy vx vy ox oy) to place a unit-square drawing on it."""
@@ -519,8 +554,9 @@ def anchor_quad(name, obj_or_corners):
         bpy.context.view_layer.update()
         me = obj.data
         pts = [obj.matrix_world @ v.co for v in me.vertices][:4]
-        if obj not in STATE["mask"]:
-            STATE["mask"].append(obj)
+        m = mask_obj if mask_obj is not None else obj
+        if m not in STATE["mask"]:
+            STATE["mask"].append(m)
     else:
         pts = [Vector(p) for p in obj_or_corners]
     pp = [project(p) for p in pts]

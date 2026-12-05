@@ -1,0 +1,68 @@
+{
+  "slug": "vestige",
+  "canvas": 512,
+  "render_px": 1024,
+  "mainframe": {
+    "x": 137,
+    "y": 267,
+    "w": 95,
+    "h": 79
+  },
+  "anchors": {
+    "book_spine": {
+      "type": "point",
+      "x": 240.0,
+      "y": 368.21
+    },
+    "book_right": {
+      "type": "point",
+      "x": 253.44,
+      "y": 361.49
+    },
+    "book_rtop": {
+      "type": "point",
+      "x": 237.44,
+      "y": 359.89
+    },
+    "book_rbot": {
+      "type": "point",
+      "x": 256.64,
+      "y": 369.49
+    },
+    "horn": {
+      "type": "point",
+      "x": 366.72,
+      "y": 331.65
+    },
+    "flame": {
+      "type": "point",
+      "x": 358.4,
+      "y": 252.06
+    },
+    "beam_top": {
+      "type": "point",
+      "x": 272.0,
+      "y": 154.12
+    },
+    "beam_floor": {
+      "type": "point",
+      "x": 256.0,
+      "y": 409.6
+    },
+    "lect_screen": {
+      "type": "quad",
+      "o": [
+        151.2,
+        297.96
+      ],
+      "u": [
+        42.24,
+        -21.12
+      ],
+      "v": [
+        27.13,
+        34.34
+      ]
+    }
+  }
+}
