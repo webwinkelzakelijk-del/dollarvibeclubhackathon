@@ -30,6 +30,8 @@ export type MallLightingOptions = {
   environment?: boolean;
   /** tone mapping + exposure on the renderer (default true) */
   toneMapping?: boolean;
+  /** drive renderer.toneMappingExposure with daylight (default true: night slightly lifted) */
+  exposure?: boolean;
   /** sun direction (towards the light), default warm afternoon sun from upper left */
   sunDir?: THREE.Vector3;
 };
@@ -163,9 +165,10 @@ export function applyMallLighting(scene: THREE.Scene, renderer: THREE.WebGLRende
     daylight = THREE.MathUtils.clamp(d, 0, 1);
     sun.intensity = 0.15 + 2.15 * daylight;
     sun.color.set(daylight > 0.5 ? "#fff1dc" : "#9fb4ff");
-    hemi.intensity = 0.22 + 0.33 * daylight;
+    hemi.intensity = 0.32 + 0.23 * daylight;
     hemi.color.set(daylight > 0.5 ? "#cfe0ff" : "#7d93c8");
-    if (opts.environment !== false) scene.environmentIntensity = 0.2 + 0.6 * daylight;
+    if (opts.environment !== false) scene.environmentIntensity = 0.3 + 0.5 * daylight;
+    if (opts.exposure !== false) renderer.toneMappingExposure = 1.18 - 0.1 * daylight;
     for (const l of practicals.children as THREE.PointLight[]) {
       const base = (l.userData.base as number | undefined) ?? (l.userData.base = l.intensity);
       // never toggle visibility: a changing light count recompiles every lit program (day/night hitch)

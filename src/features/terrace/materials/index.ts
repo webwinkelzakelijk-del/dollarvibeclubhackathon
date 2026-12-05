@@ -5,7 +5,7 @@
  *
  * Textures: public/city3d/textures/*.webp (CC0 ambientCG, built by art/textures/{fetch.mjs,process.py}).
  */
-export { getMallMaterials, withTiling, METERS_PER_UNIT, MALL_TEXTURE_SETS, TEXTURE_BASE } from "./library";
+export { getMallMaterials, onMallTextureLoad, preloadMallTextures, withTiling, METERS_PER_UNIT, MALL_TEXTURE_SETS, TEXTURE_BASE } from "./library";
 export type { MallMaterials, MallQuality, MallTextureSet } from "./library";
 export { boxUV, planarUV, meshBoxUV } from "./uv";
 export type { BoxUVOptions } from "./uv";

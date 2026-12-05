@@ -30,13 +30,14 @@ export const MALL_TEXTURE_SETS = {
   floorStone: { meters: 2.4 }, // light polished terrazzo, 4x4 tiles of 60 cm with joints
   floorGranite: { meters: 1.6 }, // dark polished granite, 2x2 slabs of 80 cm
   floorWood: { meters: 2.0 }, // light oak strip floor (store interiors)
-  wallCladding: { meters: 2.4 }, // charcoal cladding panels 1.2 m with open joints
+  wallCladding: { meters: 4.8 }, // anthracite composite panels 2.4 m, satin, fine joints
   metalBrushed: { meters: 0.6 }, // brushed aluminium (frames, trims, lift doors)
   steelPainted: { meters: 1.0 }, // dark powder-coated steel (posts, stairs, structure)
   shutterRibbed: { meters: 0.8 }, // ribbed roller shutter slats (horizontal ribs)
   stepGrooved: { meters: 0.4 }, // grooved aluminium escalator / stair treads (grooves along V)
   concreteColumn: { meters: 2.0 }, // smooth light concrete (columns, soffits)
   fabric: { meters: 0.5 }, // grey woven fabric (benches, store interiors)
+  facadeStone: { meters: 3.0 }, // warm light travertine panels 1.5 m with joints (exterior walls)
 } satisfies Record<string, TexSpec>;
 
 export type MallTextureSet = keyof typeof MALL_TEXTURE_SETS;
@@ -62,6 +63,8 @@ export type MallMaterials = {
   concreteColumn: THREE.MeshStandardMaterial;
   /** grey woven fabric with sheen (benches, interiors) */
   fabric: THREE.MeshPhysicalMaterial;
+  /** warm light travertine cladding panels (the mall's exterior walls) */
+  facadeStone: THREE.MeshStandardMaterial;
   /** shopfront / railing glass: cheap transparent physical glass with fresnel env reflections */
   glass: THREE.MeshPhysicalMaterial;
   /** dark tinted glass (lift shafts, dome panels seen from inside) */
@@ -79,29 +82,43 @@ export type MallMaterials = {
   dispose(): void;
 };
 
-const cache = new WeakMap<object, Map<string, MallMaterials>>();
-/** cache key when no renderer is passed (anisotropy is clamped to the GPU max by three anyway) */
-const NO_RENDERER = {};
+/** one library per quality + base, shared by EVERY caller (structure, storefronts, entrance), whatever
+ *  renderer they pass: shared materials = shared programs, shared textures = one download + one upload */
+const cache = new Map<string, MallMaterials>();
+/** texture objects shared across qualities (keyed by URL) */
+const texCache = new Map<string, { tex: THREE.Texture; ready: Promise<void> }>();
+const loadListeners = new Set<(t: THREE.Texture) => void>();
 
 /**
- * The shared material library for one renderer (cached: every caller gets the same instances, so
- * shared materials = shared programs). `quality` low drops clear-coat/sheen/anisotropy and uses
- * 4x texture anisotropy; it never changes which keys exist.
+ * Subscribe to texture arrivals (returns an unsubscribe). The host's on-demand render loop MUST request a
+ * frame here: until a texture's image arrives its sampler is unbound and the surface renders black, and a
+ * static scene (day, nothing animating) would otherwise keep that black frame on screen.
+ */
+export function onMallTextureLoad(cb: (t: THREE.Texture) => void): () => void {
+  loadListeners.add(cb);
+  return () => loadListeners.delete(cb);
+}
+
+/** start downloading every texture of the library now (e.g. while the city module loads); resolves when done */
+export function preloadMallTextures(opts: { quality?: MallQuality; base?: string } = {}): Promise<void> {
+  return getMallMaterials(null, opts).ready;
+}
+
+/**
+ * The shared material library (cached per quality: every caller gets the same instances). `quality` low drops
+ * clear-coat/sheen/anisotropy; it never changes which keys exist. `renderer` is optional (anisotropy hint).
  */
 export function getMallMaterials(renderer: THREE.WebGLRenderer | null, opts: { quality?: MallQuality; base?: string } = {}): MallMaterials {
   const quality = opts.quality ?? "high";
   const base = opts.base ?? TEXTURE_BASE;
   const key = `${quality}|${base}`;
-  const owner = renderer ?? NO_RENDERER;
-  let per = cache.get(owner);
-  if (!per) cache.set(owner, (per = new Map()));
-  const hit = per.get(key);
+  const hit = cache.get(key);
   if (hit) return hit;
   const lib = build(renderer, quality, base);
-  per.set(key, lib);
+  cache.set(key, lib);
   const dispose = lib.dispose;
   lib.dispose = () => {
-    per!.delete(key);
+    cache.delete(key);
     dispose();
   };
   return lib;
@@ -109,19 +126,35 @@ export function getMallMaterials(renderer: THREE.WebGLRenderer | null, opts: { q
 
 function build(renderer: THREE.WebGLRenderer | null, quality: MallQuality, base: string): MallMaterials {
   const loader = new THREE.TextureLoader();
-  const maxAniso = renderer ? renderer.capabilities.getMaxAnisotropy() : 16;
-  const aniso = Math.min(maxAniso, quality === "low" ? 4 : quality === "medium" ? 8 : 16);
+  // three clamps anisotropy to the GPU maximum; textures are shared across qualities, so always ask for 16
+  void renderer;
   const textures: THREE.Texture[] = [];
   const pending: Promise<void>[] = [];
   const hi = quality !== "low";
 
   const load = (file: string, srgb: boolean, repeat: number) => {
+    const url = base + file;
+    const known = texCache.get(url);
+    if (known) {
+      pending.push(known.ready);
+      return known.tex;
+    }
     let done!: () => void;
-    pending.push(new Promise<void>((r) => (done = r)));
-    const t = loader.load(base + file, () => done(), undefined, () => done());
+    const ready = new Promise<void>((r) => (done = r));
+    pending.push(ready);
+    const t = loader.load(
+      url,
+      (tex) => {
+        done();
+        for (const cb of loadListeners) cb(tex);
+      },
+      undefined,
+      () => done(),
+    );
+    texCache.set(url, { tex: t, ready });
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    t.anisotropy = aniso;
+    t.anisotropy = 16;
     t.repeat.set(repeat, repeat);
     textures.push(t);
     return t;
@@ -154,7 +187,7 @@ function build(renderer: THREE.WebGLRenderer | null, quality: MallQuality, base:
   const floorStone = new THREE.MeshPhysicalMaterial({ ...pbr("floorStone", 0.8), clearcoat: hi ? 0.55 : 0, clearcoatRoughness: 0.14, envMapIntensity: 1.0 });
   const floorGranite = new THREE.MeshPhysicalMaterial({ ...pbr("floorGranite", 0.8), clearcoat: hi ? 0.7 : 0, clearcoatRoughness: 0.08 });
   const floorWood = new THREE.MeshStandardMaterial({ ...pbr("floorWood", 0.7) });
-  const wallCladding = new THREE.MeshStandardMaterial({ ...pbr("wallCladding", 0.45) });
+  const wallCladding = new THREE.MeshStandardMaterial({ ...pbr("wallCladding", 0.3) });
   const metalBrushed = new THREE.MeshPhysicalMaterial({
     ...pbr("metalBrushed", 0.6),
     // brushing runs along U (texture streaks are horizontal): stretched highlights along the frame
@@ -165,6 +198,7 @@ function build(renderer: THREE.WebGLRenderer | null, quality: MallQuality, base:
   const shutterRibbed = new THREE.MeshStandardMaterial({ ...pbr("shutterRibbed", 1.2) });
   const stepGrooved = new THREE.MeshStandardMaterial({ ...pbr("stepGrooved", 1.2) });
   const concreteColumn = new THREE.MeshStandardMaterial({ ...pbr("concreteColumn", 0.6) });
+  const facadeStone = new THREE.MeshStandardMaterial({ ...pbr("facadeStone", 0.7) });
   const fabric = new THREE.MeshPhysicalMaterial({ ...pbr("fabric", 1), sheen: hi ? 0.6 : 0, sheenRoughness: 0.7, sheenColor: new THREE.Color("#c9ccd2") });
 
   const glass = new THREE.MeshPhysicalMaterial({
@@ -195,14 +229,14 @@ function build(renderer: THREE.WebGLRenderer | null, quality: MallQuality, base:
   const rubber = new THREE.MeshStandardMaterial({ name: "mall-rubber", color: "#111214", metalness: 0, roughness: 0.55 });
   const ceilingWhite = new THREE.MeshStandardMaterial({ name: "mall-ceiling", color: "#eeeeea", metalness: 0, roughness: 0.85 });
 
-  const mats = { floorStone, floorGranite, floorWood, wallCladding, metalBrushed, steelPainted, shutterRibbed, stepGrooved, concreteColumn, fabric, glass, glassTinted, chrome, rubber, ceilingWhite };
+  const mats = { floorStone, floorGranite, floorWood, wallCladding, metalBrushed, steelPainted, shutterRibbed, stepGrooved, concreteColumn, fabric, facadeStone, glass, glassTinted, chrome, rubber, ceilingWhite };
   return {
     ...mats,
     maps,
     ready: Promise.all(pending).then(() => undefined),
     dispose() {
+      // textures are shared across qualities and callers: only the materials go
       for (const m of Object.values(mats)) m.dispose();
-      for (const t of textures) t.dispose();
     },
   };
 }
