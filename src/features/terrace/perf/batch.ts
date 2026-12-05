@@ -171,6 +171,9 @@ export function batchStatic(layer: THREE.Object3D, opts: BatchOptions = {}): Sta
         mesh.layers.mask = first.layers.mask;
         mesh.frustumCulled = first.frustumCulled;
         mesh.raycast = noRaycast;
+        // per-material hooks (e.g. T-2's sign clock: onBeforeRender updates the shared uniforms) ride along
+        const obr = meshes.find((m) => m.onBeforeRender !== THREE.Mesh.prototype.onBeforeRender)?.onBeforeRender;
+        if (obr) mesh.onBeforeRender = obr;
         mesh.userData.batched = meshes.length;
         mesh.matrixAutoUpdate = false;
         out.add(mesh);
