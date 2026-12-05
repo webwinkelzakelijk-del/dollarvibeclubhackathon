@@ -3,11 +3,12 @@
  *  - Inter Tight     -> headings + body      (--font-holo-sans)
  *  - JetBrains Mono  -> HUD labels, numbers  (--font-holo-mono)
  *  - VT323           -> CRT boot screen text (--font-holo-dos)
+ *  - Playfair Display -> CRT boot wordmark, 900 (slanted in canvas) (--font-holo-serif), not preloaded
  *
  * The root layout puts `holoFontVars` on <html>, so every page can use the CSS variables
  * (see src/styles/holo.css). Only the weights we use are requested.
  */
-import { Inter_Tight, JetBrains_Mono, VT323 } from "next/font/google";
+import { Inter_Tight, JetBrains_Mono, Playfair_Display, VT323 } from "next/font/google";
 
 export const holoSans = Inter_Tight({
   subsets: ["latin"],
@@ -31,4 +32,13 @@ export const holoDos = VT323({
   preload: false,
 });
 
-export const holoFontVars = `${holoSans.variable} ${holoMono.variable} ${holoDos.variable}`;
+export const holoSerif = Playfair_Display({
+  subsets: ["latin"],
+  weight: "900",
+  style: "normal",
+  variable: "--font-holo-serif",
+  display: "block",
+  preload: false,
+});
+
+export const holoFontVars = `${holoSans.variable} ${holoMono.variable} ${holoDos.variable} ${holoSerif.variable}`;
