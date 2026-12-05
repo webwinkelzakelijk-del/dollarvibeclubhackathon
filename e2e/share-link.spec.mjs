@@ -1,4 +1,6 @@
 // Judge step 7: share link -> profile -> close -> map -> click room -> click mainframe -> profile.
+// Terrace mall (3D default): map -> click store (camera flies to its STORE VIEW) -> Enter (door) -> inside ->
+// mainframe -> profile. The share link opens in the store view with the profile on top.
 // Env: BASE_URL, ROOM_SLUG (required), ROOM_NAME (optional, for stricter assertions).
 import { test, expect } from "@playwright/test";
 import path from "node:path";
@@ -14,10 +16,10 @@ async function settle(page) {
   await page.waitForTimeout(1400);
 }
 
-/** Leave a focused room (if any) and return to the whole world map. */
+/** Leave a focused room / store view (if any) and return to the whole world map. */
 async function backToMap(page) {
-  for (let i = 0; i < 3; i++) {
-    const back = page.getByRole("button", { name: /world map/i }).first();
+  for (let i = 0; i < 4; i++) {
+    const back = page.getByRole("button", { name: /world map|store front|back to mall/i }).first();
     if (!(await back.isVisible().catch(() => false))) break;
     await back.click().catch(() => {});
     await page.waitForTimeout(900);
@@ -31,16 +33,23 @@ const profileDialog = (page) => page.locator('[role="dialog"][aria-label*="profi
 test("share link -> profile -> map -> room -> mainframe -> profile", async ({ page }, info) => {
   test.skip(!SLUG, "ROOM_SLUG not set");
   const shot = (n) => page.screenshot({ path: path.join(ART, `${info.project.name}-${n}.png`) });
-  const is3d = info.project.metadata?.engine === "3d";
-  if (is3d) {
-    // engine=3d: the choice is persisted the same way the ?engine=3d link does it
-    await page.addInitScript(() => {
+  // engines: "2d", "3d", "mall"; "terrace" = the 3D engine with the terrace mall layout
+  const meta = info.project.metadata?.engine ?? "2d";
+  const layout = meta === "terrace" ? "mall" : null;
+  const engine = layout ? "3d" : meta;
+  const is3d = engine !== "2d";
+  // the engine choice is persisted the same way the ?engine= / ?layout= links do it
+  await page.addInitScript(
+    ([e, l]) => {
       try {
-        localStorage.setItem("vt_engine", "3d");
-        document.cookie = "vt_engine=3d; path=/";
+        localStorage.setItem("vt_engine", e);
+        document.cookie = `vt_engine=${e}; path=/`;
+        if (l) localStorage.setItem("vt_layout", l);
+        else localStorage.removeItem("vt_layout");
       } catch {}
-    });
-  }
+    },
+    [engine, layout],
+  );
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
@@ -107,6 +116,20 @@ test("share link -> profile -> map -> room -> mainframe -> profile", async ({ pa
       const y = box.y + (cy / 512) * box.height;
       if (x < 4 || y < 4 || x > vp.width - 4 || y > vp.height - 4) continue;
       await page.mouse.click(x, y);
+      // a badge on the storefront (guestbook / launch) opens the profile: close it and try the next point
+      if (await profileDialog(page).isVisible().catch(() => false)) {
+        await page.keyboard.press("Escape");
+        await profileDialog(page).waitFor({ state: "hidden", timeout: 2500 }).catch(() => {});
+        await backToMap(page);
+        continue;
+      }
+      // terrace mall: the click flies to the store view; the door (Enter) takes you inside
+      const enter = page.locator("button.vt-store-enter").first();
+      if (await enter.waitFor({ state: "visible", timeout: 2500 }).then(() => true, () => false)) {
+        await page.waitForTimeout(700);
+        await shot("3a-store-view");
+        await enter.click();
+      }
       entered = await hotspot.waitFor({ state: "visible", timeout: 3500 }).then(() => true, () => false);
       if (entered) break;
       // wrong room or nothing: back to the map and try the next point

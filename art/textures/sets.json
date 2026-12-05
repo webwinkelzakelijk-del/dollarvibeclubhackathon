@@ -1,0 +1,13 @@
+{
+  "floorStone": {"src": "Terrazzo004", "size": 1024, "meters": 2.4, "albedo": {"gray": 0.6, "map": [0.5, 0.8]}, "rough": [0.35, 0.06], "joints": {"n": 4, "px": 3, "color": 0.55, "rough": 0.6, "depth": 0.9}},
+  "floorGranite": {"src": "Granite002A", "size": 512, "meters": 1.6, "albedo": {"gray": 1.0, "levels": [0.0, 1.0], "map": [0.025, 0.2]}, "rough": [0.3, 0.08], "joints": {"n": 2, "px": 2, "color": 0.02, "rough": 0.7, "depth": 0.8}},
+  "floorWood": {"src": "WoodFloor051", "size": 512, "meters": 2.0, "albedo": {}, "rough": [0.8, 0.12], "bump": {"from": "disp", "strength": 0.6}},
+  "wallCladding": {"src": "Concrete031", "size": 512, "meters": 4.8, "albedo": {"gray": 1.0, "map": [0.07, 0.095]}, "rough": [0.36, 0.06], "joints": {"n": 2, "px": 2, "color": 0.015, "rough": 0.8, "depth": 1.0}, "metal": 0.3},
+  "metalBrushed": {"src": "Metal009", "size": 512, "meters": 0.6, "albedo": {"gray": 1.0, "map": [0.62, 0.86]}, "rough": [0.6, 0.12], "metal": 1.0, "bump": {"from": "albedo", "strength": 0.08}},
+  "steelPainted": {"src": "Metal027", "size": 512, "meters": 1.0, "albedo": {}, "rough": [0.42, 0.1], "metal": 0.0, "bump": {"from": "disp", "strength": 0.15}},
+  "shutterRibbed": {"src": "CorrugatedSteel005", "size": 512, "meters": 0.8, "albedo": {"gray": 1.0, "map": [0.5, 0.64]}, "rough": [0.55, 0.15], "metal": 0.85, "rotate": 90},
+  "stepGrooved": {"src": "Metal009", "size": 512, "meters": 0.4, "albedo": {"gray": 1.0, "map": [0.45, 0.68]}, "rough": [0.5, 0.2], "metal": 1.0, "grooves": {"n": 40, "depth": 2.5}},
+  "concreteColumn": {"src": "Concrete034", "size": 512, "meters": 2.0, "albedo": {"gray": 0.6, "map": [0.6, 0.69]}, "rough": [0.6, 0.12]},
+  "fabric": {"src": "Fabric030", "size": 512, "meters": 0.5, "albedo": {}, "rough": [0.3, 0.7]},
+  "facadeStone": {"src": "Travertine009", "size": 512, "meters": 3.0, "albedo": {"gray": 0.45, "map": [0.6, 0.76]}, "rough": [0.55, 0.12], "joints": {"n": 2, "px": 3, "color": 0.3, "rough": 0.8, "depth": 1.2}, "bump": {"from": "albedo", "strength": 0.25}}
+}

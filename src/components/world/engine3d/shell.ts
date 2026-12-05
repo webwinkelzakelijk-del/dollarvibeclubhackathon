@@ -9,7 +9,8 @@
 import * as THREE from "three";
 import { orthoForDomCamera, worldToStagePx } from "@/lib/city3d";
 import type { LiveRoom } from "@/lib/rooms";
-import type { CityHandle, CityModule, Quality, Scene3D } from "./types";
+import { cellToTerrace, storefrontTopY, terraceBounds, terraceFrame, terraceTier } from "@/lib/terraces";
+import type { CityHandle, CityModule, EntranceApi, Quality, Scene3D } from "./types";
 
 export type EngineStats = { frames: number; lastFrameMs: number; totalMs: number; firstFrameAt: number; detailAt: number; drawCalls: number; triangles: number };
 
@@ -23,8 +24,30 @@ export type Engine = {
   setFocused: (slug: string | null) => void;
   setHovered: (slug: string | null) => void;
   pick: (ndcX: number, ndcY: number) => string | null;
+  click: (ndcX: number, ndcY: number) => boolean;
   buildingTopY: (slug: string) => number;
   isDetailed: () => boolean;
+  anchorOf: NonNullable<CityHandle["anchorOf"]>;
+  bounds: NonNullable<CityHandle["bounds"]>;
+  frame: NonNullable<CityHandle["frame"]>;
+  hasAnchors: () => boolean;
+  /**
+   * Store view (terrace mall): fly a perspective camera to a near eye-level 3/4 front view of the store
+   * (slug), or back to the DOM-aligned ortho overview (null). Resolves when the move ends; false = no slot.
+   */
+  storeView: (slug: string | null, ms?: number) => Promise<boolean>;
+  /** push the store-view camera in through the store's door */
+  pushIn: (slug: string, ms?: number) => Promise<void>;
+  /** slug of the store the cinematic camera is on (null = ortho overview) */
+  cinematic: () => string | null;
+  /** store view: hover test on the store's door (T-2's glow / ENTER plate) */
+  doorHover: (ndcX: number, ndcY: number) => boolean;
+  /** store view: touch pulse on the store's door */
+  doorPulse: (on: boolean) => void;
+  /** the dome's entrance (terrace mall only), null until its chunk has loaded */
+  entrance: () => EntranceApi | null;
+  /** subscribe to "the detailed city replaced the massing" (also for engines started before hydration) */
+  onCityChange: (cb: () => void) => () => void;
   construct: (slug: string) => Promise<number | null>;
   renderNow: () => void;
   stats: EngineStats;
@@ -68,6 +91,10 @@ export async function createEngine(
   /** false once the city module brings its own light rig */
   let shellLights = true;
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
+  // cinematic camera (store view / push-in): takes over from the ortho camera and hands back to it
+  const persp = new THREE.PerspectiveCamera(36, w / h, 0.05, 400);
+  let activeCam: THREE.OrthographicCamera | THREE.PerspectiveCamera = camera;
+  let renderPass: { camera: THREE.Camera } | null = null;
 
   // sky: tiny vertical gradient texture, recoloured on daylight change
   const skyCanvas = document.createElement("canvas");
@@ -104,6 +131,9 @@ export async function createEngine(
   const stats: EngineStats = { frames: 0, lastFrameMs: 0, totalMs: 0, firstFrameAt: 0, detailAt: 0, drawCalls: 0, triangles: 0 };
   let composer: { render: (dt?: number) => void; setSize: (w: number, h: number) => void; setPixelRatio: (r: number) => void; dispose?: () => void } | null = null;
   let bloomPass: { strength: number } | null = null;
+  /** T-7: realistic light rig + post for the terrace mall (replaces the shell sun/hemi and bloom composer) */
+  let mallLight: import("@/features/terrace/materials/lighting").MallLighting | null = null;
+  let unsubTex: (() => void) | null = null;
 
   const frame = (t: number) => {
     raf = 0;
@@ -113,8 +143,10 @@ export async function createEngine(
     for (const cb of frameCbs) cb(dt, t / 1000);
     const t0 = performance.now();
     renderer.info.reset();
+    stepCinematic();
+    if (renderPass) renderPass.camera = activeCam;
     if (composer) composer.render(dt);
-    else renderer.render(scene, camera);
+    else renderer.render(scene, activeCam);
     stats.lastFrameMs = performance.now() - t0;
     stats.totalMs += stats.lastFrameMs;
     stats.frames++;
@@ -147,7 +179,10 @@ export async function createEngine(
   const ctx: Scene3D = {
     THREE,
     scene,
-    camera,
+    // the camera the scene is drawn with (ortho overview, or the store-view perspective camera): picking uses it
+    get camera() {
+      return activeCam;
+    },
     renderer,
     get quality() {
       return quality;
@@ -189,7 +224,8 @@ export async function createEngine(
     sun.intensity = 0.25 + daylight * 2.4;
     sun.color.set(daylight > 0.5 ? 0xfff3e0 : 0x9fb6ff);
     renderer.toneMappingExposure = 0.95 + daylight * 0.15;
-    if (bloomPass) bloomPass.strength = 0.25 + (1 - daylight) * 0.75;
+    if (bloomPass) bloomPass.strength = 0.2 + (1 - daylight) * 0.4; // signs must stay readable at night
+    mallLight?.setDaylight(daylight);
   };
 
   const applyQuality = async () => {
@@ -201,7 +237,9 @@ export async function createEngine(
       const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
       if (m) for (const mm of Array.isArray(m) ? m : [m]) mm.needsUpdate = true;
     });
-    if (quality === "high" && !composer) {
+    if (mallLight) {
+      await setupMallLighting();
+    } else if (quality === "high" && !composer) {
       // bloom is lazy: only the high tier downloads the post-processing code
       const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }] = await Promise.all([
         import("three/examples/jsm/postprocessing/EffectComposer.js"),
@@ -211,8 +249,11 @@ export async function createEngine(
       ]);
       if (quality !== "high") return;
       const c = new EffectComposer(renderer);
-      c.addPass(new RenderPass(scene, camera));
-      const bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.6, 0.5, 0.82);
+      const rp = new RenderPass(scene, activeCam);
+      renderPass = rp;
+      c.addPass(rp);
+      // threshold 1.0: only HDR emissives (LED strips, arch, screens) bloom; sign faces (<= 1.0) stay crisp
+      const bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.45, 0.35, 1.0);
       c.addPass(bloom);
       c.addPass(new OutputPass());
       c.setPixelRatio(renderer.getPixelRatio());
@@ -223,19 +264,49 @@ export async function createEngine(
       composer.dispose?.();
       composer = null;
       bloomPass = null;
+      renderPass = null;
     }
     applyDaylight();
     for (const cb of settingsCbs) cb({ quality, daylight });
+    // the city's own daylight path (run by the settings callback) resets scene.environmentIntensity:
+    // the mall rig owns it in mall layout, so re-apply the rig last
+    mallLight?.setDaylight(daylight);
     requestRender();
   };
 
   applyDaylight();
   void applyQuality();
 
+  /** T-7: (re)build the mall light rig for the current quality: sun with a shadow fitted to the mall,
+   *  PMREM env intensity, warm practicals over the walkway light pools, post by quality */
+  async function setupMallLighting() {
+    const { applyMallLighting, mallPracticals } = await import("@/features/terrace/materials/lighting");
+    if (disposed) return;
+    mallLight?.dispose();
+    composer?.dispose?.();
+    composer = null;
+    bloomPass = null;
+    scene.remove(hemi, sun, sun.target);
+    shellLights = false;
+    const L = applyMallLighting(scene, renderer, quality, { toneMapping: false });
+    mallLight = L;
+    const t = scene.getObjectByName("terraces") as THREE.Mesh | undefined;
+    const box = t?.geometry.boundingBox?.clone() ?? new THREE.Box3(new THREE.Vector3(-4, -0.5, -4), new THREE.Vector3(5, 7, 5));
+    L.fitShadow(box);
+    mallPracticals(L, scene);
+    L.setDaylight(daylight);
+    const c = await L.post(camera);
+    if (mallLight !== L) return;
+    composer = c;
+    requestRender();
+  }
+
   /* ------------------------------ camera ------------------------------ */
   let cam = { x: 0, y: 0, z: 1 };
+  let orthoTarget = new THREE.Vector3();
   const applyCamera = () => {
     const o = orthoForDomCamera(cam.x, cam.y, cam.z, w, h);
+    orthoTarget = new THREE.Vector3(o.target.x, o.target.y, o.target.z);
     camera.left = o.left;
     camera.right = o.right;
     camera.top = o.top;
@@ -246,28 +317,214 @@ export async function createEngine(
     camera.lookAt(o.target.x, o.target.y, o.target.z);
     camera.updateProjectionMatrix();
     // keep the sun's shadow frustum around what's on screen
-    sun.position.set(o.target.x - 6, 12, o.target.z + 8);
-    sun.target.position.set(o.target.x, 0, o.target.z);
+    if (activeCam === camera) {
+      sun.position.set(o.target.x - 6, 12, o.target.z + 8);
+      sun.target.position.set(o.target.x, 0, o.target.z);
+    }
     requestRender();
   };
 
+  /* ------------------------------ cinematic camera ------------------------------ */
+  type Pose = { pos: THREE.Vector3; target: THREE.Vector3; fov: number; near?: number };
+  /** the ortho overview as a (nearly parallel) long-lens perspective pose: the hand-over is seamless */
+  const orthoPose = (): Pose => {
+    const fov = 6;
+    const dir = camera.position.clone().sub(orthoTarget).normalize();
+    const dist = camera.top / Math.tan(((fov / 2) * Math.PI) / 180);
+    return { pos: orthoTarget.clone().addScaledVector(dir, dist), target: orthoTarget.clone(), fov };
+  };
+  let cineSlug: string | null = null;
+  const doorRay = new THREE.Raycaster();
+  let doorHovered = false;
+  let curPose: Pose | null = null;
+  let cine: { from: Pose; to: Pose | null; t0: number; ms: number; done: () => void } | null = null;
+  const applyPose = (p: Pose) => {
+    persp.fov = p.fov;
+    persp.aspect = w / h;
+    const d = p.pos.distanceTo(p.target);
+    persp.near = Math.max(p.near ?? 0.03, d * 0.01);
+    persp.far = d + 300;
+    persp.position.copy(p.pos);
+    persp.lookAt(p.target);
+    persp.updateProjectionMatrix();
+    sun.position.set(p.target.x - 6, 12, p.target.z + 8);
+    sun.target.position.set(p.target.x, 0, p.target.z);
+  };
+  /** pose in between: target lerps, the visible half-height at the target zooms logarithmically (no zoom-out
+   *  bump when leaving the long-lens overview), the view direction and the fov blend separately */
+  const blend = (a: Pose, b: Pose, e: number): Pose => {
+    const da = a.pos.distanceTo(a.target);
+    const db = b.pos.distanceTo(b.target);
+    const ra = (Math.PI / 360) * a.fov;
+    const rb = (Math.PI / 360) * b.fov;
+    const ha = da * Math.tan(ra);
+    const hb = db * Math.tan(rb);
+    const fov = a.fov + (b.fov - a.fov) * e;
+    const hh = Math.exp(Math.log(ha) + (Math.log(hb) - Math.log(ha)) * e);
+    const dist = hh / Math.tan((Math.PI / 360) * fov);
+    const dir = a.pos.clone().sub(a.target).normalize().lerp(b.pos.clone().sub(b.target).normalize(), e).normalize();
+    const target = a.target.clone().lerp(b.target, e);
+    const near = a.near || b.near ? (a.near ?? 0.03) + ((b.near ?? 0.03) - (a.near ?? 0.03)) * e : undefined;
+    return { pos: target.clone().addScaledVector(dir, dist), target, fov, near };
+  };
+  const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  function stepCinematic() {
+    if (!cine) return;
+    const k = cine.ms <= 0 ? 1 : Math.min(1, (performance.now() - cine.t0) / cine.ms);
+    const e = ease(k);
+    const to = cine.to ?? orthoPose();
+    applyPose(blend(cine.from, to, e));
+    if (k < 1) return;
+    const c = cine;
+    cine = null;
+    curPose = c.to;
+    if (!c.to) activeCam = camera;
+    ctx.setAnimating(false);
+    c.done();
+  }
+  const fly = (to: Pose | null, ms: number) =>
+    new Promise<void>((resolve) => {
+      if (cine) {
+        // interrupt: continue from where the camera is now
+        const c = cine;
+        cine = null;
+        ctx.setAnimating(false);
+        c.done();
+      }
+      const from = curPose ?? (activeCam === persp ? { pos: persp.position.clone(), target: orthoTarget.clone(), fov: persp.fov } : orthoPose());
+      if (!to && activeCam === camera) return resolve();
+      activeCam = persp;
+      if (!to) curPose = null;
+      cine = { from, to, t0: performance.now(), ms, done: resolve };
+      ctx.setAnimating(true);
+      requestRender();
+    });
+  /** near eye-level 3/4 front view of a store: centred, the unit filling ~70% of the width */
+  const storePose = (slug: string, door = false): Pose | null => {
+    const s = city.slotOf?.(slug);
+    if (!s) return null;
+    const n = s.facing === "+z" ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(1, 0, 0);
+    const side = s.facing === "+z" ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1); // toward the camera side
+    const base = new THREE.Vector3(s.position.x, s.position.y, s.position.z);
+    if (door) {
+      // up to the door: stop just outside it (T-2's door anchor + normal when present), looking in; the
+      // interior then cross-fades in, so the lens never travels through the props
+      // the door's world bounds centre (robust to how the door group is offset) + the store's facing
+      const d = city.doorOf?.(slug);
+      const db = d ? new THREE.Box3().setFromObject(d.object) : null;
+      const a = db && !db.isEmpty() ? db.getCenter(new THREE.Vector3()) : base.clone();
+      // onto the glass line (keep only the position along the wall), door height
+      a.addScaledVector(n, -a.clone().sub(base).dot(n));
+      a.y = base.y + 0.5;
+      return { pos: a.clone().addScaledVector(n, 0.6), target: a.clone().addScaledVector(n, -1.2), fov: 50, near: 0.3 };
+    }
+    const yaw = (28 * Math.PI) / 180;
+    const el = (16 * Math.PI) / 180;
+    const fov = 38;
+    const dir = n.clone().multiplyScalar(Math.cos(yaw)).addScaledVector(side, Math.sin(yaw)).normalize();
+    const target = base.clone().addScaledVector(n, -0.25).add(new THREE.Vector3(0, 0.62, 0));
+    const tv = Math.tan(((fov / 2) * Math.PI) / 180);
+    const th = tv * (w / h);
+    const dW = ((s.width * Math.cos(yaw)) / 0.7 / 2) / th;
+    const dH = (1.55 / 0.8 / 2) / tv;
+    const dist = Math.max(dW, dH);
+    const off = new THREE.Vector3(dir.x * Math.cos(el), Math.sin(el), dir.z * Math.cos(el)).multiplyScalar(dist);
+    return { pos: target.clone().add(off), target, fov };
+  };
+
   /* ------------------------------ city (progressive) ------------------------------ */
+  // city layout: "mall" = the terrace mall (src/lib/terraces.ts); ?layout=grid|mall overrides the module default
+  const wantLayout: "grid" | "mall" | undefined = (() => {
+    if (typeof window === "undefined") return undefined;
+    const q = new URLSearchParams(window.location.search).get("layout");
+    try {
+      // the terrace mall is the default layout; only an explicit ?layout=grid (remembered) brings the street grid back
+    if (q === "mall" || q === "grid") localStorage.setItem("vt_layout", q);
+      const v = q ?? localStorage.getItem("vt_layout");
+      return v === "grid" ? "grid" : "mall";
+    } catch {
+      return q === "grid" ? "grid" : "mall";
+    }
+  })();
   // 1) instant massing from data (instanced boxes, ~4 draw calls) -> first meaningful frame right away
   // 2) the detailed city module (kit.glb, packs, textures) streams in after first paint and replaces it
   let rooms = init.rooms;
   let focused: string | null = null;
   let hovered: string | null = null;
   const ph = await import("./placeholder");
-  let city: CityHandle = ph.mountCity(ctx, rooms);
+  let city: CityHandle = ph.mountCity(ctx, rooms, { layout: wantLayout });
   let detailed = false;
   let disposed = false;
+  const cityChangeCbs = new Set<() => void>();
   requestRender();
+
+  /* ------------------------------ the dome entrance (terrace mall, mounted by the city's mall extras) ------------------------------ */
+  const ray = new THREE.Raycaster();
+  const entranceOf = () => city.mallExtras?.()?.entrance ?? null;
+  // door animations run on the shell's loop while they are in flight: the mall extras only tick the entrance
+  // while the city's own animation loop runs (not on the low tier / when nothing else animates)
+  let driving = 0;
+  frameCbs.add((dt, t) => {
+    if (!driving) return;
+    const x = city.mallExtras?.();
+    if (x && !x.busy) x.entrance.update(dt, t, camera);
+  });
+  const drive = (p: Promise<void> | undefined) => {
+    if (!p) return Promise.resolve();
+    driving++;
+    ctx.setAnimating(true);
+    return p.finally(() => {
+      driving--;
+      ctx.setAnimating(false);
+    });
+  };
+  const entranceApi: EntranceApi = {
+    corners: () => (entranceOf()?.anchor().corners ?? []).map((v) => ({ x: v.x, y: v.y, z: v.z })),
+    door: () => {
+      const v = entranceOf()?.anchor().door;
+      return v ? { x: v.x, y: v.y, z: v.z } : { x: 0, y: 0, z: 0 };
+    },
+    inside: () => {
+      const v = entranceOf()?.anchor().inside;
+      return v ? { x: v.x, y: v.y, z: v.z } : { x: 0, y: 0, z: 0 };
+    },
+    pick: (x, y) => {
+      const e = entranceOf();
+      if (!e) return false;
+      camera.updateMatrixWorld();
+      ray.setFromCamera(new THREE.Vector2(x, y), camera);
+      return e.pick(ray);
+    },
+    openDoors: (ms) => drive(entranceOf()?.openDoors(ms)),
+    closeDoors: (ms) => drive(entranceOf()?.closeDoors(ms)),
+    setReveal: (r) => {
+      city.mallExtras?.()?.setReveal(r);
+      requestRender();
+    },
+  };
 
   const upgrade = async () => {
     try {
+      // T-7: in mall layout, fetch the material textures while the city chunk loads, and re-render on every
+      // texture arrival (an unloaded texture samples black; a static day scene would keep that frame)
+      const pre =
+        wantLayout === "mall"
+          ? import("@/features/terrace/materials/library")
+              .then((m) => {
+                if (!unsubTex) unsubTex = m.onMallTextureLoad(() => requestRender());
+                return Promise.race([m.preloadMallTextures({ quality }), new Promise((r) => setTimeout(r, 4000))]);
+              })
+              .catch(() => undefined)
+          : null;
       const mod = await init.loadCity();
+      await pre;
       if (disposed) return;
-      const next = await mod.mountCity(ctx, rooms, { focused, daylight, quality });
+      const next = await mod.mountCity(ctx, rooms, { focused, daylight, quality, layout: wantLayout });
+      // ?layout=mall: until the detailed city supports the terrace layout, keep the terrace stub
+      if (wantLayout === "mall" && next.layout !== "mall") {
+        next.dispose();
+        return;
+      }
       if (disposed) return next.dispose();
       next.update(rooms);
       // The city module lights its own scene (sun with a fitted shadow camera + hemisphere + PMREM environment).
@@ -282,12 +539,14 @@ export async function createEngine(
       }
       const old = city;
       city = next;
+      if (next.layout === "mall") await setupMallLighting();
       detailed = true;
       old.dispose();
       if (focused) city.focus?.(focused);
       highlight(hovered);
       stats.detailAt = performance.now();
       init.onCityChange?.();
+      cityChangeCbs.forEach((cb) => cb());
       requestRender();
     } catch (e) {
       console.warn("[engine3d] detailed city failed; keeping the massing city", e);
@@ -365,7 +624,56 @@ export async function createEngine(
       renderer.setSize(w, h, false);
       composer?.setPixelRatio(renderer.getPixelRatio());
       composer?.setSize(w, h);
+      mallLight?.setSize(w, h);
       applyCamera();
+      if (cineSlug && !cine) {
+        const p = storePose(cineSlug);
+        if (p) {
+          curPose = p;
+          applyPose(p);
+        }
+      }
+    },
+    async storeView(slug, ms = 900) {
+      if (cineSlug && cineSlug !== slug) {
+        const d = city.doorOf?.(cineSlug);
+        d?.setHover(false);
+        d?.setPulse(false);
+        doorHovered = false;
+      }
+      if (!slug) {
+        cineSlug = null;
+        await fly(null, ms);
+        requestRender();
+        return true;
+      }
+      const p = storePose(slug);
+      if (!p) return false;
+      cineSlug = slug;
+      await fly(p, ms);
+      return true;
+    },
+    async pushIn(slug, ms = 450) {
+      const p = storePose(slug, true);
+      if (p) await fly(p, ms);
+    },
+    cinematic: () => cineSlug,
+    doorHover(nx, ny) {
+      const d = cineSlug ? city.doorOf?.(cineSlug) : null;
+      if (!d || activeCam !== persp) return false;
+      doorRay.setFromCamera(new THREE.Vector2(nx, ny), persp);
+      const hit = doorRay.intersectObject(d.object, true).length > 0;
+      if (hit !== doorHovered) {
+        doorHovered = hit;
+        d.setHover(hit);
+        requestRender();
+      }
+      return hit;
+    },
+    doorPulse(on) {
+      const d = cineSlug ? city.doorOf?.(cineSlug) : null;
+      d?.setPulse(on);
+      requestRender();
     },
     setQuality(q) {
       if (q === quality) return;
@@ -378,6 +686,7 @@ export async function createEngine(
       daylight = d;
       applyDaylight();
       city.setDaylight?.(d);
+      mallLight?.setDaylight(d); // after the city: the mall rig owns env intensity + practicals
       for (const cb of settingsCbs) cb({ quality, daylight });
       requestRender();
     },
@@ -398,6 +707,26 @@ export async function createEngine(
       highlight(slug);
     },
     pick: (x, y) => city.pick(x, y) ?? null,
+    click: (x, y) => city.click?.(x, y) ?? false,
+    anchorOf: (slug) => (city.anchorOf ? city.anchorOf(slug) : city.layout === "mall" ? terraceAnchor(rooms, slug) : null),
+    bounds: () => {
+      const b = city.bounds ? city.bounds() : city.layout === "mall" ? terraceBounds(rooms) : null;
+      const entrance = entranceOf();
+      if (!b || !entrance) return b;
+      // pan limits also cover the entrance in front of the dome
+      const f = entrance.anchor().frame;
+      return {
+        min: { x: Math.min(b.min.x, f.min.x), y: Math.min(b.min.y, f.min.y), z: Math.min(b.min.z, f.min.z) },
+        max: { x: Math.max(b.max.x, f.max.x), y: Math.max(b.max.y, f.max.y), z: Math.max(b.max.z, f.max.z) },
+      };
+    },
+    frame: () => (city.frame ? city.frame() : city.layout === "mall" ? terraceFrame(rooms) : null),
+    hasAnchors: () => typeof city.anchorOf === "function" || city.layout === "mall",
+    entrance: () => (entranceOf() ? entranceApi : null),
+    onCityChange(cb) {
+      cityChangeCbs.add(cb);
+      return () => cityChangeCbs.delete(cb);
+    },
     buildingTopY: (slug) => city.buildingTopY(slug) ?? 0.3,
     isDetailed: () => detailed,
     async construct(slug) {
@@ -417,10 +746,24 @@ export async function createEngine(
       document.removeEventListener("visibilitychange", onVis);
       city.dispose();
       composer?.dispose?.();
+      unsubTex?.();
+      mallLight?.dispose();
       skyTex.dispose();
       renderer.dispose();
       frameCbs.clear();
       settingsCbs.clear();
     },
+  };
+}
+
+/** Terrace mall (src/lib/terraces.ts): name pill just above the fascia, floor = centre of the unit box. */
+function terraceAnchor(rooms: LiveRoom[], slug: string) {
+  const r = rooms.find((x) => x.slug === slug);
+  if (!r) return null;
+  const slot = cellToTerrace(r.x, r.y);
+  const b = slot.box;
+  return {
+    sign: { x: slot.position.x, y: storefrontTopY(slot, terraceTier(r.netVotes)) + 0.05, z: slot.position.z },
+    floor: { x: (b.x0 + b.x1) / 2, y: slot.position.y, z: (b.z0 + b.z1) / 2 },
   };
 }

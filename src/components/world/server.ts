@@ -19,6 +19,19 @@ export function likelyDaylight(): number {
   }
 }
 import { PLOT_OFFSET, PLOT_SCALE, roomArtBox, towerRaise, worldBounds } from "./iso";
+import { worldToStagePx } from "@/lib/city3d";
+import { terraceFrame } from "@/lib/terraces";
+
+/** stage-px box of the terrace mall default frame (same projection as the 3D camera) */
+function terraceStageFrame(rooms: LiveRoom[]) {
+  const f = terraceFrame(rooms);
+  const pts: { x: number; y: number }[] = [];
+  for (const x of [f.min.x, f.max.x]) for (const y of [f.min.y, f.max.y]) for (const z of [f.min.z, f.max.z]) pts.push(worldToStagePx(x, y, z));
+  const xs = pts.map((p) => p.x);
+  const ys = pts.map((p) => p.y);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0 };
+}
 
 /** Inline boot script for the world page (camera + daylight before first paint). */
 export function worldBootScript(rooms: LiveRoom[], slug?: string | null, engine3d = false): string {
@@ -26,6 +39,7 @@ export function worldBootScript(rooms: LiveRoom[], slug?: string | null, engine3
   const b = worldBounds(rooms);
   return bootScript({
     bounds: { cx: b.cx, cy: b.cy, w: b.w, h: b.h },
+    bounds3d: terraceStageFrame(rooms),
     room: r
       ? (() => {
           const b = roomArtBox(r.x, r.y);

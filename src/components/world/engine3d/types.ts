@@ -14,7 +14,8 @@ export type Quality = "low" | "medium" | "high";
 export type Scene3D = {
   THREE: typeof THREE;
   scene: THREE.Scene;
-  camera: THREE.OrthographicCamera;
+  /** the camera the scene is drawn with: the ortho overview camera, or the store-view perspective camera */
+  readonly camera: THREE.OrthographicCamera | THREE.PerspectiveCamera;
   renderer: THREE.WebGLRenderer;
   /** Current tier (low: no traffic, 1x; medium: 1/3 traffic; high: full traffic, bloom, shadows). */
   readonly quality: Quality;
@@ -37,6 +38,8 @@ export type CityOptions = {
   focused?: string | null;
   daylight?: number;
   quality?: Quality;
+  /** "mall" = terrace mall (src/lib/terraces.ts), "grid" = the street city; undefined = the module's default */
+  layout?: "grid" | "mall";
 };
 
 export type CityHandle = {
@@ -57,6 +60,28 @@ export type CityHandle = {
   construct?: (slug: string) => number | void | Promise<number | void>;
   /** Optional hover feedback (lift / glow). */
   hover?: (slug: string | null) => void;
+  /**
+   * Where a room's unit is when it is NOT at its grid cell (e.g. the terrace mall: storefronts on terraces).
+   * `sign` = world point just above the fascia sign (name pill), `floor` = centre of the unit's floor
+   * (the interior view + camera fly-in are moved there). Omit for buildings that stand on their cell.
+   */
+  anchorOf?: (slug: string) => { sign: { x: number; y: number; z: number }; floor: { x: number; y: number; z: number } } | null;
+  /** World-space bounds of everything drawn (fit-to-screen + pan limits); omit to use the cell bounds. */
+  bounds?: () => { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } } | null;
+  /** terrace mall: the storefront slot of a room (store view camera) */
+  slotOf?: (slug: string) => { position: { x: number; y: number; z: number }; facing: "+z" | "+x"; width: number } | null;
+  /** terrace mall: the store's door (T-2) */
+  doorOf?: (slug: string) => { object: THREE.Object3D; anchor: () => THREE.Vector3; normal: () => THREE.Vector3; setHover: (on: boolean) => void; setPulse: (on: boolean) => void } | null;
+  /** World-space box the DEFAULT camera fits (e.g. the plaza + nearest two levels); omit to fit bounds(). */
+  frame?: () => { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } } | null;
+  /** "mall" = the terrace mall layout (src/lib/terraces.ts): the shell derives anchorOf / bounds from the contract */
+  layout?: "grid" | "mall";
+  /** terrace mall extras (T-6): the dome entrance for the arrival flow */
+  mallExtras?: () => { entrance: import("@/features/terrace/dome").EntranceHandle; readonly busy: boolean; setReveal: (r: number) => void } | null;
+  /** click-only scene actions (e.g. a mall "Advertise here" screen); true when handled (the host then skips its hit test) */
+  click?: (ndcX: number, ndcY: number) => boolean;
+  /** DOM stage px of a building's top (Lane K city) */
+  buildingTopStagePx?: (slug: string) => { x: number; y: number } | null;
   dispose: () => void;
 };
 
@@ -67,9 +92,41 @@ export type CityModule = {
 /** What the shell hands back to the World host. */
 export type EngineApi = {
   pick: (ndcX: number, ndcY: number) => string | null;
+  /** see CityHandle.click */
+  click?: (ndcX: number, ndcY: number) => boolean;
   buildingTopY: (slug: string) => number;
   /** play the city's construction for a new room; resolves to its duration in ms (null if the city has none) */
   construct?: (slug: string) => Promise<number | null>;
+  /** see CityHandle.anchorOf / bounds */
+  anchorOf?: CityHandle["anchorOf"];
+  bounds?: CityHandle["bounds"];
+  frame?: CityHandle["frame"];
+  /** terrace mall store view (see Engine.storeView / pushIn) */
+  storeView?: (slug: string | null, ms?: number) => Promise<boolean>;
+  /** store view: hover test on the store's door (glow + ENTER plate); true while the pointer is on it */
+  doorHover?: (ndcX: number, ndcY: number) => boolean;
+  /** store view: gentle pulse on the door (touch devices) */
+  doorPulse?: (on: boolean) => void;
+  pushIn?: (slug: string, ms?: number) => Promise<void>;
+  /** the dome's entrance (terrace mall): arrival flow */
+  entrance?: EntranceApi;
   /** bumps when buildings (heights) change, so labels can re-layout */
   version: number;
+};
+
+type P3 = { x: number; y: number; z: number };
+/** The dome entrance (src/features/terrace/dome) as the World host drives it for the arrival flow. */
+export type EntranceApi = {
+  /** 8 world corners of the entrance (gate, LED crown, trailer screen, forecourt): fit the arrival camera */
+  corners: () => P3[];
+  /** centre of the doors */
+  door: () => P3;
+  /** just inside the gate (the mall's front corner) */
+  inside: () => P3;
+  /** NDC hit test on the doors / arch opening */
+  pick: (ndcX: number, ndcY: number) => boolean;
+  openDoors: (ms?: number) => Promise<void>;
+  closeDoors: (ms?: number) => Promise<void>;
+  /** 1 = the full portal (outside), 0 = faded so it never covers the plaza (inside) */
+  setReveal: (r: number) => void;
 };

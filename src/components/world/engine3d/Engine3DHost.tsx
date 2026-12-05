@@ -6,6 +6,7 @@ import type { LiveRoom } from "@/lib/rooms";
 import type { CityModule, EngineApi, Quality } from "./types";
 import type { Engine } from "./shell";
 import type { Early } from "./early";
+import { MIN_FPS } from "./mode";
 
 /**
  * Mounts the three.js canvas UNDER the DOM world stage (pointer-events: none) and keeps it in sync
@@ -35,7 +36,8 @@ export default function Engine3DHost({
   onFail: (reason: string) => void;
   /** run the 2 s fps probe after the first frame (default-engine devices only) */
   probe?: boolean;
-  onProbe?: (fps: number) => void;
+  /** final = second slow sample in a row (after the first one downgraded the tier) */
+  onProbe?: (fps: number, final: boolean) => void;
   /** engine started before hydration (engine3d/early.ts): adopt it instead of creating a new one */
   early?: Early | null;
 }) {
@@ -52,11 +54,22 @@ export default function Engine3DHost({
     const canvas = adopt ? adopt.canvas : canvasRef.current!;
     let disposed = false;
     let offCam = () => {};
+    // a lost context is often transient (GPU reset, driver update, tab memory pressure): give the browser 3 s
+    // to restore it (three.js re-initialises on restore) before falling back to 2D
+    let lostTimer = 0;
     const onLost = (e: Event) => {
       e.preventDefault();
-      onFail("WebGL context lost");
+      console.warn("[engine3d] WebGL context lost; waiting for restore");
+      clearTimeout(lostTimer);
+      lostTimer = window.setTimeout(() => onFail("WebGL context lost (not restored in 3 s)"), 3000);
+    };
+    const onRestored = () => {
+      clearTimeout(lostTimer);
+      console.warn("[engine3d] WebGL context restored");
+      engineRef.current?.renderNow();
     };
     canvas.addEventListener("webglcontextlost", onLost);
+    canvas.addEventListener("webglcontextrestored", onRestored);
     const size = () => {
       if (adopt) return { w: window.innerWidth, h: window.innerHeight };
       const r = canvas.parentElement!.getBoundingClientRect();
@@ -86,10 +99,6 @@ export default function Engine3DHost({
           daylight: L.daylight,
           rooms: withSynthetic(L.rooms),
           loadCity: () => import("@/features/city3d") as Promise<CityModule>,
-          onCityChange: () => {
-            const e = engineRef.current;
-            if (e) onApi({ pick: e.pick, buildingTopY: e.buildingTopY, construct: e.construct, version: Date.now() });
-          },
         });
         })();
         performance.mark("vt3d:engine-created");
@@ -99,24 +108,47 @@ export default function Engine3DHost({
         engine.setCamera(c.x, c.y, c.z);
         engine.renderNow();
         engine.setFocused(L.focused);
-        offCam = camera.onCameraChange((s) => engine.setCamera(s.x, s.y, s.z));
-        onApi({ pick: engine.pick, buildingTopY: engine.buildingTopY, construct: engine.construct, version: Date.now() });
+        const offCity = engine.onCityChange(() => {
+          if (!disposed) onApi(apiOf(engine));
+        });
+        const offCam0 = camera.onCameraChange((s) => engine.setCamera(s.x, s.y, s.z));
+        offCam = () => {
+          offCam0();
+          offCity();
+        };
+        onApi(apiOf(engine));
         // perf probes for tests: window.__vt3d
         (window as unknown as { __vt3d?: unknown }).__vt3d = { stats: engine.stats, mountMs: () => engine.stats.firstFrameAt - t0, ctx: engine.ctx };
         canvas.classList.add("is-ready");
         if (probe) {
-          // fps probe: keep the loop busy for 2 s once the detailed city had a chance to start
-          setTimeout(() => {
-            if (disposed || document.hidden) return;
+          // fps probe: only once the DETAILED city is in and settled (the upgrade itself - glb parse, shader
+          // compile, sign textures - stalls a few frames and must not count), 2 s of continuous rendering.
+          // A slow first sample downgrades the tier; only a second slow sample after that falls back to 2D.
+          const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+          const sample = async () => {
+            engine.ctx.setAnimating(true);
+            await wait(300); // let the loop spin up
             const f0 = engine.stats.frames;
             const t1 = performance.now();
-            engine.ctx.setAnimating(true);
-            setTimeout(() => {
-              engine.ctx.setAnimating(false);
+            await wait(2000);
+            engine.ctx.setAnimating(false);
+            return ((engine.stats.frames - f0) * 1000) / (performance.now() - t1);
+          };
+          void (async () => {
+            const t0p = performance.now();
+            while (!disposed && !engine.isDetailed() && performance.now() - t0p < 20000) await wait(250);
+            await wait(1500);
+            for (let i = 0; i < 2; i++) {
+              while (!disposed && document.hidden) await wait(500);
+              if (disposed) return;
+              const fps = await sample();
               if (disposed || document.hidden) return;
-              onProbe?.(((engine.stats.frames - f0) * 1000) / (performance.now() - t1));
-            }, 2000);
-          }, 1500);
+              (window as unknown as { __vt3dProbe?: number[] }).__vt3dProbe = [...((window as unknown as { __vt3dProbe?: number[] }).__vt3dProbe ?? []), Math.round(fps)];
+              if (fps >= MIN_FPS) return;
+              onProbe?.(fps, i === 1);
+              await wait(1200); // the downgraded tier takes effect
+            }
+          })();
         }
       } catch (e) {
         console.warn("[engine3d] failed to start", e);
@@ -133,6 +165,8 @@ export default function Engine3DHost({
       offCam();
       ro.disconnect();
       canvas.removeEventListener("webglcontextlost", onLost);
+      canvas.removeEventListener("webglcontextrestored", onRestored);
+      clearTimeout(lostTimer);
       engineRef.current?.dispose();
       engineRef.current = null;
       if (adopt) adopt.dispose();
@@ -149,7 +183,7 @@ export default function Engine3DHost({
     const e = engineRef.current;
     if (!e) return;
     e.setRooms(withSynthetic(rooms));
-    onApi({ pick: e.pick, buildingTopY: e.buildingTopY, construct: e.construct, version: Date.now() });
+    onApi(apiOf(e));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rooms]);
 
@@ -199,4 +233,23 @@ function withSynthetic(rooms: LiveRoom[]): LiveRoom[] {
         });
       }
   return out;
+}
+
+/** What the World host sees of the engine (anchors only when the city places units away from their cells). */
+function apiOf(e: Engine): EngineApi {
+  return {
+    pick: e.pick,
+    click: e.click,
+    buildingTopY: e.buildingTopY,
+    construct: e.construct,
+    anchorOf: e.hasAnchors() ? e.anchorOf : undefined,
+    bounds: e.hasAnchors() ? e.bounds : undefined,
+    frame: e.hasAnchors() ? e.frame : undefined,
+    storeView: e.hasAnchors() ? e.storeView : undefined,
+    pushIn: e.hasAnchors() ? e.pushIn : undefined,
+    doorHover: e.hasAnchors() ? e.doorHover : undefined,
+    doorPulse: e.hasAnchors() ? e.doorPulse : undefined,
+    entrance: e.entrance() ?? undefined,
+    version: Date.now(),
+  };
 }

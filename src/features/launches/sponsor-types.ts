@@ -1,5 +1,8 @@
 /** Shared (client + server) DTOs for sponsorship. All payments are simulated. */
-export type SponsorKindT = "billboard" | "district" | "tour_stop";
+export type SponsorKindT = "billboard" | "district" | "tour_stop" | AdKindT;
+/** Terrace-mall ad locations (T-6, src/features/terrace/ads): in-world LED screens that rotate booked sponsors. */
+export type AdKindT = "fascia_led" | "atrium_banner" | "totem" | "stage_wall" | "column_wrap";
+export const AD_KINDS: AdKindT[] = ["fascia_led", "atrium_banner", "totem", "stage_wall", "column_wrap"];
 
 export type SponsorSlotDTO = {
   id: string;
@@ -32,6 +35,8 @@ export type SponsorsPayload = {
   billboard: SponsorSlotDTO[];
   districts: DistrictDTO[];
   tourStops: SponsorSlotDTO[];
+  /** terrace-mall ad locations (fascia_led, atrium_banner, totem, stage_wall, column_wrap), active or starting within a day */
+  ads?: SponsorSlotDTO[];
 };
 
 export type SponsorsAdmin = {

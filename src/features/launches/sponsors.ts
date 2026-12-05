@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, gt, isNull, lte, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import type { User } from "@/db/schema";
@@ -8,7 +8,7 @@ import { HttpError } from "@/lib/auth";
 import { newId } from "@/lib/crypto";
 import { broadcast } from "@/lib/events";
 import { liveRooms, type RoomRef } from "./server";
-import type { DistrictDTO, SponsorsAdmin, SponsorsPayload, SponsorSlotDTO } from "./sponsor-types";
+import { AD_KINDS, type DistrictDTO, type SponsorsAdmin, type SponsorsPayload, type SponsorSlotDTO } from "./sponsor-types";
 
 /**
  * Sponsorship (revenue stream, payments SIMULATED): plaza billboard slots, sponsored districts
@@ -51,11 +51,46 @@ function districtDTO(d: typeof sponsorDistricts.$inferSelect, rooms: Map<string,
 const g = globalThis as unknown as { __vtSponsorSeed?: Promise<void> };
 
 export function ensureDemoSponsors(): Promise<void> {
-  g.__vtSponsorSeed ??= seed().catch((e) => {
-    g.__vtSponsorSeed = undefined;
-    console.error("[sponsors] demo seed failed", e);
-  });
+  g.__vtSponsorSeed ??= seed()
+    .then(seedAdDemo)
+    .catch((e) => {
+      g.__vtSponsorSeed = undefined;
+      console.error("[sponsors] demo seed failed", e);
+    });
   return g.__vtSponsorSeed;
+}
+
+/** The 10 brief brands (src/db/seed-data.ts): the only ones that get DEMO ad content. */
+const BRIEF_BRANDS = ["vestige", "breezedeploy", "vital", "colateral", "novafront", "hey-quad", "dollarvibeclub", "tommyyipxyz", "b2g-pomodoro", "yiplabs"];
+
+/**
+ * T-6 terrace-mall ad locations: DEMO bookings (isDemo, labelled DEMO on the screens) for the 10 brief
+ * brands, inserted once when no ad-kind row exists yet (also on databases seeded before these kinds).
+ */
+async function seedAdDemo(): Promise<void> {
+  const db = await getDb();
+  const [{ n }] = await db.select({ n: sql<number>`count(*)` }).from(sponsorSlots).where(inArray(sponsorSlots.kind, AD_KINDS));
+  if (Number(n) > 0) return;
+  const rooms = [...(await liveRooms()).values()];
+  const brief = BRIEF_BRANDS.map((s) => rooms.find((r) => r.slug === s)).filter((r): r is RoomRef => !!r);
+  if (!brief.length) return;
+  const now = new Date();
+  const until = new Date(now.getTime() + 30 * 864e5);
+  const plan: Record<(typeof AD_KINDS)[number], number[]> = {
+    fascia_led: brief.map((_, i) => i),
+    atrium_banner: [1, 6, 2, 9],
+    totem: [3, 4, 5, 7, 0],
+    stage_wall: [6, 1, 7, 9],
+    column_wrap: [8, 2],
+  };
+  const rows: (typeof sponsorSlots.$inferInsert)[] = [];
+  for (const kind of AD_KINDS)
+    for (const i of plan[kind]) {
+      const r = brief[i % brief.length];
+      rows.push({ id: `spon_demo_${kind}_${r.slug}`, roomId: r.id, kind, startsAt: now, endsAt: until, headline: null, isDemo: true });
+    }
+  await db.insert(sponsorSlots).values(rows).onConflictDoNothing();
+  console.log(`[sponsors] seeded ${rows.length} DEMO ad-location bookings for ${brief.length} brief brands`);
 }
 
 async function seed(): Promise<void> {
@@ -103,7 +138,7 @@ export async function publicSponsors(): Promise<SponsorsPayload> {
     .from(sponsorSlots)
     .where(and(lte(sponsorSlots.startsAt, soon), gt(sponsorSlots.endsAt, now)))
     .orderBy(sponsorSlots.startsAt)
-    .limit(60);
+    .limit(160);
   const slots = slotRows.filter((s) => rooms.has(s.roomId)).map((s) => slotDTO(s, rooms.get(s.roomId)!));
   const distRows = await db
     .select()
@@ -115,6 +150,7 @@ export async function publicSponsors(): Promise<SponsorsPayload> {
     billboard: slots.filter((s) => s.kind === "billboard"),
     districts: distRows.map((d) => districtDTO(d, rooms)),
     tourStops: slots.filter((s) => s.kind === "tour_stop" && Date.parse(s.startsAt) <= now.getTime()),
+    ads: slots.filter((s) => (AD_KINDS as string[]).includes(s.kind)),
   };
 }
 
@@ -146,11 +182,11 @@ export async function adminSponsors(): Promise<SponsorsAdmin> {
 /* ------------------------------------------------------------------- write */
 
 /** Simulated rate card (labelled as simulated in the UI). */
-export const RATE_CARD_CENTS_PER_DAY: Record<SponsorKind, number> = { billboard: 4900, district: 9900, tour_stop: 2900 };
+export const RATE_CARD_CENTS_PER_DAY: Record<SponsorKind, number> = { billboard: 4900, district: 9900, tour_stop: 2900, fascia_led: 3900, atrium_banner: 5900, totem: 1900, stage_wall: 7900, column_wrap: 2400 };
 
 const SlotInput = z.object({
   roomSlug: z.string().min(1),
-  kind: z.enum(["billboard", "district", "tour_stop"]),
+  kind: z.enum(["billboard", "district", "tour_stop", "fascia_led", "atrium_banner", "totem", "stage_wall", "column_wrap"]),
   startsAt: z.coerce.date(),
   endsAt: z.coerce.date(),
   headline: z.string().trim().max(80).optional().nullable(),
