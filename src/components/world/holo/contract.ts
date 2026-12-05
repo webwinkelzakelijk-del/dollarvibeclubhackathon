@@ -82,6 +82,8 @@ export type HoloMap = {
   /** zoom buttons in the HUD (+1 / -1 steps), and "recentre" */
   zoomBy?: (steps: number) => void;
   home?: () => void;
+  /** H-2 RGB kinetic transition: radial > 0 fly-in, < 0 pull-out (no-op on low tiers / reduced motion) */
+  kineticPulse?: (strength?: number, duration?: number, radial?: number) => void;
   /** minimap (round 2): a canvas the HUD can draw, plus world->minimap uv */
   minimap?: () => HTMLCanvasElement | null;
   setSize: (w: number, h: number) => void;

@@ -531,6 +531,13 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
     const r = profile ? bySlug.get(profile.slug) : null;
     document.title = r ? `${r.profile.name} · Vibe Tribe` : "Vibe Tribe — World map";
   }, [profile, bySlug]);
+  const filterKey = highlighted ? highlighted.join(",") : "";
+  const lastFilter = useRef(filterKey);
+  useEffect(() => {
+    // filter jump: a short pull-out pulse (the reveal already pulses on the boot -> map handoff)
+    if (filterKey !== lastFilter.current) mapRef.current?.kineticPulse?.(0.6, 0.7, -0.4);
+    lastFilter.current = filterKey;
+  }, [filterKey]);
   useEffect(() => {
     blocksRef.current?.highlight(highlighted);
     (mapRef.current as (HoloMap & { setFilter?: (s: string[] | null) => void }) | null)?.setFilter?.(highlighted);
