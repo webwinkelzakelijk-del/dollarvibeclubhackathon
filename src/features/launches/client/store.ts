@@ -4,6 +4,7 @@ const none = () => undefined;
 import type { WorldApi } from "@/extensions/types";
 import type { WorldEvent } from "@/lib/events";
 import { PREVIEW_FIREWORKS_MS, type Inbox, type LaunchDTO, type RoomLaunchInfo, type WorldLaunches } from "../types";
+import type { SponsorsPayload } from "../sponsor-types";
 
 /**
  * One tiny client store shared by every Lane G slot (TileOverlay, SkyLayer, Hud, profile tabs).
@@ -256,11 +257,28 @@ export function refreshInbox(): Promise<void> {
 }
 const refreshInboxSoon = debounce(() => void refreshInbox(), 400);
 
-export function useInbox(viewerId: string | null): InboxState {
+/**
+ * The bell's data. `defer` (the badge) waits until the browser is idle so it never competes with
+ * first paint; opening the panel fetches immediately.
+ */
+export function useInbox(viewerId: string | null, opts?: { defer?: boolean }): InboxState {
   const s = useSyncExternalStore(inboxStore.subscribe, inboxStore.get, inboxStore.get);
+  const defer = !!opts?.defer;
   useEffect(() => {
-    void refreshInbox();
-  }, [viewerId]);
+    if (!viewerId) return;
+    if (!defer) {
+      void refreshInbox();
+      return;
+    }
+    if (inboxStore.get().loaded) return;
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+    if (w.requestIdleCallback) {
+      const id = w.requestIdleCallback(() => void refreshInbox(), { timeout: 5000 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const t = setTimeout(() => void refreshInbox(), 3000);
+    return () => clearTimeout(t);
+  }, [viewerId, defer]);
   return s;
 }
 
@@ -352,6 +370,10 @@ function handleEvent(e: WorldEvent) {
     case "room.placed":
     case "room.approved":
       refreshWorldSoon();
+      refreshSponsorsSoon();
+      break;
+    case "launch.sponsors_changed":
+      refreshSponsorsSoon();
       break;
   }
 }
@@ -373,4 +395,28 @@ export function useLaunchEvents(world: WorldApi) {
       }
     };
   }, [onWorldEvent]);
+}
+
+/* ---------------------------------------------------------- sponsorship */
+
+const sponsorStore = createStore<{ loaded: boolean; data: SponsorsPayload | null }>({ loaded: false, data: null });
+let sponsorInflight: Promise<void> | null = null;
+
+export function refreshSponsors(): Promise<void> {
+  sponsorInflight ??= api<SponsorsPayload>("/api/launches/sponsors")
+    .then((d) => sponsorStore.set({ loaded: true, data: d }))
+    .catch(() => sponsorStore.set((s) => ({ ...s, loaded: true })))
+    .finally(() => {
+      sponsorInflight = null;
+    });
+  return sponsorInflight;
+}
+export const refreshSponsorsSoon = debounce(() => void refreshSponsors(), 300);
+
+export function useSponsors(): { loaded: boolean; data: SponsorsPayload | null } {
+  const s = useSyncExternalStore(sponsorStore.subscribe, sponsorStore.get, sponsorStore.get);
+  useEffect(() => {
+    if (!sponsorStore.get().loaded && !sponsorInflight) void refreshSponsors();
+  }, []);
+  return s;
 }

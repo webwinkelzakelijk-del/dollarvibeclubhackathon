@@ -1,0 +1,150 @@
+/* Lane G - fireworks (loaded only when a show runs). */
+/* ------------------------------------------------------------- fireworks */
+.vtl-fw {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 50;
+}
+.vtl-ambient {
+  position: absolute;
+  left: -360px;
+  top: -170px;
+  width: 720px;
+  height: 340px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--vtl-brand, #f2c06b) 26%, transparent), transparent);
+  mix-blend-mode: screen;
+  animation: vtl-ambient 4s ease-in-out infinite;
+}
+@keyframes vtl-ambient {
+  0%, 100% { opacity: 0.55; transform: scale(0.96); }
+  50% { opacity: 1; transform: scale(1.04); }
+}
+.vtl-shell {
+  position: absolute;
+  left: 0;
+  top: 0;
+  animation: vtl-cycle var(--dur) linear var(--delay) infinite both;
+}
+@keyframes vtl-cycle {
+  from { opacity: 1; }
+  to { opacity: 1; }
+}
+.vtl-glow {
+  position: absolute;
+  left: -300px;
+  top: -150px;
+  width: 600px;
+  height: 300px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--c1), transparent);
+  mix-blend-mode: screen;
+  opacity: 0;
+  animation: vtl-glow var(--dur) ease-out var(--delay) infinite both;
+}
+@keyframes vtl-glow {
+  0%, 29% { opacity: 0; }
+  33% { opacity: 0.45; }
+  75%, 100% { opacity: 0; }
+}
+.vtl-rocket {
+  position: absolute;
+  left: -1px;
+  top: -34px;
+  width: 2px;
+  height: 34px;
+  border-radius: 1px;
+  background: linear-gradient(to top, transparent, color-mix(in srgb, var(--c1) 60%, #f4f1e9) 60%, #fff);
+  transform-origin: 50% 100%;
+  opacity: 0;
+  animation: vtl-rocket var(--dur) cubic-bezier(0.25, 0.7, 0.35, 1) var(--delay) infinite both;
+}
+@keyframes vtl-rocket {
+  0% { transform: translate(0, 0) rotate(var(--rot)); opacity: 0; }
+  3% { opacity: 1; }
+  28% { transform: translate(var(--bx), var(--by)) rotate(var(--rot)); opacity: 1; }
+  31%, 100% { transform: translate(var(--bx), var(--by)) rotate(var(--rot)); opacity: 0; }
+}
+.vtl-burst {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(var(--bx), var(--by));
+}
+.vtl-flash {
+  position: absolute;
+  left: -36px;
+  top: -36px;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0%, color-mix(in srgb, var(--c1) 70%, transparent) 20%, transparent 66%);
+  opacity: 0;
+  animation: vtl-flash var(--dur) ease-out var(--delay) infinite both;
+}
+@keyframes vtl-flash {
+  0%, 28% { transform: scale(0.1); opacity: 0; }
+  31% { transform: scale(1); opacity: 1; }
+  46%, 100% { transform: scale(1.9); opacity: 0; }
+}
+.vtl-spark {
+  position: absolute;
+  left: -1px;
+  top: -8px;
+  width: 2px;
+  height: 16px;
+  border-radius: 1px;
+  background: linear-gradient(to top, transparent, var(--c) 45%, #fff);
+  box-shadow: 0 -3px 6px -1px var(--c);
+  opacity: 0;
+  animation: vtl-spark var(--dur) var(--delay) infinite both;
+}
+@keyframes vtl-spark {
+  0%, 29% { transform: translate(0, 0) rotate(var(--a)) scale(0.6); opacity: 0; animation-timing-function: cubic-bezier(0.05, 0.85, 0.3, 1); }
+  30.5% { transform: translate(0, 0) rotate(var(--a)) scale(1); opacity: 1; animation-timing-function: cubic-bezier(0.05, 0.85, 0.3, 1); }
+  62% { transform: translate(var(--dx), var(--dy)) rotate(var(--a)) scale(1); opacity: 1; animation-timing-function: cubic-bezier(0.45, 0, 0.9, 0.6); }
+  100% { transform: translate(var(--dx2), calc(var(--dy) + var(--fall))) rotate(var(--a2)) scale(0.3); opacity: 0; }
+}
+.vtl-crackle {
+  position: absolute;
+  left: -1.5px;
+  top: -1.5px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 5px 1px rgba(255, 244, 220, 0.8);
+  opacity: 0;
+  transform: translate(var(--dx), var(--dy));
+  animation: vtl-crackle var(--dur) linear var(--delay) infinite both;
+}
+@keyframes vtl-crackle {
+  0%, 64% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(0.4); }
+  67% { opacity: 1; transform: translate(var(--dx), var(--dy)) scale(1.5); }
+  71% { opacity: 0.2; }
+  75% { opacity: 1; transform: translate(var(--dx), calc(var(--dy) + 8px)) scale(1); }
+  84%, 100% { opacity: 0; transform: translate(var(--dx), calc(var(--dy) + 14px)) scale(0.4); }
+}
+
+/* static, gentle fallback */
+@media (prefers-reduced-motion: reduce) {
+  .vtl-motion, .vtl-motion *, .vtl-motion::before { animation: none !important; transition: none !important; }
+  .vtl-rocket, .vtl-crackle, .vtl-shine { display: none; }
+  .vtl-glow { opacity: 0.35; }
+  .vtl-flash { opacity: 0.6; transform: scale(0.8); }
+  .vtl-spark { opacity: 0.9; transform: translate(var(--dx), var(--dy)) rotate(var(--a)); }
+  .vtl-sign.vtl-soon::before { opacity: 0.6; }
+}
+
+
+/* paused while the tab is hidden or the camera is zoomed far out (set by the plugin) */
+[data-vtl-paused] .vtl-motion,
+[data-vtl-paused] .vtl-motion *,
+[data-vtl-paused] .vtl-motion::before,
+[data-vtl-paused] .vtl-motion::after,
+[data-vtl-paused] .vtl-sign::before,
+[data-vtl-paused] .vtl-sign::after {
+  animation-play-state: paused !important;
+}
