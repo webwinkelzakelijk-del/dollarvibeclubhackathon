@@ -23,6 +23,8 @@ export type SharedUniforms = {
   uDrop: THREE.IUniform<number>;
   uRoadGain: THREE.IUniform<number>;
   uViewportH: THREE.IUniform<number>;
+  /** C-2 cursor light on the ground: x, z, radius (m), strength 0..1 */
+  uCursor: THREE.IUniform<THREE.Vector4>;
 };
 
 export function createSharedUniforms(): SharedUniforms {
@@ -39,6 +41,7 @@ export function createSharedUniforms(): SharedUniforms {
     uDrop: { value: TILE_DROP },
     uRoadGain: { value: 1 },
     uViewportH: { value: 900 },
+    uCursor: { value: new THREE.Vector4(0, 0, 100, 0) },
   };
 }
 
@@ -56,6 +59,13 @@ uniform float uTile;
 uniform float uDrop;
 uniform float uRoadGain;
 uniform float uViewportH;
+uniform vec4 uCursor;
+
+/** 0..1 soft falloff around the cursor's ground point (C-2 hover light) */
+float holoCursor(vec2 xz) {
+  vec2 d = (xz - uCursor.xy) / max(uCursor.z, 1.0);
+  return exp(-dot(d, d) * 2.2) * uCursor.w;
+}
 
 float holoHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 
@@ -115,6 +125,10 @@ uniform float uContours;
 uniform float uDetail;
 uniform float uCell;
 uniform float uCoreR;
+// C-5 wet streets hook: a planar reflection (three Reflector style: texture + textureMatrix), 0 = off
+uniform sampler2D uReflectTex;
+uniform mat4 uReflectMatrix;
+uniform float uWet;
 varying vec3 vWorld;
 varying vec2 vLocal;
 varying float vProg;
@@ -168,7 +182,9 @@ void main() {
   vec2 sfw = fwidth(sc);
   vec2 sg = abs(fract(sc - 0.5) - 0.5) / max(sfw, vec2(1e-4));
   float sub = (1.0 - min(min(sg.x, sg.y), 1.0)) * (1.0 - smoothstep(0.1, 0.35, max(sfw.x, sfw.y)));
+  float cur = holoCursor(vWorld.xz) * (1.0 - water);
   col += uDeep * (grid * 0.16 + sub * 0.05) * (1.0 - water);
+  col += uGlow * (cur * 0.045 + (grid * 0.5 + sub * 0.3) * cur * 0.35);
   if (uDetail > 0.01) {
     // plots on the room grid: faint outlines + slightly lifted fill
     vec2 f = fract(vWorld.xz / uCell) - 0.5;
@@ -184,6 +200,16 @@ void main() {
 
   // light pools from the road network
   col += uGlow * d.b * d.b * 0.03 * uRoadGain;
+
+  // C-5 wet streets: reflection strongest on the roads (baked road glow), with puddle noise and fresnel
+  if (uWet > 0.001) {
+    vec4 ruv = uReflectMatrix * vec4(vWorld, 1.0);
+    vec3 refl = texture2DProj(uReflectTex, ruv).rgb;
+    float roadW = smoothstep(0.05, 0.6, d.b);
+    float puddle = smoothstep(0.45, 0.75, vn(vWorld.xz * 0.045 + 13.0));
+    float fres = pow(1.0 - clamp(normalize(cameraPosition - vWorld).y, 0.0, 1.0), 3.0);
+    col += refl * uWet * (0.15 + 0.85 * fres) * (0.25 * roadW + 0.55 * roadW * puddle + 0.08);
+  }
 
   // water: darker, slow shimmer streaks
   float sh = sin(vWorld.x * 0.045 + vWorld.z * 0.012 + uTime * 0.9 + sin(vWorld.z * 0.02 + uTime * 0.4) * 3.0);

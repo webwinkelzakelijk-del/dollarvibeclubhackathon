@@ -28,7 +28,9 @@ import {
   SIGN_VERT,
 } from "./shaders";
 import { drawSignAtlas, signGrid } from "./signs";
-import { CELL, CROWN_H, DEFAULT_SPONSORED, HUB_FOOT, HUB_H, HUB_ID, blockHeight, buildingStyle, clamp01, defaultCellToWorld, expoOut, floorBand, floorsFor, seedOf } from "./layout";
+import { createDistricts, districtsOf } from "./districts";
+import { createStreams, type StreamKind } from "./streams";
+import { CELL, CROWN_H, DEFAULT_SPONSORED, brandLayout, HUB_FOOT, HUB_H, HUB_ID, blockHeight, buildingStyle, clamp01, defaultCellToWorld, expoOut, floorBand, floorsFor, seedOf } from "./layout";
 
 export type * from "./types";
 export { floorsFor, blockHeight, CELL, HUB_ID } from "./layout";
@@ -51,9 +53,9 @@ const COLORS = {
   active: new THREE.Color("#72C6BD"),
   activeHi: new THREE.Color("#9FD8D1"),
 };
-/** zoom LOD (camera -> ground focus distance, m): rooftop signs below SIGN_NEAR, all names up to MID_FAR, premium only beyond */
-const SIGN_NEAR = 720;
-const MID_FAR = 1500;
+/** zoom LOD in metres-per-CSS-px x 1000 at the focus: rooftop signs below SIGN_NEAR, all names up to MID_FAR, premium only beyond */
+const SIGN_NEAR = 430;
+const MID_FAR = 1100;
 
 /** silhouette: 0 plain, 1 setback crown, 2 antenna, 3 crown + antenna (sponsors always 3) */
 type Style = 0 | 1 | 2 | 3;
@@ -100,6 +102,8 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
   const time = opts.timeUniform ?? { value: 0 };
   const ownsTime = !opts.timeUniform;
   const gain = { value: gainFor(tier) };
+  /** the map's entry reveal (shared uniform on the layer root); 1 = everything built when there is none */
+  const reveal: { value: number } = (layerRoot.userData?.holoShared as { uReveal?: { value: number } } | undefined)?.uReveal ?? { value: 1 };
   const requestRender = () => opts.requestRender?.();
 
   const root = new THREE.Group();
@@ -126,6 +130,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       uActive: { value: COLORS.active },
       uCutIdx: { value: -1 },
       uCutY: { value: 1e6 },
+      uReveal: reveal,
     },
   });
   const poolMat = new THREE.ShaderMaterial({
@@ -158,6 +163,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       uFocusDist: { value: 1e6 },
       uTime: time,
       uGain: gain,
+      uReveal: reveal,
     },
   });
   // rooftop signs: logo + brand name in Signs gold on a dark plate (one atlas, one instanced mesh)
@@ -181,8 +187,15 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       uFocusDist: labelMat.uniforms.uFocusDist,
       uLift: { value: LIFT * cell },
       uGain: gain,
+      uReveal: reveal,
+      uTime: time,
     },
   });
+
+  const districts = createDistricts(labelMat.uniforms.uFocusDist);
+  const streams = createStreams(() => cap, time, gain, reveal);
+  let streamOf = new Map<string, StreamKind>();
+  root.add(districts.mesh);
 
   /* ------------------------------------------------------------------ instanced meshes */
   const boxGeo = new THREE.BoxGeometry(1, 1, 1);
@@ -250,7 +263,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     signMesh.geometry.setAttribute("aSign", aSign);
     labelMesh.visible = !!labelTex;
     signMesh.visible = !!signTex;
-    root.add(poolMesh, partMesh, signMesh, labelMesh);
+    root.add(poolMesh, partMesh, signMesh, labelMesh, streams.ensure());
   }
 
   /* ------------------------------------------------------------------ hub rings + beam (one mesh) */
@@ -384,6 +397,10 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     writeMatrix(signMesh, i, b.base.x, b.base.y + b.hover * LIFT * cell, b.base.z, 1, 1, 1);
     const sg = aSign.array as Float32Array;
     sg[o] = i; sg[o + 1] = signW(b); sg[o + 2] = topOf(b) + cell * 0.03; sg[o + 3] = cutHide || focusedSlug === b.slug ? 0 : topBuild * (1 - b.dim * 0.7);
+    // data stream above the sign while the brand is live / has people in it
+    const sk = streamOf.get(b.slug);
+    const kind = !sk || focusedSlug || cutHide || b.dim > 0.5 || topBuild < 0.99 ? 0 : sk === "launch" ? 2 : 1;
+    streams.write(i, kind, b.base.x, b.base.y, b.base.z, topOf(b) + signH(b) + cell * 0.05, b.seed);
   }
   const signW = (b: Block) => Math.max(b.w, b.d) * 1.2;
   const signH = (b: Block) => signW(b) * 0.25 + cell * 0.03;
@@ -447,6 +464,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     aBrand.needsUpdate = true;
     aLab2.needsUpdate = true;
     aSign.needsUpdate = true;
+    streams.flush(count);
     aState.needsUpdate = true;
     aMeta.needsUpdate = true;
     aPool.needsUpdate = true;
@@ -520,8 +538,14 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     const hex = room.profile.brand?.primary;
     return hex && /^#[0-9a-f]{6}$/i.test(hex) ? new THREE.Color(hex) : null;
   }
+  /** C-2: brands stand on the category ring (brandLayout), not on their raw grid cell */
+  let layout = brandLayout(opts.rooms, cell);
+  const posOf = (room: LiveRoom) => {
+    const p = layout.get(room.slug);
+    return p ? { x: p.x, z: p.z } : cellToWorld(room.x, room.y);
+  };
   function makeBlock(room: LiveRoom, idx: number): Block {
-    const c = cellToWorld(room.x, room.y);
+    const c = posOf(room);
     const base = { x: c.x, y: groundY(c.x, c.z), z: c.z };
     const floors = floorsFor(room.netVotes);
     const h = blockHeight(floors, cell);
@@ -533,15 +557,14 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
   }
 
   function update(rooms: LiveRoom[]) {
+    layout = brandLayout(rooms, cell);
     const seen = new Set<string>();
     for (const room of rooms) {
       seen.add(room.slug);
       const b = bySlug.get(room.slug);
       if (b) {
-        if (room.x !== b.room.x || room.y !== b.room.y) {
-          const c = cellToWorld(room.x, room.y);
-          b.base = { x: c.x, y: groundY(c.x, c.z), z: c.z };
-        }
+        const c = posOf(room);
+        if (c.x !== b.base.x || c.z !== b.base.z) b.base = { x: c.x, y: groundY(c.x, c.z), z: c.z };
         b.room = room;
         b.brand = brandColor(room);
         const f = floorsFor(room.netVotes);
@@ -571,6 +594,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     indexGold();
     drawLabels();
     drawSigns();
+    districts.update(districtsOf(blocks.map((b) => ({ slug: b.slug, x: b.base.x, z: b.base.z, category: b.room.profile.category }))));
     writeAll();
     syncFocusUniform();
     requestRender();
@@ -664,7 +688,11 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     if (++tuneT % 30 === 1) tuneForViewport(); // cheap; catches rotation / resize
     const cam = opts.camera();
     cam.getWorldDirection(fwd);
-    labelMat.uniforms.uFocusDist.value = fwd.y < -0.02 ? Math.max(cell * 2, (cam.position.y - hubBase.y) / -fwd.y) : 1e6;
+    const fd = fwd.y < -0.02 ? Math.max(cell * 2, (cam.position.y - hubBase.y) / -fwd.y) : 1e6;
+    // LOD by on-screen scale (metres per CSS px at the focus, x1000) so phones and desktops switch at the same look
+    const vh = labelMat.uniforms.uViewportH.value as number;
+    const fov = (cam as THREE.PerspectiveCamera).isPerspectiveCamera ? (cam as THREE.PerspectiveCamera).fov : 34;
+    labelMat.uniforms.uFocusDist.value = ((fd * 2 * Math.tan(THREE.MathUtils.degToRad(fov) / 2)) / Math.max(1, vh)) * 1000;
     // hub rings + beam fade out as the camera closes in on the hub (no additive blow-out up close)
     const dh = Math.hypot(cam.position.x - hubBase.x, Math.max(0, cam.position.y - hubBase.y - hubH), cam.position.z - hubBase.z);
     const t = Math.min(1, Math.max(0, (dh - cell * 1.5) / (cell * 5)));
@@ -699,8 +727,9 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
   function tuneForViewport() {
     const vw = opts.viewport?.().width ?? (typeof window !== "undefined" ? window.innerWidth : 1440);
     const phone = vw < 640;
-    labelMat.uniforms.uPx.value = phone ? 170 : 220;
+    labelMat.uniforms.uPx.value = phone ? 150 : 180;
     labelMat.uniforms.uViewportH.value = opts.viewport?.().height ?? (typeof window !== "undefined" ? window.innerHeight : 900);
+    streams.setViewportH(labelMat.uniforms.uViewportH.value as number);
   }
 
   /* ------------------------------------------------------------------ picking */
@@ -1142,6 +1171,15 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       z1 = Math.max(z1, b.base.z);
     }
     if (!isFinite(x0)) return;
+    // a whole category: include its district plate so the flight lands on the neighbourhood
+    const key = [...slugs].sort().join(",");
+    const dist = districts.list.find((d) => [...d.slugs].sort().join(",") === key);
+    if (dist) {
+      x0 = Math.min(x0, dist.x);
+      x1 = Math.max(x1, dist.x);
+      z0 = Math.min(z0, dist.z);
+      z1 = Math.max(z1, dist.z);
+    }
     const span = Math.max(x1 - x0, z1 - z0);
     void cam3.flyTo({ x: (x0 + x1) / 2, y: 0, z: (z0 + z1) / 2 }, { distance: Math.max(cell * 8, span * 2.6 + cell * 5), ms: 1100 });
   }
@@ -1212,6 +1250,16 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       flush();
       requestRender();
     },
+    setStreams(list) {
+      const next = new Map<string, StreamKind>();
+      for (const it of list) if (it.kind === "launch" || !next.has(it.slug)) next.set(it.slug, it.kind);
+      const key = (m: Map<string, StreamKind>) => [...m].map(([k, v]) => k + v).sort().join();
+      if (key(next) === key(streamOf)) return;
+      streamOf = next;
+      for (const b of blocks) writeBlock(b);
+      flush();
+      requestRender();
+    },
     flyToBrand(slug) {
       const b = bySlug.get(slug);
       if (!b || !opts.camera3) return Promise.resolve();
@@ -1233,6 +1281,8 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       poolGeo.dispose();
       labelGeo.dispose();
       signGeo.dispose();
+      districts.dispose();
+      streams.dispose();
       signMat.dispose();
       signTex?.dispose();
       signMesh?.geometry.dispose();
