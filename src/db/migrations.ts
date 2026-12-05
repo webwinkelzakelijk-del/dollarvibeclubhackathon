@@ -1,0 +1,134 @@
+/**
+ * Append-only SQL migrations. Applied automatically on first DB access
+ * (both PGlite in dev and Postgres in production).
+ *
+ * RULES FOR AGENTS:
+ *  - Never edit or reorder an existing entry. Only APPEND new entries.
+ *  - Each entry needs a unique id. Prefix it with your lane, e.g. "0101_mcp_xyz".
+ *  - Keep src/db/schema.ts (Drizzle typings) in sync with what you add here.
+ */
+export const MIGRATIONS: { id: string; sql: string }[] = [
+  {
+    id: "0001_core",
+    sql: `
+CREATE TABLE IF NOT EXISTS users (
+  id text PRIMARY KEY,
+  username text NOT NULL UNIQUE,
+  email text NOT NULL,
+  display_name text NOT NULL,
+  password_hash text NOT NULL,
+  role text NOT NULL DEFAULT 'member',
+  membership_paid_at timestamptz,
+  agent_connected_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+  id text PRIMARY KEY,
+  user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at timestamptz NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS payments (
+  id text PRIMARY KEY,
+  user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  amount_cents integer NOT NULL,
+  currency text NOT NULL DEFAULT 'USD',
+  status text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS api_keys (
+  id text PRIMARY KEY,
+  user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name text NOT NULL,
+  prefix text NOT NULL,
+  key_hash text NOT NULL UNIQUE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  last_used_at timestamptz,
+  revoked_at timestamptz
+);
+
+CREATE TABLE IF NOT EXISTS oauth_clients (
+  client_id text PRIMARY KEY,
+  client_name text,
+  redirect_uris jsonb NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS oauth_codes (
+  code_hash text PRIMARY KEY,
+  client_id text NOT NULL,
+  user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  redirect_uri text NOT NULL,
+  code_challenge text NOT NULL,
+  scope text,
+  resource text,
+  expires_at timestamptz NOT NULL,
+  used_at timestamptz
+);
+
+CREATE TABLE IF NOT EXISTS oauth_tokens (
+  token_hash text PRIMARY KEY,
+  kind text NOT NULL,
+  client_id text NOT NULL,
+  user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  scope text,
+  expires_at timestamptz NOT NULL,
+  revoked_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS rooms (
+  id text PRIMARY KEY,
+  slug text NOT NULL UNIQUE,
+  owner_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  grid_x integer,
+  grid_y integer,
+  approved_version_id text,
+  is_seed boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  placed_at timestamptz
+);
+CREATE UNIQUE INDEX IF NOT EXISTS rooms_grid_unique ON rooms (grid_x, grid_y) WHERE grid_x IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS rooms_owner_unique ON rooms (owner_id);
+
+CREATE TABLE IF NOT EXISTS room_versions (
+  id text PRIMARY KEY,
+  room_id text NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+  version integer NOT NULL,
+  status text NOT NULL,
+  source text NOT NULL,
+  art_kind text NOT NULL,
+  art_svg text,
+  art_png bytea,
+  mainframe jsonb NOT NULL,
+  profile jsonb NOT NULL,
+  admin_note text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  submitted_at timestamptz,
+  reviewed_at timestamptz,
+  reviewed_by text
+);
+CREATE INDEX IF NOT EXISTS room_versions_room ON room_versions (room_id, version);
+CREATE INDEX IF NOT EXISTS room_versions_status ON room_versions (status);
+
+CREATE TABLE IF NOT EXISTS votes (
+  room_id text NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+  user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  value smallint NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (room_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS events (
+  id serial PRIMARY KEY,
+  type text NOT NULL,
+  room_id text,
+  payload jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+`,
+  },
+];
