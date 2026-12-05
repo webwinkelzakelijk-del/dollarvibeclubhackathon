@@ -1,10 +1,31 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentType } from "react";
+import { EXTENSIONS } from "@/extensions/registry";
+import type { RoomProps } from "@/extensions/types";
 import type { LiveRoom, VoteState } from "./types";
 import { towerTiles, VOTES_PER_TILE } from "./iso";
+import { SlotBoundary } from "./SlotBoundary";
 
-type Tab = "story" | "work" | "updates";
+type Tab = string;
+type TabDef = { id: string; label: string; Component?: ComponentType<RoomProps>; owner?: string };
+const HOST_TABS: TabDef[] = [
+  { id: "story", label: "Story" },
+  { id: "work", label: "Featured work" },
+  { id: "updates", label: "Updates" },
+];
+/** Host tabs first; a plugin tab with the same id REPLACES the host's (e.g. Lane G's "updates"). */
+function buildTabs(): TabDef[] {
+  const tabs: TabDef[] = HOST_TABS.map((t) => ({ ...t }));
+  for (const ext of EXTENSIONS)
+    for (const t of ext.profileTabs ?? []) {
+      const i = tabs.findIndex((x) => x.id === t.id);
+      const def = { id: t.id, label: t.label, Component: t.Component, owner: ext.id };
+      if (i >= 0) tabs[i] = def;
+      else tabs.push(def);
+    }
+  return tabs;
+}
 type Update = { at: string; kind: string; text: string };
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -22,6 +43,7 @@ const fmtDate = (iso: string) => {
 export function ProfilePanel({
   room,
   origin,
+  initialTab,
   onClose,
   onToast,
   onVoted,
@@ -29,6 +51,7 @@ export function ProfilePanel({
   room: LiveRoom;
   /** Screen rect of the mainframe the profile expands from. */
   origin: DOMRect | null;
+  initialTab?: string | null;
   onClose: () => void;
   onToast: (text: string) => void;
   onVoted: (slug: string, netVotes: number) => void;
@@ -36,7 +59,9 @@ export function ProfilePanel({
   const p = room.profile;
   const ref = useRef<HTMLDivElement>(null);
   const closeBtn = useRef<HTMLButtonElement>(null);
-  const [tab, setTab] = useState<Tab>("story");
+  const [tabs] = useState(buildTabs);
+  const [tab, setTab] = useState<Tab>(() => (initialTab && tabs.some((t) => t.id === initialTab) ? initialTab : "story"));
+  const activeTab = tabs.find((t) => t.id === tab) ?? tabs[0];
   const [vote, setVote] = useState<VoteState | null>(null);
   const [busy, setBusy] = useState(false);
   const [signInPrompt, setSignInPrompt] = useState(false);
@@ -110,12 +135,12 @@ export function ProfilePanel({
   const myVote = vote?.vote ?? 0;
 
   useEffect(() => {
-    if (tab !== "updates" || updates) return;
+    if (tab !== "updates" || updates || activeTab.Component) return;
     fetch(`/api/rooms/${room.slug}/updates`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : { updates: [] }))
       .then((d) => setUpdates(d.updates ?? []))
       .catch(() => setUpdates([]));
-  }, [tab, updates, room.slug]);
+  }, [tab, updates, room.slug, activeTab.Component]);
 
   const shareUrl = typeof window !== "undefined" ? `${window.location.origin}/p/${room.slug}` : `/p/${room.slug}`;
 
@@ -211,7 +236,7 @@ export function ProfilePanel({
                 </p>
               )}
               <div className="vt-hero-actions">
-                <a className="vt-btn vt-btn-gold" href={p.cta.url} target="_blank" rel="noopener noreferrer nofollow">
+                <a className="vt-btn vt-btn-gold vt-cta" href={p.cta.url} target="_blank" rel="noopener noreferrer nofollow">
                   {p.cta.label} →
                 </a>
                 {(p.contact.email || p.contact.url || p.website) && (
@@ -224,6 +249,39 @@ export function ProfilePanel({
                     {p.contact.label ?? "Contact"}
                   </a>
                 )}
+                <div className="vt-vote-group" role="group" aria-label="Vote">
+                  <button className={`vt-vote${myVote === 1 ? " is-on" : ""}`} onClick={() => castVote(1)} disabled={busy} aria-pressed={myVote === 1} title="Upvote">
+                    ▲ <span>Upvote</span>
+                  </button>
+                  <span className="vt-net" aria-live="polite" title="Net votes">
+                    {net > 0 ? `+${net}` : net}
+                  </span>
+                  <button className={`vt-vote is-down${myVote === -1 ? " is-on" : ""}`} onClick={() => castVote(-1)} disabled={busy} aria-pressed={myVote === -1} title="Downvote">
+                    ▼ <span>Downvote</span>
+                  </button>
+                </div>
+                {EXTENSIONS.map((ext) =>
+                  ext.ProfileActions ? (
+                    <SlotBoundary key={ext.id} name={`${ext.id}.ProfileActions`}>
+                      <ext.ProfileActions room={room} />
+                    </SlotBoundary>
+                  ) : null,
+                )}
+              </div>
+              {signInPrompt && (
+                <p className="vt-signin-prompt">
+                  Members vote rooms up into towers. <a href={loginHref}>Sign in to vote</a> — it only takes a moment.
+                </p>
+              )}
+              <div className="vt-tower-meter">
+                <div className="vt-tower-stack" aria-hidden>
+                  {Array.from({ length: Math.min(tiles, 6) }, (_, i) => (
+                    <i key={i} />
+                  ))}
+                </div>
+                <span>
+                  Tower: {tiles} tile{tiles === 1 ? "" : "s"} high · {toNext} more net vote{toNext === 1 ? "" : "s"} to grow
+                </span>
               </div>
             </div>
             <div className="vt-hero-art">
@@ -232,51 +290,21 @@ export function ProfilePanel({
             </div>
           </section>
 
-          <section className="vt-votes" aria-label="Votes">
-            <div className="vt-vote-buttons">
-              <button className={`vt-vote${myVote === 1 ? " is-on" : ""}`} onClick={() => castVote(1)} disabled={busy} aria-pressed={myVote === 1}>
-                ▲ <span>Upvote</span>
-              </button>
-              <span className="vt-net" aria-live="polite">
-                <strong>{net > 0 ? `+${net}` : net}</strong> net
-              </span>
-              <button className={`vt-vote is-down${myVote === -1 ? " is-on" : ""}`} onClick={() => castVote(-1)} disabled={busy} aria-pressed={myVote === -1}>
-                ▼ <span>Downvote</span>
-              </button>
-            </div>
-            <div className="vt-tower-meter">
-              <div className="vt-tower-stack" aria-hidden>
-                {Array.from({ length: Math.min(tiles, 6) }, (_, i) => (
-                  <i key={i} />
-                ))}
-              </div>
-              <span>
-                {tiles} tile{tiles === 1 ? "" : "s"} high · {toNext} more net vote{toNext === 1 ? "" : "s"} to grow
-              </span>
-            </div>
-            {signInPrompt && (
-              <p className="vt-signin-prompt">
-                Members vote rooms up into towers. <a href={loginHref}>Sign in to vote</a> — it takes a few seconds.
-              </p>
-            )}
-          </section>
-
           <div className="vt-tabs" role="tablist">
-            {(
-              [
-                ["story", "Story"],
-                ["work", "Featured work"],
-                ["updates", "Updates"],
-              ] as const
-            ).map(([k, label]) => (
-              <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "is-on" : ""} onClick={() => setTab(k)}>
-                {label}
+            {tabs.map((t) => (
+              <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? "is-on" : ""} onClick={() => setTab(t.id)}>
+                {t.label}
               </button>
             ))}
           </div>
 
           <section className="vt-tabpanel" role="tabpanel">
-            {tab === "story" && (
+            {activeTab.Component ? (
+              <SlotBoundary key={activeTab.id} name={`${activeTab.owner}.profileTabs.${activeTab.id}`}>
+                <activeTab.Component room={room} />
+              </SlotBoundary>
+            ) : null}
+            {!activeTab.Component && tab === "story" && (
               <div className="vt-story">
                 <p className="vt-story-text">{p.story}</p>
                 <dl className="vt-facts">
@@ -315,7 +343,7 @@ export function ProfilePanel({
                 </dl>
               </div>
             )}
-            {tab === "work" &&
+            {!activeTab.Component && tab === "work" &&
               (p.featuredWork.length ? (
                 <ul className="vt-work">
                   {p.featuredWork.map((w, i) => (
@@ -338,7 +366,7 @@ export function ProfilePanel({
               ) : (
                 <p className="vt-empty">No featured work yet — {p.ownerName} is still unpacking.</p>
               ))}
-            {tab === "updates" &&
+            {!activeTab.Component && tab === "updates" &&
               (updates === null ? (
                 <p className="vt-empty">Loading…</p>
               ) : updates.length ? (

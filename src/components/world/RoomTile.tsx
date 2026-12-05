@@ -1,6 +1,6 @@
 import { memo } from "react";
 import type { LiveRoom } from "./types";
-import { cellArtOrigin, depthOf, SLAB_H, towerTiles } from "./iso";
+import { ART_SCALE, roomArtBox, SLAB_H, towerTiles, zIndexOf } from "./iso";
 
 /** One slab tile under a floor diamond: left face darker, right face mid tone, outline. */
 function SlabSegment({ index, total }: { index: number; total: number }) {
@@ -37,26 +37,38 @@ export type RoomTileProps = {
   dimmed: boolean;
   building: boolean;
   growing: boolean;
+  highlighted: boolean;
   eager: boolean;
+  revealDelay: number;
 };
 
 /**
  * A room on the map: slab/tower + art, positioned so the art's floor diamond sits exactly on its cell.
  * The whole tile is one absolutely-positioned box in the depth layer (z-index = painter's order).
  */
-export const RoomTile = memo(function RoomTile({ room, hovered, focused, dimmed, building, growing, eager }: RoomTileProps) {
-  const o = cellArtOrigin(room.x, room.y);
+export const RoomTile = memo(function RoomTile({ room, hovered, focused, dimmed, building, growing, highlighted, eager, revealDelay }: RoomTileProps) {
+  const box = roomArtBox(room.x, room.y);
   const tiles = towerTiles(room.netVotes);
-  const cls = ["vt-room", hovered && "is-hover", focused && "is-focused", dimmed && "is-dimmed", building && "is-building", growing && "is-growing"]
+  const cls = ["vt-room", hovered && "is-hover", focused && "is-focused", dimmed && "is-dimmed", building && "is-building", growing && "is-growing", highlighted && "is-highlight"]
     .filter(Boolean)
     .join(" ");
   return (
     <div
       className={cls}
       data-slug={room.slug}
-      style={{ left: o.x, top: o.y, zIndex: depthOf(room.x, room.y) * 2 + (hovered ? 1 : 0), ["--raise" as string]: `${(tiles - 1) * SLAB_H}px` }}
+      style={{
+        left: box.left,
+        top: box.top,
+        width: box.width,
+        height: box.height,
+        zIndex: zIndexOf(room.x, room.y),
+        ["--raise" as string]: `${(tiles - 1) * SLAB_H}px`,
+        ["--reveal" as string]: `${revealDelay}ms`,
+      }}
     >
+      <div className="vt-room-canvas" style={{ transform: `scale(${ART_SCALE})` }}>
       <div className="vt-room-shadow" />
+      {building && <div className="vt-build-beam" />}
       {building && <Construction />}
       <div className="vt-room-lift">
         <div className="vt-room-tower">
@@ -77,6 +89,7 @@ export const RoomTile = memo(function RoomTile({ room, hovered, focused, dimmed,
             draggable={false}
           />
         </div>
+      </div>
       </div>
     </div>
   );
@@ -102,6 +115,7 @@ function Construction() {
         <line x1={0} y1={384} x2={256} y2={86} pathLength={1} style={{ animationDelay: "1.05s" }} />
         <line x1={512} y1={384} x2={256} y2={86} pathLength={1} style={{ animationDelay: "1.1s" }} />
       </g>
+      <ellipse className="vt-build-wave" cx={256} cy={384} rx={256} ry={128} />
       <g className="vt-build-sparkle" transform="translate(256 330)">
         {Array.from({ length: 14 }, (_, i) => {
           const a = (i / 14) * Math.PI * 2;

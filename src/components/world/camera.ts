@@ -1,4 +1,4 @@
-import { cellToScreen, type Pt } from "./iso";
+import { cellCenter, type Pt } from "@/lib/iso";
 
 /**
  * Camera controller for the world stage. It writes ONE transform to ONE element per frame
@@ -14,14 +14,14 @@ export type CameraState = { x: number; y: number; z: number };
 export type FlyOpts = { duration?: number; animate?: boolean };
 type Listener = (c: CameraState) => void;
 
-export const MIN_ZOOM = 0.06;
-export const MAX_ZOOM = 1.8;
+export const MIN_ZOOM = 0.12;
+export const MAX_ZOOM = 3.6;
 
 const clampZ = (z: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 export class CameraController {
-  private state: CameraState = { x: 0, y: 0, z: 0.3 };
+  private state: CameraState = { x: 0, y: 0, z: 0.6 };
   private stage: HTMLElement | null = null;
   private viewport: HTMLElement | null = null;
   private listeners = new Set<Listener>();
@@ -172,7 +172,7 @@ export class CameraController {
 
   /** Centre a cell. Default zoom keeps the current one. `lift` = vertical world offset (towers). */
   focusCell(x: number, y: number, opts: FlyOpts & { zoom?: number; offsetY?: number } = {}) {
-    const c = cellToScreen(x, y);
+    const c = cellCenter(x, y);
     return this.flyTo({ x: c.x, y: c.y + (opts.offsetY ?? 0), z: opts.zoom ?? this.state.z }, opts);
   }
 
