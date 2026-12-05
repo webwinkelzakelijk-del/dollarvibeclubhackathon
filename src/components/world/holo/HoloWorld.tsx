@@ -213,6 +213,8 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
             }
           }),
         );
+        // anchors also follow block / panel animation (frames only run while something moves)
+        offs.push(map.onFrame(() => (roomViewRef.current || hoverRef.current) && placeAnchorsRef.current()));
         // perf probes (scripts/perf/measure.mjs, e2e): window.__vt3d
         const stats: HostStats = { frames: 0, lastFrameMs: 0, totalMs: 0, firstFrameAt: 0, detailAt: 0, drawCalls: 0, triangles: 0, ambientFps: 30 };
         const offDrawn = map.onDrawn?.((t) => {
@@ -600,20 +602,28 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
             <img className="hw-room-art" src={roomViewRoom.artUrl} alt={`${roomViewRoom.profile.name} room art`} />
           )}
           <div className="hw-room-actions">
-            <button
-              ref={hotspotRef}
-              type="button"
-              className="vt-hotspot hw-hotspot holo-btn holo-cut holo-cut-br"
-              aria-label={`Meet the owner of ${roomViewRoom.profile.name}`}
-              onClick={(e) => openProfile(roomViewRoom.slug, null, e.currentTarget.getBoundingClientRect())}
-            >
-              Mainframe · meet the owner
+            <button type="button" className="holo-btn holo-cut holo-cut-br" onClick={(e) => openProfile(roomViewRoom.slug, null, e.currentTarget.getBoundingClientRect())}>
+              Open profile
             </button>
             <button type="button" className="holo-chip" onClick={() => void exitRoom()} aria-label="Back to world map">
               ← Map
             </button>
           </div>
         </section>
+      )}
+
+      {roomViewRoom && (
+        // the MAINFRAME hotspot: a real DOM button over H-3's mainframe pillar (anchored every frame), or a visible
+        // button at the bottom of the screen when the blocks layer has no anchor
+        <button
+          ref={hotspotRef}
+          type="button"
+          className="vt-hotspot hw-hotspot holo-btn holo-cut holo-cut-br"
+          aria-label={`Meet the owner of ${roomViewRoom.profile.name}`}
+          onClick={(e) => openProfile(roomViewRoom.slug, null, e.currentTarget.getBoundingClientRect())}
+        >
+          <span>Mainframe · meet the owner</span>
+        </button>
       )}
 
       {toasts.length > 0 && (

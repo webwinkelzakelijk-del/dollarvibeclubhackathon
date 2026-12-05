@@ -92,11 +92,45 @@
   align-items: center;
   flex-wrap: wrap;
 }
+.hw-hotspot {
+  position: absolute;
+  z-index: 7;
+  left: 50%;
+  bottom: max(28px, var(--holo-safe-b));
+  translate: -50% 0;
+}
 .hw-hotspot.is-anchored {
-  position: fixed;
   left: 0;
   top: 0;
-  opacity: 0.01;
+  bottom: auto;
+  translate: none;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  clip-path: none;
+  color: transparent;
+}
+.hw-hotspot.is-anchored::before,
+.hw-hotspot.is-anchored::after {
+  display: none;
+}
+.hw-hotspot.is-anchored span {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  translate: -50% 0;
+  white-space: nowrap;
+  color: var(--holo-ice);
+  font: 600 10px/1 var(--holo-font-mono);
+  letter-spacing: var(--holo-tracking);
+  text-transform: uppercase;
+  text-shadow: 0 0 8px var(--holo-glow);
+  pointer-events: none;
+}
+.hw-hotspot.is-anchored:focus-visible {
+  outline: 1px solid var(--holo-glow-2);
+  outline-offset: 2px;
 }
 .hw-room.is-phone,
 .hw-root .hw-room {
