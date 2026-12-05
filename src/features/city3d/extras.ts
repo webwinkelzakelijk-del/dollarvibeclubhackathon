@@ -1,3 +1,4 @@
+import { SHOW_PEOPLE } from "@/lib/flags";
 import * as THREE from "three";
 import type { Layout } from "./ground";
 import { mergeStatic, type Kit } from "./kit";
@@ -54,7 +55,7 @@ export function buildExtras(kit: Kit, L: Layout, buildings: ExtraBuilding[], qua
 
   // ---- people at entrances (+Z sidewalk) and on the plaza
   const people = [...pick("people__silhouette"), ...pick("person__")];
-  if (people.length) {
+  if (people.length && SHOW_PEOPLE) {
     for (const b of buildings) {
       const r = rng(hash(b.slug));
       const n = dense ? 2 + Math.floor(r() * 2) : 1;

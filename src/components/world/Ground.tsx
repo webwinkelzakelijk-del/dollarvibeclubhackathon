@@ -1,3 +1,4 @@
+import { SHOW_PEOPLE } from "@/lib/flags";
 import { memo, useMemo } from "react";
 import { cellKey, cellTop, PLAZA_CELLS, TILE_H, TILE_W, zIndexOf } from "./iso";
 import type { DecorSheet } from "./types";
@@ -93,7 +94,7 @@ export const Decor = memo(function Decor({ rooms, lots, sheet, quality = "medium
         [1, 0, x + 1, y + 0.5],
         [0, 1, x + 0.5, y + 1],
       ] as const) {
-        if (quality === "low" || !isOcc(x + dx, y + dy) || hash(x, y, 2 + dx) > (quality === "high" ? 0.34 : 0.16)) continue;
+        if (!SHOW_PEOPLE || quality === "low" || !isOcc(x + dx, y + dy) || hash(x, y, 2 + dx) > (quality === "high" ? 0.34 : 0.16)) continue;
         const names = ["person-1", "person-2", "person-walk-1", "person-walk-2"];
         const name = names[Math.floor(hash(x, y, 9 + dy) * names.length)];
         const jitter = (hash(x, y, 5) - 0.5) * 0.3;

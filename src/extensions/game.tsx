@@ -4,6 +4,7 @@ import type { WorldExtension } from "./types";
 import { useWorld } from "./world-context";
 import { TileOverlay } from "@/features/game/TileOverlay";
 import { HUD_BAR } from "@/features/game/hud-shell";
+import { SHOW_PEOPLE } from "@/lib/flags";
 
 /**
  * Lane F - visitors layer: walking visitors, residents, reactions, night accents, places you've been, minimap.
@@ -30,11 +31,7 @@ function ScreenOverlay() {
   return typeof daylight === "number" && daylight > 0.45 ? null : <NightSky />;
 }
 
-export const extension: WorldExtension = {
-  id: "game",
-  ActorsLayer,
-  TileOverlay,
-  ScreenOverlay,
-  Hud,
-  hudDock: "bottom-right",
-};
+/** People are hidden for now (src/lib/flags.ts): keep only the night accents (window glow, sky). */
+export const extension: WorldExtension = SHOW_PEOPLE
+  ? { id: "game", ActorsLayer, TileOverlay, ScreenOverlay, Hud, hudDock: "bottom-right" }
+  : { id: "game", TileOverlay, ScreenOverlay };
