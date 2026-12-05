@@ -14,6 +14,7 @@ import { engineFailedThisSession, hasWebGL2, markEngineFailed } from "../engine3
 import type { HoloCameraState, HoloMap, HostBlocks, Tier } from "./contract";
 import { loadBlocks, loadMap, loadRoom, STANDINS } from "./lanes";
 import { CELL as CELL_M } from "@/features/holo/map/district";
+import { brandPosition } from "@/features/holo/blocks/layout";
 import { Boot, HowTo, Hud, holoToast } from "./lanes-ui";
 import { BlocksOverlay } from "@/features/holo/blocks/BlocksOverlay";
 import type { BlocksHandle } from "@/features/holo/blocks/types";
@@ -23,8 +24,12 @@ import { holoSound, useHoloSound } from "@/features/holo/ui/sound";
 import "../world.css";
 import "./holo-world.css";
 
-/** deep link start point: the room's cell centre (same mapping as the map's cellToWorld, before the map exists) */
-const startAtOf = (r: LiveRoom) => ({ x: (r.x - 0.5) * CELL_M, y: 0, z: (r.y - 0.5) * CELL_M });
+/** deep link start point: the brand's spot on the ring (same as the map's cellToWorld, before the map exists) */
+const startAtOf = (r: LiveRoom, all: readonly LiveRoom[]) => {
+  // C-2: brands stand on a ring around the plaza (grouped by category), not on their raw grid cell
+  const p = brandPosition(r, all, CELL_M);
+  return { x: p.x, y: 0, z: p.z };
+};
 
 /** 2D fallback in HOLO style (H-3, no three.js): no WebGL2, software GPU, a failed start, or the 2D engine chosen */
 const HoloFlat = lazy(() => import("@/features/holo/flat").then((m) => ({ default: m.HoloFlatWorld })));
@@ -222,7 +227,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
         if (disposed) return;
         setProgress(0.5);
         const vp = () => ({ width: canvas.clientWidth || window.innerWidth, height: canvas.clientHeight || window.innerHeight });
-        const map = await createMap(canvas, { rooms: roomsRef.current, tier: tierIdx(startTier), reducedMotion: prefersReducedMotion(), ...size(vp()), startAt: startRoom ? startAtOf(startRoom) : null });
+        const map = await createMap(canvas, { rooms: roomsRef.current, tier: tierIdx(startTier), reducedMotion: prefersReducedMotion(), ...size(vp()), startAt: startRoom ? startAtOf(startRoom, roomsRef.current) : null });
         if (disposed) return map.dispose();
         mapRef.current = map;
         setProgress(0.75);

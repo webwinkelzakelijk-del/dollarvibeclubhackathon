@@ -123,7 +123,9 @@ export async function buildPlot(rooms: LiveRoom[], f: PlotFrame, project: Projec
   ]);
   type BoxM = { x: number; z: number; w: number; d: number; h: number };
   // C-2's exact building boxes when exported; layout.ts otherwise
-  const buildingBox = mapMod.buildingBox as ((r: LiveRoom) => BoxM) | undefined;
+  // C-2: the brand ring depends on the whole room list, so pass it (C-4 wiring, relayed from C-2)
+  const boxFn = mapMod.buildingBox as ((r: LiveRoom, cell?: number, sponsored?: readonly string[], all?: readonly LiveRoom[]) => BoxM) | undefined;
+  const buildingBox = boxFn ? (r: LiveRoom) => boxFn(r, MAP_CELL, undefined, rooms) : undefined;
   const hubBox = mapMod.hubBox as (() => BoxM) | undefined;
   const district = generateDistrict({ lanes: true });
   const PW = Math.round(f.W * f.scale);
