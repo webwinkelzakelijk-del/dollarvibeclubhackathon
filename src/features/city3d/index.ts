@@ -13,9 +13,10 @@ import { buildSpaces, screenClick, type SpaceLayer } from "./space";
 import { buildExtras, EXTRA_PACKS } from "./extras";
 import { Construction, hoverRig } from "./fx";
 import { buildTerraces, terraceLayout } from "./terraces3d";
+import { adAnchors, type AdAnchor } from "./terrace-props";
 import { createStorefrontKit, fallbackStorefront, storefrontRenderer } from "./storefronts";
 import "@/features/terrace/shops/register";
-import { cellToTerrace, storefrontHeight, storefrontTopY, terraceBounds, terraceFrame, terraceSlots, terraceTier, withSponsor, type StorefrontOutput, type TerraceSlot } from "@/lib/terraces";
+import { cellToTerrace, levelCount, storefrontHeight, storefrontTopY, terraceBounds, terraceFrame, terraceSlots, terraceTier, withSponsor, type StorefrontOutput, type TerraceSlot } from "@/lib/terraces";
 
 /** "mall" = the terrace mall (default on this branch); "streets" = the street-grid city. ?layout=streets overrides. */
 export function defaultLayout(): "mall" | "streets" {
@@ -73,6 +74,8 @@ export type CityHandle = {
   frame?: () => { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } } | null;
   /** terrace mall: the plaza stage LED wall (world rect facing +Z) for in-world billboard content */
   stageScreen?: () => { center: { x: number; y: number; z: number }; width: number; height: number; facing?: "+x" | "+z" };
+  /** terrace mall: every ad location (T-6 mountAds); see terrace-props.ts adAnchors */
+  adAnchors?: () => AdAnchor[];
   setSponsored?: (slugs: string[]) => void;
   /** play the live construction for a room's storefront; returns its duration in ms */
   construct?: (slug: string) => number;
@@ -98,7 +101,6 @@ export type CityHandle = {
 };
 
 const NIGHT_GLASS = new THREE.Color("#1a2430");
-import { PLAZA as TERRACE_PLAZA } from "@/lib/terraces";
 const DAY_GLASS = new THREE.Color("#a7bfd2");
 
 function tint(b: ResolvedBuilding, led?: string): ResolvedBuilding {
@@ -715,7 +717,11 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
     },
     bounds: () => terraceBounds(rooms),
     frame: () => (mall ? terraceFrame(rooms) : null),
-    stageScreen: () => ({ center: { x: TERRACE_PLAZA.x0 + 0.47, y: 0.82, z: TERRACE_PLAZA.z0 + 0.47 }, width: 1.24, height: 0.7, facing: "+x" as const }),
+    stageScreen: () => {
+      const s = adAnchors(rooms, levelCount(rooms)).find((x) => x.kind === "stage_wall")!;
+      return { center: s.center, width: s.width, height: s.height, facing: "+x" as const };
+    },
+    adAnchors: () => adAnchors(rooms, levelCount(rooms)),
     setSponsored(slugs) {
       sponsored = new Set(slugs);
       rebuildStorefronts();
