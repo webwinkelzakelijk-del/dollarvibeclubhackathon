@@ -8,6 +8,7 @@ import { addProp } from "./props";
 import { themeFor } from "./theme";
 import { cloneNode, flatMaterials, flatten, KIT_HG, KIT_HT, loadedPacks, loadPacks, moduleFor, type Packs } from "./glb";
 import { LAYOUTS } from "./layouts";
+import { boxUV } from "@/features/terrace/materials";
 
 /**
  * T-2 — one storefront per brand, copied from Kevin's reference (21-kevin-terrace-mall.jpg):
@@ -183,6 +184,11 @@ function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null):
   root.add(local);
 
   const p = new Parts();
+  // T-7 textured surfaces (separate merged meshes) when the shared library is in use; else the city material
+  const mall = kit.mall;
+  const pc = mall ? new Parts() : p; // charcoal cladding: back wall, dividers, roof slab
+  const pf = mall ? new Parts() : p; // wood floor
+  const pw = mall ? new Parts() : p; // ceiling
   const glass: THREE.BufferGeometry[] = [];
   const sign: THREE.BufferGeometry[] = [];
   const art: THREE.BufferGeometry[] = []; // WORLD-axis frame (root), not local
@@ -214,11 +220,13 @@ function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null):
   const lining = room ? (layout?.wall ?? "#5a544e") : "#ece8e0";
   const IW0 = W - pil;
   const glowIn = emitOf("#ffe2b0", KIND.window, 0.22); // interiors glow warm at night (city material: window channel)
-  p.box(pil * 0.5, 0, 0, W - pil * 0.5, 0.012, zF - rec, floorCol, MATTE, emitOf(mixHex(floorCol, "#ffe2b0", 0.5), KIND.window, 0.3));
-  p.box(0, 0, -0.03, W, Ht, 0, CHARCOAL, MATTE);
+  // oak (T-7 floorWood) for the wood-floored stores; brand-coloured floors elsewhere (gym, studios, lounge)
+  const woodFloor = !!room && ["b2g-pomodoro", "vestige", "hey-quad", "yiplabs"].includes(room.slug);
+  (woodFloor ? pf : p).box(pil * 0.5, 0, 0, W - pil * 0.5, 0.012, zF - rec, floorCol, MATTE, emitOf(mixHex(floorCol, "#ffe2b0", 0.5), KIND.window, 0.3));
+  pc.box(0, 0, -0.03, W, Ht, 0, CHARCOAL, MATTE);
   // dividers end exactly on the unit edge: no overlapping / coplanar faces with the neighbour's divider
-  p.box(0, 0, -0.03, pil * 0.5, Ht, zF - rec, CHARCOAL, MATTE);
-  p.box(W - pil * 0.5, 0, -0.03, W, Ht, zF - rec, CHARCOAL, MATTE);
+  pc.box(0, 0, -0.03, pil * 0.5, Ht, zF - rec, CHARCOAL, MATTE);
+  pc.box(W - pil * 0.5, 0, -0.03, W, Ht, zF - rec, CHARCOAL, MATTE);
   p.box(pil * 0.5, 0, 0, pil * 0.5 + 0.002, Hg, zF - rec, lining, MATTE, glowIn);
   p.box(W - pil * 0.5 - 0.002, 0, 0, W - pil * 0.5, Hg, zF - rec, mixHex(lining, "#000000", 0.08), MATTE, glowIn);
   p.box(pil * 0.5, 0, 0, W - pil * 0.5, Hg, 0.002, mixHex(lining, "#ffffff", 0.04), MATTE, glowIn);
@@ -228,8 +236,8 @@ function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null):
   // CLOSED TOP like the reference: a solid dark charcoal roof flush with the fascia and side walls
   // (top 4 mm below the facade cap so roof and cap never share a plane), ceiling under the glass line
   // with warm emissive light panels on its underside (the store is lit from the ceiling).
-  p.box(0, Hg + 0.006, -0.035, W, Ht - 0.004, zF - rec, CHARCOAL_2, MATTE); // roof slab
-  p.box(pil * 0.5, Hg, 0, W - pil * 0.5, Hg + 0.006, zF - rec, mixHex(lining, "#ffffff", 0.25), MATTE); // ceiling
+  pc.box(0, Hg + 0.006, -0.035, W, Ht - 0.004, zF - rec, CHARCOAL_2, MATTE); // roof slab
+  pw.box(pil * 0.5, Hg, 0, W - pil * 0.5, Hg + 0.006, zF - rec, mixHex(lining, "#ffffff", 0.25), MATTE); // ceiling
   {
     const n = Math.max(2, Math.round(IW0 / 0.32));
     for (let i = 0; i < n; i++) {
@@ -480,14 +488,24 @@ function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null):
     meshes.push(m);
     return m;
   };
+  // world-unit UVs for T-7's textures (local geometry -> world via the unit's frame)
+  root.updateMatrixWorld(true);
+  const toWorld = local.matrixWorld.clone();
+  const texd = (g: THREE.BufferGeometry | null) => (g ? boxUV(g, { matrix: toWorld }) : null);
   add(p.build(), kit.city, "shell", local);
+  if (mall) {
+    if (!pc.empty) add(texd(pc.build()), mall.wallCladding, "tex-cladding", local);
+    if (!pf.empty) add(texd(pf.build()), mall.floorWood, "tex-floor", local);
+    if (!pw.empty) add(texd(pw.build()), mall.ceilingWhite, "tex-ceiling", local, false);
+  }
   if (kitFrame.children.length && packs) {
     // flatten every kit clone into 3 shared-material meshes (solid with baked AO, glow, glass)
     local.add(kitFrame);
-    const f = flatten(kitFrame, local, { primary, accent });
+    const f = flatten(kitFrame, local, { primary, accent }, !!mall);
     local.remove(kitFrame);
     const fm = flatMaterials(packs);
     add(merged(f.solid), fm.solid, "kit-solid", local);
+    if (mall) for (const [key, geos] of Object.entries(f.tex)) add(texd(merged(geos)), mall[key as "wallCladding"], `tex-${key}`, local);
     add(merged(f.glow), fm.glow, "kit-glow", local, false);
     glass.push(...f.glass);
   }
@@ -495,7 +513,7 @@ function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null):
   if (spillMesh) spillMesh.renderOrder = 3;
   const growMesh = grow.empty ? null : add(grow.build(), kit.city, "growth", local);
   add(merged(art), kit.art, "interior", local, false);
-  add(merged(glass), kit.glass, "glass", local, false);
+  add(merged(glass), mall ? mall.glass : kit.glass, "glass", local, false);
   add(merged(sign), kit.sign, "signs", local, false);
 
   /* ---- growth animation ---- */

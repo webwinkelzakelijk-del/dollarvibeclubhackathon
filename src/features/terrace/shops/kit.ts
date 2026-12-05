@@ -3,6 +3,7 @@ import { createAtlasMaterial, createCityMaterial, type CityUniforms } from "@/fe
 import { ArtAtlas, SignAtlas } from "./atlases";
 import { setInteriorNight } from "./glb";
 import { applyDetail } from "./detail";
+import { getMallMaterials, type MallMaterials } from "@/features/terrace/materials";
 
 /**
  * T-2 — the shared storefront kit (create ONE per scene and pass it to every renderStorefront call).
@@ -24,6 +25,14 @@ export class StorefrontKit {
   readonly arts = new ArtAtlas();
   private ownCity: boolean;
   private ownNight: boolean;
+  /** T-7's shared PBR library (set via useRenderer); null = triplanar-detail fallback */
+  mall: MallMaterials | null = null;
+  /** Switch the store surfaces (cladding, frames, shutters, wood floors, glass, ceilings) to T-7's library. */
+  useRenderer(renderer: THREE.WebGLRenderer, quality: "low" | "medium" | "high" = "high") {
+    if (this.mall) return;
+    this.mall = getMallMaterials(renderer, { quality });
+    void this.mall.ready.then(() => this.onChange());
+  }
   /** called when an atlas changes (logo / room art loaded): request a render */
   onChange: () => void = () => {};
 

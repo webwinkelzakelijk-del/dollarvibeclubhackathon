@@ -111,8 +111,17 @@ const tmpC = new THREE.Color();
  * solid (vertex colour = material / brand colour, keeps uv1 for the AO atlas), glow (emissive / LED /
  * brand LED) and glass. Sign_Face primitives are dropped (the storefront draws the brand sign).
  */
-export function flatten(frame: THREE.Object3D, space: THREE.Object3D, brand: { primary: string; accent: string }) {
-  const out = { solid: [] as THREE.BufferGeometry[], glow: [] as THREE.BufferGeometry[], glass: [] as THREE.BufferGeometry[] };
+/** kit material name -> T-7 mall material key (textured buckets, only when the library is in use) */
+export const TEXTURED: Record<string, "wallCladding" | "metalBrushed" | "shutterRibbed" | "steelPainted"> = {
+  M_mall_charcoal: "wallCladding",
+  M_mall_charcoal_dark: "wallCladding",
+  M_mall_mullion: "metalBrushed",
+  M_chrome: "metalBrushed",
+  M_shutter: "shutterRibbed",
+  M_mall_reveal: "steelPainted",
+};
+export function flatten(frame: THREE.Object3D, space: THREE.Object3D, brand: { primary: string; accent: string }, textured = false) {
+  const out = { solid: [] as THREE.BufferGeometry[], glow: [] as THREE.BufferGeometry[], glass: [] as THREE.BufferGeometry[], tex: {} as Record<string, THREE.BufferGeometry[]> };
   space.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(space.matrixWorld).invert();
   frame.updateMatrixWorld(true);
@@ -136,7 +145,11 @@ export function flatten(frame: THREE.Object3D, space: THREE.Object3D, brand: { p
     const n = g.getAttribute("position").count;
     if (!g.getAttribute("normal")) g.computeVertexNormals();
     if (!g.getAttribute("uv1")) g.setAttribute("uv1", new THREE.BufferAttribute(new Float32Array(n * 2).fill(0.999), 2));
-    let bucket: keyof typeof out = "solid";
+    if (textured && TEXTURED[name]) {
+      (out.tex[TEXTURED[name]] ??= []).push(g);
+      return;
+    }
+    let bucket: "solid" | "glow" | "glass" = "solid";
     if (name === "Glass") bucket = "glass";
     else if (name === "LED_Brand") {
       bucket = "glow";
