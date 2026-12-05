@@ -22,7 +22,7 @@ const SATIN: PBR = [0.45, 0.2];
 const METAL: PBR = [0.35, 0.7];
 const CHARCOAL = "#262a31";
 const SLAB_EDGE = "#1b1e24";
-const WALK = "#cdd1d6";
+const WALK = "#4b5058"; // dark grey walkways like the reference
 const TEAL = "#72c6bd";
 const GOLD = "#f2c06b";
 
@@ -55,7 +55,7 @@ export function buildTerraces(rooms: Pick<LiveRoom, "x" | "y">[], L: Layout, cit
 
   // ---- island base + promenade with a teal light edge
   p.box(water.x0, -0.7, water.z0, water.x1 + 1, -0.22, water.z1 + 1, "#4a4036", MATTE);
-  p.box(land.x0, -0.16, land.z0, land.x1 + 1, 0, land.z1 + 1, "#b9bec4", MATTE);
+  p.box(land.x0, -0.16, land.z0, land.x1 + 1, 0, land.z1 + 1, "#3a3f47", MATTE);
   const e = 0.012;
   for (const [a, b, c, d] of [
     [land.x0, land.z1 + 1 - e, land.x1 + 1, land.z1 + 1 + e],
@@ -173,16 +173,24 @@ function zonesFor(p: Parts, glass: Parts, Lv: number, y: number, warm: ReturnTyp
   const out: Z[] = [];
   const kinds = ["court", "gym", "arcade", "lounge", "cafe", "turf"];
   if (Lv === 0) {
-    const X = levelX(0) + D + 0.45,
-      Zb = levelZ(0) + D + 0.45;
-    const g = 0.4;
-    // around the plaza (PLAZA is the centre): back strip, left strip, front-right corner zones
-    out.push({ x0: PLAZA.x0, z0: Zb, x1: PLAZA.x1, z1: PLAZA.z0 - g, kind: "court" });
-    out.push({ x0: X, z0: PLAZA.z0, x1: PLAZA.x0 - g, z1: PLAZA.z1, kind: "arcade" });
-    out.push({ x0: PLAZA.x1 + g, z0: Zb, x1: F - 0.4, z1: PLAZA.z0 + 2.2, kind: "turf" });
-    out.push({ x0: X, z0: PLAZA.z1 + g, x1: PLAZA.x0 + 2.2, z1: F - 0.4, kind: "lounge" });
-    out.push({ x0: PLAZA.x1 + g, z0: PLAZA.z0 + 2.6, x1: F - 0.4, z1: F - 0.4, kind: "cafe" });
-    out.push({ x0: PLAZA.x0 + 2.6, z0: PLAZA.z1 + g, x1: PLAZA.x1, z1: F - 0.4, kind: "gym" });
+    // tile the open ground floor around the plaza with zones (walkway gaps of 0.3), like the reference
+    const lo = levelX(0) + D + 0.35;
+    const loZ = levelZ(0) + D + 0.35;
+    const hi = F - 0.35;
+    const g = 0.3;
+    const fill = (x0: number, z0: number, x1: number, z1: number, n: number, k0: number) => {
+      const alongX = x1 - x0 >= z1 - z0;
+      const len = (alongX ? x1 - x0 : z1 - z0) - g * (n - 1);
+      for (let i = 0; i < n; i++) {
+        const s = (alongX ? x0 : z0) + i * (len / n + g);
+        const e = s + len / n;
+        out.push(alongX ? { x0: s, z0, x1: e, z1, kind: kinds[(k0 + i) % kinds.length] } : { x0, z0: s, x1, z1: e, kind: kinds[(k0 + i) % kinds.length] });
+      }
+    };
+    fill(lo, loZ, PLAZA.x1, PLAZA.z0 - g, 3, 0); // behind the plaza
+    fill(lo, PLAZA.z0, PLAZA.x0 - g, hi, 3, 2); // left of the plaza
+    fill(PLAZA.x1 + g, loZ, hi, PLAZA.z1, 3, 4); // right of the plaza
+    fill(PLAZA.x0, PLAZA.z1 + g, hi, hi, 3, 1); // in front of the plaza
   } else {
     // arm A (along X): open floor between the storefront line (Z + D) and the front edge (Zp)
     const Zs = levelZ(Lv) + D + 0.35;
@@ -200,7 +208,7 @@ function zonesFor(p: Parts, glass: Parts, Lv: number, y: number, warm: ReturnTyp
   for (const z of out) zone(p, glass, z, y, warm);
 }
 
-const FLOOR: Record<string, string> = { court: "#2f6fd6", turf: "#3f9a4a", gym: "#6e1f2b", arcade: "#c23b3b", lounge: "#b5885c", cafe: "#f2f2f0" };
+const FLOOR: Record<string, string> = { court: "#2a5bd7", turf: "#2e8b3e", gym: "#5e1a25", arcade: "#b3262d", lounge: "#a87a4d", cafe: "#e9e6df" };
 
 function zone(p: Parts, glass: Parts, z: Z, y: number, warm: ReturnType<typeof emitOf>) {
   const { x0, x1, z0, z1, kind } = z;
@@ -281,7 +289,7 @@ function zone(p: Parts, glass: Parts, z: Z, y: number, warm: ReturnType<typeof e
 function plaza(p: Parts, glass: Parts, warm: ReturnType<typeof emitOf>) {
   const { x0, x1, z0, z1 } = PLAZA;
   const c = TERRACE.plazaCentre;
-  p.box(x0, 0.012, z0, x1, 0.026, z1, "#f2f3f4", [0.25, 0.1]);
+  p.box(x0, 0.012, z0, x1, 0.026, z1, "#d9dcdf", [0.25, 0.1]);
   const g = emitOf(GOLD, KIND.edge, 0.9);
   p.box(x0, 0.026, z0, x1, 0.03, z0 + 0.04, GOLD, SATIN, g);
   p.box(x0, 0.026, z1 - 0.04, x1, 0.03, z1, GOLD, SATIN, g);
