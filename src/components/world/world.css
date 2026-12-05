@@ -3084,3 +3084,78 @@ html:has(.vt-world) body {
     max-width: 100%;
   }
 }
+
+/* ---- early 3D start: canvas created before hydration, outside React's tree, behind a transparent world ---- */
+.vt-canvas3d-early {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  z-index: -1; /* below the (transparent) world, above the page background */
+  pointer-events: none;
+  opacity: 1;
+}
+html.vt-early3d .vt-world {
+  background: transparent;
+}
+html.vt-early3d .vt-canvas3d:not(.vt-canvas3d-early) {
+  display: none;
+}
+
+/* ---- engine=mall: hi-bit pixel canvas, integer-scaled with nearest filtering ---- */
+.vt-canvas3d.is-pixel {
+  right: auto;
+  bottom: auto;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  background: #10151d;
+}
+.vt-world.engine-mall {
+  background: #10151d;
+}
+/* mall level control: G 1 2 3 T (float through the floors) */
+.vt-levels {
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--vt-line);
+  background: rgba(16, 21, 29, 0.9);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+}
+.vt-levels button {
+  width: 44px;
+  height: 34px;
+  border: 0;
+  background: transparent;
+  color: #f4f1e9;
+  font: 800 12px/1 var(--font-geist-mono), ui-monospace, monospace;
+  cursor: pointer;
+}
+.vt-levels button + button {
+  border-top: 1px solid var(--vt-line);
+}
+.vt-levels button.is-on {
+  background: #f2c06b;
+  color: #10151d;
+}
+.vt-tile-overlay.is-offlevel .vt-pill {
+  opacity: 0;
+  pointer-events: none;
+}
+.vt-world.engine-mall .vt-pill-btn,
+.vt-world.engine-mall .vt-label-box {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  border-radius: 4px;
+}
+@media (max-width: 640px) {
+  .vt-levels button {
+    height: 30px;
+    width: 40px;
+  }
+}
+/* city-only plugin layers use the iso/city projection: hidden in the mall (avatars, districts, ground routes) */
+.vt-world.engine-mall.engine-3d-ready :is(.vt-layer-ground, .vt-layer-actors) {
+  display: none;
+}

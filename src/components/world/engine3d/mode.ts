@@ -10,10 +10,13 @@
  *      no WebGL2, Data Saver, deviceMemory <= 2 GB, a failed start / fps probe / context loss this session.
  * The server reads the `vt_engine` cookie (effective mode) to start the 3D download early.
  */
-export type EngineMode = "2d" | "3d";
+export type EngineMode = "2d" | "3d" | "mall";
+/** Engines drawn by WebGL (everything except the DOM map). */
+export const isWebGLEngine = (m: EngineMode) => m !== "2d";
+const isMode = (v: unknown): v is EngineMode => v === "2d" || v === "3d" || v === "mall";
 
 const ENV = process.env.NEXT_PUBLIC_DEFAULT_ENGINE;
-export const DEFAULT_ENGINE: EngineMode = ENV === "3d" || ENV === "2d" ? ENV : "3d";
+export const DEFAULT_ENGINE: EngineMode = isMode(ENV) ? ENV : "3d";
 
 /** fps probe: the 3D engine is dropped if it renders slower than this for 2 s at the low tier. */
 export const MIN_FPS = 20;
@@ -23,12 +26,12 @@ export type EngineChoice = { mode: EngineMode; explicit: boolean; reason?: strin
 function explicitChoice(): EngineMode | null {
   try {
     const q = new URLSearchParams(window.location.search).get("engine");
-    if (q === "3d" || q === "2d") {
+    if (isMode(q)) {
       localStorage.setItem("vt_engine", q);
       return q;
     }
     const s = localStorage.getItem("vt_engine");
-    return s === "3d" || s === "2d" ? s : null;
+    return isMode(s) ? s : null;
   } catch {
     return null;
   }
@@ -49,10 +52,10 @@ export function chooseEngine(): EngineChoice {
   let choice: EngineChoice;
   const ex = explicitChoice();
   if (ex === "2d") choice = { mode: "2d", explicit: true };
-  else if (ex === "3d") choice = hasWebGL2() ? { mode: "3d", explicit: true } : { mode: "2d", explicit: true, reason: "3D view needs WebGL2" };
-  else if (DEFAULT_ENGINE === "3d") {
+  else if (ex) choice = hasWebGL2() ? { mode: ex, explicit: true } : { mode: "2d", explicit: true, reason: "3D view needs WebGL2" };
+  else if (DEFAULT_ENGINE !== "2d") {
     const why = weakDeviceReason();
-    choice = why ? { mode: "2d", explicit: false, reason: why } : { mode: "3d", explicit: false };
+    choice = why ? { mode: "2d", explicit: false, reason: why } : { mode: DEFAULT_ENGINE, explicit: false };
   } else choice = { mode: "2d", explicit: false };
   setEngineCookie(choice.mode);
   return choice;
@@ -62,7 +65,7 @@ export function chooseEngine(): EngineChoice {
 export function setExplicitEngine(m: EngineMode) {
   try {
     localStorage.setItem("vt_engine", m);
-    if (m === "3d") sessionStorage.removeItem("vt_engine_failed");
+    if (m !== "2d") sessionStorage.removeItem("vt_engine_failed");
   } catch {}
   setEngineCookie(m);
 }

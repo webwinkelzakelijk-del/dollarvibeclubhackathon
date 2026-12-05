@@ -31,16 +31,15 @@ const profileDialog = (page) => page.locator('[role="dialog"][aria-label*="profi
 test("share link -> profile -> map -> room -> mainframe -> profile", async ({ page }, info) => {
   test.skip(!SLUG, "ROOM_SLUG not set");
   const shot = (n) => page.screenshot({ path: path.join(ART, `${info.project.name}-${n}.png`) });
-  const is3d = info.project.metadata?.engine === "3d";
-  if (is3d) {
-    // engine=3d: the choice is persisted the same way the ?engine=3d link does it
-    await page.addInitScript(() => {
-      try {
-        localStorage.setItem("vt_engine", "3d");
-        document.cookie = "vt_engine=3d; path=/";
-      } catch {}
-    });
-  }
+  const engine = info.project.metadata?.engine ?? "2d";
+  const is3d = engine !== "2d"; // 3d city or mall: WebGL engines
+  // the engine choice is persisted the same way the ?engine= link does it
+  await page.addInitScript((e) => {
+    try {
+      localStorage.setItem("vt_engine", e);
+      document.cookie = `vt_engine=${e}; path=/`;
+    } catch {}
+  }, engine);
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
