@@ -3,6 +3,8 @@ import { createAtlasMaterial, createCityMaterial, type CityUniforms } from "@/fe
 import { ArtAtlas, SignAtlas } from "./atlases";
 import { setInteriorNight } from "./glb";
 import { applyDetail } from "./detail";
+import { clockHook, createSignAnimMaterial, SignMotion, type SignAnimUniforms } from "./anim";
+import { StoreBatcher } from "./batch";
 import { getMallMaterials, type MallMaterials } from "@/features/terrace/materials";
 
 /**
@@ -21,6 +23,9 @@ export class StorefrontKit {
   readonly art: THREE.MeshBasicMaterial;
   readonly sign: THREE.Material;
   readonly spill: THREE.MeshBasicMaterial;
+  /** animated sign boards + window screens (shared shader material, one clock uniform) */
+  readonly signAnim: THREE.ShaderMaterial;
+  readonly signAnimUniforms: SignAnimUniforms;
   readonly signs = new SignAtlas();
   readonly arts = new ArtAtlas();
   private ownCity: boolean;
@@ -35,6 +40,10 @@ export class StorefrontKit {
   }
   /** called when an atlas changes (logo / room art loaded): request a render */
   onChange: () => void = () => {};
+  /** frames for the animated boards, only inside their motion windows (started by the first animated sign) */
+  readonly motion = new SignMotion(() => this.onChange());
+  /** every store merged per material across the whole mall (one draw call per material) */
+  readonly batch = new StoreBatcher(() => this.onChange());
 
   private ownGlass: boolean;
   constructor(opts: { cityMaterial?: THREE.Material; uniforms?: CityUniforms; glass?: THREE.Material } = {}) {
@@ -51,6 +60,10 @@ export class StorefrontKit {
     this.sign.name = "storefront-sign";
     this.spill = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
     this.spill.name = "storefront-spill";
+    const sa = createSignAnimMaterial(this.signs.texture);
+    this.signAnim = sa.material;
+    this.signAnimUniforms = sa.uniforms;
+    this.batch.addHook(clockHook(sa.uniforms));
     this.signs.onChange = () => this.onChange();
     this.arts.onChange = () => this.onChange();
     this.setDaylight(1 - this.uniforms.uNight.value);
@@ -62,6 +75,7 @@ export class StorefrontKit {
     this.art.color.setScalar(0.88 + 0.12 * (1 - d));
     this.spill.opacity = 0.06 + 0.5 * (1 - d);
     setInteriorNight(1 - d);
+    if (this.signAnimUniforms) this.signAnimUniforms.uNight.value = 1 - d;
   }
 
   dispose() {
@@ -70,6 +84,9 @@ export class StorefrontKit {
     this.art.dispose();
     this.sign.dispose();
     this.spill.dispose();
+    this.motion.stop();
+    this.batch.dispose();
+    this.signAnim.dispose();
     this.signs.dispose();
     this.arts.dispose();
   }

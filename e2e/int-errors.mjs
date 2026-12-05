@@ -1,0 +1,10 @@
+import { chromium } from "@playwright/test";
+const browser = await chromium.launch({ executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true, args: ["--use-angle=d3d11"] });
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+page.on("pageerror", (e) => console.log("[pageerror]", e.message, (e.stack || "").split("\n").slice(0, 3).join(" / ")));
+page.on("console", (m) => (m.type() === "error" || m.type() === "warning") && !/X4122|404/.test(m.text()) && console.log("[console]", m.type(), m.text().slice(0, 400)));
+await page.goto("http://localhost:3143/?time=night", { waitUntil: "domcontentloaded" });
+await page.waitForTimeout(20000);
+console.log("enter visible:", await page.getByRole("button", { name: /enter the mall/i }).isVisible().catch(() => false));
+await page.screenshot({ path: process.argv[2] });
+await browser.close();

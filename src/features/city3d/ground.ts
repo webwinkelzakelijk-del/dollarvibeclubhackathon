@@ -83,6 +83,8 @@ export function layout(cells: { x: number; y: number }[]): Layout {
 export type Ground = {
   group: THREE.Group;
   waterMat: THREE.MeshStandardMaterial;
+  /** something in the ground moves every frame (terrace mall escalators) */
+  animated?: boolean;
   dispose: () => void;
 };
 

@@ -13,6 +13,7 @@ import { buildSpaces, screenClick, type SpaceLayer } from "./space";
 import { buildExtras, EXTRA_PACKS } from "./extras";
 import { Construction, hoverRig } from "./fx";
 import { buildTerraces, terraceLayout } from "./terraces3d";
+import { StoreBuild, type BuildFx } from "./store-build";
 import { adAnchors, type AdAnchor } from "./terrace-props";
 import { createStorefrontKit, fallbackStorefront, storefrontRenderer } from "./storefronts";
 import { mountMallExtras, type MallExtras } from "./mall-extras";
@@ -214,7 +215,7 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
   const entries = new Map<string, Entry>();
   // live construction / vote growth (kit mode: the building is rendered alone with a clip plane)
   ctx.renderer.localClippingEnabled = true;
-  const fx = new Map<string, { c: Construction; owned: THREE.Material[] }>();
+  const fx = new Map<string, { c: Construction | BuildFx; owned: THREE.Material[] }>();
   const pendingFx: { slug: string; mode: "build" | "grow"; from: number }[] = [];
   let mountedReady = false;
   let hoverState: { slug: string; dispose: () => void; group: THREE.Group; owned: THREE.Material[] } | null = null;
@@ -487,10 +488,31 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
   const storefronts = new Map<number, { out: StorefrontOutput; key: string; slug: string | null; slot: TerraceSlot; tier?: number }>();
   /** run the construction / growth sequence on a storefront (clip reveal, beam, sparks); returns ms */
   function startStorefrontFx(slug: string, mode: "build" | "grow", from?: number): number {
+    // the host asks again (construct) while the update already started this build: let it run
+    const cur = fx.get(slug);
+    if (cur && mall && mode === "build" && cur.c instanceof StoreBuild && cur.c.group.name === "store-build") return Math.round(cur.c.remainingMs());
+    if (cur) finishFx(slug);
     const s = [...storefronts.values()].find((x) => x.slug === slug);
     if (!s) return 0;
     const obj = s.out.object as THREE.Object3D;
-    const brand = rooms.find((r) => r.slug === slug)?.profile.brand?.primary ?? "#F2C06B";
+    const room = rooms.find((r) => r.slug === slug);
+    const brand = room?.profile.brand?.primary ?? "#F2C06B";
+    const q = editor ? "low" : quality;
+    if (mall) {
+      // grow: the storefront stays put and plays its own tier animation; a gold sweep rides up the facade
+      // build: hoarding + scaffold, bottom-up build behind it, the sign lights up; the plaza stage welcomes them
+      if (mode === "build") storefrontLayer.remove(obj);
+      const c = new StoreBuild(obj, s.slot, s.out.topY, brand, room?.profile.name ?? slug, q, mode, from);
+      fx.set(slug, { c, owned: [] });
+      root.add(c.group);
+      if (mode === "build" && room) {
+        mallExtras?.plaza.setStageMessage(`Welcome ${room.profile.name}`, "New neighbor moved in");
+        clearTimeout(stageTimer);
+        stageTimer = window.setTimeout(() => mallExtras?.plaza.setStageMessage("TRIBE CENTER", "Launch nights · new neighbours welcome"), 20_000);
+      }
+      startAnim();
+      return Math.round((mode === "grow" ? 1.2 : q === "low" ? 1.2 : 4.2) * 1000);
+    }
     storefrontLayer.remove(obj);
     fx.get(slug)?.c.dispose();
     const c = new Construction(obj, s.slot.position.x, (s.slot.box.z0 + s.slot.box.z1) / 2, s.out.topY, Math.max(1, Math.round((s.out.topY - s.slot.position.y) / 0.3)), brand, editor ? "low" : quality, from ?? s.slot.position.y, mode);
@@ -499,9 +521,13 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
     startAnim();
     return Math.round((editor || quality === "low" ? (mode === "grow" ? 1.1 : 0.8) : mode === "grow" ? 1.1 : 3.5) * 1000);
   }
+  let stageTimer = 0;
   const storefrontLayer = new THREE.Group();
   storefrontLayer.name = "storefronts";
   root.add(storefrontLayer);
+  // T-8: one draw call per shared material across all storefronts (originals stay for picking)
+  // storefronts: T-2 merges them per material at the source ('storefronts-batched' under the scene) and hides
+  // the per-store meshes; T-8's batchStatic must NOT re-merge this layer (double geometry, broken door picking)
   function rebuildStorefronts() {
     if (!mall) return;
     const byslug = new Map(rooms.map((r) => [r.slug, r]));
@@ -586,6 +612,7 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
       root.remove(f.c.group);
       f.c.dispose();
       fx.delete(slug);
+      if (f.c.group.name === "store-grow") return ctx.requestRender();
       const s = [...storefronts.values()].find((x) => x.slug === slug);
       if (s) {
         s.out.dispose();
@@ -666,8 +693,14 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
   let slowDt = 1 / 60;
   let lifeAcc = 0;
   let unFrame: (() => void) | null = null;
+  /** a storefront renderer is mid-animation (T-2: root.userData.animating while a tier grows) */
+  function storefrontsAnimating() {
+    if (!mall) return false;
+    for (const s of storefronts.values()) if ((s.out.object as THREE.Object3D).userData.animating) return true;
+    return false;
+  }
   function wantsFrames() {
-    return (life.animated && quality !== "low") || !!spaces?.animated || fx.size > 0 || [...entries.values()].some((e) => e.rise) || !!mallExtras?.busy;
+    return storefrontsAnimating() || (life.animated && quality !== "low") || (!!ground.animated && quality !== "low") || !!spaces?.animated || fx.size > 0 || [...entries.values()].some((e) => e.rise) || !!mallExtras?.busy;
   }
   function frame(dt: number) {
     dt = Math.min(dt, 0.1);
@@ -681,6 +714,7 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
       lifeAcc = 0;
     }
     for (const [slug, f] of fx) if (f.c.update(dt)) finishFx(slug);
+    if (mall) for (const s of storefronts.values()) if (s.out.update && (s.out.object as THREE.Object3D).userData.animating !== false) s.out.update(dt, elapsed);
     mallExtras?.tick(dt, elapsed);
     for (const e of entries.values()) {
       if (!e.rise) continue;

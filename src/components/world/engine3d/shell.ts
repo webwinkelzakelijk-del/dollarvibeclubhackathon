@@ -11,6 +11,7 @@ import { orthoForDomCamera, worldToStagePx } from "@/lib/city3d";
 import type { LiveRoom } from "@/lib/rooms";
 import { cellToTerrace, storefrontTopY, terraceBounds, terraceFrame, terraceTier } from "@/lib/terraces";
 import type { CityHandle, CityModule, EntranceApi, Quality, Scene3D } from "./types";
+import { createArrivalBlur, type ArrivalBlur } from "@/features/terrace/dome/blur";
 
 export type EngineStats = { frames: number; lastFrameMs: number; totalMs: number; firstFrameAt: number; detailAt: number; drawCalls: number; triangles: number };
 
@@ -95,6 +96,7 @@ export async function createEngine(
   const persp = new THREE.PerspectiveCamera(36, w / h, 0.05, 400);
   let activeCam: THREE.OrthographicCamera | THREE.PerspectiveCamera = camera;
   let renderPass: { camera: THREE.Camera } | null = null;
+  let composerCam: THREE.Camera | null = null;
 
   // sky: tiny vertical gradient texture, recoloured on daylight change
   const skyCanvas = document.createElement("canvas");
@@ -134,6 +136,11 @@ export async function createEngine(
   /** T-7: realistic light rig + post for the terrace mall (replaces the shell sun/hemi and bloom composer) */
   let mallLight: import("@/features/terrace/materials/lighting").MallLighting | null = null;
   let unsubTex: (() => void) | null = null;
+  /** T-6: arrival depth-of-field (created on first use) */
+  let arrivalBlur: ArrivalBlur | null = null;
+  /** the first frames can run while the placeholder city chunk is still loading (`city` not initialised yet) */
+  let cityLive = false;
+  let shadowBake: import("@/features/terrace/perf").ShadowBaker | null = null;
 
   const frame = (t: number) => {
     raf = 0;
@@ -145,7 +152,19 @@ export async function createEngine(
     renderer.info.reset();
     stepCinematic();
     if (renderPass) renderPass.camera = activeCam;
-    if (composer) composer.render(dt);
+    // any composer (the shell bloom or T-7 mall post): its scene passes draw with the active camera
+    // (ortho overview or the store-view perspective camera)
+    if (composer && composerCam !== activeCam) {
+      composerCam = activeCam;
+      for (const pass of (composer as unknown as { passes?: { camera?: THREE.Camera }[] }).passes ?? []) if (pass.camera) pass.camera = activeCam;
+    }
+    // arrival (outside the dome, medium/high): the mall renders softly out of focus behind the sharp entrance
+    const mx = cityLive ? city.mallExtras?.() : undefined;
+    const blurAmt = mx && composer && quality !== "low" && activeCam === camera && mx.entrance.group.visible ? mx.reveal : 0;
+    if (blurAmt > 0.01) {
+      arrivalBlur ??= createArrivalBlur(renderer);
+      arrivalBlur.render(scene, activeCam, mx!.entrance.group, blurAmt, composer, dt);
+    } else if (composer) composer.render(dt);
     else renderer.render(scene, activeCam);
     stats.lastFrameMs = performance.now() - t0;
     stats.totalMs += stats.lastFrameMs;
@@ -280,8 +299,10 @@ export async function createEngine(
   /** T-7: (re)build the mall light rig for the current quality: sun with a shadow fitted to the mall,
    *  PMREM env intensity, warm practicals over the walkway light pools, post by quality */
   async function setupMallLighting() {
-    const { applyMallLighting, mallPracticals } = await import("@/features/terrace/materials/lighting");
+    const [{ applyMallLighting, mallPracticals }, { bakeShadows }] = await Promise.all([import("@/features/terrace/materials/lighting"), import("@/features/terrace/perf")]);
     if (disposed) return;
+    shadowBake?.dispose();
+    shadowBake = null;
     mallLight?.dispose();
     composer?.dispose?.();
     composer = null;
@@ -293,11 +314,14 @@ export async function createEngine(
     const t = scene.getObjectByName("terraces") as THREE.Mesh | undefined;
     const box = t?.geometry.boundingBox?.clone() ?? new THREE.Box3(new THREE.Vector3(-4, -0.5, -4), new THREE.Vector3(5, 7, 5));
     L.fitShadow(box);
+    // T-8: the structure's shadow map is rendered once and reused (re-baked only when casters change)
+    shadowBake = bakeShadows(renderer, requestRender);
     mallPracticals(L, scene);
     L.setDaylight(daylight);
     const c = await L.post(camera);
     if (mallLight !== L) return;
     composer = c;
+    composerCam = null;
     requestRender();
   }
 
@@ -453,6 +477,7 @@ export async function createEngine(
   let hovered: string | null = null;
   const ph = await import("./placeholder");
   let city: CityHandle = ph.mountCity(ctx, rooms, { layout: wantLayout });
+  cityLive = true;
   let detailed = false;
   let disposed = false;
   const cityChangeCbs = new Set<() => void>();
@@ -476,6 +501,7 @@ export async function createEngine(
     return p.finally(() => {
       driving--;
       ctx.setAnimating(false);
+      shadowBake?.dirty(); // the doors moved: re-bake their shadow once, at rest
     });
   };
   const entranceApi: EntranceApi = {
@@ -499,6 +525,12 @@ export async function createEngine(
     closeDoors: (ms) => drive(entranceOf()?.closeDoors(ms)),
     setReveal: (r) => {
       city.mallExtras?.()?.setReveal(r);
+      shadowBake?.dirty();
+      requestRender();
+    },
+    setHover: (on) => {
+      city.mallExtras?.()?.entrance.setHover(on);
+      // the ENTER plaque pulses: keep frames coming while outside (the entrance tick drives it)
       requestRender();
     },
   };
@@ -738,6 +770,7 @@ export async function createEngine(
     renderNow,
     dispose() {
       disposed = true;
+      arrivalBlur?.dispose();
       hlEdges.geometry.dispose();
       hlShell.geometry.dispose();
       hlGlow.geometry.dispose();
@@ -747,6 +780,7 @@ export async function createEngine(
       city.dispose();
       composer?.dispose?.();
       unsubTex?.();
+      shadowBake?.dispose();
       mallLight?.dispose();
       skyTex.dispose();
       renderer.dispose();

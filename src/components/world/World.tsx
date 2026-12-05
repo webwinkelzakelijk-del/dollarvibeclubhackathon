@@ -313,7 +313,10 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
       if (t - start < 2000) raf = requestAnimationFrame(probe);
       else {
         const fps = (frames * 1000) / (t - start);
-        if (!document.hidden) setQualityAuto((q) => (fps < 24 ? "low" : fps < 42 && q === "high" ? "medium" : q));
+        // the 3D engine has its own probe (after the detailed city settles); this DOM probe would catch the
+        // one-off shader compiles of the first seconds and drop a fast PC to the low tier
+        if (document.hidden || engineApiRef.current || document.documentElement.classList.contains("vt-early3d")) return;
+        setQualityAuto((q) => (fps < 24 ? "low" : fps < 42 && q === "high" ? "medium" : q));
       }
     };
     const t = window.setTimeout(() => (raf = requestAnimationFrame(probe)), 2500);
@@ -494,6 +497,8 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
   // · inside: the mall. Returning visitors (vt_arrived) and every /p/<slug> link start inside; ?arrival=1|0 forces it.
   const [arrival, setArrival] = useState<Arrival>(startSlug || initialSlug ? "inside" : "pending");
   const arrivalRef = useRef(arrival);
+  /** the "Enter the mall" card is pinned ON the doors (projected every camera change), not floating */
+  const arrivalPinRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     arrivalRef.current = arrival;
   }, [arrival]);
@@ -606,6 +611,48 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
   useEffect(() => {
     enterMallRef.current = enterMall;
   }, [enterMall]);
+  // pin the Enter card to the doors' screen position (lower half of the doors, below the in-world ENTER plaque)
+  useEffect(() => {
+    if (arrival !== "outside" && arrival !== "entering") return;
+    const place = () => {
+      const el = arrivalPinRef.current;
+      const ent = engineApiRef.current?.entrance;
+      if (!el || !ent) return;
+      const d = ent.door();
+      const sp = worldToStagePx(d.x, d.y - 0.78, d.z);
+      const s = camera.worldToScreen(sp.x, sp.y);
+      const pad = 12;
+      const r = el.getBoundingClientRect();
+      const x = Math.max(r.width / 2 + pad, Math.min(camera.vw - r.width / 2 - pad, s.x));
+      const y = Math.max(r.height / 2 + pad, Math.min(camera.vh - r.height / 2 - pad, s.y));
+      el.style.left = `${x}px`;
+      el.style.top = `${y}px`;
+      el.style.bottom = "auto";
+      el.classList.add("is-pinned");
+    };
+    place();
+    const raf = requestAnimationFrame(place);
+    const off = camera.onCameraChange(place);
+    window.addEventListener("resize", place);
+    return () => {
+      cancelAnimationFrame(raf);
+      off();
+      window.removeEventListener("resize", place);
+    };
+  }, [arrival, camera, engineApi]);
+  // keyboard: Enter (or Space on the page) walks in while outside
+  useEffect(() => {
+    if (arrival !== "outside") return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Enter" || e.defaultPrevented) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "BUTTON" || tag === "A") return;
+      e.preventDefault();
+      void enterMallRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [arrival]);
 
   const openProfile = useCallback(
     (slug: string, tab?: string | null, origin?: DOMRect | null) => {
@@ -824,11 +871,25 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
         tier = next;
         vp.dataset.zoom = next;
       }
+    };
+    // React state (label LOD, city zoom) only ~140 ms after the camera stops: pan / zoom never re-render React
+    let settle = 0;
+    const commit = () => {
+      const z = camera.getCamera().z;
       setLodTier(z < 1.3 ? 0 : z < 2.5 ? 1 : 2);
       setCityZoom(Math.max(0.25, Math.round(z * 4) / 4));
     };
     apply(camera.getCamera().z);
-    return camera.onCameraChange((c) => apply(c.z));
+    commit();
+    const off = camera.onCameraChange((c) => {
+      apply(c.z);
+      clearTimeout(settle);
+      settle = window.setTimeout(commit, 140);
+    });
+    return () => {
+      off();
+      clearTimeout(settle);
+    };
   }, [camera]);
 
   /* ---------------------------------------- hit testing ---------------------------------------- */
@@ -1002,6 +1063,14 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
     const move = (e: PointerEvent) => {
       const p = rel(e);
       if (!pointers.has(e.pointerId)) {
+        if (e.pointerType === "mouse" && arrivalRef.current === "outside") {
+          // arrival: the doors glow on hover (gold outline, steady ENTER plaque) and take a pointer cursor
+          const ent = engineApiRef.current?.entrance;
+          const hit = ent?.pick((p.x / camera.vw) * 2 - 1, -((p.y / camera.vh) * 2 - 1)) ?? false;
+          ent?.setHover?.(hit);
+          vp.style.cursor = hit ? "pointer" : "";
+          return;
+        }
         if (e.pointerType === "mouse" && storeViewRef.current && !focusedRef.current) {
           const hit = engineApiRef.current?.doorHover?.((p.x / camera.vw) * 2 - 1, -((p.y / camera.vh) * 2 - 1)) ?? false;
           vp.style.cursor = hit ? "pointer" : "";
@@ -1206,16 +1275,26 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
       }
       const nr = added.find((r) => r.slug === slug) ?? added[0];
       camera.setBounds(worldBounds(fresh));
-      if (!focusedRef.current && !profileRef.current) {
-        const c = cellCenter(nr.x, nr.y);
-        const z = Math.max(camera.getCamera().z, Math.min(0.85, (camera.vw * 0.7) / 600));
-        await camera.flyTo({ x: c.x, y: c.y - 60, z }, { duration: 1000 });
+      if (!focusedRef.current && !profileRef.current && !storeViewRef.current) {
+        if (engineApiRef.current?.anchorOf) {
+          // terrace mall: fly to the new storefront (its slot comes from the contract, before the city has it)
+          const s = cellToTerrace(nr.x, nr.y);
+          const p = worldToStagePx(s.position.x, s.position.y + 0.65, s.position.z);
+          await camera.flyTo({ x: p.x, y: p.y, z: Math.max(camera.getCamera().z, 1.15) }, { duration: 1000 });
+        } else {
+          const c = cellCenter(nr.x, nr.y);
+          const z = Math.max(camera.getCamera().z, Math.min(0.85, (camera.vw * 0.7) / 600));
+          await camera.flyTo({ x: c.x, y: c.y - 60, z }, { duration: 1000 });
+        }
       }
       setBuilding((b) => ({ ...b, ...Object.fromEntries(added.map((r) => [r.slug, true as const])) }));
       roomsRef.current = fresh;
       setRooms(fresh);
       // 3D: the scene plays its own construction; the ticker lands when the building does
       const eng = engineApiRef.current;
+      // the engine gets the new rooms on the next render: wait (up to 2 s) until it knows the storefront,
+      // so construct() reports the real build time and the ticker lands with the finished building
+      if (eng?.anchorOf) for (let i = 0; i < 120 && !engineApiRef.current?.anchorOf?.(nr.slug); i++) await new Promise((r) => requestAnimationFrame(r));
       const buildMs = eng?.construct ? await eng.construct(nr.slug) : null;
       const tickerDelay = eng ? Math.max(0, (buildMs ?? 0) - 400) : 0;
       if (eng) {
@@ -1843,7 +1922,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
         </div>
 
         {(arrival === "outside" || arrival === "entering") && (
-          <div className="vt-arrival" role="region" aria-label="Mall entrance">
+          <div className="vt-arrival" role="region" aria-label="Mall entrance" ref={arrivalPinRef}>
             <span className="vt-arrival-kicker">Welcome to the Terrace Mall</span>
             <button className="vt-enter-mall" onClick={() => void enterMall()} disabled={arrival !== "outside"} autoFocus>
               <DoorGlyph /> Enter the mall
