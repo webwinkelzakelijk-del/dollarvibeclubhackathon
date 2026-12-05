@@ -1,4 +1,6 @@
-import { memo } from "react";
+import { memo, useState, type ComponentType } from "react";
+import type { RoomProps } from "@/extensions/types";
+import { SlotBoundary } from "./SlotBoundary";
 import type { LiveRoom } from "./types";
 import { PLOT_OFFSET, PLOT_SCALE, roomArtBox, SLAB_H, towerTiles, zIndexOf } from "./iso";
 import { brandOf } from "./daylight";
@@ -27,7 +29,9 @@ function PlinthSvg({ h }: { h: number }) {
 /** Plinth assets from Lane E (public/world/*.webp), feature-detected on the server; crossfaded by daylight. */
 export type SlabAssets = { baseNight: string | null; baseDay: string | null; segNight: string | null; segDay: string | null };
 
-function Slab({ index, total, assets }: { index: number; total: number; assets: SlabAssets }) {
+const x2 = (src: string) => src.replace(/\.webp$/, "@2x.webp");
+
+function Slab({ index, total, assets, hiDpi }: { index: number; total: number; assets: SlabAssets; hiDpi?: boolean }) {
   const isBase = index === total - 1;
   const top = 384 + index * SLAB_H;
   const h = isBase ? BASE_H : SLAB_H;
@@ -40,9 +44,9 @@ function Slab({ index, total, assets }: { index: number; total: number; assets: 
     return (
       <div className={`${cls} vt-slab-img`} style={{ top: 256 + index * SLAB_H, zIndex: total - index }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="vt-night-img" src={night} alt="" width={512} height={512} decoding="async" draggable={false} />
+        <img className="vt-night-img" src={night} srcSet={hiDpi ? `${night} 1x, ${x2(night)} 2x` : undefined} alt="" width={512} height={512} decoding="async" draggable={false} />
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="vt-day-img" src={day} alt="" width={512} height={512} decoding="async" draggable={false} />
+        <img className="vt-day-img" src={day} srcSet={hiDpi ? `${day} 1x, ${x2(day)} 2x` : undefined} alt="" width={512} height={512} decoding="async" draggable={false} />
         {index === 0 && (
           <svg className="vt-slab-brandedge" width={512} height={260} viewBox="0 0 512 260" aria-hidden>
             <path className="vt-pl-edge" d="M0 128 L256 256 L512 128" />
@@ -73,17 +77,29 @@ export type RoomTileProps = {
   lod: 0 | 1 | 2;
   revealDelay: number;
   assets: SlabAssets;
+  /** CITY MODE: the plugin's building, drawn instead of plinth + art while the room is not entered. */
+  Exterior?: ComponentType<RoomProps & { zoom: number; hovered: boolean; selected: boolean }> | null;
+  /** quantised camera zoom for the exterior's level of detail */
+  zoom: number;
+  /** quality "high": 2x sprites */
+  hiDpi?: boolean;
 };
+
+export type ExteriorComponent = NonNullable<RoomTileProps["Exterior"]>;
 
 /**
  * A room on the map: slab/tower + art, positioned so the art's floor diamond sits exactly on its cell.
  * The whole tile is one absolutely-positioned box in the depth layer (z-index = painter's order).
  */
-export const RoomTile = memo(function RoomTile({ room, hovered, focused, dimmed, building, growing, highlighted, eager, priority, lod, revealDelay, assets }: RoomTileProps) {
+export const RoomTile = memo(function RoomTile({ room, hovered, focused, dimmed, building, growing, highlighted, eager, priority, lod, revealDelay, assets, Exterior, zoom, hiDpi }: RoomTileProps) {
+  const [exteriorFailed, setExteriorFailed] = useState(false);
+  const city = !!Exterior && !exteriorFailed;
+  // city mode: the interior (plinth + room art) only shows when the room is entered or being built
+  const showInterior = !city || focused || building;
   const box = roomArtBox(room.x, room.y);
   const brand = brandOf(room.profile);
   const tiles = towerTiles(room.netVotes);
-  const cls = ["vt-room", hovered && "is-hover", focused && "is-focused", dimmed && "is-dimmed", building && "is-building", growing && "is-growing", highlighted && "is-highlight"]
+  const cls = ["vt-room", city && "is-city", city && showInterior && "is-interior", hovered && "is-hover", focused && "is-focused", dimmed && "is-dimmed", building && "is-building", growing && "is-growing", highlighted && "is-highlight"]
     .filter(Boolean)
     .join(" ");
   return (
@@ -101,6 +117,14 @@ export const RoomTile = memo(function RoomTile({ room, hovered, focused, dimmed,
         ["--brand" as string]: brand,
       }}
     >
+      {city && Exterior && (
+        <div className={`vt-exterior${showInterior ? " is-hidden" : ""}`}>
+          <SlotBoundary name="RoomExterior" onError={() => setExteriorFailed(true)}>
+            <Exterior room={room} zoom={zoom} hovered={hovered} selected={focused} />
+          </SlotBoundary>
+        </div>
+      )}
+      {showInterior && (
       <div className="vt-room-canvas" style={{ transform: `translate(${PLOT_OFFSET.x}px, ${PLOT_OFFSET.y}px) scale(${PLOT_SCALE})` }}>
       <div className="vt-room-shadow" />
       <div className="vt-room-glow" />
@@ -109,7 +133,7 @@ export const RoomTile = memo(function RoomTile({ room, hovered, focused, dimmed,
       <div className="vt-room-lift">
         <div className="vt-room-tower">
           {Array.from({ length: tiles }, (_, i) => (
-            <Slab key={i === tiles - 1 ? "base" : `seg${i}`} index={i} total={tiles} assets={assets} />
+            <Slab key={i === tiles - 1 ? "base" : `seg${i}`} index={i} total={tiles} assets={assets} hiDpi={hiDpi} />
           ))}
           {/* plinth top in the theme colour, under the art (keeps flat / missing art readable) */}
           <svg className="vt-pl-topsvg" width={512} height={512} viewBox="0 0 512 512" aria-hidden>
@@ -147,6 +171,7 @@ export const RoomTile = memo(function RoomTile({ room, hovered, focused, dimmed,
         </div>
       </div>
       </div>
+      )}
     </div>
   );
 });

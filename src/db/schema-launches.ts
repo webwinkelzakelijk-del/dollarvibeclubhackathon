@@ -1,5 +1,5 @@
 /** Drizzle typings for Lane G (launches). Mirrors src/db/lane-migrations/launches.ts. */
-import { pgTable, text, integer, timestamp, primaryKey } from "drizzle-orm/pg-core";
+import { pgTable, text, integer, timestamp, primaryKey, boolean, jsonb } from "drizzle-orm/pg-core";
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
 
@@ -17,6 +17,10 @@ export const launches = pgTable("launches", {
   cancelledAt: ts("cancelled_at"),
   createdAt: ts("created_at").notNull().defaultNow(),
   updatedAt: ts("updated_at").notNull().defaultNow(),
+  /** null = free RSVP; otherwise a (simulated) paid ticket price in cents. */
+  ticketPriceCents: integer("ticket_price_cents"),
+  /** null = unlimited. Applies to RSVPs and tickets. */
+  capacity: integer("capacity"),
 });
 
 export const launchRsvps = pgTable(
@@ -64,6 +68,45 @@ export const roomUpdateReposts = pgTable(
 export const launchInboxSeen = pgTable("launch_inbox_seen", {
   userId: text("user_id").primaryKey(),
   lastSeenAt: ts("last_seen_at").notNull().defaultNow(),
+});
+
+export type SponsorKind = "billboard" | "district" | "tour_stop";
+
+export const sponsorSlots = pgTable("sponsor_slots", {
+  id: text("id").primaryKey(),
+  roomId: text("room_id").notNull(),
+  kind: text("kind").$type<SponsorKind>().notNull().default("billboard"),
+  startsAt: ts("starts_at").notNull(),
+  endsAt: ts("ends_at").notNull(),
+  headline: text("headline"),
+  priceCents: integer("price_cents").notNull().default(0),
+  isDemo: boolean("is_demo").notNull().default(false),
+  createdBy: text("created_by"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+export const sponsorDistricts = pgTable("sponsor_districts", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  sponsorRoomId: text("sponsor_room_id"),
+  cells: jsonb("cells").$type<[number, number][]>().notNull(),
+  startsAt: ts("starts_at").notNull().defaultNow(),
+  endsAt: ts("ends_at"),
+  isDemo: boolean("is_demo").notNull().default(false),
+  createdBy: text("created_by"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+export const launchTickets = pgTable("launch_tickets", {
+  id: text("id").primaryKey(),
+  launchId: text("launch_id").notNull(),
+  userId: text("user_id").notNull(),
+  code: text("code").notNull().unique(),
+  priceCents: integer("price_cents").notNull().default(0),
+  currency: text("currency").notNull().default("USD"),
+  status: text("status").notNull().default("paid"),
+  simulated: boolean("simulated").notNull().default(true),
+  createdAt: ts("created_at").notNull().defaultNow(),
 });
 
 export type Launch = typeof launches.$inferSelect;

@@ -129,3 +129,8 @@
     animation-iteration-count: 1 !important;
   }
 }
+
+/* Owner console: pages that render their own SiteHeader (e.g. other lanes' /dashboard/* pages)
+   sit inside the console shell, which already has one — hide the nested copy. */
+.vt-console-body [data-vt-site-header] { display: none; }
+.vt-console-body .vt-page { min-height: auto; background: none; }

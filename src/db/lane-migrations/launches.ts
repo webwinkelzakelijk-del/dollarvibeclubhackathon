@@ -63,4 +63,50 @@ CREATE TABLE IF NOT EXISTS launch_inbox_seen (
 );
 `,
   },
+  {
+    id: "launches-0002_sponsors_tickets",
+    sql: `
+CREATE TABLE IF NOT EXISTS sponsor_slots (
+  id text PRIMARY KEY,
+  room_id text NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+  kind text NOT NULL DEFAULT 'billboard',
+  starts_at timestamptz NOT NULL,
+  ends_at timestamptz NOT NULL,
+  headline text,
+  price_cents integer NOT NULL DEFAULT 0,
+  is_demo boolean NOT NULL DEFAULT false,
+  created_by text REFERENCES users(id) ON DELETE SET NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS sponsor_slots_window ON sponsor_slots (kind, starts_at, ends_at);
+
+CREATE TABLE IF NOT EXISTS sponsor_districts (
+  id text PRIMARY KEY,
+  name text NOT NULL,
+  sponsor_room_id text REFERENCES rooms(id) ON DELETE SET NULL,
+  cells jsonb NOT NULL DEFAULT '[]'::jsonb,
+  starts_at timestamptz NOT NULL DEFAULT now(),
+  ends_at timestamptz,
+  is_demo boolean NOT NULL DEFAULT false,
+  created_by text REFERENCES users(id) ON DELETE SET NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE launches ADD COLUMN IF NOT EXISTS ticket_price_cents integer;
+ALTER TABLE launches ADD COLUMN IF NOT EXISTS capacity integer;
+
+CREATE TABLE IF NOT EXISTS launch_tickets (
+  id text PRIMARY KEY,
+  launch_id text NOT NULL REFERENCES launches(id) ON DELETE CASCADE,
+  user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  code text NOT NULL UNIQUE,
+  price_cents integer NOT NULL DEFAULT 0,
+  currency text NOT NULL DEFAULT 'USD',
+  status text NOT NULL DEFAULT 'paid',
+  simulated boolean NOT NULL DEFAULT true,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (launch_id, user_id)
+);
+`,
+  },
 ];

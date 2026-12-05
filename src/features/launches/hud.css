@@ -1,0 +1,59 @@
+/* Lane G - HUD panels, profile tabs, dashboard. */
+/* ---------------------------------------------------------------- HUD */
+.vtl-hud { font-family: var(--font-geist-sans), system-ui, sans-serif; }
+.vtl-card {
+  background: rgba(20, 28, 44, 0.95);
+  border: 1px solid rgba(244, 241, 233, 0.22);
+  border-radius: 18px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(244, 241, 233, 0.08);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.vtl-card.vtl-gold {
+  border: 1.5px solid rgba(242, 192, 107, 0.85);
+  box-shadow: 0 0 16px rgba(242, 192, 107, 0.3), 0 10px 28px rgba(0, 0, 0, 0.4);
+}
+/* Self-contained navy panel: reads well on the cream profile card AND on dark. */
+.vtl-panel {
+  background: linear-gradient(180deg, #18212f, #10151d);
+  color: #f4f1e9;
+  border: 1px solid rgba(244, 241, 233, 0.14);
+  border-radius: 20px;
+  padding: 18px;
+  box-shadow: 0 10px 30px rgba(16, 21, 29, 0.35);
+}
+@media (max-width: 480px) {
+  .vtl-panel { padding: 14px; border-radius: 16px; }
+}
+.vtl-pop { animation: vtl-pop 180ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both; transform-origin: top right; }
+@keyframes vtl-pop {
+  from { opacity: 0; transform: translateY(-6px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+.vtl-bell-ring { animation: vtl-bell 1.2s ease-in-out 2; transform-origin: 50% 10%; }
+@keyframes vtl-bell {
+  0%, 60%, 100% { transform: rotate(0); }
+  10% { transform: rotate(16deg); }
+  20% { transform: rotate(-14deg); }
+  30% { transform: rotate(10deg); }
+  40% { transform: rotate(-6deg); }
+}
+.vtl-scroll { scrollbar-width: thin; scrollbar-color: #566675 transparent; overscroll-behavior: contain; }
+
+@media (prefers-reduced-motion: reduce) {
+  .vtl-pop, .vtl-bell-ring, .vtl-dot { animation: none !important; }
+}
+
+
+.vtl-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: vtl-blink 2s ease-in-out infinite;
+}
+@keyframes vtl-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}

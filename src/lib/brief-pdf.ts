@@ -604,7 +604,7 @@ function templatePage(w: Writer, origin: string) {
   );
 }
 
-/** Style reference: the locked target look (concept 10), embedded as a JPEG. */
+/** Style reference: the Blender-rendered seed district (code-made, no AI imagery), embedded as a JPEG. */
 async function stylePage(w: Writer, jpg: Uint8Array) {
   const { f } = w;
   const img = await w.pdf.embedJpg(jpg);
@@ -615,19 +615,19 @@ async function stylePage(w: Writer, jpg: Uint8Array) {
   w.rect(M - 3, w.y - ih - 3, iw + 6, ih + 6, { border: C.outline, bw: 0.8, opacity: 1 });
   w.page.drawImage(img, { x: M, y: w.y - ih, width: iw, height: ih });
   w.y -= ih + 18;
-  w.text("Target look: chunky stone-paver slabs, painterly props, light from the upper left", M, w.y - 11, { size: 11, font: f.bold, color: C.signs });
+  w.text("Target look: a branded storefront interior in a premium business district", M, w.y - 11, { size: 11, font: f.bold, color: C.signs });
   w.y -= 26;
   const notes: [string, string][] = [
-    ["Floor:", "cream / beige stone pavers with soft cracks and worn edges, filling the 2:1 diamond."],
-    ["Slab:", "the blue-grey stone band over brown earth and rock is drawn by the world under every room (and stacks with votes). Your art is the floor top plus the props — do not draw the slab sides."],
-    ["Props:", "painterly, stylised and chunky, with a clear silhouette: a desk and screens for a studio, racks and a bench for a gym, shelves and lanterns for a library."],
-    ["Light:", "key light from the upper left; soft shadows fall down and to the right."],
-    ["Colour:", "navy #10151D world, cream #F4F1E9 highlights, gold #F2C06B signs and lamps, teal #72C6BD screens, slate #566675 shadows."],
-    ["Shape:", "Vibe Tribe uses the SQUARE footprint only. The hexagon and triangle in this sheet are style studies, not shapes you can submit."],
+    ["Room = interior:", "on the city map every brand has its own building; your room art is what visitors see when they step inside it."],
+    ["Brand:", "one or two accent walls in your brand colour with a clean sign (logo + name); the rest neutral (white walls, light floor, glass)."],
+    ["Floor:", "fills the 2:1 diamond exactly (wood, light concrete or tiles). Do not draw plinth or slab sides: the world adds those."],
+    ["Furniture:", "fits your industry (studio, office, shop, cafe, clinic, workshop) with clear silhouettes, plus a kiosk or screen as the mainframe visitors tap."],
+    ["Light:", "key light from the upper left, soft shadows down and to the right; screens and signs may glow."],
+    ["Colour:", "navy #10151D world, cream #F4F1E9 highlights, gold #F2C06B, teal #72C6BD, plus your brand colours."],
   ];
   for (const [k, v] of notes) w.bullet(v, { bold: k, size: 9.8, indent: 14 });
   w.y -= 4;
-  w.para("This sheet is concept art that sets the direction — match its materials, lighting and level of detail, not its exact objects.", {
+  w.para("This reference is the seed district rendered in Blender from code: match its materials, lighting and level of detail, not its exact objects. Fastest route: a room kit (list_room_kits / create_room_from_kit).", {
     size: 9,
     font: f.ital,
     color: C.mutedDark,
