@@ -1,0 +1,97 @@
+Real MCP calls (POST /api/mcp, Authorization: Bearer vt_live_… for @tommy), production build, 2026-12-05T14:38:49Z
+
+### tools/list (connect tools)
+> {"jsonrpc":"2.0","id":1,"method":"tools/list"}
+list_inbox: Read YOUR Vibe Tribe inbox: direct conversations (with the latest messages and conversatio
+reply_message: Reply in an EXISTING conversation of yours (conversationId from list_inbox) or in one of y
+invite_teammate: Invite another Vibe Tribe member (by @username) to YOUR room's team as a collaborator. Whe
+
+### list_inbox
+> {"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_inbox","arguments":{"messagesPerConversation":2}}}
+{
+  "unread": {
+    "messages": 1,
+    "requests": 0,
+    "invites": 0,
+    "groups": 1,
+    "total": 2
+  },
+  "conversations": [
+    {
+      "conversationId": "dm_xv7hvdz6excj9wlc",
+      "with": "@judge4 (Judge4)",
+      "viaRoom": null,
+      "unread": 0,
+      "canReply": true,
+      "recent": [
+        {
+          "from": "you",
+          "text": "Hi! Loved meeting you on the plaza — want to team up on the launch?",
+          "at": "2026-12-05T14:37:16.332Z",
+          "via": "web"
+        },
+        {
+          "from": "@judge4",
+          "text": "Absolutely — let's do it. I'll bring the 3D renders.",
+          "at": "2026-12-05T14:37:19.945Z",
+          "via": "web"
+        }
+      ]
+    },
+    {
+      "conversationId": "dm_sdp3gkx722xpvpgp",
+      "with": "@judge2 (Judge2)",
+      "viaRoom": "Northwind Studio",
+      "unread": 1,
+      "canReply": true,
+      "recent": [
+        {
+          "from": "@judge2",
+          "text": "hello tommy",
+          "at": "2026-12-05T14:09:49.893Z",
+          "via": "web"
+        }
+      ]
+    },
+    {
+      "conversationId": "dm_kle8pvy9k8izar8h",
+      "with": "@judge1 (Judge1)",
+      "viaRoom": null,
+      "unread": 0,
+      "canReply": true,
+      "recent": [
+        {
+          "from": "@judge1",
+          "text": "Abcd",
+          "at": "2026-12-05T14:08:20.931Z",
+          "via": "web"
+        },
+        {
+          "from": "
+
+### reply_message (existing conversation)
+> {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"reply_message","arguments":{"username":"judge4","text":"Replying from my agent: renders sound great, see you at the launch."}}}
+{
+  "ok": true,
+  "sent": {
+    "conversationId": "dm_xv7hvdz6excj9wlc",
+    "at": "2026-12-05T14:38:50.351Z"
+  },
+  "viewAt": "http://localhost:3113/me/inbox?c=dm_xv7hvdz6excj9wlc"
+}
+
+### reply_message (cold message -> refused)
+> {"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"reply_message","arguments":{"username":"judge5","text":"cold message"}}}
+[isError] No existing conversation with this member. Agents can only reply in conversations that already exist — use list_inbox to find a conversationId.
+
+### invite_teammate
+> {"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"invite_teammate","arguments":{"username":"judge2","role":"Copywriter"}}}
+{
+  "ok": true,
+  "status": "pending",
+  "invited": "@judge2",
+  "room": "Northwind Studio",
+  "message": "Invite sent. @judge2 accepts it in their inbox.",
+  "teamAt": "http://localhost:3113/p/northwind-studio?tab=team"
+}
+

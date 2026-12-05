@@ -10,7 +10,7 @@ export class KitInstances {
   readonly meshes: THREE.InstancedMesh[] = [];
   readonly count: number;
 
-  constructor(kit: Kit, node: string, count: number) {
+  constructor(kit: Kit, node: string, count: number, castShadow = true) {
     this.count = count;
     this.group.name = `kit:${node}`;
     const src = kit.part(node);
@@ -24,7 +24,7 @@ export class KitInstances {
       const g = m.geometry.clone();
       g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld));
       const inst = new THREE.InstancedMesh(g, m.material, count);
-      inst.castShadow = true;
+      inst.castShadow = castShadow;
       inst.receiveShadow = true;
       inst.frustumCulled = false;
       this.meshes.push(inst);
