@@ -141,7 +141,7 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
     const fitW = (camera.vw - 32) / b.w;
     const fitH = (camera.vh - top - bottom) / b.h;
     // portrait phones: let the city bleed a little past the sides instead of floating tiny in the middle
-    const z = Math.min(camera.vh > camera.vw * 1.3 ? fitW * 1.3 : fitW, fitH, 1.2);
+    const z = Math.min(camera.vh > camera.vw * 1.3 ? fitW * 1.55 : fitW, fitH, 1.2);
     return { x: b.cx, y: b.cy - (top - bottom) / 2 / z, z };
   }, [camera]);
 
