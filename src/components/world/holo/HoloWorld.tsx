@@ -14,7 +14,7 @@ import { engineFailedThisSession, hasWebGL2, markEngineFailed } from "../engine3
 import type { HoloCameraState, HoloMap, HostBlocks, Tier } from "./contract";
 import { loadBlocks, loadMap, STANDINS } from "./lanes";
 import { CELL as CELL_M } from "@/features/holo/map/district";
-import { Boot, HowTo, Hud } from "./lanes-ui";
+import { Boot, HowTo, Hud, holoToast } from "./lanes-ui";
 import { prefersReducedMotion } from "@/features/holo/tokens";
 import { holoSound, useHoloSound } from "@/features/holo/ui/sound";
 import "../world.css";
@@ -61,7 +61,6 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
   const hoverRef = useRef<string | null>(null);
   const [cam, setCam] = useState<HoloCameraState | null>(null);
   const [overlayTick, setOverlayTick] = useState(0);
-  const [toasts, setToasts] = useState<Toast[]>([]);
   const [viewer, setViewer] = useState<Viewer | undefined>(undefined);
   const [highlighted, setHighlighted] = useState<string[] | null>(null);
   const sound = useHoloSound();
@@ -74,12 +73,17 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
   const blocksRef = useRef<HostBlocks | null>(null);
 
   /* ------------------------------------------------ toasts ------------------------------------------------ */
-  const toastId = useRef(0);
+  const enterRoomRef = useRef<(slug: string) => void>(() => {});
   const toast = useCallback((text: string, o: { tone?: ToastTone; action?: Toast["action"]; durationMs?: number } = {}) => {
-    const id = ++toastId.current;
-    setToasts((t) => [...t.slice(-2), { id, text, tone: o.tone, action: o.action, durationMs: o.durationMs }]);
-    holoSound.play("toast");
-    window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), o.durationMs ?? 6000);
+    const slug = o.action?.slug;
+    holoToast(
+      {
+        title: text,
+        tone: o.tone === "gold" ? "gold" : o.tone === "teal" ? "teal" : "glow",
+        action: slug ? { label: o.action?.label ?? "Visit", onClick: () => enterRoomRef.current(slug) } : undefined,
+      },
+      o.durationMs ?? 6000,
+    );
   }, []);
 
   /* ------------------------------------------------- URL -------------------------------------------------- */
@@ -138,6 +142,9 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
     setRoomView(slug);
     await b.focus(slug);
   }, []);
+  useEffect(() => {
+    enterRoomRef.current = (slug: string) => void enterRoom(slug);
+  }, [enterRoom]);
   const openProfile = useCallback((slug: string, tab: string | null = null, origin: DOMRect | null = null) => {
     holoSound.play("open");
     setProfile((p) => ({ slug, tab, nonce: (p?.nonce ?? 0) + 1, origin }));
@@ -587,6 +594,11 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
           onHighlight={setHighlighted}
           minimap={minimap}
           inRoom={!!roomView}
+          subscribeCamera={engine?.map.onCamera}
+          onHoverRoom={(s) => {
+            hoverRef.current = s;
+            setHover(s);
+          }}
         />
       )}
 
@@ -624,21 +636,6 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
         >
           <span>Mainframe · meet the owner</span>
         </button>
-      )}
-
-      {toasts.length > 0 && (
-        <div className="hw-toasts" role="status" aria-live="polite">
-          {toasts.map((t) => (
-            <div key={t.id} className={`hw-toast holo-glass holo-cut holo-cut-br tone-${t.tone ?? "plain"}`}>
-              <span>{t.text}</span>
-              {t.action?.slug && (
-                <button type="button" className="holo-chip" onClick={() => t.action?.slug && void enterRoom(t.action.slug)}>
-                  {t.action.label}
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
       )}
 
       {entry === "boot" && <Boot short={shortBoot} progress={progress} onDone={bootDone} />}
