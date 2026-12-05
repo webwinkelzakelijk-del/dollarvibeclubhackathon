@@ -72,6 +72,10 @@ function host(url?: string) {
   }
 }
 
+function SectionLabel({ children, className }: { children: string; className: string }) {
+  return <p className={cx(className, "mb-0.5 font-bold uppercase tracking-[0.18em] text-[#9A6B1E]")}>{children}</p>;
+}
+
 /** The public profile a visitor sees after clicking the mainframe — cream card, navy ink, gold CTA. */
 export function ProfileCard({ profile, compact, className }: { profile: Profile; compact?: boolean; className?: string }) {
   const p = profile;
@@ -79,7 +83,6 @@ export function ProfileCard({ profile, compact, className }: { profile: Profile;
   const t = compact
     ? { h: "text-[15px]", body: "text-[10.5px] leading-[1.5]", label: "text-[8.5px]", gap: "gap-2.5", pad: "p-3", cta: "px-2.5 py-1 text-[10px]", metric: "text-[10.5px]" }
     : { h: "text-2xl", body: "text-[13px] leading-relaxed", label: "text-[10px]", gap: "gap-4", pad: "p-5 sm:p-6", cta: "px-4 py-2 text-sm", metric: "text-[13px]" };
-  const Label = ({ children }: { children: string }) => <p className={cx(t.label, "mb-0.5 font-bold uppercase tracking-[0.18em] text-[#9A6B1E]")}>{children}</p>;
   return (
     <article className={cx("flex flex-col bg-[#F4F1E9] text-[#10151D]", t.gap, t.pad, className)}>
       <header className="text-center">
@@ -104,24 +107,24 @@ export function ProfileCard({ profile, compact, className }: { profile: Profile;
       </div>
 
       <section>
-        <Label>Story</Label>
+        <SectionLabel className={t.label}>Story</SectionLabel>
         <p className={cx(t.body, "whitespace-pre-line text-[#10151D]/85")}>{p.story}</p>
       </section>
       {p.audience && (
         <section>
-          <Label>Who it&apos;s for</Label>
+          <SectionLabel className={t.label}>Who it&apos;s for</SectionLabel>
           <p className={cx(t.body, "text-[#10151D]/85")}>{p.audience}</p>
         </section>
       )}
       {p.problem && (
         <section>
-          <Label>Problem it solves</Label>
+          <SectionLabel className={t.label}>Problem it solves</SectionLabel>
           <p className={cx(t.body, "text-[#10151D]/85")}>{p.problem}</p>
         </section>
       )}
       {p.featuredWork?.length > 0 && (
         <section>
-          <Label>Featured work</Label>
+          <SectionLabel className={t.label}>Featured work</SectionLabel>
           <ul className={cx("grid gap-1.5", !compact && "sm:grid-cols-2")}>
             {p.featuredWork.map((f, i) => (
               <li key={i} className="rounded-lg border border-[#10151D]/12 bg-white/50 px-2.5 py-1.5">
@@ -135,7 +138,7 @@ export function ProfileCard({ profile, compact, className }: { profile: Profile;
       )}
       {(p.contact?.email || p.contact?.url || p.website) && (
         <section>
-          <Label>Contact</Label>
+          <SectionLabel className={t.label}>Contact</SectionLabel>
           <div className={cx(t.body, "flex flex-wrap gap-x-3 gap-y-0.5 font-medium text-[#2F7F77]")}>
             {p.contact?.email && <span>{p.contact.email}</span>}
             {p.contact?.url && <span>{p.contact.label || host(p.contact.url)}</span>}

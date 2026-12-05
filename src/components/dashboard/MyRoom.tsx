@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Pill, StatusPill } from "@/components/ui/Pill";
 import { cx } from "@/components/ui/cx";
-import { timeAgo } from "@/components/ui/time";
+import { TimeAgo } from "@/components/ui/TimeAgo";
 import { SOURCE_LABEL, type DraftsDTO, type VersionDTO } from "./dto";
 import { DevicePreviews } from "./RoomPreview";
 
@@ -109,9 +109,9 @@ export function MyRoom({
                     {v.profile.name} <span className="text-[#F4F1E9]/40">· {v.profile.tagline}</span>
                   </p>
                   <p className="text-[12px] text-[#F4F1E9]/45">
-                    created {timeAgo(v.createdAt)}
-                    {v.submittedAt && ` · submitted ${timeAgo(v.submittedAt)}`}
-                    {v.reviewedAt && ` · reviewed ${timeAgo(v.reviewedAt)}`}
+                    created <TimeAgo iso={v.createdAt} />
+                    {v.submittedAt && <> · submitted <TimeAgo iso={v.submittedAt} /></>}
+                    {v.reviewedAt && <> · reviewed <TimeAgo iso={v.reviewedAt} /></>}
                   </p>
                 </div>
                 <div className="flex w-full gap-2 sm:w-auto">

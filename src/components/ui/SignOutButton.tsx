@@ -1,9 +1,11 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { cx } from "./cx";
 
 export function SignOutButton({ className }: { className?: string }) {
   const [busy, setBusy] = useState(false);
+  const router = useRouter();
   return (
     <button
       type="button"
@@ -11,7 +13,8 @@ export function SignOutButton({ className }: { className?: string }) {
       onClick={async () => {
         setBusy(true);
         await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
-        window.location.assign("/login");
+        router.replace("/login");
+        router.refresh();
       }}
       className={cx("inline-flex items-center rounded-md px-2 sm:px-2.5 py-1.5 text-sm text-[#F4F1E9]/70 transition-colors hover:bg-[#F4F1E9]/5 hover:text-[#F4F1E9] disabled:opacity-50", className)}
     >

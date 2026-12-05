@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { CopyField } from "@/components/ui/CopyField";
 import { cx } from "@/components/ui/cx";
-import { timeAgo } from "@/components/ui/time";
+import { TimeAgo } from "@/components/ui/TimeAgo";
 import type { ApiKeyDTO } from "./dto";
 import { AGENT_ENDPOINTS } from "./endpoints";
 
@@ -173,7 +173,7 @@ export function ConnectAgent({
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{k.name}</p>
                   <p className="font-mono text-[11.5px] text-[#F4F1E9]/50">
-                    {k.prefix}… · {k.lastUsedAt ? <span className="text-[#72C6BD]">used {timeAgo(k.lastUsedAt)}</span> : "never used"}
+                    {k.prefix}… · {k.lastUsedAt ? <span className="text-[#72C6BD]">used <TimeAgo iso={k.lastUsedAt} /></span> : "never used"}
                   </p>
                 </div>
                 <Button size="sm" variant="danger" loading={revoking === k.id} onClick={() => revoke(k.id)}>

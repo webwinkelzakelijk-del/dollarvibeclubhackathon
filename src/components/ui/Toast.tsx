@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { cx } from "./cx";
 
 export type ToastMsg = { id: number; tone: "teal" | "amber" | "coral"; body: ReactNode };
@@ -16,9 +16,6 @@ export function useToasts() {
 }
 
 export function Toasts({ toasts }: { toasts: ToastMsg[] }) {
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
-  if (!mounted) return null;
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex flex-col items-center gap-2 px-4" aria-live="polite">
       {toasts.map((t) => (

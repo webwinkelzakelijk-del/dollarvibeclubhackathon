@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Pill, StatusPill } from "@/components/ui/Pill";
 import { cx } from "@/components/ui/cx";
-import { timeAgo } from "@/components/ui/time";
+import { TimeAgo } from "@/components/ui/TimeAgo";
 import { Toasts, useToasts } from "@/components/ui/Toast";
 import { usePoll, useWorldEvents } from "@/components/ui/useWorldEvents";
 import { SOURCE_LABEL, type QueueItemDTO, type ReviewedItemDTO } from "@/components/dashboard/dto";
@@ -172,7 +172,7 @@ function QueueCard({
           </div>
           <p className="mt-0.5 text-[12.5px] text-[#F4F1E9]/55">
             by <span className="text-[#F4F1E9]/85">{owner?.displayName ?? "unknown"}</span>
-            {owner && <span className="font-mono"> @{owner.username}</span>} · submitted {timeAgo(v.submittedAt)}
+            {owner && <span className="font-mono"> @{owner.username}</span>} · submitted <TimeAgo iso={v.submittedAt} />
           </p>
         </div>
         <Button variant="ghost" size="sm" onClick={() => setPreview((p) => !p)}>
@@ -182,7 +182,7 @@ function QueueCard({
 
       {/* tile + full profile */}
       <div className="grid gap-5 p-4 sm:p-5 md:grid-cols-[260px_minmax(0,1fr)]">
-        <div className="rounded-xl border border-[#F4F1E9]/10 bg-[#0B0F15]/70 p-4">
+        <div className="self-start rounded-xl border border-[#F4F1E9]/10 bg-[#0B0F15]/70 p-4">
           <RoomTile artUrl={v.artUrl} mainframe={v.mainframe} alt={`${v.profile.name} room art`} />
           <p className="mt-2 text-center text-[11px] text-[#F4F1E9]/45">
             Mainframe box {Math.round(v.mainframe.x)},{Math.round(v.mainframe.y)} · {Math.round(v.mainframe.w)}×{Math.round(v.mainframe.h)}
@@ -312,7 +312,7 @@ function RecentList({ items }: { items: ReviewedItemDTO[] }) {
               <StatusPill status={v.status} />
             </div>
             <p className="text-[12px] text-[#F4F1E9]/50">
-              @{owner?.username ?? "?"} · reviewed by {reviewer?.username ?? "?"} {timeAgo(v.reviewedAt)}
+              @{owner?.username ?? "?"} · reviewed by {reviewer?.username ?? "?"} <TimeAgo iso={v.reviewedAt} />
               {v.status === "approved" && room.gridX != null && ` · plot (${room.gridX}, ${room.gridY})`}
             </p>
             {v.status === "changes_requested" && v.adminNote && <p className="mt-1 line-clamp-2 text-[12.5px] italic text-[#F08A7E]/90">“{v.adminNote}”</p>}

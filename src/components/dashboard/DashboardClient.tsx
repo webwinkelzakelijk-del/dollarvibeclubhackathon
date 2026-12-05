@@ -1,4 +1,5 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { cx } from "@/components/ui/cx";
@@ -89,6 +90,7 @@ export function DashboardClient({
   initialKeys: ApiKeyDTO[];
   origin: string;
 }) {
+  const router = useRouter();
   const [me, setMe] = useState(initialMe);
   const [drafts, setDrafts] = useState(initialDrafts);
   const [keys, setKeys] = useState(initialKeys);
@@ -106,12 +108,12 @@ export function DashboardClient({
   const refreshMe = useCallback(async () => {
     try {
       const j = await (await fetch("/api/auth/me", { cache: "no-store" })).json();
-      if (!j.user) return window.location.assign("/login?next=/dashboard");
+      if (!j.user) return router.replace("/login?next=/dashboard");
       if (!connectedRef.current && j.user.agentConnected) push(<span className="font-semibold text-[#72C6BD]">Agent connected ✓ — build routes unlocked.</span>);
       connectedRef.current = j.user.agentConnected;
       setMe(j.user);
     } catch {}
-  }, [push]);
+  }, [push, router]);
 
   const refreshKeys = useCallback(async () => {
     try {
