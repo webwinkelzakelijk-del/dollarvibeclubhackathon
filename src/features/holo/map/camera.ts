@@ -255,9 +255,30 @@ export class HoloCamera {
     this.tiltW = tw0;
     // arc: lift out a little on long hops so the flight reads
     const hop = Math.hypot(to.x - from.x, to.z - from.z);
-    const lift = Math.min(1.6, 1 + hop / Math.max(from.dist, to.dist) * 0.35);
+    let lift = Math.min(1.6, 1 + hop / Math.max(from.dist, to.dist) * 0.35);
     const lf = Math.log(from.dist);
     const lt = Math.log(to.dist);
+    // route: sample the eye along the path; raise the arc until it never passes through a building (or the hub glow)
+    if (this.blocked && ms > 0) {
+      const sm = this.scratch;
+      for (let tries = 0; tries < 16; tries++) {
+        let hit = false;
+        for (let i = 1; i < 16 && !hit; i++) {
+          const t = i / 16;
+          const e = t < 0.5 ? 0.5 * Math.pow(2, 20 * t - 10) : 1 - 0.5 * Math.pow(2, -20 * t + 10); // expo.inOut
+          sm.x = from.x + (to.x - from.x) * e;
+          sm.z = from.z + (to.z - from.z) * e;
+          sm.dist = Math.exp(lf + (lt - lf) * e) * (1 + (lift - 1) * Math.sin(Math.PI * e));
+          sm.heading = from.heading;
+          this.tiltW = tw0 + (tw1 - tw0) * e;
+          this.eyeOf(sm, this.eye);
+          hit = this.blocked(this.eye.x, this.eye.y, this.eye.z);
+        }
+        this.tiltW = tw0;
+        if (!hit) break;
+        lift += 0.25;
+      }
+    }
     const p = { t: 0 };
     if (ms <= 0) {
       Object.assign(this.cur, to);
