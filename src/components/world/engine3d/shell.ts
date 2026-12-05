@@ -137,6 +137,8 @@ export async function createEngine(
   let unsubTex: (() => void) | null = null;
   /** T-6: arrival depth-of-field (created on first use) */
   let arrivalBlur: ArrivalBlur | null = null;
+  /** the first frames can run while the placeholder city chunk is still loading (`city` not initialised yet) */
+  let cityLive = false;
 
   const frame = (t: number) => {
     raf = 0;
@@ -149,7 +151,7 @@ export async function createEngine(
     stepCinematic();
     if (renderPass) renderPass.camera = activeCam;
     // arrival (outside the dome, medium/high): the mall renders softly out of focus behind the sharp entrance
-    const mx = city.mallExtras?.();
+    const mx = cityLive ? city.mallExtras?.() : undefined;
     const blurAmt = mx && composer && quality !== "low" && activeCam === camera && mx.entrance.group.visible ? mx.reveal : 0;
     if (blurAmt > 0.01) {
       arrivalBlur ??= createArrivalBlur(renderer);
@@ -462,6 +464,7 @@ export async function createEngine(
   let hovered: string | null = null;
   const ph = await import("./placeholder");
   let city: CityHandle = ph.mountCity(ctx, rooms, { layout: wantLayout });
+  cityLive = true;
   let detailed = false;
   let disposed = false;
   const cityChangeCbs = new Set<() => void>();
