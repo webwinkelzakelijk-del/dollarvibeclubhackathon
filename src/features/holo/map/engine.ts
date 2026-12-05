@@ -209,7 +209,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
       uCol1: { value: new THREE.Color(HOLO_HEX.glow) },
       uCol2: { value: new THREE.Color(0x2a74e0) },
       uCol3: { value: new THREE.Color(HOLO_HEX.glow2) },
-      uClassGain: { value: new THREE.Vector4(1.0, 0.5, 0.22, 0.9) },
+      uClassGain: { value: new THREE.Vector4(1.0, 0.5, 0.15, 0.9) },
       uSweep: { value: cfg.sweep },
     },
     vertexShader: ROAD_VERT,
@@ -340,7 +340,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     };
   };
   const camState: HoloCameraState = { zoom: 1, metresPerPx: 1, heading: 0, tilt: 0, target: { x: 0, y: 0, z: 0 }, settled: true };
-  const stats = { frames: 0, drawCalls: 0, triangles: 0 };
+  const stats = { frames: 0, drawCalls: 0, triangles: 0, totalMs: 0 };
   let raf = 0;
   let running = false;
   let dirty = true;
@@ -429,8 +429,11 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     shared.uFogNear.value = cam.cur.dist * 1.1;
     shared.uFogFar.value = cam.cur.dist * 3.2 + 800;
     renderer.info.reset();
+    const r0 = performance.now();
     if (composer) composer.render(dt);
     else renderer.render(scene, cam.cam);
+    stats.totalMs += performance.now() - r0;
+    if (stats.frames === 0) performance.mark("holo:first-frame");
     stats.frames++;
     stats.drawCalls = renderer.info.render.calls;
     stats.triangles = renderer.info.render.triangles;
@@ -588,6 +591,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
   const reveal = () => {
     revealTween?.kill();
     if (reduced) {
+      performance.mark("holo:revealed");
       shared.uReveal.value = 1;
       requestRender();
       return Promise.resolve();
@@ -596,11 +600,12 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     requestRender();
     shared.uReveal.value = 0;
     const startDist = cam.cur.dist;
-    cam.cur.dist = cam.goal.dist = Math.min(4300, startDist * 1.22);
+    cam.cur.dist = cam.goal.dist = Math.min(4300, startDist * 1.5);
     return new Promise<void>((resolve) => {
       revealTween = gsap
         .timeline({
           onComplete: () => {
+            performance.mark("holo:revealed");
             revealing = false;
             revealTween = null;
             requestRender();
@@ -612,6 +617,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     });
   };
   if (opts.startAt) {
+    performance.mark("holo:revealed");
     shared.uReveal.value = 1;
     cam.cur.x = cam.goal.x = opts.startAt.x;
     cam.cur.z = cam.goal.z = opts.startAt.z;
