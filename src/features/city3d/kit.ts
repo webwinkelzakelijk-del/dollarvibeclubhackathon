@@ -17,9 +17,17 @@ import type { CityUniforms } from "./materials";
 export type Kit = {
   root: THREE.Object3D;
   part: (name: string) => THREE.Object3D | undefined;
-  /** every node whose name starts with `prefix` (e.g. "prop__tree" -> prop__tree, prop__tree_big, library trees…) */
+  /** every node whose name starts with `prefix` (kit + loaded library packs) */
   variants: (prefix: string) => string[];
+  /** lazily load library packs by category (manifest.library.packs); resolves when loaded */
+  ensure: (categories: string[]) => Promise<void>;
+  /** manifest entry for a library asset id (category, pack, size, origin) */
+  asset: (id: string) => LibraryAsset | undefined;
+  /** which library categories are loaded */
+  loaded: Set<string>;
 };
+export type LibraryAsset = { category: string; pack: string; tris: number; size: [number, number, number]; origin: "foot" | "centre" };
+type Manifest = { file?: string; library?: { packs?: Record<string, { file: string }>; assets?: Record<string, LibraryAsset> } };
 
 let kitPromise: Promise<Kit | null> | null = null;
 export function loadKit(base = "/city3d/"): Promise<Kit | null> {
@@ -27,26 +35,76 @@ export function loadKit(base = "/city3d/"): Promise<Kit | null> {
     try {
       const res = await fetch(base + "manifest.json", { cache: "force-cache" });
       if (!res.ok) return null;
-      const manifest = (await res.json()) as { file?: string; library?: string[] | { file: string }[]; libraries?: (string | { file: string })[] };
+      const manifest = (await res.json()) as Manifest;
       const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
       const gltf = await loader.loadAsync(base + (manifest.file ?? "kit.glb"));
       const root = new THREE.Group();
-      root.add(gltf.scene);
-      // Lane E's asset library (library-*.glb): nodes named <category>__<variant> become extra variants
-      const libs = [...(manifest.library ?? []), ...(manifest.libraries ?? [])].map((x) => (typeof x === "string" ? x : x.file)).filter(Boolean);
-      const extra = await Promise.all(libs.map((f) => loader.loadAsync(base + f).then((g) => g.scene).catch(() => null)));
-      for (const s of extra) if (s) root.add(s);
-      root.updateMatrixWorld(true);
+      const byName = new Map<string, THREE.Object3D>();
+      const matByName = new Map<string, THREE.Material>();
       const names: string[] = [];
-      root.traverse((o) => o.name && o.name.includes("__") && names.push(o.name));
       const cache = new Map<string, string[]>();
+      /**
+       * one material instance per (name, baked-AO atlas) => merge/instancing stay cheap. Each pack
+       * bakes AO into its OWN atlas (TEXCOORD_1), so sharing across packs would sample the wrong AO.
+       */
+      const adopt = (scene: THREE.Object3D, packKey: string) => {
+        scene.traverse((o) => {
+          const m = o as THREE.Mesh;
+          if (m.isMesh) {
+            const fix = (x: THREE.Material) => {
+              if (!x.name) return x;
+              const ao = (x as THREE.MeshStandardMaterial).aoMap ? packKey : "";
+              const key = x.name + "|" + ao;
+              const prev = matByName.get(key);
+              if (prev) return prev;
+              matByName.set(key, x);
+              return x;
+            };
+            m.material = Array.isArray(m.material) ? m.material.map(fix) : fix(m.material);
+          }
+          if (o.name && o.name.includes("__") && !byName.has(o.name)) {
+            byName.set(o.name, o);
+            names.push(o.name);
+          }
+        });
+        root.add(scene);
+        root.updateMatrixWorld(true);
+        cache.clear();
+      };
+      adopt(gltf.scene, "kit");
+      const loaded = new Set<string>();
+      const pending = new Map<string, Promise<void>>();
+      const packs = manifest.library?.packs ?? {};
+      const assets = manifest.library?.assets ?? {};
       return {
         root,
-        part: (n: string) => root.getObjectByName(n),
+        part: (n: string) => byName.get(n),
         variants: (prefix: string) => {
           let v = cache.get(prefix);
-          if (!v) cache.set(prefix, (v = [...new Set(names.filter((n) => n.startsWith(prefix)))]));
+          if (!v) cache.set(prefix, (v = names.filter((n) => n.startsWith(prefix))));
           return v;
+        },
+        asset: (id: string) => assets[id],
+        loaded,
+        ensure: async (cats: string[]) => {
+          await Promise.all(
+            cats.map((cat) => {
+              const pk = packs[cat];
+              if (!pk || loaded.has(cat)) return Promise.resolve();
+              let pr = pending.get(cat);
+              if (!pr) {
+                pr = loader
+                  .loadAsync(base + pk.file)
+                  .then((g) => {
+                    adopt(g.scene, cat);
+                    loaded.add(cat);
+                  })
+                  .catch((e) => console.warn("[city3d] pack failed", cat, e));
+                pending.set(cat, pr);
+              }
+              return pr;
+            }),
+          );
         },
       };
     } catch (e) {
@@ -55,6 +113,46 @@ export function loadKit(base = "/city3d/"): Promise<Kit | null> {
     }
   })();
   return kitPromise;
+}
+
+/** Static library/kit nodes placed by matrix, merged city-wide per material (draw calls ≈ materials). */
+export function mergeStatic(kit: Kit, items: { node: string; m: THREE.Matrix4 }[]): THREE.Group {
+  const buckets = new Map<THREE.Material, THREE.BufferGeometry[]>();
+  const mw = new THREE.Matrix4();
+  for (const it of items) {
+    const node = kit.part(it.node);
+    if (!node) continue;
+    const inv = new THREE.Matrix4().copy(node.matrixWorld).invert();
+    node.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      const flat = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry;
+      const groups = mesh.geometry.groups.length ? mesh.geometry.groups : [{ start: 0, count: flat.getAttribute("position").count, materialIndex: 0 }];
+      mw.copy(it.m).multiply(inv).multiply(mesh.matrixWorld);
+      for (const g of groups) {
+        const mat = mats[g.materialIndex ?? 0];
+        const sub = slice(flat, g.start, g.count);
+        sub.applyMatrix4(mw);
+        let list = buckets.get(mat);
+        if (!list) buckets.set(mat, (list = []));
+        list.push(sub);
+      }
+      if (flat !== mesh.geometry) flat.dispose();
+    });
+  }
+  const group = new THREE.Group();
+  group.name = "kit-static";
+  for (const [mat, geos] of buckets) {
+    const merged = mergeGeometries(normalise(geos, false), false);
+    geos.forEach((g) => g.dispose());
+    if (!merged) continue;
+    const mesh = new THREE.Mesh(merged, mat);
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.matrixAutoUpdate = false;
+    group.add(mesh);
+  }
+  return group;
 }
 
 export type KitBuilding = { slug: string; b: ResolvedBuilding; pos: THREE.Vector3; slot: DecalSlot | null };
@@ -72,10 +170,17 @@ export function buildKitCity(kit: Kit, list: KitBuilding[], u: CityUniforms, dec
   const m = new THREE.Matrix4();
 
   for (const { slug, b, pos, slot } of list) {
-    const parts: [string, number][] = [[KIT.nodes.ground(b.style), 0]];
-    for (let k = 1; k <= b.floors; k++) parts.push([KIT.nodes.floor(b.style), KIT.groundFloorHeight + KIT.floorHeight * (k - 1)]);
+    // one style variant per building (base, v2..v4 from library-styles), stable by slug
+    const h = hashSlug(slug);
+    const vs = [""].concat([2, 3, 4].map((n) => `__v${n}`)).filter((s) => !s || kit.part(KIT.nodes.ground(b.style) + s));
+    const v = vs[h % vs.length];
+    const parts: [string, number][] = [[KIT.nodes.ground(b.style) + v, 0]];
+    for (let k = 1; k <= b.floors; k++) parts.push([KIT.nodes.floor(b.style) + (kit.part(KIT.nodes.floor(b.style) + v) ? v : ""), KIT.groundFloorHeight + KIT.floorHeight * (k - 1)]);
     const roofBase = KIT.groundFloorHeight + KIT.floorHeight * b.floors;
-    parts.push([KIT.nodes.roof(b.rooftop), roofBase]);
+    // skyscraper toppers crown the tall towers; everyone else keeps the brand's chosen rooftop
+    const toppers = ["topper__crown", "topper__halo", "topper__spires", "topper__wind"].filter((n) => kit.part(n));
+    const tall = b.floors >= 6 && (b.style === "glass-tower" || b.style === "office");
+    parts.push([tall && toppers.length ? toppers[h % toppers.length] : KIT.nodes.roof(b.rooftop), roofBase]);
     let top = roofBase;
     const lastIdx = parts.length - 1;
     parts.forEach(([name, y], idx) => {
@@ -151,6 +256,12 @@ export function buildKitCity(kit: Kit, list: KitBuilding[], u: CityUniforms, dec
   }
   void u;
   return { group, heights, materials: owned };
+}
+
+function hashSlug(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
 }
 
 /** Non-indexed slice [start, start+count) of a non-indexed geometry, all attributes as Float32. */

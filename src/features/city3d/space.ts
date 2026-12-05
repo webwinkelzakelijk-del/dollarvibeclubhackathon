@@ -53,6 +53,13 @@ async function resolveAsset(kit: Kit | null, id: string, customUrl?: string): Pr
   }
   const direct = kit?.part(id);
   if (direct) return { obj: direct, animated: false };
+  // library asset: load its pack lazily by category (manifest.library.assets[id])
+  const lib = kit?.asset(id);
+  if (kit && lib) {
+    await kit.ensure([lib.category]);
+    const node = kit.part(id);
+    if (node) return { obj: node, animated: /^flyer__|^car__|^maglev__/.test(id) };
+  }
   const m = await manifest();
   const entry = m?.assets?.[id];
   if (!entry) return null;

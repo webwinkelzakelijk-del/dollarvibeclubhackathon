@@ -30,6 +30,9 @@ export class CityLife {
   private kitFlyers: KitInstances[] = [];
   private kitDrones: KitInstances | null = null;
   private kitBoats: KitInstances | null = null;
+  private cars: KitInstances[] = [];
+  private podScale = 0.6;
+  private carMovers: Mover[] = [];
   private kitOwned: KitInstances[] = [];
   private loopLens: number[] = [];
   private loopTotal = 0;
@@ -64,7 +67,11 @@ export class CityLife {
       .build();
     this.pods = new THREE.InstancedMesh(podG, cityMat, nPods);
     this.pods.frustumCulled = false;
-    const variants = kit ? kit.variants("prop__flyer").slice(0, quality === "high" ? 4 : 2) : [];
+    // flyers: library craft/pods when loaded (future-looking), else the kit's prop__flyer_*
+    // light-coloured craft only (dark ones read as bugs against the city)
+    const lib = kit ? [...kit.variants("flyer__pod_white"), ...kit.variants("flyer__pod_silver"), ...kit.variants("prop__flyer")] : [];
+    const variants = (lib.length ? lib : kit ? kit.variants("prop__flyer") : []).slice(0, quality === "high" ? 4 : 2);
+    if (lib.length) this.podScale = 1; // library scale is final
     if (variants.length) {
       const per = variants.map((_, vi) => Math.ceil((nPods - vi) / variants.length));
       this.kitFlyers = variants.map((n, vi) => new KitInstances(kit!, n, per[vi], false));
@@ -153,11 +160,22 @@ export class CityLife {
     for (let i = 0; i < 4; i++) this.loopLens.push(loop[i].distanceTo(loop[i + 1]));
     this.loopTotal = this.loopLens.reduce((a, b) => a + b, 0);
     this.group.add(this.train);
+
+    // ground cars (library vehicles): right-hand lanes along every street
+    const carNames = kit ? kit.variants("car__").filter((n) => !/truck|delivery_flat/.test(n)).slice(0, quality === "high" ? 4 : 2) : [];
+    if (carNames.length && L.lanes.length) {
+      const nCars = Math.round(Math.min(L.lanes.length * 2, 40) * k);
+      const per = carNames.map((_, vi) => Math.ceil((nCars - vi) / carNames.length));
+      this.cars = carNames.map((n, vi) => new KitInstances(kit!, n, per[vi], false));
+      this.kitOwned.push(...this.cars);
+      for (let i = 0; i < nCars; i++) this.carMovers.push({ lane: i % L.lanes.length, alt: 0.025, speed: 0.22 + rnd() * 0.12, t: rnd(), dir: i % 2 ? 1 : -1, v: i % carNames.length, slot: Math.floor(i / carNames.length) });
+      for (const cr of this.cars) this.group.add(cr.group);
+    }
     this.update(0);
   }
 
   get animated(): boolean {
-    return !!this.pods || this.kitFlyers.length > 0;
+    return !!this.pods || this.kitFlyers.length > 0 || this.cars.length > 0;
   }
 
   /** Advance everything by dt seconds. */
@@ -177,7 +195,7 @@ export class CityLife {
         this.q.setFromAxisAngle(UP, yaw);
         // fade in/out at lane ends
         const edge = Math.min(t, 1 - t);
-        this.s.setScalar(0.6 * (edge < 0.04 ? edge / 0.04 : 1));
+        this.s.setScalar(this.podScale * (edge < 0.04 ? edge / 0.04 : 1));
         this.m.compose(this.v, this.q, this.s);
         if (this.pods) this.pods.setMatrixAt(i, this.m);
         else this.kitFlyers[mv.v ?? 0]?.setMatrixAt(mv.slot ?? 0, this.m);
@@ -225,6 +243,28 @@ export class CityLife {
       }
       if (this.boats) this.boats.instanceMatrix.needsUpdate = true;
       this.kitBoats?.commit();
+    }
+    if (this.cars.length) {
+      for (const mv of this.carMovers) {
+        const lane = L.lanes[mv.lane];
+        const len = lane.a.distanceTo(lane.b);
+        mv.t = (mv.t + (dt * mv.speed) / len) % 1;
+        const t = mv.dir === 1 ? mv.t : 1 - mv.t;
+        this.v.lerpVectors(lane.a, lane.b, t);
+        const alongX = lane.b.x !== lane.a.x;
+        // drive on the right: offset perpendicular to the direction of travel
+        const off = 0.045 * mv.dir;
+        if (alongX) this.v.z += off;
+        else this.v.x -= off;
+        this.v.y = mv.alt;
+        const yaw = alongX ? (mv.dir === 1 ? 0 : Math.PI) : mv.dir === 1 ? -Math.PI / 2 : Math.PI / 2;
+        this.q.setFromAxisAngle(UP, yaw);
+        const edge = Math.min(t, 1 - t);
+        this.s.setScalar(edge < 0.03 ? edge / 0.03 : 1);
+        this.m.compose(this.v, this.q, this.s);
+        this.cars[mv.v ?? 0]?.setMatrixAt(mv.slot ?? 0, this.m);
+      }
+      for (const cr of this.cars) cr.commit();
     }
     if (this.train) {
       this.trainT = (this.trainT + dt * 0.55) % this.loopTotal;
