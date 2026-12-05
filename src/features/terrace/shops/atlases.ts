@@ -149,6 +149,116 @@ export class SignAtlas {
     return () => this.rect(slot);
   }
 
+
+  /* ---------------- animated sign states + window slides (drawn once; the shader animates) ---------------- */
+  private extras = new Map<string, { b: Alloc; c: Alloc; tickB: boolean; slides: Alloc[] }>();
+  private panel(a: Alloc, spec: SignSpec, draw: (x: CanvasRenderingContext2D, ink: string) => void) {
+    const x = this.ctx;
+    const style = spec.style ?? "brand";
+    const panel = style === "navy" ? "#141a24" : style === "white" ? "#f6f6f3" : style === "lightbox" ? mixHex(spec.primary, "#ffffff", 0.55) : spec.primary;
+    const ink = style === "navy" ? "#ffffff" : style === "white" ? "#141a24" : style === "lightbox" ? mixHex(spec.primary, "#000000", 0.55) : luma(spec.primary) > 0.6 ? "#10151D" : "#FFFFFF";
+    x.save();
+    x.beginPath();
+    x.rect(a.x, a.y, a.w, a.h);
+    x.clip();
+    const g = x.createLinearGradient(0, a.y, 0, a.y + a.h);
+    g.addColorStop(0, mixHex(panel, "#ffffff", 0.1));
+    g.addColorStop(1, mixHex(panel, "#000000", 0.12));
+    x.fillStyle = g;
+    x.fillRect(a.x, a.y, a.w, a.h);
+    if (style === "navy" || style === "white") {
+      x.fillStyle = spec.primary;
+      x.fillRect(a.x, a.y + a.h - 6, a.w, 6);
+    }
+    draw(x, ink);
+    x.restore();
+  }
+  /**
+   * The sign's 2nd and 3rd states: B = tagline (double-width slot when long: the shader scrolls it like an
+   * LED ticker), C = call to action / dated metric. Plus three window-screen slides (room art, logo + name,
+   * call to action). Rects are fixed (the canvas never grows).
+   */
+  animated(spec: SignSpec, tagline: string, cta: string, artUrl: string | null) {
+    let e = this.extras.get(spec.key);
+    if (!e) {
+      this.ctx.font = `700 38px ${FONT}`;
+      const tickB = this.ctx.measureText(tagline).width > FASCIA.w - 40;
+      e = {
+        b: this.shelf.alloc(tickB ? FASCIA.w * 2 : FASCIA.w, FASCIA.h),
+        c: this.shelf.alloc(FASCIA.w, FASCIA.h),
+        tickB,
+        slides: [this.shelf.alloc(192, 120), this.shelf.alloc(192, 120), this.shelf.alloc(192, 120)],
+      };
+      this.ensureHeight(this.shelf.height);
+      this.extras.set(spec.key, e);
+      const { b, c, slides } = e;
+      this.panel(b, spec, (x, ink) => {
+        x.fillStyle = ink;
+        x.textBaseline = "middle";
+        x.textAlign = tickB ? "left" : "center";
+        x.font = `700 38px ${FONT}`;
+        if (tickB) x.fillText(`${tagline}   •   ${tagline}`, b.x + 24, b.y + b.h / 2 + 1);
+        else {
+          fitFont(x, tagline, b.w - 40, 38, "700");
+          x.fillText(tagline, b.x + b.w / 2, b.y + b.h / 2 + 1);
+        }
+      });
+      this.panel(c, spec, (x, ink) => {
+        x.fillStyle = ink;
+        x.textBaseline = "middle";
+        x.textAlign = "center";
+        fitFont(x, cta, c.w - 60, 44, "800");
+        x.fillText(cta, c.x + c.w / 2, c.y + c.h / 2 + 1);
+      });
+      // window slides: [0] room art, [1] logo tile + name, [2] call to action
+      const [s0, s1, s2] = slides;
+      this.panel(s0, { ...spec, style: "navy" }, () => {});
+      this.panel(s1, spec, (x, ink) => {
+        x.fillStyle = ink;
+        x.textAlign = "center";
+        x.textBaseline = "middle";
+        fitFont(x, spec.name, s1.w - 20, 30, "800");
+        x.fillText(spec.name, s1.x + s1.w / 2, s1.y + s1.h * 0.62);
+        x.fillStyle = luma(spec.primary) > 0.6 ? "#10151D" : "#FFFFFF";
+        x.beginPath();
+        x.arc(s1.x + s1.w / 2, s1.y + 34, 22, 0, Math.PI * 2);
+        x.fill();
+        x.fillStyle = spec.primary;
+        x.font = `800 26px ${FONT}`;
+        x.fillText((spec.name.match(/[A-Za-z0-9]/)?.[0] ?? "*").toUpperCase(), s1.x + s1.w / 2, s1.y + 35);
+      });
+      this.panel(s2, { ...spec, style: "navy" }, (x) => {
+        x.fillStyle = "#ffffff";
+        x.textAlign = "center";
+        x.textBaseline = "middle";
+        fitFont(x, cta, s2.w - 20, 26, "800");
+        x.fillText(cta, s2.x + s2.w / 2, s2.y + s2.h / 2 - 8);
+        x.fillStyle = spec.primary;
+        x.fillRect(s2.x + s2.w / 2 - 30, s2.y + s2.h - 26, 60, 6);
+      });
+      if (artUrl) {
+        const img = new Image();
+        img.decoding = "async";
+        img.onload = () => {
+          const k = Math.min(s0.w / img.naturalWidth, s0.h / img.naturalHeight) * 1.25;
+          const w = img.naturalWidth * k;
+          const h = img.naturalHeight * k;
+          this.ctx.save();
+          this.ctx.beginPath();
+          this.ctx.rect(s0.x, s0.y, s0.w, s0.h);
+          this.ctx.clip();
+          this.ctx.drawImage(img, s0.x + (s0.w - w) / 2, s0.y + (s0.h - h) / 2 + 8, w, h);
+          this.ctx.restore();
+          this.texture.needsUpdate = true;
+          this.onChange();
+        };
+        img.src = artUrl;
+      }
+      this.texture.needsUpdate = true;
+    }
+    return { b: this.rect(e.b), c: this.rect(e.c), tickB: e.tickB, slides: e.slides.map((a) => this.rect(a)) };
+  }
+
   private draw(spec: SignSpec) {
     const s = this.slots.get(spec.key)!;
     const x = this.ctx;

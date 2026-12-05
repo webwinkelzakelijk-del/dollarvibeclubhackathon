@@ -176,7 +176,7 @@ async function run(s) {
         meshes++;
         let vis = true;
         for (let p = o; p; p = p.parent) if (!p.visible) vis = false;
-        if (vis) {
+        if (vis && o.material?.visible !== false) {
           visibleMeshes++;
           let top = o;
           while (top.parent && top.parent.parent && top.parent.parent !== ctx.scene) top = top.parent;
@@ -219,6 +219,11 @@ async function run(s) {
       programs: info.programs?.length ?? null,
       meshes,
       visibleMeshes,
+      batches: (() => {
+        let n = 0;
+        ctx.scene.traverse((o) => o.name === "static-batches" && (n += o.children.length));
+        return n;
+      })(),
       dpr,
       heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null,
       topGroups: top,
@@ -244,6 +249,15 @@ async function run(s) {
   };
   await context.close();
   return r;
+}
+
+// warm-up: the first request after `next start` pays for server cold start (DB, route compile caches)
+if (!args["no-warmup"]) {
+  const ctx = await browser.newContext({ viewport: { width: 800, height: 600 } });
+  const p = await ctx.newPage();
+  await p.goto(`${BASE}/?engine=3d`, { waitUntil: "load", timeout: 120000 }).catch(() => {});
+  await p.waitForFunction(() => window.__vt3d?.stats?.detailAt > 0, null, { timeout: 120000 }).catch(() => {});
+  await ctx.close();
 }
 
 const results = [];

@@ -140,6 +140,7 @@ export async function createEngine(
   let arrivalBlur: ArrivalBlur | null = null;
   /** the first frames can run while the placeholder city chunk is still loading (`city` not initialised yet) */
   let cityLive = false;
+  let shadowBake: import("@/features/terrace/perf").ShadowBaker | null = null;
 
   const frame = (t: number) => {
     raf = 0;
@@ -298,8 +299,10 @@ export async function createEngine(
   /** T-7: (re)build the mall light rig for the current quality: sun with a shadow fitted to the mall,
    *  PMREM env intensity, warm practicals over the walkway light pools, post by quality */
   async function setupMallLighting() {
-    const { applyMallLighting, mallPracticals } = await import("@/features/terrace/materials/lighting");
+    const [{ applyMallLighting, mallPracticals }, { bakeShadows }] = await Promise.all([import("@/features/terrace/materials/lighting"), import("@/features/terrace/perf")]);
     if (disposed) return;
+    shadowBake?.dispose();
+    shadowBake = null;
     mallLight?.dispose();
     composer?.dispose?.();
     composer = null;
@@ -311,6 +314,8 @@ export async function createEngine(
     const t = scene.getObjectByName("terraces") as THREE.Mesh | undefined;
     const box = t?.geometry.boundingBox?.clone() ?? new THREE.Box3(new THREE.Vector3(-4, -0.5, -4), new THREE.Vector3(5, 7, 5));
     L.fitShadow(box);
+    // T-8: the structure's shadow map is rendered once and reused (re-baked only when casters change)
+    shadowBake = bakeShadows(renderer, requestRender);
     mallPracticals(L, scene);
     L.setDaylight(daylight);
     const c = await L.post(camera);
@@ -496,6 +501,7 @@ export async function createEngine(
     return p.finally(() => {
       driving--;
       ctx.setAnimating(false);
+      shadowBake?.dirty(); // the doors moved: re-bake their shadow once, at rest
     });
   };
   const entranceApi: EntranceApi = {
@@ -519,6 +525,7 @@ export async function createEngine(
     closeDoors: (ms) => drive(entranceOf()?.closeDoors(ms)),
     setReveal: (r) => {
       city.mallExtras?.()?.setReveal(r);
+      shadowBake?.dirty();
       requestRender();
     },
     setHover: (on) => {
@@ -773,6 +780,7 @@ export async function createEngine(
       city.dispose();
       composer?.dispose?.();
       unsubTex?.();
+      shadowBake?.dispose();
       mallLight?.dispose();
       skyTex.dispose();
       renderer.dispose();
