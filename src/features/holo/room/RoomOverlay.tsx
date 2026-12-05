@@ -52,8 +52,28 @@ export function RoomOverlay({ room, focused, onBack, onOpenProfile }: Props) {
     if (!room) return;
     let raf = 0;
     let idle = 0;
+    // last written values: skip all DOM writes while the frame is unchanged (render on demand)
+    const last = new Float64Array(14).fill(NaN);
+    const same = (fr: RoomFrame) => {
+      let eq = true;
+      for (let i = 0; i < 8; i++) if (last[i] !== fr.quad[i]) eq = false;
+      if (last[8] !== fr.art || last[9] !== fr.ui || last[10] !== fr.veil || last[11] !== fr.sign.x || last[12] !== fr.sign.y || last[13] !== (fr.closing ? 1 : 0)) eq = false;
+      if (eq) return true;
+      for (let i = 0; i < 8; i++) last[i] = fr.quad[i];
+      last[8] = fr.art;
+      last[9] = fr.ui;
+      last[10] = fr.veil;
+      last[11] = fr.sign.x;
+      last[12] = fr.sign.y;
+      last[13] = fr.closing ? 1 : 0;
+      return false;
+    };
     const tick = () => {
       const fr = room.roomFrame();
+      if (fr && shownRef.current === fr.slug && art.current && same(fr)) {
+        raf = requestAnimationFrame(tick);
+        return;
+      }
       if (fr) {
         idle = 0;
         if (shownRef.current !== fr.slug) {
