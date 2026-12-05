@@ -37,6 +37,8 @@ export type CityOptions = {
   focused?: string | null;
   daylight?: number;
   quality?: Quality;
+  /** "mall" = terrace mall (src/lib/terraces.ts), "grid" = the street city; undefined = the module's default */
+  layout?: "grid" | "mall";
 };
 
 export type CityHandle = {
@@ -57,6 +59,18 @@ export type CityHandle = {
   construct?: (slug: string) => number | void | Promise<number | void>;
   /** Optional hover feedback (lift / glow). */
   hover?: (slug: string | null) => void;
+  /**
+   * Where a room's unit is when it is NOT at its grid cell (e.g. the terrace mall: storefronts on terraces).
+   * `sign` = world point just above the fascia sign (name pill), `floor` = centre of the unit's floor
+   * (the interior view + camera fly-in are moved there). Omit for buildings that stand on their cell.
+   */
+  anchorOf?: (slug: string) => { sign: { x: number; y: number; z: number }; floor: { x: number; y: number; z: number } } | null;
+  /** World-space bounds of everything drawn (fit-to-screen + pan limits); omit to use the cell bounds. */
+  bounds?: () => { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } } | null;
+  /** "mall" = the terrace mall layout (src/lib/terraces.ts): the shell derives anchorOf / bounds from the contract */
+  layout?: "grid" | "mall";
+  /** DOM stage px of a building's top (Lane K city) */
+  buildingTopStagePx?: (slug: string) => { x: number; y: number } | null;
   dispose: () => void;
 };
 
@@ -70,6 +84,9 @@ export type EngineApi = {
   buildingTopY: (slug: string) => number;
   /** play the city's construction for a new room; resolves to its duration in ms (null if the city has none) */
   construct?: (slug: string) => Promise<number | null>;
+  /** see CityHandle.anchorOf / bounds */
+  anchorOf?: CityHandle["anchorOf"];
+  bounds?: CityHandle["bounds"];
   /** bumps when buildings (heights) change, so labels can re-layout */
   version: number;
 };

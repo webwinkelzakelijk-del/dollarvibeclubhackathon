@@ -85,7 +85,8 @@ export function renderStorefront(kit: StorefrontKit, input: StorefrontInput): St
   const accent = rawAccent && !/^#(f{6}|f4f1e9)$/i.test(rawAccent) ? rawAccent : "#72C6BD";
   const theme = room ? themeFor(room.slug, profile?.category, profile?.building?.style) : null;
   const h = hash(room?.slug ?? `${slot.level}:${slot.index}`);
-  const styles: SignStyle[] = ["brand", "navy", "white", "lightbox", "brand"];
+  // reference mix: mostly dark navy panels with white text, some white panels, some brand / light-box
+  const styles: SignStyle[] = ["navy", "navy", "navy", "white", "brand", "navy", "white", "lightbox"];
   const style: SignStyle = premium === "sponsored" || slot.anchor ? "brand" : styles[h % styles.length];
 
   // root at the box corner; `local` holds the unit in its own frame (front = +Z local)
@@ -118,11 +119,19 @@ export function renderStorefront(kit: StorefrontKit, input: StorefrontInput): St
   p.box(pil, Hg - 0.012, zF - rec - 0.004, W - pil, Hg, zF, "#3a3f48", MATTE, emitOf(WARM, KIND.led, 0.55)); // warm soffit light line
 
   /* ---- interior shell: floor, side walls, ceiling, bright warm light ---- */
-  const floorCol = theme ? theme.floor : "#5b626c";
+  // per-shop interior floor (reference: blue, wood, white, grey, red); seed brands keep their tone
+  const FLOORS = ["#2f5fb3", "#b68d4d", "#eeeeea", "#8d949c", "#9b2f38", "#3c7d5a"];
+  const floorCol = theme ? (theme.floor === "#e9e4da" || theme.floor === "#d9dee4" ? FLOORS[h % FLOORS.length] : theme.floor) : "#5b626c";
   p.box(pil * 0.5, 0, 0, W - pil * 0.5, 0.012, zF - rec, room ? floorCol : "#3a3f48", MATTE);
-  p.box(0, 0, -0.03, W, Ht, 0, room ? "#f3efe8" : CHARCOAL, MATTE); // back wall (behind the art)
-  p.box(-0.01, 0, -0.03, pil * 0.5, Ht, zF - rec, room ? "#f6f3ee" : CHARCOAL, MATTE);
-  p.box(W - pil * 0.5, 0, -0.03, W + 0.01, Ht, zF - rec, room ? "#ebe6de" : CHARCOAL, MATTE);
+  // dark charcoal structure (back wall + dividers) like the reference; lit shops get a light lining inside
+  p.box(0, 0, -0.03, W, Ht, 0, CHARCOAL, MATTE);
+  p.box(-0.01, 0, -0.03, pil * 0.5, Ht, zF - rec, CHARCOAL, MATTE);
+  p.box(W - pil * 0.5, 0, -0.03, W + 0.01, Ht, zF - rec, CHARCOAL, MATTE);
+  if (room) {
+    p.box(pil * 0.5, 0, 0, pil * 0.5 + 0.002, Ht - 0.016, zF - rec, "#f6f3ee", MATTE);
+    p.box(W - pil * 0.5 - 0.002, 0, 0, W - pil * 0.5, Ht - 0.016, zF - rec, "#ebe6de", MATTE);
+    p.box(pil * 0.5, 0, 0, W - pil * 0.5, Ht - 0.016, 0.002, "#f3efe8", MATTE);
+  }
   // cutaway: no ceiling; dark caps on the wall tops (like the reference) + warm light lines inside
   p.box(-0.012, Ht, -0.035, W + 0.012, Ht + 0.015, 0.004, CHARCOAL_2, MATTE);
   p.box(-0.012, Ht, -0.035, pil * 0.5 + 0.004, Ht + 0.015, zF - rec, CHARCOAL_2, MATTE);
@@ -174,12 +183,18 @@ export function renderStorefront(kit: StorefrontKit, input: StorefrontInput): St
       art.push(quad([ox, 0.012, zg], [ox, 0.012, oz], [ox, wh, oz], [ox, wh, zg], [T(0, zg / BD, 0), T(0, 0, 0), T(0, 0, yn), T(0, zg / BD, yn)]));
     }
     if (theme && quality !== "low") {
-      const n = Math.min(theme.props.length, quality === "high" ? 4 : 2, Math.max(2, Math.floor((W - 2 * pil) / 0.24)));
-      for (let i = 0; i < n; i++) {
-        const x = pil + ((W - 2 * pil) * (i + 0.5)) / n;
-        const z = zF * (i % 2 ? 0.55 : 0.68);
-        addProp(p, theme.props[i], x, 0.014, z, 0, primary, accent);
-      }
+      // fill the shop like the reference: two rows of category props (4-6), plus generic fillers
+      const pool = [...theme.props, "plant", "wallShelf", "displayTable", "plant"];
+      const cols = Math.max(2, Math.min(3, Math.floor((W - 2 * pil) / 0.26)));
+      const rows = quality === "high" ? 2 : 1;
+      let k = 0;
+      for (let r = 0; r < rows; r++)
+        for (let c = 0; c < cols; c++) {
+          const x = pil + ((W - 2 * pil) * (c + 0.5)) / cols + (r ? 0.05 : 0);
+          const z = zF * (r ? 0.42 : 0.72);
+          addProp(p, pool[k % pool.length], x, 0.014, z, 0, primary, accent);
+          k++;
+        }
     }
   }
 
@@ -195,7 +210,7 @@ export function renderStorefront(kit: StorefrontKit, input: StorefrontInput): St
   /* ---- fascia sign on the dark header, extra signage ---- */
   let topY = slot.position.y + Ht + 0.02;
   const sw = W - 2 * pil - 0.04;
-  const shRaw = fasciaH * 0.78 * (tier >= 2 ? 1.1 : 1);
+  const shRaw = fasciaH * 0.88 * (tier >= 2 ? 1.08 : 1);
   const sh = Math.min(shRaw, Ht - Hg - 0.02);
   const sy0 = Hg + (Ht - Hg - sh) / 2;
   const zS = zF + 0.014;

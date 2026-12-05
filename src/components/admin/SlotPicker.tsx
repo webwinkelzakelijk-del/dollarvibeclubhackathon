@@ -3,6 +3,8 @@ import { cx } from "@/components/ui/cx";
 import { plotTier, TIERS, type PlotTier } from "@/lib/business/plans";
 
 export type Cell = [number, number];
+import { cellToTerrace, terraceLabel } from "@/lib/terraces";
+
 export type Occupied = { x: number; y: number; name: string; color?: string | null };
 
 const TW = 34;
@@ -89,7 +91,7 @@ export function SlotPicker({
             role="button"
             tabIndex={0}
             aria-pressed={isSel}
-            aria-label={`${tier.label} plot (${it.x}, ${it.y}) · ${tier.price}${isReq ? " · requested by the owner" : ""}`}
+            aria-label={`${terraceLabel(cellToTerrace(it.x, it.y))} · plot (${it.x}, ${it.y})${isReq ? " · requested by the owner" : ""}`}
             onClick={() => onChange([it.x, it.y])}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === " ") {
@@ -99,7 +101,7 @@ export function SlotPicker({
             }}
             className="cursor-pointer outline-none [&:focus-visible>path]:stroke-[#F4F1E9]"
           >
-            <title>{`${tier.label} plot (${it.x}, ${it.y}) · ${tier.price}`}</title>
+            <title>{`${terraceLabel(cellToTerrace(it.x, it.y))} · plot (${it.x}, ${it.y})`}</title>
             <path
               d={diamond(it.x, it.y)}
               fill={tier.color}
@@ -118,6 +120,11 @@ export function SlotPicker({
                 strokeDasharray="2 2"
                 pointerEvents="none"
               />
+            )}
+            {cellToTerrace(it.x, it.y).premium && (
+              <text x={sx} y={sy + TH / 2 + 3} textAnchor="middle" fontSize="8" fill="#F2C06B" pointerEvents="none">
+                ★
+              </text>
             )}
             {isReq && <circle cx={sx} cy={sy + TH / 2} r="3" fill="none" stroke="#F4F1E9" strokeWidth="1.2" pointerEvents="none" />}
             {isSel && (

@@ -184,7 +184,7 @@ export class SignAtlas {
     x.textBaseline = "middle";
     const tx = f.x + pad + tile + 14;
     const maxW = f.w - (tx - f.x) - pad;
-    fitFont(x, spec.name, maxW, 50, "800");
+    fitFont(x, spec.name, maxW, 58, "800");
     x.fillText(spec.name, tx, f.y + f.h / 2 + 2);
     x.restore();
 
