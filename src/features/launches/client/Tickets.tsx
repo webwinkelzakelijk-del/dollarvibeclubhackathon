@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useWorld } from "@/extensions/world-context";
 import { formatPrice, type LaunchDTO } from "../types";
 import { api, ApiError, loginHref, patchLaunch } from "./store";
@@ -100,8 +101,9 @@ export default function Checkout({ launch, onClose }: { launch: LaunchDTO; onClo
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-[90] flex items-end justify-center bg-[#05080c]/60 sm:items-center" role="dialog" aria-modal="true" aria-label="Checkout" onClick={onClose}>
+  // Portal: the profile panel is transformed, which would trap position:fixed inside it.
+  return createPortal(
+    <div className="fixed inset-0 z-[1000] flex items-end justify-center bg-[#05080c]/60 sm:items-center" role="dialog" aria-modal="true" aria-label="Checkout" onClick={onClose}>
       <div
         className="vtl-pop max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-white/15 bg-[#121924] p-5 text-[#F4F1E9] shadow-2xl sm:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
@@ -170,6 +172,7 @@ export default function Checkout({ launch, onClose }: { launch: LaunchDTO; onClo
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

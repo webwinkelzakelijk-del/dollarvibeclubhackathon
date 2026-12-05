@@ -14,7 +14,7 @@ const KIND_HINT: Record<SponsorKindT, string> = {
   tour_stop: "Adds the room to the guided tour as a sponsored stop.",
 };
 
-const input = "h-10 w-full rounded-lg border border-white/15 bg-[#0d121a] px-3 text-sm text-[#F4F1E9] focus:border-[#F2C06B] focus:outline-none";
+const input = "h-10 w-full min-w-0 rounded-lg border border-white/15 bg-[#0d121a] px-3 text-sm text-[#F4F1E9] focus:border-[#F2C06B] focus:outline-none";
 const label = "mb-1 block text-[11px] font-semibold uppercase tracking-[0.14em] text-[#F4F1E9]/55";
 const card = "rounded-2xl border border-white/10 bg-[#121924]/80 p-5";
 const gold = "inline-flex h-10 items-center justify-center rounded-lg bg-[#F2C06B] px-4 text-sm font-semibold text-[#10151D] disabled:opacity-60";
@@ -68,7 +68,7 @@ export default function SponsorsAdmin() {
       {!data ? (
         <div className="mt-8 h-64 animate-pulse rounded-2xl bg-white/5" />
       ) : (
-        <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+        <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
           <div className="space-y-6">
             <BookSlot data={data} onDone={say} />
             <SlotList data={data} onChange={say} />
@@ -144,7 +144,7 @@ function BookSlot({ data, onDone }: { data: Data; onDone: (m: string) => void })
         ))}
       </div>
       <p className="mt-2 text-xs text-[#F4F1E9]/50">{KIND_HINT[f.kind]}</p>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <label className={label} htmlFor="sr">
             Sponsor (live room)
@@ -250,7 +250,7 @@ function SlotList({ data, onChange }: { data: Data; onChange: (m: string) => voi
 
 /* ------------------------------------------------------------ districts */
 
-const RANGE = { x0: -5, x1: 6, y0: -5, y1: 6 };
+const RANGE = { x0: -3, x1: 4, y0: -3, y1: 4 };
 const S = 0.22; // mini-map scale
 
 function DistrictBuilder({ data, onDone }: { data: Data; onDone: (m: string) => void }) {
@@ -310,7 +310,7 @@ function DistrictBuilder({ data, onDone }: { data: Data; onDone: (m: string) => 
     >
       <h2 className="text-lg font-semibold">Name a district</h2>
       <p className="mt-1 text-xs text-[#F4F1E9]/50">Pick cells on the map, name the area and choose who presents it. Visitors see a light boundary, a ground label and a chip when they pan into it.</p>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
           <label className={label} htmlFor="dn">
             District name
