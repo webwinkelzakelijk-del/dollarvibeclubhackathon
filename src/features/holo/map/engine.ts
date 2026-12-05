@@ -220,7 +220,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
       uCol1: { value: new THREE.Color(CITY_HEX.active).multiplyScalar(0.8) },
       uCol2: { value: new THREE.Color(CITY_HEX.shadows) },
       uCol3: { value: new THREE.Color(CITY_HEX.outline).multiplyScalar(0.55) },
-      uClassGain: { value: new THREE.Vector4(0.55, 0.32, 0.22, 0.4) },
+      uClassGain: { value: new THREE.Vector4(0.3, 0.17, 0.11, 0.3) },
       uSweep: { value: cfg.sweep },
     },
     vertexShader: ROAD_VERT,
