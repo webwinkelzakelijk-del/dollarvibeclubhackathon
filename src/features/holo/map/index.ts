@@ -11,3 +11,4 @@ export { createHoloMap, createHoloMap as mountHoloMap, type HoloMapExtra } from 
 export { CELL, MAP_HALF, cellCenter, worldToCell } from "./district";
 export { HOLO_COMMON, TILE, createSharedUniforms, type SharedUniforms } from "./shaders";
 export { DEFAULT_DIST, MIN_DIST, MAX_DIST } from "./camera";
+export { projectHome, HOME_FOV } from "./home";

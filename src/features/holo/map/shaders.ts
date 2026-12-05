@@ -4,10 +4,10 @@
  * ShaderMaterials (and spread `shared` into its uniforms) so blocks reveal, fade and fog with the map.
  */
 import * as THREE from "three";
-import { HOLO_HEX } from "../tokens";
+import { CITY_HEX } from "./palette";
 import { MAP_HALF } from "./district";
 
-export const TILE = 320;
+export const TILE = 300; // divides MAP_HALF: the reveal tiles end exactly at the slab rim
 export const TILE_DROP = 70;
 
 export type SharedUniforms = {
@@ -32,7 +32,7 @@ export function createSharedUniforms(): SharedUniforms {
     uViewR: { value: 2000 },
     uReveal: { value: 0 },
     uWorldR: { value: MAP_HALF },
-    uFogColor: { value: new THREE.Color(HOLO_HEX.bg) },
+    uFogColor: { value: new THREE.Color(CITY_HEX.void) },
     uFogNear: { value: 1500 },
     uFogFar: { value: 9000 },
     uTile: { value: TILE },
@@ -73,7 +73,7 @@ float holoRise(float p) { float q = 1.0 - p; return 1.0 - q * q * q; }
 float holoAtmos(vec3 wp) {
   float r = length(wp.xz - uFocus.xz) / max(uViewR, 1.0);
   float vig = 1.0 - smoothstep(0.22, 1.05, r);
-  float edge = 1.0 - smoothstep(uWorldR * 0.72, uWorldR * 1.02, max(abs(wp.x), abs(wp.z)));
+  float edge = 1.0 - step(uWorldR + 0.5, max(abs(wp.x), abs(wp.z))); // C-2: crisp slab rim, no edge fade
   float fd = distance(cameraPosition, wp);
   float fog = 1.0 - smoothstep(uFogNear, uFogFar, fd);
   return vig * edge * fog;
@@ -150,21 +150,26 @@ void main() {
   }
   float lit = clamp(dot(n, normalize(vec3(-0.55, 0.7, -0.45))), 0.0, 1.0);
 
-  vec3 col = mix(uDeep * 0.55, uLand, smoothstep(0.15, 0.85, h));
-  col *= 0.35 + 0.8 * lit * lit;
+  // C-2: flat dark slab top (Canvas), the relief only as a whisper of shading
+  vec3 col = uLand * (0.82 + 0.22 * lit + 0.08 * h);
 
-  // faint contour lines
+  // faint contour lines (Shadows)
   float c = h * uContours;
   float fw = max(fwidth(c), 1e-4);
-  float line = 1.0 - min(abs(fract(c) - 0.5) / fw * 0.5 - 0.0, 1.0);
-  line = clamp(1.0 - abs(fract(c + 0.5) - 0.5) / fw, 0.0, 1.0);
+  float line = clamp(1.0 - abs(fract(c + 0.5) - 0.5) / fw, 0.0, 1.0);
   float water = smoothstep(0.42, 0.62, d.g);
-  col += uGlow * line * 0.045 * (1.0 - water);
+  col += uDeep * line * 0.05 * (1.0 - water);
+  // ground grid in Shadows: 40 m cells everywhere, 10 m sub-grid up close; fades before it aliases
+  vec2 gc = vWorld.xz / uCell;
+  vec2 gfw = fwidth(gc);
+  vec2 gg = abs(fract(gc - 0.5) - 0.5) / max(gfw, vec2(1e-4));
+  float grid = (1.0 - min(min(gg.x, gg.y), 1.0)) * (1.0 - smoothstep(0.08, 0.3, max(gfw.x, gfw.y)));
+  vec2 sc = vWorld.xz / (uCell * 0.25);
+  vec2 sfw = fwidth(sc);
+  vec2 sg = abs(fract(sc - 0.5) - 0.5) / max(sfw, vec2(1e-4));
+  float sub = (1.0 - min(min(sg.x, sg.y), 1.0)) * (1.0 - smoothstep(0.1, 0.35, max(sfw.x, sfw.y)));
+  col += uDeep * (grid * 0.16 + sub * 0.05) * (1.0 - water);
   if (uDetail > 0.01) {
-    float c2 = (h + fh * 0.05) * uContours * 4.0;
-    float fw2 = max(fwidth(c2), 1e-4);
-    float line2 = clamp(1.0 - abs(fract(c2 + 0.5) - 0.5) / fw2, 0.0, 1.0);
-    col += uGlow * line2 * 0.03 * uDetail * (1.0 - water);
     // plots on the room grid: faint outlines + slightly lifted fill
     vec2 f = fract(vWorld.xz / uCell) - 0.5;
     vec2 dd = abs(f) - (0.5 - 6.5 / uCell);
@@ -174,16 +179,16 @@ void main() {
     float inside = 1.0 - smoothstep(-pw, pw, pd);
     float coreMask = 1.0 - smoothstep(uCoreR - 60.0, uCoreR + 10.0, length(vWorld.xz));
     float plaza = step(max(abs(vWorld.x), abs(vWorld.z)), uCell);
-    col += uGlow * (outline * 0.09 + inside * 0.012) * coreMask * (1.0 - plaza) * uDetail;
+    col += uDeep * (outline * 0.22 + inside * 0.03) * coreMask * (1.0 - plaza) * uDetail;
   }
 
   // light pools from the road network
-  col += uGlow * d.b * d.b * 0.035 * uRoadGain;
+  col += uGlow * d.b * d.b * 0.03 * uRoadGain;
 
   // water: darker, slow shimmer streaks
   float sh = sin(vWorld.x * 0.045 + vWorld.z * 0.012 + uTime * 0.9 + sin(vWorld.z * 0.02 + uTime * 0.4) * 3.0);
   sh = smoothstep(0.92, 1.0, sh) * (0.5 + 0.5 * sin(vWorld.z * 0.07 - uTime * 0.6));
-  vec3 wcol = uWater * (0.7 + 0.3 * smoothstep(0.6, 1.0, d.g)) + uGlow * sh * 0.08;
+  vec3 wcol = uWater * (0.8 + 0.2 * smoothstep(0.6, 1.0, d.g)) + uGlow * sh * 0.035;
   col = mix(col, wcol, water);
 
   // reveal tiles: per-tile tint, seams, landing flash
@@ -193,14 +198,13 @@ void main() {
   float seam = 1.0 - smoothstep(0.0, max(efw, 1.2), e);
   col *= 1.0 - seam * 0.55;
   float flash = sin(vProg * 3.14159);
-  col += uGlow * (seam * 0.9 + 0.06) * flash * flash;
+  col += uGlow * (seam * 0.6 + 0.04) * flash * flash;
 
   // skirts (visible while tiles rise)
   if (vSkirt > 0.001) col = uDeep * 0.35 + uGlow * 0.08 * (1.0 - vSkirt) * flash;
 
   col *= smoothstep(0.0, 0.55, vProg);
   float a = holoAtmos(vWorld);
-  col *= 0.62 + 0.38 * uRoadGain;
   gl_FragColor = vec4(mix(uFogColor, col, a), 1.0);
 }
 `;
