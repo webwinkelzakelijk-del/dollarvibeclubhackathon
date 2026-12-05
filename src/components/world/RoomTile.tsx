@@ -1,4 +1,6 @@
-import { memo } from "react";
+import { memo, useState, type ComponentType } from "react";
+import type { RoomProps } from "@/extensions/types";
+import { SlotBoundary } from "./SlotBoundary";
 import type { LiveRoom } from "./types";
 import { PLOT_OFFSET, PLOT_SCALE, roomArtBox, SLAB_H, towerTiles, zIndexOf } from "./iso";
 import { brandOf } from "./daylight";
@@ -73,17 +75,27 @@ export type RoomTileProps = {
   lod: 0 | 1 | 2;
   revealDelay: number;
   assets: SlabAssets;
+  /** CITY MODE: the plugin's building, drawn instead of plinth + art while the room is not entered. */
+  Exterior?: ComponentType<RoomProps & { zoom: number; hovered: boolean; selected: boolean }> | null;
+  /** quantised camera zoom for the exterior's level of detail */
+  zoom: number;
 };
+
+export type ExteriorComponent = NonNullable<RoomTileProps["Exterior"]>;
 
 /**
  * A room on the map: slab/tower + art, positioned so the art's floor diamond sits exactly on its cell.
  * The whole tile is one absolutely-positioned box in the depth layer (z-index = painter's order).
  */
-export const RoomTile = memo(function RoomTile({ room, hovered, focused, dimmed, building, growing, highlighted, eager, priority, lod, revealDelay, assets }: RoomTileProps) {
+export const RoomTile = memo(function RoomTile({ room, hovered, focused, dimmed, building, growing, highlighted, eager, priority, lod, revealDelay, assets, Exterior, zoom }: RoomTileProps) {
+  const [exteriorFailed, setExteriorFailed] = useState(false);
+  const city = !!Exterior && !exteriorFailed;
+  // city mode: the interior (plinth + room art) only shows when the room is entered or being built
+  const showInterior = !city || focused || building;
   const box = roomArtBox(room.x, room.y);
   const brand = brandOf(room.profile);
   const tiles = towerTiles(room.netVotes);
-  const cls = ["vt-room", hovered && "is-hover", focused && "is-focused", dimmed && "is-dimmed", building && "is-building", growing && "is-growing", highlighted && "is-highlight"]
+  const cls = ["vt-room", city && "is-city", city && showInterior && "is-interior", hovered && "is-hover", focused && "is-focused", dimmed && "is-dimmed", building && "is-building", growing && "is-growing", highlighted && "is-highlight"]
     .filter(Boolean)
     .join(" ");
   return (
@@ -101,6 +113,14 @@ export const RoomTile = memo(function RoomTile({ room, hovered, focused, dimmed,
         ["--brand" as string]: brand,
       }}
     >
+      {city && Exterior && (
+        <div className={`vt-exterior${showInterior ? " is-hidden" : ""}`}>
+          <SlotBoundary name="RoomExterior" onError={() => setExteriorFailed(true)}>
+            <Exterior room={room} zoom={zoom} hovered={hovered} selected={focused} />
+          </SlotBoundary>
+        </div>
+      )}
+      {showInterior && (
       <div className="vt-room-canvas" style={{ transform: `translate(${PLOT_OFFSET.x}px, ${PLOT_OFFSET.y}px) scale(${PLOT_SCALE})` }}>
       <div className="vt-room-shadow" />
       <div className="vt-room-glow" />
@@ -147,6 +167,7 @@ export const RoomTile = memo(function RoomTile({ room, hovered, focused, dimmed,
         </div>
       </div>
       </div>
+      )}
     </div>
   );
 });

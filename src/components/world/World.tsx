@@ -32,7 +32,7 @@ import "./world.css";
 import { PlazaArt, PlazaSlab } from "./Plaza";
 import { Decor, GroundPlane } from "./Ground";
 import { ProfilePanel } from "./ProfilePanel";
-import { BASE_H, RoomTile } from "./RoomTile";
+import { BASE_H, RoomTile, type ExteriorComponent } from "./RoomTile";
 import { SlotBoundary } from "./SlotBoundary";
 import type { LiveRoom, Toast, ToastTone, Viewer, WorldAssets } from "./types";
 import { fitCamera, roomCamera } from "./boot";
@@ -58,6 +58,16 @@ const PLAZA_HIT: ReadonlyArray<readonly [number, number]> = [
 const PLAZA_SCALE = (PLAZA_BOX.width / 1024) * PLOT;
 /** the plaza is drawn at PLOT size too, centred on its 2x2 block (canvas centre 512,768) */
 const PLAZA_OFF = { x: (1 - PLOT) * 512 * (PLAZA_BOX.width / 1024), y: (1 - PLOT) * 768 * (PLAZA_BOX.width / 1024) };
+/**
+ * City mode: estimated building height in world px above the footprint's top vertex
+ * (base floors + one floor per tower tile + roof). Lane K's exact metrics can replace this.
+ */
+function buildingHeight(r: LiveRoom): number {
+  const b = (r.profile as { building?: { floors?: number; rooftop?: string } }).building;
+  const floors = (b?.floors ?? 2) + towerTiles(r.netVotes) - 1;
+  const roof = b?.rooftop && b.rooftop !== "flat" ? 18 : 6;
+  return Math.min(200, 26 + floors * 30 + roof);
+}
 const plotBox = (r: { x: number; y: number }) => {
   const b = roomArtBox(r.x, r.y);
   return { left: b.left + PLOT_OFFSET.x, top: b.top + PLOT_OFFSET.y };
@@ -170,8 +180,17 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
     });
   const [clockReady, setClockReady] = useState(false);
   const [lodTier, setLodTier] = useState<0 | 1 | 2>(0);
+  /** quantised zoom handed to city-mode exteriors (re-render only when the bucket changes) */
+  const [cityZoom, setCityZoom] = useState(1);
   /** Plugins load after first paint (own lazy chunk) so they never delay the world's LCP. */
   const [EXTENSIONS, setExtensions] = useState<WorldExtension[]>([]);
+  /** CITY MODE: an extension draws each brand's building instead of plinth + room art. */
+  const Exterior = useMemo(() => (EXTENSIONS.find((e) => e.RoomExterior)?.RoomExterior ?? null) as ExteriorComponent | null, [EXTENSIONS]);
+  const cityMode = !!Exterior;
+  const cityModeRef = useRef(cityMode);
+  useLayoutEffect(() => {
+    cityModeRef.current = cityMode;
+  }, [cityMode]);
   const [daylightAuto, setDaylightAuto] = useState(0);
   const [daylightOverride, setDaylightOverride] = useState<number | null>(null);
   const daylight = daylightOverride ?? daylightAuto;
@@ -359,6 +378,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
         vp.dataset.zoom = next;
       }
       setLodTier(z < 1.3 ? 0 : z < 2.5 ? 1 : 2);
+      setCityZoom(Math.max(0.25, Math.round(z * 4) / 4));
     };
     apply(camera.getCamera().z);
     return camera.onCameraChange((c) => apply(c.z));
@@ -381,6 +401,24 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
         }
         const box = roomArtBox(r.x, r.y);
         const tiles = towerTiles(r.netVotes);
+        if (cityModeRef.current && focusedRef.current !== r.slug) {
+          // building: the full cell diamond plus its estimated height above it
+          const H = buildingHeight(r);
+          const bx = w.x - box.left;
+          const by = w.y - box.top;
+          if (
+            inPolygon(bx, by, [
+              [0, 192],
+              [0, 192 - H],
+              [128, 128 - H],
+              [256, 192 - H],
+              [256, 192],
+              [128, 256],
+            ])
+          )
+            return { kind: "room", slug: r.slug };
+          continue;
+        }
         const lx = (w.x - box.left - PLOT_OFFSET.x) / PLOT_SCALE;
         const ly = (w.y - box.top - PLOT_OFFSET.y) / PLOT_SCALE + towerRaise(r.netVotes);
         if (inPolygon(lx, ly, ROOM_HIT_POLY)) return { kind: "room", slug: r.slug };
@@ -873,6 +911,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
 
   const labelAt = (r: LiveRoom) => {
     const box = roomArtBox(r.x, r.y);
+    if (cityMode && focused !== r.slug) return { x: box.left + box.width / 2, y: box.top + 128 - buildingHeight(r) - 6 };
     return { x: box.left + box.width / 2, y: box.top + PLOT_OFFSET.y + (70 - towerRaise(r.netVotes)) * PLOT_SCALE };
   };
 
@@ -927,6 +966,13 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
                   </SlotBoundary>
                 ) : null,
               )}
+              {EXTENSIONS.map((e) =>
+                e.StreetLayer ? (
+                  <SlotBoundary key={`${e.id}-street`} name={`${e.id}.StreetLayer`}>
+                    <e.StreetLayer />
+                  </SlotBoundary>
+                ) : null,
+              )}
             </div>
 
             {/* depth: plaza + rooms in painter's order */}
@@ -971,10 +1017,12 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
                     lod={focused === r.slug ? (profile ? 1 : 2) : lodTier}
                     revealDelay={Math.round(dist * 110)}
                     assets={slabAssets}
+                    Exterior={Exterior}
+                    zoom={cityZoom}
                   />
                 );
               })}
-              <Decor rooms={rooms} lots={lots} sheet={assets.decor} />
+              {!cityMode && <Decor rooms={rooms} lots={lots} sheet={assets.decor} />}
             </div>
 
             {/* per-room overlays above all art, following the tower height: the host's name pill + plugin TileOverlays.
@@ -986,7 +1034,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
                 return (
                   <div
                     key={r.id}
-                    className={`vt-tile-overlay${focused && focused !== r.slug ? " is-dimmed" : ""}${focused ? " is-focus" : ""}${hoverRoom?.id === r.id ? " is-hover" : ""}${highlighted && !highlighted.has(r.slug) ? " is-faded" : ""}${highlighted?.has(r.slug) ? " is-on" : ""}`}
+                    className={`vt-tile-overlay${cityMode && focused !== r.slug ? " is-city" : ""}${focused && focused !== r.slug ? " is-dimmed" : ""}${focused ? " is-focus" : ""}${hoverRoom?.id === r.id ? " is-hover" : ""}${highlighted && !highlighted.has(r.slug) ? " is-faded" : ""}${highlighted?.has(r.slug) ? " is-on" : ""}`}
                     data-slug={r.slug}
                     style={
                       {
@@ -1000,7 +1048,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
                       } as React.CSSProperties
                     }
                   >
-                    <div className="vt-pill" style={{ left: box.width / 2, top: LABEL_TOP + LABEL_H }}>
+                    <div className="vt-pill" style={{ left: box.width / 2, top: cityMode && focused !== r.slug ? 128 - buildingHeight(r) - 6 : LABEL_TOP + LABEL_H }}>
                       <button type="button" className="vt-pill-btn" onClick={() => void enterRoom(r.slug)} aria-label={`Visit ${r.profile.name}`}>
                         <i />
                         {r.profile.name}
