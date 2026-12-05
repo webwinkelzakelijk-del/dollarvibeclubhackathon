@@ -225,6 +225,14 @@ export function mountTerracePreview(host: HTMLElement, rooms: LiveRoom[]) {
       for (const o of outs.values()) ((o as { door?: { setHover: (b: boolean) => void } }).door)?.setHover(on);
       dirty = true;
     },
+    /** door anchor / normal vs the slot box (verification) */
+    doorInfo(slug: string) {
+      const o = [...outs.values()].find((x) => (x.object as THREE.Object3D).userData.slug === slug) as { door?: { anchor: () => THREE.Vector3; normal: () => THREE.Vector3 }; object: unknown } | undefined;
+      const s = slots.find((x) => x.slug === slug)?.slot;
+      if (!o?.door || !s) return null;
+      const a = o.door.anchor();
+      return { anchor: a.toArray().map((v) => +v.toFixed(3)), normal: o.door.normal().toArray(), box: s.box, facing: s.facing, y: s.position.y };
+    },
     stats() {
       return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, units: outs.size };
     },

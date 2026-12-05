@@ -528,9 +528,14 @@ function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null):
     /** the door group (local frame); meshes with userData.door = true are the click target */
     object: door,
     /** world position of the door centre (camera fly-in / push-in target) */
-    anchor: () => door.localToWorld(new THREE.Vector3(W / 2, doorH / 2, zF)),
+    /** door centre on the glass line, world space (fresh matrices: safe before the first render) */
+    anchor: () => {
+      local.updateWorldMatrix(true, false);
+      return local.localToWorld(new THREE.Vector3(W / 2, doorH / 2, zF - rec));
+    },
     /** facing direction of the shopfront in world space */
-    normal: () => new THREE.Vector3(0, 0, 1).applyQuaternion(local.getWorldQuaternion(new THREE.Quaternion())),
+    /** outward normal of the shopfront = the slot's facing */
+    normal: () => (alongX ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(1, 0, 0)),
     setHover(on: boolean) {
       doorTarget = on ? 1 : 0;
       root.userData.animating = true;
