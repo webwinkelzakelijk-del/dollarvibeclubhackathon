@@ -6,6 +6,7 @@ import { mountEntrance, type EntranceHandle } from "@/features/terrace/dome";
 import { getMallMaterials } from "@/features/terrace/materials/library";
 import { mountPlaza, type PlazaHandle } from "@/features/terrace/plaza";
 import { PLAZA } from "@/lib/terraces";
+import { mountWorld } from "@/features/terrace/world";
 import { adAnchors } from "./terrace-props";
 import type { Quality } from "./life";
 
@@ -89,6 +90,7 @@ export function mountMallExtras(root: THREE.Object3D, rooms: LiveRoom[], o: Opts
   let ads = makeAds();
   let entrance = makeEntrance();
   const plaza = mountPlaza(root, PLAZA, { renderer: o.renderer, quality, daylight, requestRender: o.requestRender });
+  const world = mountWorld(root, { renderer: o.renderer, dome: terraceDome(list), quality, daylight, requestRender: o.requestRender, rooms: list });
 
   // Lane G's sponsor store: first fetch + refreshes on launch.sponsors_changed (its world plugins listen)
   let offSponsors: (() => void) | null = null;
@@ -104,7 +106,7 @@ export function mountMallExtras(root: THREE.Object3D, rooms: LiveRoom[], o: Opts
   const poll = setInterval(() => {
     if (busy || quality === "low" || (typeof document !== "undefined" && document.hidden)) return;
     const now = performance.now() / 1000;
-    if (entrance.update(0, now, o.camera) || plaza.update(0, now)) {
+    if (entrance.update(0, now, o.camera) || plaza.update(0, now) || world.animated) {
       busy = true;
       o.wake();
     }
@@ -121,9 +123,14 @@ export function mountMallExtras(root: THREE.Object3D, rooms: LiveRoom[], o: Opts
     get busy() {
       return busy;
     },
-    pickAd: (ray) => ads.pick(ray),
+    pickAd: (ray) => ads.pick(ray) ?? (world.pick(ray) ? { id: "blimp", kind: "stage_wall", slug: world.pick(ray)!.slug } : null),
     click(ray) {
       const h = ads.pick(ray);
+      const b = h ? null : world.pick(ray);
+      if (b && !b.slug) {
+        void advertise();
+        return true;
+      }
       if (!h || h.slug) return false; // sponsor: the host's normal store flow (pick returned its slug)
       void advertise();
       return true;
@@ -142,19 +149,22 @@ export function mountMallExtras(root: THREE.Object3D, rooms: LiveRoom[], o: Opts
     },
     tick(dt, t) {
       const e = entrance.update(dt, t, o.camera);
-      busy = plaza.update(dt, t) || e;
+      world.update(dt, t, o.camera);
+      busy = plaza.update(dt, t) || e || world.animated;
     },
     setDaylight(d) {
       daylight = d;
       ads.setDaylight(d);
       entrance.setDaylight(d);
       plaza.setDaylight(d);
+      world.setDaylight(d);
     },
     setQuality(q) {
       quality = q;
       ads.setQuality(q);
       entrance.setQuality(q);
       plaza.setQuality(q);
+      world.setQuality(q);
       redrawWhenTexturesLoad(q);
     },
     setReveal(r) {
@@ -171,6 +181,7 @@ export function mountMallExtras(root: THREE.Object3D, rooms: LiveRoom[], o: Opts
       ads.dispose();
       entrance.dispose();
       plaza.dispose();
+      world.dispose();
     },
   };
 }
