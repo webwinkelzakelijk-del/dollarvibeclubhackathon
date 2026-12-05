@@ -146,7 +146,9 @@ export function flatten(frame: THREE.Object3D, space: THREE.Object3D, brand: { p
     else if (m.emissive && m.emissiveIntensity > 0 && m.emissive.getHex() !== 0) {
       bucket = "glow";
       tmpC.copy(m.emissive).multiplyScalar(Math.max(1, m.emissiveIntensity));
-    } else tmpC.copy(m.color ?? tmpC.set("#ffffff"));
+    } else if (name === "M_shutter") tmpC.set("#cfd4d9"); // light brushed-aluminium roller shutter
+    else if (name === "M_fixture_dark" && /shutter/.test(mesh.parent?.name ?? "") ) tmpC.set("#9aa2ab");
+    else tmpC.copy(m.color ?? tmpC.set("#ffffff"));
     if (bucket !== "glass") {
       const col = new Float32Array(n * 3);
       for (let i = 0; i < n; i++) col.set([tmpC.r, tmpC.g, tmpC.b], i * 3);

@@ -404,11 +404,13 @@ function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null):
     }
   } else {
     // small plate on the dark header: AVAILABLE (premium: gold PREMIUM SPOT AVAILABLE + gold frame)
-    const b = kit.signs.badge(premium ? "PREMIUM SPOT AVAILABLE" : "AVAILABLE", premium ? GOLD : "#2a2f37", premium ? "#10151D" : "#F4F1E9");
+    const b = kit.signs.badge(premium ? "PREMIUM SPOT AVAILABLE" : "AVAILABLE", premium ? GOLD : "#F4F1E9", premium ? "#10151D" : "#262A31");
     const ph = Math.min(sh * 0.42, 0.11);
     const pw = ph * (256 / 48);
     const py0 = sy0 + (sh - ph) / 2;
-    p.box(W / 2 - pw / 2 - 0.008, py0 - 0.008, zF + 0.004, W / 2 + pw / 2 + 0.008, py0 + ph + 0.008, zS - 0.001, premium ? GOLD : "#14171c", METAL, premium ? emitOf(GOLD, KIND.led, 0.9) : undefined);
+    // softly lit plate: a warm light line under it + a glowing edge
+    p.box(W / 2 - pw / 2 - 0.008, py0 - 0.008, zF + 0.004, W / 2 + pw / 2 + 0.008, py0 + ph + 0.008, zS - 0.001, premium ? GOLD : "#d9dcdf", METAL, emitOf(premium ? GOLD : "#fff3d8", KIND.led, premium ? 0.9 : 0.6));
+    p.box(W / 2 - pw / 2, py0 - 0.02, zF + 0.004, W / 2 + pw / 2, py0 - 0.014, zS + 0.004, "#fff6e4", MATTE, emitOf(WARM, KIND.led, 1.2));
     sign.push(face(W / 2 - pw / 2, py0, W / 2 + pw / 2, py0 + ph, zS, b()));
   }
 
