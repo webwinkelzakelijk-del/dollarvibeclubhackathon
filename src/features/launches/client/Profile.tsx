@@ -87,7 +87,7 @@ export function LaunchTab({ room }: RoomProps) {
   const world = useWorld();
   useLaunchEvents(world);
   const { info, error } = useRoomInfo(room.slug);
-  const now = useNow(1000) || Date.now();
+  const now = useNow(1000);
   if (!info) return error ? <p className="text-sm text-[#F4F1E9]/70">Couldn&apos;t load launches: {error}</p> : <Skeleton />;
 
   const active = info.launches.filter((l) => Date.parse(l.startsAt) + l.durationMinutes * 60_000 > now);
@@ -251,7 +251,7 @@ export function UpdatesTab({ room }: RoomProps) {
   const world = useWorld();
   useLaunchEvents(world);
   const { info, error } = useRoomInfo(room.slug);
-  const now = useNow(60_000) || Date.now();
+  const now = useNow(60_000);
   if (!info) return error ? <p className="text-sm text-[#F4F1E9]/70">Couldn&apos;t load updates: {error}</p> : <Skeleton />;
   return (
     <div className="vtl-panel">

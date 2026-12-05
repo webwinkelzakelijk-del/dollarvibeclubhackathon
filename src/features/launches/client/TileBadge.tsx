@@ -36,7 +36,7 @@ export function LaunchTileBadge({ room }: RoomProps) {
   useLaunchEvents(world);
   const { launches } = useWorldLaunches();
   const coarse = useNow(60_000);
-  const launch = activeLaunchFor(launches, room.id, coarse || Date.now());
+  const launch = activeLaunchFor(launches, room.id, coarse);
   if (!launch) return null;
   return <Badge room={room} launchId={launch.id} />;
 }

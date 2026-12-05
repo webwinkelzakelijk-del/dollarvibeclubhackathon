@@ -63,10 +63,8 @@ function makeShell(i: number, n: number, first: boolean): Shell {
 
 /** A self-looping CSS fireworks show anchored at a world-space point (the tile). Pure CSS motion; JS only re-rolls a shell between cycles. */
 export function FireworksShow({ x, y, shells: n }: { x: number; y: number; shells: number }) {
+  // Shell count is fixed per mount (the parent keys the show by its shell count).
   const [shells, setShells] = useState<Shell[]>(() => Array.from({ length: n }, (_, i) => makeShell(i, n, true)));
-  useEffect(() => {
-    setShells((cur) => (cur.length === n ? cur : Array.from({ length: n }, (_, i) => cur[i] ?? makeShell(i, n, true))));
-  }, [n]);
   return (
     <div className="vtl-fw vtl-motion" style={{ left: x, top: y }} aria-hidden>
       <div className="vtl-ambient" />
@@ -183,7 +181,7 @@ export function LaunchSky() {
   return (
     <>
       {targets.slice(0, 3).map((t) => (
-        <FireworksShow key={t.key} x={t.x} y={t.y} shells={per} />
+        <FireworksShow key={`${t.key}-${per}`} x={t.x} y={t.y} shells={per} />
       ))}
     </>
   );

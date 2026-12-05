@@ -106,7 +106,9 @@ function subscribeTick(step: number) {
 const zero = () => 0;
 
 export function useNow(step = 1000): number {
-  return useSyncExternalStore(subscribeTick(step), snapshots.get(step) ?? zero, zero);
+  const snap = snapshots.get(step) ?? zero;
+  // Launch data is fetched client-side, so nothing time-based renders during SSR; same getter both ways.
+  return useSyncExternalStore(subscribeTick(step), snap, snap);
 }
 
 /* ------------------------------------------------------------ tiny stores */

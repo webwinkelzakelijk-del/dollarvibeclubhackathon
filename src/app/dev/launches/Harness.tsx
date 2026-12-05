@@ -1,4 +1,5 @@
 "use client";
+/* eslint-disable react-hooks/refs, react-hooks/set-state-in-effect -- dev-only harness, not shipped UI */
 /**
  * DEV HARNESS for Lane G - a minimal stand-in for Lane C's world host so the launches plugin
  * can be seen and screenshotted. Not used in production UI.

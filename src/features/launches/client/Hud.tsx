@@ -361,7 +361,7 @@ function BellPanel({ onClose }: { onClose: () => void }) {
                     {u.body && <span className="mt-0.5 line-clamp-2 block text-xs text-[#F4F1E9]/65">{u.body}</span>}
                     <span className="mt-1 block text-[11px] text-[#F4F1E9]/45">
                       {u.repostedBy ? `↻ reposted by ${u.repostedBy.name} · ` : ""}
-                      {timeAgo(u.createdAt, now || Date.now())}
+                      {timeAgo(u.createdAt, now)}
                     </span>
                   </span>
                 </button>

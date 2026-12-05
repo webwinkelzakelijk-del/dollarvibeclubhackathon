@@ -1,7 +1,8 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import type { LaunchDTO, MyLaunches, UpdateDTO } from "@/features/launches/types";
-import { api, ApiError } from "@/features/launches/client/store";
+import { useRouter } from "next/navigation";
+import { api, ApiError, useNow } from "@/features/launches/client/store";
 import { localWhen, shortDuration, timeAgo } from "@/features/launches/client/format";
 import "@/features/launches/launches.css";
 
@@ -27,9 +28,10 @@ function defaultStart(): string {
 type Form = { title: string; description: string; startsAt: string; durationMinutes: number; url: string };
 const emptyForm = (): Form => ({ title: "", description: "", startsAt: defaultStart(), durationMinutes: 120, url: "" });
 
-export default function LaunchesDashboard() {
+export default function LaunchesDashboard({ initialRoom }: { initialRoom: string }) {
+  const router = useRouter();
   const [data, setData] = useState<MyLaunches | null>(null);
-  const [room, setRoom] = useState<string>("");
+  const [room, setRoom] = useState<string>(initialRoom);
   const [error, setError] = useState<string | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
 
@@ -40,18 +42,18 @@ export default function LaunchesDashboard() {
       setError(null);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
-        window.location.href = `/login?next=${encodeURIComponent("/dashboard/launches")}`;
+        router.replace(`/login?next=${encodeURIComponent("/dashboard/launches")}`);
         return;
       }
       setError((e as Error).message);
     }
-  }, []);
+  }, [router]);
 
   useEffect(() => {
-    const q = new URLSearchParams(window.location.search).get("room") ?? "";
-    setRoom(q);
-    void load(q);
-  }, [load]);
+    // Fetch-on-mount: setState only happens after the request resolves.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load(initialRoom);
+  }, [load, initialRoom]);
 
   const say = (m: string) => {
     setFlash(m);
@@ -236,9 +238,9 @@ function ScheduleForm({ roomSlug, onDone }: { roomSlug: string | null; onDone: (
 
 function LaunchList({ launches, roomSlug, onChange }: { launches: LaunchDTO[]; roomSlug: string | null; onChange: (m: string) => void }) {
   const [editing, setEditing] = useState<string | null>(null);
+  const now = useNow(30_000);
   void roomSlug;
   if (!launches.length) return <p className="text-sm text-[#F4F1E9]/60">No launches yet.</p>;
-  const now = Date.now();
   return (
     <section className="space-y-3">
       <h3 className="text-sm font-bold uppercase tracking-[0.16em] text-[#F4F1E9]/60">Your launches</h3>
@@ -342,7 +344,8 @@ function UpdateForm({ roomSlug, launches, onDone }: { roomSlug: string | null; l
   const [f, setF] = useState({ kind: "update", title: "", body: "", url: "", launchId: "" });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const upcoming = launches.filter((l) => Date.parse(l.startsAt) + l.durationMinutes * 60_000 > Date.now());
+  const now = useNow(60_000);
+  const upcoming = launches.filter((l) => Date.parse(l.startsAt) + l.durationMinutes * 60_000 > now);
   return (
     <form
       className="vtl-panel space-y-4"
@@ -424,8 +427,8 @@ function UpdateForm({ roomSlug, launches, onDone }: { roomSlug: string | null; l
 }
 
 function UpdateList({ updates, onChange }: { updates: UpdateDTO[]; onChange: (m: string) => void }) {
+  const now = useNow(60_000);
   if (!updates.length) return null;
-  const now = Date.now();
   return (
     <section className="space-y-2">
       <h3 className="text-sm font-bold uppercase tracking-[0.16em] text-[#F4F1E9]/60">Recent updates</h3>
