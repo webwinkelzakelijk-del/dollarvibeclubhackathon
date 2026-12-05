@@ -1,5 +1,6 @@
 "use client";
 import { cx } from "@/components/ui/cx";
+import { plotTier, TIERS, type PlotTier } from "@/lib/business/plans";
 
 export type Cell = [number, number];
 export type Occupied = { x: number; y: number; name: string; color?: string | null };
@@ -20,7 +21,23 @@ const diamond = (x: number, y: number, lift = 0) => {
 };
 
 /** Mini isometric map of the world grid: plaza, placed rooms, and clickable open slots. */
-export function SlotPicker({ slots, occupied, value, onChange, className }: { slots: Cell[]; occupied: Occupied[]; value: Cell | null; onChange: (c: Cell) => void; className?: string }) {
+export function SlotPicker({
+  slots,
+  occupied,
+  value,
+  onChange,
+  className,
+  requested,
+  footprint = 1,
+}: {
+  slots: Cell[];
+  occupied: Occupied[];
+  value: Cell | null;
+  onChange: (c: Cell) => void;
+  className?: string;
+  requested?: Cell | null;
+  footprint?: number;
+}) {
   type Item = { x: number; y: number; kind: "plaza" | "room" | "slot"; name?: string; rank?: number; color?: string | null };
   const items: Item[] = [
     ...PLAZA.map(([x, y]) => ({ x, y, kind: "plaza" as const })),
@@ -63,14 +80,16 @@ export function SlotPicker({ slots, occupied, value, onChange, className }: { sl
         }
         const k = `${it.x},${it.y}`;
         const isSel = k === sel;
+        const isReq = !!requested && requested[0] === it.x && requested[1] === it.y;
         const { sx, sy } = top(it.x, it.y);
+        const tier = TIERS[plotTier(it.x, it.y)];
         return (
           <g
             key={key}
             role="button"
             tabIndex={0}
             aria-pressed={isSel}
-            aria-label={`Plot (${it.x}, ${it.y})${it.rank === 0 ? " — closest to the plaza" : ""}`}
+            aria-label={`${tier.label} plot (${it.x}, ${it.y}) · ${tier.price}${isReq ? " · requested by the owner" : ""}`}
             onClick={() => onChange([it.x, it.y])}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === " ") {
@@ -80,16 +99,27 @@ export function SlotPicker({ slots, occupied, value, onChange, className }: { sl
             }}
             className="cursor-pointer outline-none [&:focus-visible>path]:stroke-[#F4F1E9]"
           >
-            <title>{`Plot (${it.x}, ${it.y})`}</title>
+            <title>{`${tier.label} plot (${it.x}, ${it.y}) · ${tier.price}`}</title>
             <path
               d={diamond(it.x, it.y)}
-              fill={isSel ? "#72C6BD" : "#72C6BD"}
-              fillOpacity={isSel ? 0.85 : 0.06}
-              stroke="#72C6BD"
+              fill={tier.color}
+              fillOpacity={isSel ? 0.85 : 0.1}
+              stroke={tier.color}
               strokeWidth={isSel ? 1.6 : 1}
               strokeDasharray={isSel ? undefined : "3 3"}
-              className="transition-[fill-opacity] duration-150 hover:[fill-opacity:0.35]"
+              className="transition-[fill-opacity] duration-150 hover:[fill-opacity:0.4]"
             />
+            {isSel && footprint > 1 && (
+              <path
+                d={`M${sx} ${sy} l${TW} ${TH} l${-TW} ${TH} l${-TW} ${-TH}Z`}
+                fill="none"
+                stroke={tier.color}
+                strokeWidth="1.2"
+                strokeDasharray="2 2"
+                pointerEvents="none"
+              />
+            )}
+            {isReq && <circle cx={sx} cy={sy + TH / 2} r="3" fill="none" stroke="#F4F1E9" strokeWidth="1.2" pointerEvents="none" />}
             {isSel && (
               <g className="vt-drop" style={{ transformOrigin: `${sx}px ${sy}px` }}>
                 <path d={`M${sx} ${sy + TH / 2 - 2} l-5 -9 a6 6 0 1 1 10 0 z`} fill="#F2C06B" stroke="#10151D" strokeWidth="1" />
@@ -100,5 +130,20 @@ export function SlotPicker({ slots, occupied, value, onChange, className }: { sl
         );
       })}
     </svg>
+  );
+}
+
+/** Legend for plot tiers (prices are simulated). */
+export function TierLegend({ className, compact }: { className?: string; compact?: boolean }) {
+  return (
+    <div className={cx("flex flex-wrap gap-x-4 gap-y-1 text-[11.5px] text-[#F4F1E9]/65", className)}>
+      {(Object.keys(TIERS) as PlotTier[]).map((t) => (
+        <span key={t} className="inline-flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rotate-45 rounded-[2px] border" style={{ borderColor: TIERS[t].color, background: `${TIERS[t].color}33` }} />
+          <b className="font-semibold text-[#F4F1E9]/85">{TIERS[t].label}</b> {TIERS[t].price}
+          {!compact && <span className="text-[#F4F1E9]/40">· {TIERS[t].note}</span>}
+        </span>
+      ))}
+    </div>
   );
 }

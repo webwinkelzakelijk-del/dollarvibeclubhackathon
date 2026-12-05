@@ -22,6 +22,9 @@ export async function SiteHeader({ user }: { user?: User | null }) {
           <NavLink href="/" short="Map">
             World map
           </NavLink>
+          <NavLink href="/pricing" className={u ? "hidden md:inline-block" : undefined}>
+            Pricing
+          </NavLink>
           {u && <NavLink href="/dashboard">Dashboard</NavLink>}
           {u?.role === "admin" && <NavLink href="/admin">Admin</NavLink>}
           {u ? (
