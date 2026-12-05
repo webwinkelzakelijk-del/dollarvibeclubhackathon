@@ -19,7 +19,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- free-form JSON from the API under test */
 import { spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { PNG } from "pngjs";
 import { PDFDocument, PDFRawStream, decodePDFRawStream } from "pdf-lib";
@@ -548,7 +548,8 @@ async function main() {
     expect(list.length > 0, "world has no rooms at all");
     const pick = (S.slug && list.find((x) => x.slug === S.slug)) || null;
     if (!S.approvedXY) {
-      const seed = list[0];
+      // front-most room (largest x+y): nothing in front of it covers its floor in the iso view
+      const seed = [...list].sort((a, b) => b.x + b.y - (a.x + a.y) || b.x - a.x)[0];
       S.shareSlug = seed.slug;
       S.shareName = seed.profile?.name;
       skip(`approval did not run; world has ${list.length} rooms (share-link checks use '${seed.slug}')`);
@@ -565,7 +566,7 @@ async function main() {
   await step("7.1", "share", "GET /p/<slug> 200 with og:image", async () => {
     if (!S.shareSlug) {
       const w = await http(null, "GET", "/api/world");
-      const first = (w.json?.rooms ?? w.json ?? [])[0];
+      const first = [...(w.json?.rooms ?? w.json ?? [])].sort((a: any, b: any) => b.x + b.y - (a.x + a.y))[0];
       if (!first) skip("no live rooms to share");
       S.shareSlug = first.slug;
       S.shareName = first.profile?.name;
@@ -608,14 +609,18 @@ async function browserSteps() {
     spawnSync(npm, ["install", "--prefix", e2e, "--no-audit", "--no-fund"], { stdio: "inherit", shell: process.platform === "win32" });
   }
   const report = path.join(ARTIFACTS, "playwright-report.json");
+  rmSync(report, { force: true }); // never read a previous run's results
   const t0 = Date.now();
   const res = spawnSync(npx, ["--prefix", e2e, "playwright", "test", "-c", path.join(e2e, "playwright.config.mjs")], {
     cwd: e2e,
     env: { ...process.env, BASE_URL: BASE, ROOM_SLUG: S.shareSlug!, ROOM_NAME: S.shareName ?? "", PW_JSON_OUT: report },
     encoding: "utf8",
     shell: process.platform === "win32",
-    timeout: 240_000,
+    timeout: 600_000,
   });
+  writeFileSync(path.join(ARTIFACTS, "playwright-output.txt"), `${res.stdout ?? ""}
+${res.stderr ?? ""}
+${res.error ?? ""}`);
   let parsed: any = null;
   try {
     parsed = JSON.parse(readFileSync(report, "utf8"));

@@ -14,6 +14,18 @@ async function settle(page) {
   await page.waitForTimeout(1400);
 }
 
+/** Leave a focused room (if any) and return to the whole world map. */
+async function backToMap(page) {
+  for (let i = 0; i < 3; i++) {
+    const back = page.getByRole("button", { name: /world map/i }).first();
+    if (!(await back.isVisible().catch(() => false))) break;
+    await back.click().catch(() => {});
+    await page.waitForTimeout(900);
+    if (await back.isVisible().catch(() => false)) await page.keyboard.press("Escape");
+  }
+  await settle(page);
+}
+
 const profileDialog = (page) => page.locator('[role="dialog"][aria-label*="profile" i]').first();
 
 test("share link -> profile -> map -> room -> mainframe -> profile", async ({ page }, info) => {
@@ -43,9 +55,7 @@ test("share link -> profile -> map -> room -> mainframe -> profile", async ({ pa
   await expect.poll(() => new URL(page.url()).pathname, { message: "URL back to / after closing" }).toBe("/");
   await expect(page.locator(".vt-viewport, [aria-label*='World map' i]").first(), "world map visible").toBeVisible();
   // if the camera is still inside the room, step back out to the world map first
-  const back = page.getByRole("button", { name: /world map/i }).first();
-  if (await back.isVisible().catch(() => false)) await back.click();
-  await settle(page);
+  await backToMap(page);
   await shot("2-map");
 
   // 3. click the room on the map, then its mainframe hotspot
@@ -57,7 +67,7 @@ test("share link -> profile -> map -> room -> mainframe -> profile", async ({ pa
     const vp = page.viewportSize();
     // Points on the room's floor diamond (512x512 canvas coords). Rooms in front can cover parts
     // of the floor with their props (isometric overlap), so try several until our room opens.
-    const points = [[256, 384], [256, 450], [150, 384], [362, 384], [256, 320], [200, 420], [312, 420]];
+    const points = [[256, 384], [256, 450], [150, 384], [362, 384], [256, 320], [200, 420], [312, 420], [256, 290], [120, 360], [392, 360]];
     // pan (drag the map) until the room's floor is near the middle of the screen, like a visitor would
     for (let i = 0; i < 6; i++) {
       const box = await tile.boundingBox();
@@ -88,10 +98,7 @@ test("share link -> profile -> map -> room -> mainframe -> profile", async ({ pa
       entered = await hotspot.waitFor({ state: "visible", timeout: 3500 }).then(() => true, () => false);
       if (entered) break;
       // wrong room or nothing: back to the map and try the next point
-      if (await back.isVisible().catch(() => false)) {
-        await back.click();
-        await settle(page);
-      }
+      await backToMap(page);
     }
     if (!entered) throw new Error(`could not enter room ${SLUG} by clicking its floor`);
   }
