@@ -109,7 +109,11 @@ export function batchStatic(layer: THREE.Object3D, opts: BatchOptions = {}): Sta
   };
 
   function clear() {
-    for (const o of hidden) o.visible = true;
+    for (const o of hidden) {
+      o.visible = true;
+      o.matrixAutoUpdate = o.userData.batchMAU ?? true;
+      o.matrixWorldAutoUpdate = true;
+    }
     hidden.clear();
     for (const c of [...out.children]) {
       out.remove(c);
@@ -179,6 +183,10 @@ export function batchStatic(layer: THREE.Object3D, opts: BatchOptions = {}): Sta
         out.add(mesh);
         for (const m of meshes) {
           m.visible = false;
+          // static and hidden: skip it in the per-frame matrix walk (matrixWorld stays valid for picking)
+          m.userData.batchMAU = m.matrixAutoUpdate;
+          m.matrixAutoUpdate = false;
+          m.matrixWorldAutoUpdate = false;
           hidden.add(m);
         }
         sources += meshes.length;

@@ -1,0 +1,9 @@
+{
+  "name": "vibe-tribe-perf-tools",
+  "private": true,
+  "description": "Dev-only tools for scripts/perf (KTX2 encoder). Not part of the app; install on demand: npm --prefix scripts/perf install",
+  "type": "module",
+  "devDependencies": {
+    "ktx2-encoder": "0.6.0"
+  }
+}
