@@ -1223,16 +1223,26 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
       }
       const nr = added.find((r) => r.slug === slug) ?? added[0];
       camera.setBounds(worldBounds(fresh));
-      if (!focusedRef.current && !profileRef.current) {
-        const c = cellCenter(nr.x, nr.y);
-        const z = Math.max(camera.getCamera().z, Math.min(0.85, (camera.vw * 0.7) / 600));
-        await camera.flyTo({ x: c.x, y: c.y - 60, z }, { duration: 1000 });
+      if (!focusedRef.current && !profileRef.current && !storeViewRef.current) {
+        if (engineApiRef.current?.anchorOf) {
+          // terrace mall: fly to the new storefront (its slot comes from the contract, before the city has it)
+          const s = cellToTerrace(nr.x, nr.y);
+          const p = worldToStagePx(s.position.x, s.position.y + 0.65, s.position.z);
+          await camera.flyTo({ x: p.x, y: p.y, z: Math.max(camera.getCamera().z, 1.15) }, { duration: 1000 });
+        } else {
+          const c = cellCenter(nr.x, nr.y);
+          const z = Math.max(camera.getCamera().z, Math.min(0.85, (camera.vw * 0.7) / 600));
+          await camera.flyTo({ x: c.x, y: c.y - 60, z }, { duration: 1000 });
+        }
       }
       setBuilding((b) => ({ ...b, ...Object.fromEntries(added.map((r) => [r.slug, true as const])) }));
       roomsRef.current = fresh;
       setRooms(fresh);
       // 3D: the scene plays its own construction; the ticker lands when the building does
       const eng = engineApiRef.current;
+      // the engine gets the new rooms on the next render: wait (up to 2 s) until it knows the storefront,
+      // so construct() reports the real build time and the ticker lands with the finished building
+      if (eng?.anchorOf) for (let i = 0; i < 120 && !engineApiRef.current?.anchorOf?.(nr.slug); i++) await new Promise((r) => requestAnimationFrame(r));
       const buildMs = eng?.construct ? await eng.construct(nr.slug) : null;
       const tickerDelay = eng ? Math.max(0, (buildMs ?? 0) - 400) : 0;
       if (eng) {
