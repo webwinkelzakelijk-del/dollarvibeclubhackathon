@@ -217,7 +217,7 @@ export function buildKitCity(kit: Kit, list: KitBuilding[], u: CityUniforms, dec
             const uv = sub.getAttribute("uv") as THREE.BufferAttribute | undefined;
             if (uv) for (let i = 0; i < uv.count; i++) uv.setXY(i, rect[0] + uv.getX(i) * (rect[2] - rect[0]), rect[1] + (1 - uv.getY(i)) * (rect[3] - rect[1])); // glTF UV v runs top-down; the atlas texture is flipY
           }
-          const key = DECAL.has(name) ? "__decal" : name;
+          const key = DECAL.has(name) ? "__decal" : BRAND.has(name) ? name + "|" + ((mat as THREE.MeshStandardMaterial).aoMap?.uuid ?? "") : mat.uuid;
           let bucket = buckets.get(key);
           if (!bucket) {
             let bm: THREE.Material;
