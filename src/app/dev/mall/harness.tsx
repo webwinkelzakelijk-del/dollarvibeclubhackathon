@@ -51,7 +51,8 @@ export function MallHarness() {
       let frames = 0;
       let t0 = performance.now();
       let raf = 0;
-      const loop = (now: number) => {
+      const loop = () => {
+        const now = performance.now();
         raf = requestAnimationFrame(loop);
         if (dirty) {
           mall.render();

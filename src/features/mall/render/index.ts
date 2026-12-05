@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { LiveRoom } from "@/lib/rooms";
-import { MALL, mallBounds, mallOrthoForDomCamera, mallSlots, mallWorldToStagePx, tierOf, withSponsor, type MallSlot, type UnitOutput } from "@/lib/mall";
+import { MALL, mallBounds, mallCells, mallOrthoForDomCamera, mallSlots, mallWorldToStagePx, tierOf, withSponsor, type MallSlot, type UnitOutput } from "@/lib/mall";
 import { HiBit } from "../pixel/hibit";
 import { MallKit } from "./kit";
 import { buildShell, type ShellFloors } from "./shell";
@@ -51,6 +51,8 @@ export type MallHandle = {
   setQuality: (q: Quality) => void;
   setSponsored: (slugs: string[]) => void;
   setCamera: (camX: number, camY: number, zoom: number, lookY?: number) => void;
+  /** host-driven camera: tell the mall the current DOM zoom (label LOD) */
+  syncZoom: (zoom: number) => void;
   resize: (cssW: number, cssH: number, dpr?: number) => { cssWidth: number; cssHeight: number; lowW: number; lowH: number; scale: number };
   render: () => void;
   /** render an external scene/camera through the hi-bit pipeline (host shell: renderer already low-res) */
@@ -94,6 +96,8 @@ export async function mountMall(ctx: MallContext, rooms: LiveRoom[], opts: MallO
   scene.add(root);
   let shell: ShellFloors = new Map();
   const units = new Map<string, Unit>(); // key = cell "x,y"
+  let camState = { x: 0, y: 0, zoom: 1, lookY: 0 };
+  let view = { w: 1280, h: 720 };
   const bySlug = new Map<string, Unit>();
   const unitFloors = new Map<number, THREE.Group>();
   let cellsKey = "";
@@ -115,7 +119,8 @@ export async function mountMall(ctx: MallContext, rooms: LiveRoom[], opts: MallO
       root.remove(g);
       g.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
     }
-    shell = buildShell(kit, mallBounds(rooms.map((r) => ({ x: r.x, y: r.y })))).floors;
+    const cells = rooms.map((r) => ({ x: r.x, y: r.y }));
+    shell = buildShell(kit, mallBounds(cells), mallCells(cells)).floors;
     for (const g of shell.values()) root.add(g);
   }
 
@@ -201,14 +206,25 @@ export async function mountMall(ctx: MallContext, rooms: LiveRoom[], opts: MallO
   }
   function applyLevel() {
     for (const [f, g] of [...shell, ...unitFloors]) setGhost(g, level !== null && f > level);
+    // empty units: their "available" labels only on the focused level or at near zoom (no clutter)
+    const near = camState.zoom >= 1.7;
+    for (const u of units.values()) {
+      if (u.slug) continue;
+      const show = (level !== null ? u.slot.floor === level : near) && !(level !== null && u.slot.floor > level);
+      (u.out.object as THREE.Object3D).traverse((o) => {
+        const mm = o as THREE.Mesh;
+        if (mm.isMesh && (mm.material as THREE.MeshBasicMaterial).isMeshBasicMaterial && (mm.material as THREE.MeshBasicMaterial).map) mm.visible = show;
+      });
+    }
   }
 
   function applyDaylight() {
     const night = 1 - daylight;
-    hemi.intensity = 0.9 + 0.7 * daylight;
-    hemi.color.set(daylight > 0.5 ? "#eef4ff" : "#7d93c9");
+    hemi.intensity = 0.75 + 0.85 * daylight;
+    hemi.color.set(daylight > 0.5 ? "#eef4ff" : "#8790a8");
+    hemi.groundColor.set(daylight > 0.5 ? "#8d8172" : "#2a2420");
     key.intensity = 0.7 + 1.8 * daylight;
-    key.color.set(daylight > 0.5 ? "#fff4e2" : "#9fb6ff");
+    key.color.set(daylight > 0.5 ? "#fff4e2" : "#ffd9a0");
     fill.intensity = 0.45 + 0.25 * daylight;
     if (ownScene) scene.background = new THREE.Color(daylight > 0.5 ? "#A5ACAF" : "#10151D").lerp(new THREE.Color("#10151D"), night * 0.6);
     kit.setNight(night);
@@ -221,8 +237,7 @@ export async function mountMall(ctx: MallContext, rooms: LiveRoom[], opts: MallO
 
   const ray = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
-  let camState = { x: 0, y: 0, zoom: 1, lookY: 0 };
-  let view = { w: 1280, h: 720 };
+
 
   const handle: MallHandle = {
     scene,
@@ -287,7 +302,9 @@ export async function mountMall(ctx: MallContext, rooms: LiveRoom[], opts: MallO
       ctx.requestRender();
     },
     setCamera(x, y, zoom, lookY = 0) {
+      const nearChanged = camState.zoom >= 1.7 !== zoom >= 1.7;
       camState = { x, y, zoom, lookY };
+      if (nearChanged) applyLevel();
       const o = mallOrthoForDomCamera(x, y, zoom, view.w, view.h, lookY);
       camera.left = o.left;
       camera.right = o.right;
@@ -299,6 +316,12 @@ export async function mountMall(ctx: MallContext, rooms: LiveRoom[], opts: MallO
       camera.lookAt(o.target.x, o.target.y, o.target.z);
       camera.updateProjectionMatrix();
       ctx.requestRender();
+    },
+    syncZoom(zoom) {
+      if (Math.abs(zoom - camState.zoom) < 1e-3) return;
+      const nearChanged = camState.zoom >= 1.7 !== zoom >= 1.7;
+      camState.zoom = zoom;
+      if (nearChanged) applyLevel();
     },
     resize(cssW, cssH, dpr = 1) {
       view = { w: cssW, h: cssH };

@@ -128,8 +128,32 @@ export const MALL = {
   signHeight: 0.13,
 } as const;
 
-/** From this ring outward, back-half cells become TOWER floors (offices / studios). */
-export const TOWER_FROM_RING = 3;
+/** Back-half rings 2..GALLERY_RINGS+1 are the stepped gallery floors 1..GALLERY_RINGS. */
+export const GALLERY_RINGS = 3;
+/** From this ring outward, back-half cells near the back diagonal are the TOWER (offices / studios). */
+export const TOWER_FROM_RING = 5;
+/** Front (camera-side) promenade depth: ground-floor shops up to this ring. */
+export const STREET_RINGS = 2;
+
+/**
+ * Is (x, y) part of the mall? The structure is always complete (G, 1, 2, 3 + tower) so the
+ * stepped levels read even with few rooms; occupied cells (and their neighbours) are always in.
+ */
+export function inMall(x: number, y: number, occupied?: Set<string>): boolean {
+  const r = ringOf(x, y);
+  if (r === 0) return false;
+  if (occupied?.has(`${x},${y}`)) return true;
+  if (r <= STREET_RINGS) return true;
+  if (!isBackHalf(x, y)) return false;
+  if (r <= GALLERY_RINGS + 1) return true;
+  return r === TOWER_FROM_RING && isTowerBand(x, y);
+}
+/** Tower band: the back corner of the outer ring (rises behind the galleries). */
+function isTowerBand(x: number, y: number): boolean {
+  const cx = (MALL.atrium.x0 + MALL.atrium.x1) / 2 - 0.5;
+  const cz = (MALL.atrium.z0 + MALL.atrium.z1) / 2 - 0.5;
+  return Math.abs(x - cx - (y - cz)) <= 3;
+}
 
 /* ------------------------------------------------------------------ types */
 export type Facing = "+x" | "-x" | "+z" | "-z";
@@ -142,6 +166,8 @@ export const ESCALATORS: { from: [number, number]; to: [number, number]; floor: 
   { from: [-1, 0], to: [-2, -1], floor: 1 },
   { from: [0, -1], to: [-1, -2], floor: 1 },
   { from: [-2, -2], to: [-3, -2], floor: 2 },
+  { from: [-3, -3], to: [-4, -3], floor: 3 },
+  { from: [-3, 1], to: [-4, 0], floor: 3 },
 ];
 /** Double-width anchor units: [cell, neighbour it may extend into]. */
 export const ANCHOR_PAIRS: [[number, number], [number, number]][] = [
@@ -185,8 +211,8 @@ export function isBackHalf(x: number, y: number): boolean {
 
 export function floorOf(x: number, y: number): number {
   const r = ringOf(x, y);
-  if (r <= 1) return 0;
-  return isBackHalf(x, y) ? r - 1 : 0;
+  if (r <= 1 || !isBackHalf(x, y)) return 0;
+  return Math.min(r - 1, GALLERY_RINGS + 1);
 }
 
 export function wingOf(x: number, y: number): Wing {
@@ -195,6 +221,7 @@ export function wingOf(x: number, y: number): Wing {
   if (r === 1) return "atrium";
   if (!isBackHalf(x, y)) return "street";
   return r >= TOWER_FROM_RING ? "tower" : "gallery";
+  // (floors: gallery 1..3, tower 4)
 }
 
 /** Units face the atrium centre along the dominant axis. */
@@ -347,11 +374,33 @@ export function slotLabel(slot: MallSlot): string {
 /* ------------------------------------------------------------------ mall bounds */
 /** Cell bounds of everything to draw (rooms + one ring of available units around them). */
 export function mallBounds(cells: { x: number; y: number }[]): { x0: number; z0: number; x1: number; z1: number; maxFloor: number } {
-  const xs = [MALL.atrium.x0, MALL.atrium.x1 - 1, ...cells.map((c) => c.x)];
-  const zs = [MALL.atrium.z0, MALL.atrium.z1 - 1, ...cells.map((c) => c.y)];
-  const b = { x0: Math.min(...xs) - 1, z0: Math.min(...zs) - 1, x1: Math.max(...xs) + 1, z1: Math.max(...zs) + 1, maxFloor: 0 };
-  for (let x = b.x0; x <= b.x1; x++) for (let z = b.z0; z <= b.z1; z++) b.maxFloor = Math.max(b.maxFloor, floorOf(x, z));
+  const all = mallCells(cells);
+  const b = { x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity, maxFloor: 0 };
+  for (const [x, z] of all) {
+    b.x0 = Math.min(b.x0, x);
+    b.z0 = Math.min(b.z0, z);
+    b.x1 = Math.max(b.x1, x);
+    b.z1 = Math.max(b.z1, z);
+    b.maxFloor = Math.max(b.maxFloor, floorOf(x, z));
+  }
   return b;
+}
+
+/** Every mall cell (excluding the atrium): the full stepped structure + occupied cells and their neighbours. */
+export function mallCells(cells: { x: number; y: number }[]): [number, number][] {
+  const occ = new Set(cells.map((c) => `${c.x},${c.y}`));
+  const near = new Set(occ);
+  for (const c of cells) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) near.add(`${c.x + dx},${c.y + dz}`);
+  const R = TOWER_FROM_RING + 1;
+  const xs = cells.map((c) => c.x);
+  const zs = cells.map((c) => c.y);
+  const x0 = Math.min(-R, ...xs) - 1;
+  const x1 = Math.max(R + 1, ...xs) + 1;
+  const z0 = Math.min(-R, ...zs) - 1;
+  const z1 = Math.max(R + 1, ...zs) + 1;
+  const out: [number, number][] = [];
+  for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) if (inMall(x, z, near)) out.push([x, z]);
+  return out;
 }
 
 /* ------------------------------------------------------------------ unit renderer contract (MALL-2) */
@@ -402,12 +451,5 @@ export type RenderUnit = (kit: UnitKit, input: UnitInput) => UnitOutput;
 /** Convenience: every slot to draw for a room list (rooms + available units around them). */
 export function mallSlots(rooms: Pick<LiveRoom, "x" | "y" | "slug">[]): { slot: MallSlot; slug: string | null }[] {
   const taken = new Map(rooms.map((r) => [`${r.x},${r.y}`, r.slug]));
-  const b = mallBounds(rooms.map((r) => ({ x: r.x, y: r.y })));
-  const out: { slot: MallSlot; slug: string | null }[] = [];
-  for (let x = b.x0; x <= b.x1; x++)
-    for (let z = b.z0; z <= b.z1; z++) {
-      if (x >= MALL.atrium.x0 && x < MALL.atrium.x1 && z >= MALL.atrium.z0 && z < MALL.atrium.z1) continue;
-      out.push({ slot: cellToSlot(x, z), slug: taken.get(`${x},${z}`) ?? null });
-    }
-  return out;
+  return mallCells(rooms.map((r) => ({ x: r.x, y: r.y }))).map(([x, z]) => ({ slot: cellToSlot(x, z), slug: taken.get(`${x},${z}`) ?? null }));
 }

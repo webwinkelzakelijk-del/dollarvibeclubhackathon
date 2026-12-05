@@ -60,6 +60,7 @@ export async function mountMall(ctx: Scene3D, rooms: LiveRoom[], opts: CityOptio
       return l ? { x: 1, y: levelY(l.floor), z: 1 } : null;
     },
     render(_renderer, scene, camera, size) {
+      mall.syncZoom((size.width * size.scale) / ((camera.right - camera.left) * 181.019));
       mall.renderWith(scene, camera, size);
     },
     construct(slug) {

@@ -94,7 +94,7 @@ export class HiBit {
     const u = this.mat.uniforms;
     u.uBloom.value = q === "low" ? 0 : q === "medium" ? 0.55 : 0.75;
     u.uGrade.value = q === "low" ? 0 : 1;
-    u.uVignette.value = q === "low" ? 0 : 0.35;
+    u.uVignette.value = q === "low" ? 0 : 0.22;
     u.uHaze.value = q === "high" ? 1 : 0;
   }
 

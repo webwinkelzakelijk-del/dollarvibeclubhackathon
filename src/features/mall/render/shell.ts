@@ -13,7 +13,7 @@ export type ShellFloors = Map<number, THREE.Group>;
 
 const FH = MALL.floorHeight;
 
-export function buildShell(kit: MallKit, b: ReturnType<typeof mallBounds>): { floors: ShellFloors; plazaSign: THREE.Mesh } {
+export function buildShell(kit: MallKit, b: ReturnType<typeof mallBounds>, cells: [number, number][]): { floors: ShellFloors; plazaSign: THREE.Mesh } {
   const per = new Map<number, Builder>();
   const B = (f: number) => {
     let x = per.get(f);
@@ -23,12 +23,14 @@ export function buildShell(kit: MallKit, b: ReturnType<typeof mallBounds>): { fl
   const m = (n: string) => kit.material(n);
 
   // ---- ground slab over the whole mall + base edge
-  B(0).box(b.x0, -0.08, b.z0, b.x1 + 1, 0, b.z1 + 1, m("floorDark"));
-  B(0).box(b.x0 - 0.04, -0.3, b.z0 - 0.04, b.x1 + 1.04, -0.08, b.z1 + 1.04, m("navy"));
+  for (const [x, z] of [...cells, [0, 0], [1, 0], [0, 1], [1, 1]] as [number, number][]) {
+    B(0).box(x, -0.08, z, x + 1, 0, z + 1, m("floorDark"));
+    B(0).box(x, -0.3, z, x + 1, -0.08, z + 1, m("navy"));
+  }
 
   // ---- terraced galleries: for every back-half cell with floor > 0
-  for (let x = b.x0; x <= b.x1; x++)
-    for (let z = b.z0; z <= b.z1; z++) {
+  for (const [x, z] of cells) {
+    {
       const f = floorOf(x, z);
       if (f <= 0) continue;
       const slot = cellToSlot(x, z);
@@ -41,17 +43,21 @@ export function buildShell(kit: MallKit, b: ReturnType<typeof mallBounds>): { fl
       const w = fp.walkway;
       B(f).box(w.x0, floorY(f), w.z0, w.x1, floorY(f) + 0.008, w.z1, m("deck"));
       railing(B(f), kit, slot.facing, w, floorY(f), ringOf(x, z));
+      // thick slab edge with an LED fascia on the atrium side (gold on galleries, teal on the tower)
+      fascia(B(f), kit, slot.facing, w, floorY(f), f >= 4 ? "tealGlow" : "goldGlow");
       // columns at the cell's atrium-side corners
       for (const [cx, cz] of edgeCorners(slot.facing, x, z)) B(Math.max(0, f - 1)).box(cx - 0.03, 0, cz - 0.03, cx + 0.03, floorY(f), cz + 0.03, m("steel"));
     }
+  }
   // ground-floor walkways around the plaza ring
-  for (let x = b.x0; x <= b.x1; x++)
-    for (let z = b.z0; z <= b.z1; z++) {
+  for (const [x, z] of cells) {
+    {
       if (floorOf(x, z) !== 0 || ringOf(x, z) === 0) continue;
       const fp = unitFootprint(cellToSlot(x, z));
       const w = fp.walkway;
       B(0).box(w.x0, 0, w.z0, w.x1, 0.006, w.z1, m("deck"));
     }
+  }
 
   // ---- escalators (inclined treads + glass sides + handrail)
   for (const e of ESCALATORS) {
@@ -118,6 +124,44 @@ export function buildShell(kit: MallKit, b: ReturnType<typeof mallBounds>): { fl
     P.cyl(x, 0.08, z, 0.08, 0.22, m("plantDark"), 6, 0.0);
   }
 
+  // logo inlay in the plaza floor: the Vibe Tribe mark (diamond tile + gold arch outline), around the fountain
+  for (let i = 0; i < 16; i++) {
+    const t0 = (i / 16) * Math.PI * 2;
+    const r = 0.58;
+    P.box(1 + Math.cos(t0) * r - 0.035, 0.012, 1 + Math.sin(t0) * r - 0.035, 1 + Math.cos(t0) * r + 0.035, 0.018, 1 + Math.sin(t0) * r + 0.035, m(i % 2 ? "goldGlow" : "offwhite"));
+  }
+  const dia = new THREE.CylinderGeometry(0.5, 0.5, 0.004, 4);
+  dia.translate(1, 0.014, 1);
+  P.add(dia, m("teal"));
+  // second seating ring + planters along the plaza edges
+  for (const [x, z, r] of [
+    [1.0, 0.18, 0],
+    [0.18, 1.0, Math.PI / 2],
+    [1.82, 1.0, Math.PI / 2],
+    [1.0, 1.82, 0],
+  ] as const) {
+    const g = new THREE.BoxGeometry(0.34, 0.04, 0.08);
+    g.rotateY(r);
+    g.translate(x, 0.032, z);
+    P.add(g, m("wood"));
+    const pl = new THREE.BoxGeometry(0.1, 0.06, 0.1);
+    pl.translate(x + (r ? 0 : 0.24), 0.042, z + (r ? 0.24 : 0));
+    P.add(pl, m("offwhite"));
+    P.cyl(x + (r ? 0 : 0.24), 0.07, z + (r ? 0.24 : 0), 0.06, 0.12, m("plant"), 6, 0.0);
+  }
+  // warm light pools (emissive, feed the bloom) — the plaza is the brightest spot at night
+  const poolMat = new THREE.MeshBasicMaterial({ color: "#F2C06B", transparent: true, opacity: 0.18, depthWrite: false, toneMapped: false });
+  for (const [x, z, r] of [
+    [1, 1, 0.75],
+    [0.45, 1.62, 0.3],
+    [1.62, 0.45, 0.3],
+  ] as const) {
+    const g = new THREE.CircleGeometry(r, 24);
+    g.rotateX(-Math.PI / 2);
+    g.translate(x, 0.02, z);
+    P.add(g, poolMat);
+  }
+
   // ---- skylight frame above the atrium (beams only: cutaway)
   const top = floorY(Math.max(2, b.maxFloor)) + 0.75;
   // (cutaway: the skylight is suggested by light shafts, not by beams crossing the view)
@@ -159,6 +203,21 @@ function edgeCorners(facing: string, x: number, z: number): [number, number][] {
         [x + 1, z],
       ];
   }
+}
+
+function fascia(B: Builder, kit: MallKit, facing: string, w: { x0: number; z0: number; x1: number; z1: number }, y: number, glow: string) {
+  const d = 0.14; // visible slab edge depth
+  const t = 0.02;
+  let x0 = w.x0,
+    x1 = w.x1,
+    z0 = w.z0,
+    z1 = w.z1;
+  if (facing === "+x") x0 = x1 - t;
+  else if (facing === "-x") x1 = x0 + t;
+  else if (facing === "+z") z0 = z1 - t;
+  else z1 = z0 + t;
+  B.box(x0, y - d, z0, x1, y, z1, kit.material("navy"));
+  B.box(x0, y - d * 0.55, z0, x1, y - d * 0.4, z1, kit.material(glow));
 }
 
 function railing(B: Builder, kit: MallKit, facing: string, w: { x0: number; z0: number; x1: number; z1: number }, y: number, ring: number) {
