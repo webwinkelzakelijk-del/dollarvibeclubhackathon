@@ -4,6 +4,7 @@ const none = () => undefined;
 import type { WorldApi } from "@/extensions/types";
 import type { WorldEvent } from "@/lib/events";
 import { PREVIEW_FIREWORKS_MS, type Inbox, type LaunchDTO, type RoomLaunchInfo, type WorldLaunches } from "../types";
+import type { SponsorsPayload } from "../sponsor-types";
 
 /**
  * One tiny client store shared by every Lane G slot (TileOverlay, SkyLayer, Hud, profile tabs).
@@ -352,6 +353,10 @@ function handleEvent(e: WorldEvent) {
     case "room.placed":
     case "room.approved":
       refreshWorldSoon();
+      refreshSponsorsSoon();
+      break;
+    case "launch.sponsors_changed":
+      refreshSponsorsSoon();
       break;
   }
 }
@@ -373,4 +378,28 @@ export function useLaunchEvents(world: WorldApi) {
       }
     };
   }, [onWorldEvent]);
+}
+
+/* ---------------------------------------------------------- sponsorship */
+
+const sponsorStore = createStore<{ loaded: boolean; data: SponsorsPayload | null }>({ loaded: false, data: null });
+let sponsorInflight: Promise<void> | null = null;
+
+export function refreshSponsors(): Promise<void> {
+  sponsorInflight ??= api<SponsorsPayload>("/api/launches/sponsors")
+    .then((d) => sponsorStore.set({ loaded: true, data: d }))
+    .catch(() => sponsorStore.set((s) => ({ ...s, loaded: true })))
+    .finally(() => {
+      sponsorInflight = null;
+    });
+  return sponsorInflight;
+}
+export const refreshSponsorsSoon = debounce(() => void refreshSponsors(), 300);
+
+export function useSponsors(): { loaded: boolean; data: SponsorsPayload | null } {
+  const s = useSyncExternalStore(sponsorStore.subscribe, sponsorStore.get, sponsorStore.get);
+  useEffect(() => {
+    if (!sponsorStore.get().loaded && !sponsorInflight) void refreshSponsors();
+  }, []);
+  return s;
 }

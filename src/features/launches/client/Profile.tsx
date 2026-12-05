@@ -1,8 +1,9 @@
 "use client";
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import { useWorld } from "@/extensions/world-context";
 import type { RoomProps } from "@/extensions/types";
-import type { LaunchDTO, RoomLaunchInfo, UpdateDTO } from "../types";
+import { formatPrice, type LaunchDTO, type RoomLaunchInfo, type UpdateDTO } from "../types";
 import { api, ApiError, loginHref, noteFollowChange, patchLaunch, refreshRoom, setRoomInfo, useLaunchEvents, useNow, useRoomInfo } from "./store";
 import { localWhen, parts, shortDuration, timeAgo, viewerZone } from "./format";
 import { RocketGlyph } from "./TileBadge";
@@ -53,10 +54,36 @@ function BigCountdown({ ms }: { ms: number }) {
   );
 }
 
+// Ticketing UI (and the qrcode library) load only when a ticketed event is opened.
+const Checkout = dynamic(() => import("./Tickets"), { ssr: false });
+const TicketCard = dynamic(() => import("./Tickets").then((m) => m.TicketCard), { ssr: false });
+
+function TicketButton({ launch, info }: { launch: LaunchDTO; info: RoomLaunchInfo }) {
+  const [open, setOpen] = useState(false);
+  if (!info.viewerSignedIn) return <SignInHint action="get a ticket" />;
+  const soldOut = launch.spotsLeft === 0 && !launch.viewerTicket;
+  return (
+    <>
+      {launch.viewerTicket ? (
+        <button type="button" onClick={() => setOpen(true)} className={btnGhost}>
+          <CheckIcon /> View your ticket
+        </button>
+      ) : (
+        <button type="button" onClick={() => setOpen(true)} disabled={soldOut} className={btnPrimary}>
+          {soldOut ? "Sold out" : <>Get ticket · {formatPrice(launch.ticketPriceCents ?? 0)}</>}
+        </button>
+      )}
+      {open && <Checkout launch={launch} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
 function RsvpButton({ launch, info }: { launch: LaunchDTO; info: RoomLaunchInfo }) {
   const world = useWorld();
   const [busy, setBusy] = useState(false);
+  if (launch.ticketPriceCents) return <TicketButton launch={launch} info={info} />;
   if (!info.viewerSignedIn) return <SignInHint action="RSVP" />;
+  if (launch.spotsLeft === 0 && !launch.viewerRsvp) return <span className={`${btnGhost} opacity-60`}>Fully booked</span>;
   const toggle = async () => {
     setBusy(true);
     const going = !launch.viewerRsvp;
@@ -145,6 +172,7 @@ export function LaunchTab({ room }: RoomProps) {
 }
 
 function MainLaunch({ launch, info, now }: { launch: LaunchDTO; info: RoomLaunchInfo; now: number }) {
+  const viewerName = useWorld().viewer?.displayName ?? "You";
   const start = Date.parse(launch.startsAt);
   const end = start + launch.durationMinutes * 60_000;
   const live = now >= start;
@@ -163,6 +191,11 @@ function MainLaunch({ launch, info, now }: { launch: LaunchDTO; info: RoomLaunch
           </span>
         )}
         <span className="text-[#F4F1E9]/60">{info.room.name}</span>
+        {launch.ticketPriceCents ? (
+          <span className="ml-auto rounded-full bg-[#F4F1E9] px-2.5 py-1 text-[#10151D]">{formatPrice(launch.ticketPriceCents)} ticket</span>
+        ) : (
+          <span className="ml-auto rounded-full border border-white/20 px-2.5 py-1 text-[#F4F1E9]/70">Free</span>
+        )}
       </div>
       <h3 className="mt-3 text-2xl font-bold leading-tight sm:text-3xl">{launch.title}</h3>
       <p className="mt-1 text-sm text-[#72C6BD]">
@@ -196,7 +229,17 @@ function MainLaunch({ launch, info, now }: { launch: LaunchDTO; info: RoomLaunch
       <p className="mt-4 text-sm text-[#F4F1E9]/70">
         <span className="font-semibold text-[#F4F1E9]">{launch.rsvpCount}</span> attending
         {launch.viewerRsvp && ", including you"}
+        {launch.capacity !== null && (
+          <span className={launch.spotsLeft === 0 ? "text-[#F08A7E]" : launch.spotsLeft! <= 10 ? "text-[#F2C06B]" : ""}>
+            {" "}· {launch.spotsLeft === 0 ? "sold out" : `${launch.spotsLeft} of ${launch.capacity} spots left`}
+          </span>
+        )}
       </p>
+      {launch.viewerTicket && (
+        <div className="mt-5">
+          <TicketCard launch={launch} ticket={launch.viewerTicket} holder={viewerName} />
+        </div>
+      )}
     </section>
   );
 }

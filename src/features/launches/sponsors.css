@@ -1,0 +1,205 @@
+/* Lane G - sponsorship (billboard, districts, tickets). Loaded with the lazy chunks only. */
+
+/* ------------------------------------------------------------- billboard */
+.vtl-bb {
+  position: absolute;
+  pointer-events: none;
+  z-index: 40;
+  font-family: var(--font-geist-sans), Inter, system-ui, sans-serif;
+}
+.vtl-bb-beam {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 180px;
+  height: 120px;
+  transform: translateX(-50%);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bb) 22%, transparent), transparent 85%);
+  clip-path: polygon(8% 0, 92% 0, 58% 100%, 42% 100%);
+  opacity: 0.55;
+}
+.vtl-bb-screen {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 14px;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.06), transparent 40%),
+    radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--bb) 26%, transparent), transparent 60%),
+    #0d121a;
+  border: 1px solid color-mix(in srgb, var(--bb) 70%, white);
+  box-shadow:
+    0 0 0 1px rgba(16, 21, 29, 0.7),
+    0 0 28px color-mix(in srgb, var(--bb) 40%, transparent),
+    0 14px 30px rgba(0, 0, 0, 0.45);
+  color: #f4f1e9;
+  transition: border-color 0.6s ease, box-shadow 0.6s ease;
+}
+/* LED pixel grid, very faint */
+.vtl-bb-screen::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.07) 0.6px, transparent 0.8px);
+  background-size: 4px 4px;
+  pointer-events: none;
+}
+/* light sweeping across the glass */
+.vtl-bb-screen::after {
+  content: "";
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: 0;
+  width: 30%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.1), transparent);
+  transform: translateX(-120%) skewX(-14deg);
+  animation: vtl-bb-sweep 8s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes vtl-bb-sweep {
+  0%, 60% { transform: translateX(-120%) skewX(-14deg); }
+  100% { transform: translateX(420%) skewX(-14deg); }
+}
+.vtl-bb-slide {
+  position: absolute;
+  inset: 0;
+  padding: 12px 14px 12px 16px;
+  display: flex;
+  flex-direction: column;
+  animation: vtl-bb-in 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes vtl-bb-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+.vtl-bb-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.vtl-bb-tag { color: rgba(244, 241, 233, 0.55); }
+.vtl-bb-demo {
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid rgba(244, 241, 233, 0.35);
+  color: rgba(244, 241, 233, 0.75);
+  letter-spacing: 0.12em;
+}
+.vtl-bb-dots { margin-left: auto; display: flex; gap: 3px; }
+.vtl-bb-dots i { width: 5px; height: 5px; border-radius: 50%; background: rgba(244, 241, 233, 0.25); }
+.vtl-bb-dots i.on { background: var(--bb); }
+.vtl-bb-main { display: flex; align-items: center; gap: 10px; margin-top: 8px; min-height: 0; }
+.vtl-bb-swatch {
+  flex: none;
+  width: 6px;
+  height: 40px;
+  border-radius: 3px;
+  background: var(--bb);
+  box-shadow: 0 0 12px var(--bb);
+}
+.vtl-bb-copy { min-width: 0; }
+.vtl-bb-name {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vtl-bb-line {
+  margin: 3px 0 0;
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: rgba(244, 241, 233, 0.72);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.vtl-bb-cta {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  pointer-events: auto;
+  cursor: pointer;
+  border: 0;
+  border-radius: 999px;
+  padding: 4px 11px;
+  font: 700 10.5px/1.4 var(--font-geist-sans), Inter, system-ui, sans-serif;
+  background: var(--bb);
+  color: var(--bb-on);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--bb) 45%, transparent);
+  transition: transform 0.15s ease;
+}
+.vtl-bb-cta:hover { transform: translateY(-1px); }
+.vtl-bb-cta:focus-visible { outline: 2px solid #f4f1e9; outline-offset: 2px; }
+.vtl-bb-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--bb);
+  transform-origin: 0 50%;
+  animation: vtl-bb-progress linear both;
+  opacity: 0.8;
+}
+@keyframes vtl-bb-progress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+/* day: the architectural maquette - white glass, slate type */
+.vtl-bb.is-day .vtl-bb-screen {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(246, 244, 239, 0.94)),
+    #fff;
+  color: #1d2733;
+  border-color: rgba(86, 102, 117, 0.35);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.8), 0 12px 26px rgba(29, 39, 51, 0.18);
+}
+.vtl-bb.is-day .vtl-bb-screen::before { background-image: none; }
+.vtl-bb.is-day .vtl-bb-tag, .vtl-bb.is-day .vtl-bb-line { color: rgba(29, 39, 51, 0.62); }
+.vtl-bb.is-day .vtl-bb-demo { border-color: rgba(29, 39, 51, 0.25); color: rgba(29, 39, 51, 0.7); }
+.vtl-bb.is-day .vtl-bb-dots i { background: rgba(29, 39, 51, 0.18); }
+.vtl-bb.is-day .vtl-bb-dots i.on { background: var(--bb); }
+.vtl-bb.is-day .vtl-bb-swatch { box-shadow: none; }
+.vtl-bb.is-day .vtl-bb-beam { opacity: 0; }
+
+/* -------------------------------------------------------------- districts */
+.vtl-district { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.vtl-district .glow { animation: vtl-dist-breathe 5s ease-in-out infinite; }
+@keyframes vtl-dist-breathe {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 0.75; }
+}
+.vtl-district-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.vtl-district-label > div {
+  position: absolute;
+  transform-origin: 0 0;
+  white-space: nowrap;
+  font-family: var(--font-geist-sans), Inter, system-ui, sans-serif;
+  color: var(--dc);
+  text-shadow: 0 0 12px color-mix(in srgb, var(--dc) 50%, transparent);
+}
+.vtl-district-label b { display: block; font-size: 22px; font-weight: 700; letter-spacing: 0.32em; text-transform: uppercase; }
+.vtl-district-label span { display: block; margin-top: 2px; font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase; opacity: 0.75; }
+
+@media (prefers-reduced-motion: reduce) {
+  .vtl-bb-screen::after, .vtl-bb-progress, .vtl-district .glow { animation: none !important; }
+  .vtl-bb-slide { animation: none !important; }
+}

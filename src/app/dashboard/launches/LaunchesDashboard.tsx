@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import type { LaunchDTO, MyLaunches, UpdateDTO } from "@/features/launches/types";
+import { formatPrice, type LaunchDTO, type MyLaunches, type UpdateDTO } from "@/features/launches/types";
 import { useRouter } from "next/navigation";
 import { api, ApiError, useNow } from "@/features/launches/client/store";
 import { localWhen, shortDuration, timeAgo } from "@/features/launches/client/format";
@@ -26,8 +26,8 @@ function defaultStart(): string {
   return toLocalInput(d.toISOString());
 }
 
-type Form = { title: string; description: string; startsAt: string; durationMinutes: number; url: string };
-const emptyForm = (): Form => ({ title: "", description: "", startsAt: defaultStart(), durationMinutes: 120, url: "" });
+type Form = { title: string; description: string; startsAt: string; durationMinutes: number; url: string; paid: boolean; price: string; capacity: string };
+const emptyForm = (): Form => ({ title: "", description: "", startsAt: defaultStart(), durationMinutes: 120, url: "", paid: false, price: "25", capacity: "" });
 
 export default function LaunchesDashboard({ initialRoom }: { initialRoom: string }) {
   const router = useRouter();
@@ -179,6 +179,43 @@ function FormFields({ form, set }: { form: Form; set: (f: Form) => void }) {
           </select>
         </div>
       </div>
+      <fieldset className="rounded-xl border border-[#566675]/70 p-3">
+        <legend className="px-1 text-xs font-semibold uppercase tracking-[0.14em] text-[#F4F1E9]/60">Admission</legend>
+        <div className="flex gap-2" role="radiogroup" aria-label="Admission">
+          {[
+            [false, "Free RSVP"],
+            [true, "Paid ticket"],
+          ].map(([v, l]) => (
+            <button
+              key={String(v)}
+              type="button"
+              role="radio"
+              aria-checked={form.paid === v}
+              onClick={() => set({ ...form, paid: v as boolean })}
+              className={`h-10 flex-1 rounded-lg border text-sm ${form.paid === v ? "border-[#F2C06B] bg-[#F2C06B]/15 text-[#F2C06B]" : "border-[#566675] text-[#F4F1E9]/75"}`}
+            >
+              {l as string}
+            </button>
+          ))}
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-3">
+          {form.paid && (
+            <div>
+              <label className={label} htmlFor="lp">
+                Price (USD)
+              </label>
+              <input id="lp" type="number" min={1} max={1000} step="0.5" inputMode="decimal" className={input} value={form.price} onChange={(e) => set({ ...form, price: e.target.value })} />
+            </div>
+          )}
+          <div className={form.paid ? "" : "col-span-2"}>
+            <label className={label} htmlFor="lc">
+              Capacity (optional)
+            </label>
+            <input id="lc" type="number" min={1} inputMode="numeric" className={input} value={form.capacity} onChange={(e) => set({ ...form, capacity: e.target.value })} placeholder="Unlimited" />
+          </div>
+        </div>
+        {form.paid && <p className="mt-2 text-xs text-[#F4F1E9]/50">Payments are simulated in this demo: buyers see a labelled demo checkout and no card is charged.</p>}
+      </fieldset>
       <div>
         <label className={label} htmlFor="lu">
           Link (optional)
@@ -204,7 +241,15 @@ function FormFields({ form, set }: { form: Form; set: (f: Form) => void }) {
 }
 
 function payload(f: Form) {
-  return { title: f.title, description: f.description, startsAt: new Date(f.startsAt).toISOString(), durationMinutes: f.durationMinutes, url: f.url || null };
+  return {
+    title: f.title,
+    description: f.description,
+    startsAt: new Date(f.startsAt).toISOString(),
+    durationMinutes: f.durationMinutes,
+    url: f.url || null,
+    ticketPrice: f.paid ? Number(f.price) || null : null,
+    capacity: f.capacity ? Number(f.capacity) : null,
+  };
 }
 
 function ScheduleForm({ roomSlug, onDone }: { roomSlug: string | null; onDone: () => void }) {
@@ -257,8 +302,9 @@ function LaunchList({ launches, roomSlug, onChange }: { launches: LaunchDTO[]; r
                 <p className="font-semibold">{l.title}</p>
                 <p className="text-sm text-[#72C6BD]">{localWhen(l.startsAt)}</p>
                 <p className="text-xs text-[#F4F1E9]/55">
-                  {status === "upcoming" ? `in ${shortDuration(s - now)}` : status === "live" ? "LIVE now" : "ended"} · {l.rsvpCount} attending ·{" "}
-                  {shortDuration(l.durationMinutes * 60_000)}
+                  {status === "upcoming" ? `in ${shortDuration(s - now)}` : status === "live" ? "LIVE now" : "ended"} · {l.rsvpCount}
+                  {l.capacity ? ` / ${l.capacity}` : ""} attending · {shortDuration(l.durationMinutes * 60_000)} ·{" "}
+                  {l.ticketPriceCents ? `${formatPrice(l.ticketPriceCents)} ticket` : "free RSVP"}
                 </p>
               </div>
               <span
@@ -269,6 +315,23 @@ function LaunchList({ launches, roomSlug, onChange }: { launches: LaunchDTO[]; r
                 {status}
               </span>
             </div>
+            {l.ticketPriceCents ? (
+              <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-white/[0.04] p-3 text-center">
+                <div>
+                  <p className="text-lg font-semibold tabular-nums">{l.ticketsSold}</p>
+                  <p className="text-[10px] uppercase tracking-[0.14em] text-[#F4F1E9]/50">Tickets sold</p>
+                </div>
+                <div>
+                  <p className="text-lg font-semibold tabular-nums text-[#F2C06B]">{formatPrice(l.ticketsSold * l.ticketPriceCents)}</p>
+                  <p className="text-[10px] uppercase tracking-[0.14em] text-[#F4F1E9]/50">Revenue (sim.)</p>
+                </div>
+                <div>
+                  <p className="text-lg font-semibold tabular-nums">{l.spotsLeft ?? "∞"}</p>
+                  <p className="text-[10px] uppercase tracking-[0.14em] text-[#F4F1E9]/50">Spots left</p>
+                </div>
+              </div>
+            ) : null}
+            <Attendees launchId={l.id} count={l.rsvpCount} />
             {status !== "ended" && (
               <div className="mt-3 flex flex-wrap gap-2">
                 <button type="button" className={ghost} onClick={() => setEditing(l.id)}>
@@ -301,6 +364,64 @@ function LaunchList({ launches, roomSlug, onChange }: { launches: LaunchDTO[]; r
   );
 }
 
+type AttendeeRow = { name: string; username: string; rsvpAt: string; ticketCode: string | null; paidCents: number };
+
+function Attendees({ launchId, count }: { launchId: string; count: number }) {
+  const [rows, setRows] = useState<AttendeeRow[] | null>(null);
+  const [open, setOpen] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const toggle = async () => {
+    const next = !open;
+    setOpen(next);
+    if (next) {
+      try {
+        const r = await api<{ attendees: AttendeeRow[] }>(`/api/launches/${launchId}/attendees`);
+        setRows(r.attendees);
+      } catch (e) {
+        setErr((e as Error).message);
+      }
+    }
+  };
+  if (!count) return null;
+  return (
+    <div className="mt-3">
+      <button type="button" onClick={toggle} aria-expanded={open} className="text-sm font-semibold text-[#72C6BD] hover:underline">
+        {open ? "Hide" : "Show"} attendee list ({count})
+      </button>
+      {open && (
+        <div className="mt-2 max-h-64 overflow-y-auto rounded-xl border border-white/10">
+          {err ? (
+            <p className="p-3 text-sm text-[#F08A7E]">{err}</p>
+          ) : !rows ? (
+            <p className="p-3 text-sm text-[#F4F1E9]/50">Loading…</p>
+          ) : (
+            <table className="w-full text-left text-sm">
+              <thead className="sticky top-0 bg-[#141b25] text-[10px] uppercase tracking-[0.14em] text-[#F4F1E9]/50">
+                <tr>
+                  <th className="px-3 py-2 font-semibold">Attendee</th>
+                  <th className="px-3 py-2 font-semibold">Ticket</th>
+                  <th className="px-3 py-2 text-right font-semibold">Paid</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/5">
+                {rows.map((r) => (
+                  <tr key={r.username}>
+                    <td className="px-3 py-2">
+                      {r.name} <span className="text-xs text-[#F4F1E9]/40">@{r.username}</span>
+                    </td>
+                    <td className="px-3 py-2 font-mono text-xs text-[#F4F1E9]/70">{r.ticketCode ?? "RSVP"}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{r.paidCents ? formatPrice(r.paidCents) : "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function EditLaunch({ launch, onCancel, onDone }: { launch: LaunchDTO; onCancel: () => void; onDone: () => void }) {
   const [form, setForm] = useState<Form>({
     title: launch.title,
@@ -308,6 +429,9 @@ function EditLaunch({ launch, onCancel, onDone }: { launch: LaunchDTO; onCancel:
     startsAt: toLocalInput(launch.startsAt),
     durationMinutes: launch.durationMinutes,
     url: launch.url ?? "",
+    paid: !!launch.ticketPriceCents,
+    price: launch.ticketPriceCents ? String(launch.ticketPriceCents / 100) : "25",
+    capacity: launch.capacity ? String(launch.capacity) : "",
   });
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
