@@ -49,3 +49,34 @@ export function bakeShadows(renderer: THREE.WebGLRenderer, requestRender: () => 
 export function markShadowsDirty() {
   current?.dirty();
 }
+
+/** Re-bake the shadow map (coalesced) whenever `layer` or one of its direct children gains / loses a child. */
+export function watchShadowCasters(layer: THREE.Object3D): () => void {
+  let queued = false;
+  const hooked = new Set<THREE.Object3D>();
+  const fire = () => {
+    queued = false;
+    for (const c of layer.children) hook(c);
+    markShadowsDirty();
+  };
+  const on = () => {
+    if (queued) return;
+    queued = true;
+    queueMicrotask(fire);
+  };
+  const hook = (o: THREE.Object3D) => {
+    if (hooked.has(o)) return;
+    hooked.add(o);
+    o.addEventListener("childadded", on);
+    o.addEventListener("childremoved", on);
+  };
+  hook(layer);
+  for (const c of layer.children) hook(c);
+  return () => {
+    for (const o of hooked) {
+      o.removeEventListener("childadded", on);
+      o.removeEventListener("childremoved", on);
+    }
+    hooked.clear();
+  };
+}
