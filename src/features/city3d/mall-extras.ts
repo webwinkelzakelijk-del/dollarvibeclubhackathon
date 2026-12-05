@@ -101,8 +101,12 @@ export function mountMallExtras(root: THREE.Object3D, rooms: LiveRoom[], o: Opts
   const plaza = mountPlaza(root, PLAZA, { renderer: o.renderer, quality, daylight, requestRender: o.requestRender });
   // T-7 mall life (motes, drones, mobiles, turntables, ripples, LED chase, arrivals board, LED rain)
   const life = mountLife(root, rooms, { quality, daylight, renderer: o.renderer, requestRender: o.requestRender });
-  const world = mountWorld(root, { renderer: o.renderer, dome: terraceDome(list), quality, daylight, requestRender: o.requestRender, rooms: list });
-  world.setSkin(reveal);
+  const makeWorld = () => {
+    const w = mountWorld(root, { renderer: o.renderer, dome: terraceDome(list), quality, daylight, requestRender: o.requestRender, rooms: list });
+    w.setSkin(reveal);
+    return w;
+  };
+  let world = makeWorld();
 
   // Lane G's sponsor store: first fetch + refreshes on launch.sponsors_changed (its world plugins listen)
   let offSponsors: (() => void) | null = null;
@@ -166,6 +170,9 @@ export function mountMallExtras(root: THREE.Object3D, rooms: LiveRoom[], o: Opts
         ads = makeAds();
         entrance.dispose();
         entrance = makeEntrance();
+        // the world chains scene.fog / onBeforeRender: dispose first, then mount it on the bigger dome
+        world.dispose();
+        world = makeWorld();
       } else {
         ads.setRooms(next);
         entrance.setPosters(posters(next));
