@@ -101,6 +101,8 @@ export type Crt = {
   contentChanged: () => void;
   render: (tSeconds: number) => void;
   set: (u: Partial<{ on: number; off: number; motion: number }>) => void;
+  /** FPS governor hook: drop the render resolution one step; false when already at the floor. */
+  lowerResolution: () => boolean;
   dispose: () => void;
 };
 
@@ -111,8 +113,9 @@ export function createCrt(canvas: HTMLCanvasElement, content: HTMLCanvasElement,
   } catch {
     return null;
   }
-  const dpr = Math.min(window.devicePixelRatio || 1, opts.dprCap ?? 1.5);
+  let dpr = Math.min(window.devicePixelRatio || 1, opts.dprCap ?? 1.5);
   renderer.setPixelRatio(dpr);
+  let last = { w: 1, h: 1, rect: { x: 0, y: 0, w: 1, h: 1 } };
   renderer.setClearColor(0x000000, 1);
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
 
@@ -149,8 +152,17 @@ export function createCrt(canvas: HTMLCanvasElement, content: HTMLCanvasElement,
 
   return {
     layout(cssW, cssH, rect) {
+      last = { w: cssW, h: cssH, rect };
+      renderer.setPixelRatio(dpr);
       renderer.setSize(cssW, cssH, false);
+      uniforms.uDpr.value = dpr;
       uniforms.uRect.value.set(rect.x * dpr, (cssH - rect.y - rect.h) * dpr, rect.w * dpr, rect.h * dpr);
+    },
+    lowerResolution() {
+      if (dpr <= 0.75) return false;
+      dpr = Math.max(0.75, dpr * 0.75);
+      this.layout(last.w, last.h, last.rect);
+      return true;
     },
     contentChanged() {
       tex.needsUpdate = true;

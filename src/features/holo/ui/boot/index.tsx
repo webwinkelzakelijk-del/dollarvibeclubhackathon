@@ -185,13 +185,23 @@ export function HoloBoot({ short, progress, onDone }: BootProps) {
       if (state.prompt) exit();
     };
 
-    // ---------- main loop
+    // ---------- main loop (+ a tiny FPS governor: drop shader resolution if frames are slow)
+    let slow = 0;
+    let frames = 0;
     let last = performance.now();
     const t0 = last;
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
-      const dt = Math.min(0.05, (now - last) / 1000);
+      const raw = now - last;
+      const dt = Math.min(0.05, raw / 1000);
       last = now;
+      if (crt && !reduce && ++frames > 20) {
+        slow = raw > 24 ? slow + 1 : Math.max(0, slow - 1);
+        if (slow > 12) {
+          slow = 0;
+          crt.lowerResolution();
+        }
+      }
       const t = (now - t0) / 1000;
       if (st.powered && !st.exiting) {
         const target = Math.min(1, Math.max(0, progressRef.current));

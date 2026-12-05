@@ -147,6 +147,13 @@
 .holo-solid {
   background: var(--holo-panel-solid);
 }
+/* weak devices: the host sets data-holo-tier on <html> (0 potato .. 4 ultra); no blur below 2 */
+[data-holo-tier="0"] .holo-glass,
+[data-holo-tier="1"] .holo-glass {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: rgba(14, 24, 48, 0.94);
+}
 /* Faint vertical sheen used on cards (no blur, safe on animated elements). */
 .holo-sheen {
   background:
