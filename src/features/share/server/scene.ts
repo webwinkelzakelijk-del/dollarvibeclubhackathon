@@ -266,7 +266,7 @@ export function roomsInView(rooms: ShareRoom[], view: View): ShareRoom[] {
 export async function mapLayer(rooms: ShareRoom[], art: Map<string, RoomArt>, view: View, scale: number, opts: { labels?: boolean; grid?: boolean } = {}): Promise<string> {
   const sw = Math.max(1.4, 1.0 / scale);
   const visible = roomsInView(rooms, view).sort((a, b) => a.x + a.y - (b.x + b.y) || a.x - b.x);
-  const px = Math.min(1024, TILE_W * scale);
+  const px = Math.min(512, TILE_W * scale); // the art canvas is 512: never rasterize rooms larger
   const parts: string[] = [];
   if (opts.grid !== false) parts.push(groundGrid(view, sw * 0.8));
   parts.push(openLots(rooms, sw));

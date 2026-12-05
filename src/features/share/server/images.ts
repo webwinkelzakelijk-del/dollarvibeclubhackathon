@@ -12,10 +12,11 @@ export async function roomOgPng(slug: string, host: string): Promise<ImageResult
   const key = cacheKey("og", room.versionId, room.tiles, room.netVotes > 0 ? room.netVotes : 0, host);
   const { png, hit } = await cachedPng(key, async () => {
     const t0 = Date.now();
+    const rss0 = process.memoryUsage().rss;
     const art = (await loadArt([room.versionId])).get(room.versionId);
     const svg = await roomCardSvg(room, art, host);
     const out = await svgToPng(svg);
-    memLog(`og render ${slug} (${out.length}B)`, t0);
+    memLog(`og render ${slug} (${out.length}B)`, t0, rss0);
     return out;
   });
   return { png, hit, key };
@@ -26,11 +27,12 @@ export async function worldOgPng(host: string): Promise<{ png: Buffer; hit: bool
   const key = cacheKey("ogworld", worldSignature(rooms), host);
   const { png, hit } = await cachedPng(key, async () => {
     const t0 = Date.now();
+    const rss0 = process.memoryUsage().rss;
     const art = await loadArt(rooms.map((r) => r.versionId));
     const svg = await worldCardSvg(rooms, art, host);
     art.clear();
     const out = await svgToPng(svg);
-    memLog(`og world render ${rooms.length} rooms (${out.length}B)`, t0);
+    memLog(`og world render ${rooms.length} rooms (${out.length}B)`, t0, rss0);
     return out;
   });
   return { png, hit, key };
@@ -71,12 +73,13 @@ export async function snapshotPng(q: SnapshotParams, host: string): Promise<{ pn
   const key = cacheKey("snap", worldSignature(rooms), r(view.x), r(view.y), r(view.w), r(view.h), outW, outH, host);
   const { png, hit } = await cachedPng(key, async () => {
     const t0 = Date.now();
+    const rss0 = process.memoryUsage().rss;
     const visible = roomsInView(rooms, view);
     const art = await loadArt(visible.map((v) => v.versionId));
     const svg = await snapshotSvg(rooms, art, view, outW, outH, host);
     art.clear();
     const out = await svgToPng(svg);
-    memLog(`snapshot ${outW}x${outH} ${visible.length} rooms (${out.length}B)`, t0);
+    memLog(`snapshot ${outW}x${outH} ${visible.length} rooms (${out.length}B)`, t0, rss0);
     return out;
   });
   return { png, hit, key, width: outW, height: outH };
@@ -93,9 +96,10 @@ export async function roomHeroPng(slug: string): Promise<ImageResult> {
   const key = cacheKey("hero", room.versionId, room.tiles);
   const { png, hit } = await cachedPng(key, async () => {
     const t0 = Date.now();
+    const rss0 = process.memoryUsage().rss;
     const art = (await loadArt([room.versionId])).get(room.versionId);
     const out = await svgToPng(await roomHeroSvg(room, art, 1024));
-    memLog(`hero render ${slug} (${out.length}B)`, t0);
+    memLog(`hero render ${slug} (${out.length}B)`, t0, rss0);
     return out;
   });
   return { png, hit, key };

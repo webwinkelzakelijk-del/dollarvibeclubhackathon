@@ -39,11 +39,19 @@ function options(fitWidth?: number) {
   };
 }
 
-/** Render an SVG string to PNG bytes. */
+/* One resvg render at a time per instance: bounds peak memory on a 512 MiB container. */
+let queue: Promise<unknown> = Promise.resolve();
+
+/** Render an SVG string to PNG bytes (serialized). */
 export async function svgToPng(svg: string, fitWidth?: number): Promise<Buffer> {
-  const { renderAsync } = await resvg();
-  const img = await renderAsync(svg, options(fitWidth));
-  return img.asPng();
+  const run = async () => {
+    const { renderAsync } = await resvg();
+    const img = await renderAsync(svg, options(fitWidth));
+    return img.asPng();
+  };
+  const p = queue.then(run, run);
+  queue = p.catch(() => {});
+  return p;
 }
 
 /* ------------------------------ room art ------------------------------ */
@@ -182,10 +190,12 @@ export function fitText(text: string, sizes: number[], maxWidth: number, maxLine
   return { size, lines: wrap(text, size, maxWidth, maxLines, bold) };
 }
 
-export function memLog(label: string, t0: number): void {
+/** Logs timing + process memory after a render, with the RSS growth since `rss0` (taken before it). */
+export function memLog(label: string, t0: number, rss0?: number): void {
   const m = process.memoryUsage();
   const mb = (n: number) => (n / 1048576).toFixed(1);
+  const delta = rss0 != null ? ` (+${mb(m.rss - rss0)}MiB during render)` : "";
   console.log(
-    `[share] ${label} ${Date.now() - t0}ms rss=${mb(m.rss)}MiB heapUsed=${mb(m.heapUsed)}MiB external=${mb(m.external)}MiB arrayBuffers=${mb(m.arrayBuffers)}MiB`,
+    `[share] ${label} ${Date.now() - t0}ms rss=${mb(m.rss)}MiB${delta} heapUsed=${mb(m.heapUsed)}MiB external=${mb(m.external)}MiB arrayBuffers=${mb(m.arrayBuffers)}MiB`,
   );
 }

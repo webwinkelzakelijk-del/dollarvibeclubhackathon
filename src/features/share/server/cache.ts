@@ -9,6 +9,17 @@ export const RENDER_REV = "r8";
 
 const inflight = new Map<string, Promise<Buffer>>();
 
+/**
+ * One whole render (data load + room rasters + composite) at a time per instance, so concurrent
+ * share requests queue instead of each holding their art + bitmaps in memory at once (512 MiB box).
+ */
+let renderChain: Promise<unknown> = Promise.resolve();
+function exclusive<T>(fn: () => Promise<T>): Promise<T> {
+  const p = renderChain.then(fn, fn);
+  renderChain = p.catch(() => {});
+  return p;
+}
+
 export function cacheKey(kind: string, ...parts: (string | number)[]): string {
   const raw = parts.join("|");
   return `${kind}:${RENDER_REV}:${raw.length > 120 ? sha256(raw) : raw}`;
@@ -33,7 +44,7 @@ export async function cachedPng(key: string, render: () => Promise<Buffer>): Pro
   if (!p) {
     p = (async () => {
       try {
-        const png = await render();
+        const png = await exclusive(render);
         await db
           .insert(shareOgCache)
           .values({ key, png, bytes: png.length })
