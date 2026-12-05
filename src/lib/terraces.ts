@@ -29,17 +29,17 @@ import { towerTiles } from "./room-template";
 export const TERRACE = {
   /** storefront width along the row (X) and depth (Z) */
   unitWidth: 1.0,
-  unitDepth: 0.8,
+  unitDepth: 1.0,
   /** base storefront height (glass + fascia) and extra per vote tier */
-  unitHeight: 0.52,
+  unitHeight: 0.78,
   tierHeight: 0.1,
   maxTier: 5,
   /** fascia sign band above the glass */
-  fasciaHeight: 0.16,
+  fasciaHeight: 0.22,
   /** open floor in front of the storefronts (activity zones) */
-  floorDepth: 1.25,
+  floorDepth: 1.0,
   /** vertical step between levels and slab thickness */
-  levelHeight: 0.78,
+  levelHeight: 1.08,
   slab: 0.12,
   /** units per wing on the plaza levels (left + right) */
   wingUnits: 6,
