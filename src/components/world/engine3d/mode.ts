@@ -13,7 +13,7 @@
 export type EngineMode = "2d" | "3d";
 
 const ENV = process.env.NEXT_PUBLIC_DEFAULT_ENGINE;
-export const DEFAULT_ENGINE: EngineMode = ENV === "3d" || ENV === "2d" ? ENV : "2d";
+export const DEFAULT_ENGINE: EngineMode = ENV === "3d" || ENV === "2d" ? ENV : "3d";
 
 /** fps probe: the 3D engine is dropped if it renders slower than this for 2 s at the low tier. */
 export const MIN_FPS = 20;
