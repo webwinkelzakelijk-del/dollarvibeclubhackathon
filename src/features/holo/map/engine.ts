@@ -17,7 +17,7 @@ import type { HoloCameraState, HoloMap, HoloMapOptions, P3, Tier } from "@/compo
 import { HOLO_HEX } from "../tokens";
 import { CELL, CORE_R, MAP_HALF, generateDistrict, type District } from "./district";
 import { bakeData, bakeMinimap } from "./bake";
-import { HoloCamera, DEFAULT_DIST, type CamState } from "./camera";
+import { HoloCamera, DEFAULT_DIST, MAX_DIST, MIN_DIST, type CamState } from "./camera";
 import { ROAD_FRAG, ROAD_VERT, TERRAIN_FRAG, TERRAIN_VERT, TILE, createSharedUniforms, type SharedUniforms, HOLO_COMMON } from "./shaders";
 
 type TierCfg = { dpr: number; bloom: boolean; ambientFps: number; lanes: boolean; dataRes: number; msaa: boolean; sweep: number };
@@ -266,6 +266,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     composer?.setSize(W, H);
     cam.setSize(W, H);
     shared.uViewportH.value = H;
+    frameHome(); // defined below; setSize only runs after mount
     requestRender();
   };
 
@@ -328,6 +329,98 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     return mini;
   };
 
+  // ---------- home framing: the brand cluster (+ Tribe Center) fills ~60% of the short screen side ----------
+  const home = { x: 0, z: 0, dist: DEFAULT_DIST };
+  const frameHome = () => {
+    let x0 = -CELL;
+    let x1 = CELL;
+    let z0 = -CELL;
+    let z1 = CELL;
+    for (const r of rooms) {
+      const cx = (r.x - 0.5) * CELL;
+      const cz = (r.y - 0.5) * CELL;
+      x0 = Math.min(x0, cx - CELL / 2);
+      x1 = Math.max(x1, cx + CELL / 2);
+      z0 = Math.min(z0, cz - CELL / 2);
+      z1 = Math.max(z1, cz + CELL / 2);
+    }
+    home.x = (x0 + x1) / 2;
+    home.z = (z0 + z1) / 2;
+    const size = Math.max(x1 - x0, z1 - z0) + CELL * 2;
+    const visH = 2 * Math.tan(THREE.MathUtils.degToRad(17)); // visible height per unit distance (fov 34)
+    const short = Math.min(1, W / H);
+    home.dist = Math.min(2400, Math.max(720, size / (0.5 * visH * short)));
+  };
+
+  // ---------- soft collision: block instances in the lane layers (rebuilt at most every 250 ms) ----------
+  const MAX_OBST = 512;
+  const obst = new Float32Array(MAX_OBST * 6);
+  let nObst = 0;
+  let obstAt = -1e9;
+  const ob = new THREE.Box3();
+  const obm = new THREE.Matrix4();
+  const MARGIN = 14;
+  const rebuildObstacles = () => {
+    nObst = 0;
+    for (const g of layers.values()) {
+      g.updateMatrixWorld();
+      g.traverseVisible((o) => {
+        const im = o as THREE.InstancedMesh;
+        const explicit = o.userData.collide === true;
+        if (o.userData.collide === false || (!im.isInstancedMesh && !explicit) || !(o as THREE.Mesh).geometry) return;
+        const geo = (o as THREE.Mesh).geometry;
+        if (!geo.boundingBox) geo.computeBoundingBox();
+        const n = im.isInstancedMesh ? im.count : 1;
+        for (let i = 0; i < n && nObst < MAX_OBST; i++) {
+          ob.copy(geo.boundingBox!);
+          if (im.isInstancedMesh) {
+            im.getMatrixAt(i, obm);
+            ob.applyMatrix4(obm);
+          }
+          ob.applyMatrix4(o.matrixWorld);
+          // flat things (light pools, rings) and degenerate / hidden instances never block
+          if (ob.max.y - ob.min.y < 2 || ob.max.x - ob.min.x < 0.5 || ob.max.x - ob.min.x > 400) continue;
+          const k = nObst++ * 6;
+          obst[k] = ob.min.x;
+          obst[k + 1] = ob.min.y;
+          obst[k + 2] = ob.min.z;
+          obst[k + 3] = ob.max.x;
+          obst[k + 4] = ob.max.y;
+          obst[k + 5] = ob.max.z;
+        }
+      });
+    }
+  };
+  const freshObstacles = () => {
+    const now = performance.now();
+    if (now - obstAt > 250) {
+      obstAt = now;
+      rebuildObstacles();
+    }
+  };
+  cam.blocked = (ex, ey, ez) => {
+    freshObstacles();
+    for (let i = 0; i < nObst; i++) {
+      const k = i * 6;
+      // clearance grows with the building
+      const mg = MARGIN + 0.8 * Math.max(obst[k + 3] - obst[k], obst[k + 4] - obst[k + 1], obst[k + 5] - obst[k + 2]);
+      if (ex > obst[k] - mg && ex < obst[k + 3] + mg && ey > obst[k + 1] - mg && ey < obst[k + 4] + mg && ez > obst[k + 2] - mg && ez < obst[k + 5] + mg)
+        return true;
+    }
+    return false;
+  };
+  // framing floor: a building at the focus may take at most ~half the view height (no white wall up close)
+  cam.minDistAt = (x, z) => {
+    freshObstacles();
+    let d = 0;
+    for (let i = 0; i < nObst; i++) {
+      const k = i * 6;
+      if (x > obst[k] - 10 && x < obst[k + 3] + 10 && z > obst[k + 2] - 10 && z < obst[k + 5] + 10)
+        d = Math.max(d, 5 * Math.max(obst[k + 3] - obst[k], obst[k + 4] - obst[k + 1], obst[k + 5] - obst[k + 2]));
+    }
+    return d;
+  };
+
   // ---------- loop ----------
   const frameCbs: ((dt: number, t: number) => void)[] = [];
   const drawnCbs: ((t: number, full: boolean) => void)[] = [];
@@ -356,7 +449,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
   const keys = new Set<string>();
 
   const emitCamera = (settled: boolean) => {
-    camState.zoom = DEFAULT_DIST / cam.cur.dist;
+    camState.zoom = home.dist / cam.cur.dist;
     camState.metresPerPx = cam.metresPerPx();
     camState.heading = ((cam.cur.heading % 360) + 360) % 360;
     camState.tilt = cam.tilt01();
@@ -424,6 +517,12 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     shared.uFocus.value.copy(cam.target);
     shared.uViewR.value = cam.viewRadius();
     shared.uRoadGain.value = 0.42 + 0.58 * sstep(Math.log(300), Math.log(2600), Math.log(cam.cur.dist));
+    if (bloom) {
+      const far = sstep(Math.log(160), Math.log(1400), Math.log(cam.cur.dist));
+      bloom.strength = 0.22 + 0.48 * far;
+      bloom.radius = 0.3 + 0.2 * far;
+      bloom.threshold = 0.32 - 0.14 * far;
+    }
     roadMat.uniforms.uWidthScale.value = 0.38 + 0.62 * sstep(Math.log(200), Math.log(1400), Math.log(cam.cur.dist));
     terrainMat.uniforms.uDetail.value = 1 - sstep(Math.log(450), Math.log(1500), Math.log(cam.cur.dist));
     shared.uFogNear.value = cam.cur.dist * 1.1;
@@ -507,7 +606,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     else if (pointers.size === 2) {
       const len = spread();
       if (pinchLen > 0 && len > 0) {
-        cam.cur.dist = Math.min(4300, Math.max(110, (cam.cur.dist * pinchLen) / len));
+        cam.cur.dist = Math.min(MAX_DIST, Math.max(MIN_DIST, (cam.cur.dist * pinchLen) / len));
         pinchLen = len;
       }
       const m = mid();
@@ -600,7 +699,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     requestRender();
     shared.uReveal.value = 0;
     const startDist = cam.cur.dist;
-    cam.cur.dist = cam.goal.dist = Math.min(4300, startDist * 1.5);
+    cam.cur.dist = cam.goal.dist = Math.min(3600, Math.max(startDist * 2.6, 2600));
     return new Promise<void>((resolve) => {
       revealTween = gsap
         .timeline({
@@ -613,7 +712,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
           },
         })
         .to(shared.uReveal, { value: 1, duration: 3.8, ease: "power1.inOut" }, 0)
-        .to(cam.goal, { dist: startDist, duration: 2.6, ease: "expo.out" }, 0.15);
+        .to(cam.goal, { dist: startDist, duration: 3.4, ease: "expo.inOut" }, 0.5);
     });
   };
   if (opts.startAt) {
@@ -678,7 +777,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
       cam.zoomAt(W / 2, H / 2, Math.pow(0.62, steps));
       requestRender();
     },
-    home: () => void flyTo({ x: 0, y: 0, z: 0 }, { distance: DEFAULT_DIST, ms: 1200 }),
+    home: () => void flyTo({ x: home.x, y: 0, z: home.z }, { distance: home.dist, ms: 1200 }),
     minimap,
     setSize,
     setTier,
@@ -726,6 +825,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     },
     setRooms: (r) => {
       rooms = r;
+      frameHome();
       drawMinimap();
     },
     setFilter: (slugs) => {
@@ -737,6 +837,12 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
 
   setupPost();
   setSize(W, H);
+  frameHome();
+  if (!opts.startAt) {
+    cam.cur.x = cam.goal.x = home.x;
+    cam.cur.z = cam.goal.z = home.z;
+    cam.cur.dist = cam.goal.dist = home.dist;
+  }
   cam.update(0);
   emitCamera(true);
   return map;
