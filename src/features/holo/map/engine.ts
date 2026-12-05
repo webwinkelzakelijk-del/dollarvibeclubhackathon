@@ -345,6 +345,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
   let running = false;
   let dirty = true;
   let hostAnimating = false;
+  let animCount = 0;
   let revealing = false;
   let last = 0;
   let lastDraw = 0;
@@ -634,8 +635,10 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     camera: () => cam.cam,
     layer,
     requestRender,
+    // counter semantics: every setAnimating(true) needs a matching setAnimating(false)
     setAnimating: (on) => {
-      hostAnimating = on;
+      animCount = Math.max(0, animCount + (on ? 1 : -1));
+      hostAnimating = animCount > 0;
       requestRender();
     },
     onFrame: (cb) => sub(frameCbs, cb),
@@ -646,12 +649,12 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     groundY: () => 0,
     camera3: {
       flyTo,
-      getState: () => ({ ...cam.cur }),
+      getState: () => ({ ...cam.cur, tilt: cam.tiltW > 0.5 ? cam.tilt01() : undefined }),
       setState: (s, o) => {
-        const st = s as Partial<CamState> | null;
+        const st = s as (Partial<CamState> & { tilt?: number }) | null;
         if (!st || typeof st.x !== "number" || typeof st.z !== "number") return Promise.resolve();
         if (typeof st.heading === "number") cam.goal.heading = st.heading;
-        return flyTo({ x: st.x, y: 0, z: st.z }, { distance: st.dist, ms: o?.ms ?? 900 });
+        return flyTo({ x: st.x, y: 0, z: st.z }, { distance: st.dist, tilt: st.tilt, ms: o?.ms ?? 900 });
       },
       setInputLocked: (l) => {
         cam.locked = l;
