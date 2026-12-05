@@ -1,9 +1,8 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { loadKit } from "@/features/city3d/kit";
-import { kitClone } from "@/features/city3d/kitprops";
 import type { AssetDef } from "../library";
 import { buildAsset, disposeTree } from "./objects";
+import { cloneTinted, libraryProto } from "./packs";
 
 /**
  * Lane N — library thumbnails rendered from the real 3D assets (code-made + kit props), once per
@@ -41,13 +40,15 @@ export async function renderThumbs(assets: AssetDef[], brand: { primary: string;
   key.position.set(-2, 4, 3);
   scene.add(key);
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 20);
-  const kit = todo.some((a) => a.source === "kit") ? await loadKit() : null;
 
   const run = async () => {
     for (const a of todo) {
       if (cancelled) break;
       let obj: THREE.Object3D | null = buildAsset(a.id, { tint: brand.primary, accent: brand.accent, label: a.defaultText ?? "", quality: "medium" });
-      if (!obj && kit && a.node) obj = kitClone(kit, a.node, 0, 0, 0);
+      if (!obj && a.source === "kit") {
+        const proto = await libraryProto(a);
+        if (proto) obj = cloneTinted(proto, brand.primary, brand.accent);
+      }
       if (!obj) continue;
       scene.add(obj);
       obj.updateWorldMatrix(true, true);

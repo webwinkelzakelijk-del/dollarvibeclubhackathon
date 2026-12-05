@@ -578,7 +578,7 @@ function LibraryPanel({ library, brand, accent, onAdd, count, max }: { library: 
     let stop: (() => void) | undefined;
     let dead = false;
     import("../three/thumbs").then(({ renderThumbs }) =>
-      renderThumbs(library, { primary: brand, accent }, (id, url) => !dead && setThumbs((t) => (t[id] === url ? t : { ...t, [id]: url }))).then((s) => {
+      renderThumbs(cat === "All" && !q ? library.filter((a) => a.source !== "kit") : list, { primary: brand, accent }, (id, url) => !dead && setThumbs((t) => (t[id] === url ? t : { ...t, [id]: url }))).then((s) => {
         stop = s;
         if (dead) s();
       }),
@@ -587,7 +587,8 @@ function LibraryPanel({ library, brand, accent, onAdd, count, max }: { library: 
       dead = true;
       stop?.();
     };
-  }, [library, brand, accent]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [library, brand, accent, cat, q]);
   return (
     <div className="vts-lib">
       <div className="vts-lib-head">

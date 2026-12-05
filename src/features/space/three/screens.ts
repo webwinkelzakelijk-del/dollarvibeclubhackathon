@@ -242,6 +242,7 @@ export function buildScreen(s: Screen, dims: Dims, brand: string, onUpdate?: () 
     g.position.set(cx + 0.47, 0, cz + 0.47);
     g.rotation.y = Math.PI / 4;
   }
+  g.position.y += 0.025; // sidewalk level, like placements (editor-scene G)
   g.traverse((o) => {
     o.userData.screenId = s.id;
   });
