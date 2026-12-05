@@ -1,0 +1,155 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import type { CameraController } from "../camera";
+import type { LiveRoom } from "@/lib/rooms";
+import type { CityModule, EngineApi, Quality } from "./types";
+import type { Engine } from "./shell";
+
+/**
+ * Mounts the three.js canvas UNDER the DOM world stage (pointer-events: none) and keeps it in sync
+ * with the DOM camera, quality tier, daylight, rooms, focused/hovered room. three.js and the shell
+ * are dynamically imported, so the 2D engine never downloads them.
+ */
+export default function Engine3DHost({
+  camera,
+  rooms,
+  quality,
+  daylight,
+  focused,
+  hovered,
+  onApi,
+  onFail,
+}: {
+  camera: CameraController;
+  rooms: LiveRoom[];
+  quality: Quality;
+  daylight: number;
+  focused: string | null;
+  hovered: string | null;
+  onApi: (api: EngineApi | null) => void;
+  onFail: (reason: string) => void;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const engineRef = useRef<Engine | null>(null);
+  const latest = useRef({ rooms, quality, daylight, focused, hovered });
+  useEffect(() => {
+    latest.current = { rooms, quality, daylight, focused, hovered };
+  });
+
+  useEffect(() => {
+    const canvas = canvasRef.current!;
+    let disposed = false;
+    let offCam = () => {};
+    const onLost = (e: Event) => {
+      e.preventDefault();
+      onFail("WebGL context lost");
+    };
+    canvas.addEventListener("webglcontextlost", onLost);
+    const size = () => {
+      const r = canvas.parentElement!.getBoundingClientRect();
+      return { w: Math.max(1, r.width), h: Math.max(1, r.height) };
+    };
+    const t0 = performance.now();
+    (async () => {
+      try {
+        const { createEngine } = await import("./shell");
+        const { w, h } = size();
+        const L = latest.current;
+        const engine = await createEngine(canvas, {
+          width: w,
+          height: h,
+          quality: L.quality,
+          daylight: L.daylight,
+          rooms: withSynthetic(L.rooms),
+          loadCity: () => import("@/features/city3d") as Promise<CityModule>,
+        });
+        if (disposed) return engine.dispose();
+        engineRef.current = engine;
+        const c = camera.getCamera();
+        engine.setCamera(c.x, c.y, c.z);
+        engine.setFocused(L.focused);
+        offCam = camera.onCameraChange((s) => engine.setCamera(s.x, s.y, s.z));
+        onApi({ pick: engine.pick, buildingTopY: engine.buildingTopY, version: Date.now() });
+        // perf probes for tests: window.__vt3d
+        (window as unknown as { __vt3d?: unknown }).__vt3d = { stats: engine.stats, mountMs: () => engine.stats.firstFrameAt - t0, ctx: engine.ctx };
+        canvas.classList.add("is-ready");
+      } catch (e) {
+        console.warn("[engine3d] failed to start", e);
+        if (!disposed) onFail(e instanceof Error ? e.message : String(e));
+      }
+    })();
+    const ro = new ResizeObserver(() => {
+      const { w, h } = size();
+      engineRef.current?.setSize(w, h);
+    });
+    ro.observe(canvas.parentElement!);
+    return () => {
+      disposed = true;
+      offCam();
+      ro.disconnect();
+      canvas.removeEventListener("webglcontextlost", onLost);
+      engineRef.current?.dispose();
+      engineRef.current = null;
+      onApi(null);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [camera]);
+
+  useEffect(() => engineRef.current?.setQuality(quality), [quality]);
+  useEffect(() => engineRef.current?.setDaylight(daylight), [daylight]);
+  useEffect(() => engineRef.current?.setFocused(focused), [focused]);
+  useEffect(() => engineRef.current?.setHovered(hovered), [hovered]);
+  useEffect(() => {
+    const e = engineRef.current;
+    if (!e) return;
+    e.setRooms(withSynthetic(rooms));
+    onApi({ pick: e.pick, buildingTopY: e.buildingTopY, version: Date.now() });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rooms]);
+
+  return <canvas ref={canvasRef} className="vt-canvas3d" aria-hidden />;
+}
+
+/** `?rooms3d=100`: add synthetic buildings around the district (perf testing only; 3D scene only). */
+function withSynthetic(rooms: LiveRoom[]): LiveRoom[] {
+  if (typeof window === "undefined") return rooms;
+  const n = Number(new URLSearchParams(window.location.search).get("rooms3d") ?? 0);
+  if (!n || n <= rooms.length) return rooms;
+  const taken = new Set(rooms.map((r) => `${r.x},${r.y}`));
+  for (const [x, y] of [
+    [0, 0],
+    [1, 0],
+    [0, 1],
+    [1, 1],
+  ])
+    taken.add(`${x},${y}`);
+  const out = [...rooms];
+  const colours = ["#38A3F1", "#22C55E", "#7C5CFF", "#F97316", "#E5322D", "#F2C06B", "#72C6BD", "#EC4899"];
+  for (let ring = 1; out.length < n && ring < 40; ring++)
+    for (let x = 1 - ring; x <= ring && out.length < n; x++)
+      for (let y = 1 - ring; y <= ring && out.length < n; y++) {
+        if (Math.max(Math.abs(x - 0.5), Math.abs(y - 0.5)) < ring - 0.5) continue;
+        const k = `${x},${y}`;
+        if (taken.has(k)) continue;
+        taken.add(k);
+        const i = out.length;
+        const base = rooms[i % Math.max(1, rooms.length)];
+        if (!base) break;
+        out.push({
+          ...base,
+          id: `synthetic-${i}`,
+          slug: `synthetic-${i}`,
+          x,
+          y,
+          netVotes: (i * 7) % 35,
+          profile: {
+            ...base.profile,
+            name: `Synthetic ${i}`,
+            brand: { primary: colours[i % colours.length] },
+            building: { ...(base.profile as { building?: object }).building, floors: 1 + (i % 6) },
+          } as LiveRoom["profile"],
+        });
+      }
+  return out;
+}
