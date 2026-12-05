@@ -25,9 +25,10 @@ for i, c in enumerate(("#F2C06B", "#72C6BD")):
     cyl(f"cup{i}", 0.04, 0.08, (-0.45 + i * 0.2, -0.55, 0.36), toon(f"cup{c}", c), seg=10)
 # string-light posts (lights drawn by the overlay)
 pm = toon("post", "#2A2E36", kind="metal")
-posts = [(-1.75, -1.75), (1.75, 1.75), (1.75, -1.75)]
+posts = [(-1.75, -1.75), (1.84, 1.84), (1.75, -1.75)]
 for i, (x, y) in enumerate(posts):
-    cyl(f"lpost{i}", 0.03, 2.05, (x, y, 0), pm, seg=8)
+    if i != 1:  # the right corner hooks onto the wall top (no post in front of the sign)
+        cyl(f"lpost{i}", 0.03, 2.05, (x, y, 0), pm, seg=8)
     vt.anchor_point(f"post{i}", (x, y, 2.05))
 vt.anchor_point("corner", (-1.85, 1.85, 2.2))
 V.wall_screen("board", "right", 0.65, 0.7, 1.1, 0.7, color="#1C2430", frame="#2A2E36")

@@ -9,6 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import sharp from "sharp";
+import { XMLValidator } from "fast-xml-parser";
 import { BASE_CSS } from "./overlays/_lib.mjs";
 
 const ART = path.dirname(fileURLToPath(import.meta.url));
@@ -73,6 +74,8 @@ async function main() {
   for (const slug of list) {
     const { svg, meta } = await buildSvg(slug);
     if (/<script|\son\w+=|href="(?!data:|#)/i.test(svg)) throw new Error(`${slug}: unsafe content in SVG`);
+    const valid = XMLValidator.validate(svg);
+    if (valid !== true) throw new Error(`${slug}: invalid XML: ${JSON.stringify(valid.err)}`);
     if (slug === "plaza") {
       fs.writeFileSync(path.join(ROOT, "public", "world", "plaza.svg"), svg);
     } else {
