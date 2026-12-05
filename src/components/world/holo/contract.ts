@@ -121,7 +121,8 @@ export type HostBlocks = {
   pick: (ndcX: number, ndcY: number) => string | null;
   construct: (slugOrRoom: string | LiveRoom) => number;
   grow: (slug: string, floors: number) => void;
-  focus: (slug: string | null) => Promise<void>;
+  /** C-3 room transition (src/features/holo/room): instant = share link, open directly inside the room */
+  focus: (slug: string | null, opts?: { instant?: boolean }) => Promise<void>;
   readonly focused: string | null;
   click: (ndcX: number, ndcY: number) => boolean;
   labelAnchor: (slug: string) => { x: number; y: number } | null;
