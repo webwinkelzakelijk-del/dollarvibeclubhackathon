@@ -129,6 +129,11 @@ uniform float uCoreR;
 uniform sampler2D uReflectTex;
 uniform mat4 uReflectMatrix;
 uniform float uWet;
+// C-2 category sectors of the brand cluster: (start, end) clockwise from north (rad), tint index, 0
+uniform vec4 uSectors[24];
+uniform int uSectorN;
+uniform float uClusterR;
+uniform vec3 uTints[4];
 varying vec3 vWorld;
 varying vec2 vLocal;
 varying float vProg;
@@ -200,6 +205,33 @@ void main() {
 
   // light pools from the road network
   col += uGlow * d.b * d.b * 0.03 * uRoadGain;
+
+  // C-2 category sectors: a gentle tint on the ground of each category's slice of the brand cluster
+  if (uSectorN > 0) {
+    float rc = max(abs(vWorld.x), abs(vWorld.z));
+    float inside = 1.0 - smoothstep(uClusterR - 4.0, uClusterR + 4.0, rc);
+    if (inside > 0.001 && rc > uCell + 2.0) {
+      float an = atan(vWorld.x, -vWorld.z);           // clockwise from north
+      if (an < 0.0) an += 6.2831853;
+      vec3 tint = vec3(0.0);
+      float edgeL = 1.0;
+      for (int i = 0; i < 24; i++) {
+        if (i >= uSectorN) break;
+        vec4 sc = uSectors[i];
+        float a = an;
+        if (a < sc.x) a += 6.2831853;
+        if (a >= sc.x && a < sc.y) {
+          int ti = int(sc.z);
+          tint = ti == 0 ? uTints[0] : ti == 1 ? uTints[1] : ti == 2 ? uTints[2] : uTints[3];
+          // thin radial boundary line at the sector edges (in metres along the arc)
+          float d = min(a - sc.x, sc.y - a) * length(vWorld.xz);
+          edgeL = smoothstep(0.0, max(fwidth(d) * 1.5, 0.4), d - 0.6);
+        }
+      }
+      col += tint * 0.05 * inside;
+      col += uDeep * (1.0 - edgeL) * 0.35 * inside;
+    }
+  }
 
   // C-5 wet streets: reflection strongest on the roads (baked road glow), with puddle noise and fresnel
   if (uWet > 0.001) {

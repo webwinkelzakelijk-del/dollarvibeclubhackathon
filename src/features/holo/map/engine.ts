@@ -24,7 +24,7 @@ import { CELL, CORE_R, MAP_HALF, generateDistrict, type District } from "./distr
 import { bakeData, bakeMinimap } from "./bake";
 import { HoloCamera, DEFAULT_DIST, MAX_DIST, MIN_DIST, type CamState } from "./camera";
 import { fitHome } from "./home";
-import { brandLayout } from "../blocks/layout";
+import { brandLayout, brandSectors, sectorBounds } from "../blocks/layout";
 import { ROAD_FRAG, ROAD_VERT, TERRAIN_FRAG, TERRAIN_VERT, TILE, createSharedUniforms, type SharedUniforms, HOLO_COMMON } from "./shaders";
 
 type TierCfg = { dpr: number; bloom: boolean; ambientFps: number; lanes: boolean; dataRes: number; msaa: boolean; sweep: number };
@@ -211,6 +211,10 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
       uReflectTex: { value: null as THREE.Texture | null },
       uReflectMatrix: { value: new THREE.Matrix4() },
       uWet: { value: 0 },
+      uSectors: { value: Array.from({ length: 24 }, () => new THREE.Vector4()) },
+      uSectorN: { value: 0 },
+      uClusterR: { value: 0 },
+      uTints: { value: [new THREE.Color(CITY_HEX.active), new THREE.Color(CITY_HEX.outline), new THREE.Color(CITY_HEX.signs), new THREE.Color(CITY_HEX.shadows).multiplyScalar(1.6)] },
     },
     vertexShader: TERRAIN_VERT,
     fragmentShader: TERRAIN_FRAG.replace(/}\s*$/, "  #include <colorspace_fragment>\n}\n"),
@@ -339,7 +343,26 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
 
   // ---------- rooms / minimap ----------
   let rooms: LiveRoom[] = opts.rooms ?? [];
-  /** C-2: brand plots on the category ring (the filler city keeps them clear) */
+  queueMicrotask(() => applySectors(rooms));
+  /** C-2: category sectors of the brand cluster -> terrain tint uniforms */
+  const applySectors = (rs: LiveRoom[]) => {
+    const { sectors, rings } = brandSectors(rs, CELL);
+    const b = sectorBounds(sectors);
+    const arr = terrainMat.uniforms.uSectors.value as THREE.Vector4[];
+    const n = Math.min(24, b.length);
+    for (let i = 0; i < n; i++) {
+      let s0 = b[i].start;
+      let s1 = b[i].end;
+      if (s0 < 0) {
+        s0 += Math.PI * 2;
+        s1 += Math.PI * 2;
+      }
+      arr[i].set(s0, s1, i % 4, 0);
+    }
+    terrainMat.uniforms.uSectorN.value = n;
+    terrainMat.uniforms.uClusterR.value = (rings + 1) * CELL;
+  };
+  /** C-2: brand plots in the contiguous cluster (the filler city keeps them clear) */
   const plotsOf = (rs: LiveRoom[]) => {
     const lay = brandLayout(rs, CELL);
     return rs.map((r) => {
@@ -1001,6 +1024,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     setRooms: (r) => {
       rooms = r;
       city?.setRooms(plotsOf(r));
+      applySectors(r);
       requestRender();
       frameHome();
       drawMinimap();
