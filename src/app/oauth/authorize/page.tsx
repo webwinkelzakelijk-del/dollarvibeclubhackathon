@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { AUTHORIZE_PARAMS, checkAuthorizeRequest, clientDisplayName, pickAuthorizeParams, type AuthorizeParams } from "@/lib/oauth";
@@ -22,10 +23,10 @@ export default async function AuthorizePage({ searchParams }: { searchParams: SP
     <main className="min-h-dvh w-full bg-[#10151D] px-4 py-8 text-[#F4F1E9] sm:py-14">
       <div className="mx-auto w-full max-w-[440px]">
         <header className="mb-6 flex items-center justify-between">
-          <a href="/" className="flex items-center gap-2 text-sm font-semibold tracking-wide">
-            <TileMark />
-            <span>Vibe Tribe</span>
-          </a>
+          <Link href="/" className="flex items-center" aria-label="Vibe Tribe">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/brand/vibe-tribe-logo.svg" alt="Vibe Tribe" width={148} height={36} className="h-9 w-auto" />
+          </Link>
           <span className="rounded-full border border-[#F4F1E9]/15 px-2.5 py-1 text-[11px] uppercase tracking-[0.18em] text-[#F4F1E9]/60">Agent link</span>
         </header>
 
@@ -239,15 +240,6 @@ function FatalError({ message }: { message: string }) {
   );
 }
 
-function TileMark() {
-  return (
-    <svg viewBox="0 0 32 32" className="size-7" aria-hidden>
-      <path d="M16 6l12 6-12 6-12-6z" fill="none" stroke="#F4F1E9" strokeWidth="1.6" strokeLinejoin="round" />
-      <path d="M4 12v5l12 6 12-6v-5" fill="none" stroke="#566675" strokeWidth="1.6" strokeLinejoin="round" />
-      <rect x="13" y="8.5" width="6" height="4" rx="0.8" fill="#72C6BD" />
-    </svg>
-  );
-}
 
 /** Agent terminal -> signal -> isometric room with a glowing mainframe. Line-art, upper-left light. */
 function LinkArt() {

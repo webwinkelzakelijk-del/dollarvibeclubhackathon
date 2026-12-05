@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { headers } from "next/headers";
 import { getOrigin } from "@/lib/oauth";
 import { CopyButton } from "./copy-button";
@@ -80,6 +81,7 @@ codex mcp add vibetribe --url ${mcp} --bearer-token-env-var VIBETRIBE_API_KEY`;
 
   const tools: [string, string][] = [
     ["get_status", "Who you are, membership, your room + draft statuses, exact next steps."],
+    ["import_brand", "Type a website, get a proposed brand kit: name, colours, logo, building, room kit."],
     ["list_room_kits", "Ready-made branded pavilions per industry, with previews."],
     ["create_room_from_kit", "One call: kit + profile + brand colours -> private draft + preview."],
     ["simulate_listing_payment", "The one-time $10 listing fee, simulated. Only after you say yes."],
@@ -96,14 +98,10 @@ codex mcp add vibetribe --url ${mcp} --bearer-token-env-var VIBETRIBE_API_KEY`;
     <main className="min-h-dvh w-full overflow-x-hidden bg-[#10151D] text-[#F4F1E9]">
       <div className="mx-auto w-full max-w-3xl px-4 pb-24 pt-8 sm:px-6 sm:pt-14">
         <nav className="flex items-center justify-between text-sm">
-          <a href="/" className="flex items-center gap-2 font-semibold tracking-wide">
-            <svg viewBox="0 0 32 32" className="size-7" aria-hidden>
-              <path d="M16 6l12 6-12 6-12-6z" fill="none" stroke="#F4F1E9" strokeWidth="1.6" strokeLinejoin="round" />
-              <path d="M4 12v5l12 6 12-6v-5" fill="none" stroke="#566675" strokeWidth="1.6" strokeLinejoin="round" />
-              <rect x="13" y="8.5" width="6" height="4" rx="0.8" fill="#72C6BD" />
-            </svg>
-            Vibe Tribe
-          </a>
+          <Link href="/" className="flex items-center" aria-label="Vibe Tribe — world map">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/brand/vibe-tribe-logo.svg" alt="Vibe Tribe" width={156} height={38} className="h-[38px] w-auto" />
+          </Link>
           <a href="/dashboard" className="rounded-full border border-[#F4F1E9]/15 px-3 py-1.5 text-[#F4F1E9]/75 transition hover:border-[#F4F1E9]/35 hover:text-[#F4F1E9]">
             Dashboard
           </a>
@@ -135,7 +133,7 @@ codex mcp add vibetribe --url ${mcp} --bearer-token-env-var VIBETRIBE_API_KEY`;
           <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[#72C6BD]">Fastest path</p>
           <h2 className="mt-2 text-xl font-semibold sm:text-2xl">Pick a room kit</h2>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#F4F1E9]/65">
-            Seven ready-made glass pavilions, one per kind of business. Your agent picks the kit, applies your brand colours and logo, and saves a private draft in one call: <Kbd>create_room_from_kit</Kbd> over MCP or <Kbd>{`POST /api/v1/drafts { kit, profile }`}</Kbd>. No drawing needed. Members can also do it by hand at{" "}
+            Seven ready-made glass pavilions, one per kind of business. Your agent picks the kit, applies your brand colours and logo, and saves a private draft in one call: <Kbd>create_room_from_kit</Kbd> over MCP or <Kbd>{`POST /api/v1/drafts { kit, profile }`}</Kbd>. No drawing needed. Have a website? <Kbd>import_brand</Kbd> (or <Kbd>POST /api/v1/brand-import</Kbd>) reads it and proposes the name, colours, logo, building and kit first; pass its <Kbd>importId</Kbd> along. Members can also do it by hand at{" "}
             <a className="text-[#72C6BD] hover:underline" href="/dashboard/kits">
               /dashboard/kits
             </a>
@@ -299,6 +297,7 @@ codex mcp add vibetribe --url ${mcp} --bearer-token-env-var VIBETRIBE_API_KEY`;
           <div>GET  /api/v1/me</div>
           <div>GET  /api/v1/template</div>
           <div>GET  /api/v1/kits · GET /api/v1/kits/:id/preview.png</div>
+          <div>POST /api/v1/brand-import  ({"{ url }"} → proposed brand kit + importId)</div>
           <div>GET  /api/v1/drafts · POST /api/v1/drafts  ({"{ profile, mainframe, svg | pngBase64 }"} or {"{ kit, profile }"})</div>
           <div>GET  /api/v1/drafts/:id</div>
           <div>POST /api/v1/drafts/:id/submit</div>
