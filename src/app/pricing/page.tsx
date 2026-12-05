@@ -34,11 +34,12 @@ export default async function PricingPage() {
       <main className="mx-auto max-w-6xl px-4 pb-24 sm:px-6">
         <section className="vt-fade-up mx-auto max-w-3xl pb-12 pt-14 text-center sm:pt-20">
           <p className="hp-label text-[#5FB6FF]">Pricing</p>
-          <h1 className="mt-3 text-4xl font-semibold leading-[1.1] tracking-tight sm:text-5xl">A storefront in the district, priced like a website.</h1>
+          <h1 data-split="" className="hp-glow-text mt-3 text-4xl font-semibold leading-[1.1] tracking-tight sm:text-5xl">A storefront in the district, priced like a website.</h1>
           <p className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-[#DCE6FF]/65">
             Your agent designs the room. Visitors walk in, meet the owner and become customers. Pick the presence that fits your business.
           </p>
-          <p className="mt-5 inline-flex items-center gap-2 rounded-full border border-dashed border-[#5FB6FF]/50 bg-[#5FB6FF]/[0.07] px-3 py-1 text-[12px] font-medium text-[#5FB6FF]">
+          <p className="mt-5 hp-mono inline-flex items-center gap-2 border border-dashed uppercase tracking-[0.1em] text-[10.5px] border-[#5FB6FF]/50 bg-[#5FB6FF]/[0.07] px-3 py-1 font-medium text-[#5FB6FF]">
+            <span className="hp-sq hp-pulse" aria-hidden />
             Demo pricing — all checkouts are simulated, no real money
           </p>
         </section>
@@ -48,13 +49,13 @@ export default async function PricingPage() {
         <section className="mt-20 grid items-center gap-10 lg:grid-cols-[1fr_1.1fr]">
           <div>
             <p className="hp-label text-[#5FB6FF]">Location, location</p>
-            <h2 className="mt-2 text-3xl font-semibold tracking-tight">Plots closer to the plaza get more visitors.</h2>
+            <h2 data-split="" className="mt-2 text-3xl font-semibold tracking-tight">Plots closer to the plaza get more visitors.</h2>
             <p className="mt-3 text-[15px] leading-relaxed text-[#DCE6FF]/65">
               Every tour starts at Tribe Center. Pro and Flagship members choose their plot; Flagship rooms take a 2×2 corner lot.
             </p>
             <ul className="mt-6 space-y-3">
               {(Object.keys(TIERS) as PlotTier[]).map((t) => (
-                <li key={t} className="vt-ink flex items-center gap-4 rounded-[3px] bg-[#0A1733] px-4 py-3">
+                <li key={t} data-reveal="" className="vt-ink flex items-center gap-4 rounded-[3px] bg-[#0A1733] px-4 py-3">
                   <span className="h-4 w-4 rotate-45 rounded-[3px] border-2" style={{ borderColor: TIERS[t].color, background: `${TIERS[t].color}33` }} />
                   <div className="flex-1">
                     <p className="font-semibold">{TIERS[t].label}</p>
@@ -75,13 +76,14 @@ export default async function PricingPage() {
         </section>
 
         <section className="mx-auto mt-20 max-w-3xl">
-          <h2 className="text-center text-3xl font-semibold tracking-tight">Questions</h2>
-          <div className="mt-8 divide-y divide-white/[0.07] rounded-[3px] border border-white/[0.08] bg-[#0A1733]/60">
+          <p className="hp-label text-center">003 / FAQ</p>
+          <h2 data-split="" className="mt-2 text-center text-3xl font-semibold tracking-tight">Questions</h2>
+          <div className="mt-8 divide-y divide-white/[0.07] vt-ink hp-flat">
             {FAQ.map(([q, a]) => (
-              <details key={q} className="group px-5 py-4 [&_summary::-webkit-details-marker]:hidden">
+              <details key={q} data-reveal="" className="group px-5 py-4 [&_summary::-webkit-details-marker]:hidden">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-medium">
                   {q}
-                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-white/15 text-[#DCE6FF]/60 transition-transform group-open:rotate-45">+</span>
+                  <span className="grid h-6 w-6 shrink-0 place-items-center border border-[#5FB6FF]/30 text-[#5FB6FF] text-[#DCE6FF]/60 transition-transform group-open:rotate-45">+</span>
                 </summary>
                 <p className="mt-2 text-[14px] leading-relaxed text-[#DCE6FF]/65">{a}</p>
               </details>

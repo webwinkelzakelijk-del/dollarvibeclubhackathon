@@ -1,4 +1,5 @@
 import "./ui.css";
+import { HoloMotion } from "./HoloMotion";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Wordmark } from "./Logo";
@@ -72,7 +73,7 @@ export function AuthShell({ title, subtitle, children, footer }: { title: string
           </Link>
           <MiniWorld />
           <div>
-            <h2 className="text-3xl font-semibold leading-tight tracking-tight">
+            <h2 data-split="" className="text-3xl font-semibold leading-tight tracking-tight">
               Give your business a place in the <span className="text-[#5FB6FF]">district</span>.
             </h2>
             <p className="mt-3 max-w-md text-[15px] leading-relaxed text-[#DCE6FF]/65">
@@ -86,13 +87,15 @@ export function AuthShell({ title, subtitle, children, footer }: { title: string
             <Wordmark />
           </Link>
           <div className="vt-fade-up vt-ink-strong rounded-[3px] bg-[#0A1733] p-6 sm:p-8">
-            <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+            <p className="hp-label mb-3 flex items-center gap-2 text-[#5FB6FF]"><span className="hp-sq hp-pulse" aria-hidden />Secure access <span className="ml-auto hp-tag">001</span></p>
+            <h1 data-split="" className="text-2xl font-semibold tracking-tight">{title}</h1>
             <div className="mt-1.5 text-sm text-[#DCE6FF]/60">{subtitle}</div>
             <div className="mt-6">{children}</div>
           </div>
           {footer && <div className="mt-5">{footer}</div>}
         </section>
       </div>
+      <HoloMotion />
     </main>
   );
 }
@@ -104,7 +107,7 @@ export function Field({
 }: React.InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-xs font-medium text-[#DCE6FF]/70">{label}</span>
+      <span className="hp-label mb-1.5 block">{label}</span>
       <input
         {...input}
         className="h-11 w-full rounded-[2px] border-[1.5px] border-[#DCE6FF]/20 bg-[#030B1C] px-3 text-[15px] text-[#DCE6FF] placeholder:text-[#DCE6FF]/30 transition-colors focus:border-[#72C6BD] focus:outline-none"

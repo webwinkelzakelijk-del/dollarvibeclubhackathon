@@ -49,8 +49,22 @@ function tracePath(rows: string[], ox: number, scale: number): string {
   const h = rows.length;
   const w = rows[0].length;
   const filled = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && rows[y][x] === "#";
-  const next = new Map<string, [number, number]>();
+  // a vertex can have two outgoing edges where pixels touch diagonally, so keep a list per vertex
+  const out = new Map<string, [number, number][]>();
   const key = (x: number, y: number) => `${x},${y}`;
+  const next = {
+    set: (k: string, v: [number, number]) => (out.get(k) ?? out.set(k, []).get(k)!).push(v),
+    get: (k: string) => out.get(k)?.[0],
+    delete: (k: string) => {
+      const l = out.get(k);
+      l?.shift();
+      if (!l?.length) out.delete(k);
+    },
+    keys: () => out.keys(),
+    get size() {
+      return out.size;
+    },
+  };
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
       if (!filled(x, y)) continue;
@@ -81,6 +95,7 @@ function tracePath(rows: string[], ox: number, scale: number): string {
       const b = pts[(i + 1) % pts.length];
       return !((a[0] === p[0] && p[0] === b[0]) || (a[1] === p[1] && p[1] === b[1]));
     });
+    if (simple.length < 3) continue;
     d += "M" + simple.map(([x, y]) => `${f(x) + ox * U} ${f(y)}`).join("L") + "Z";
   }
   return d;

@@ -17,8 +17,8 @@
   --holo-chamfer: 14px;
 }
 :root {
-  --hp-display: var(--font-holo-sans), "Inter Tight", var(--font-geist-sans), system-ui, sans-serif;
-  --hp-mono: var(--font-holo-mono), "JetBrains Mono", var(--font-geist-mono), ui-monospace, monospace;
+  --hp-display: var(--holo-font-sans, var(--font-holo-sans)), "Inter Tight", system-ui, sans-serif;
+  --hp-mono: var(--holo-font-mono, var(--font-holo-mono)), "JetBrains Mono", ui-monospace, monospace;
   --hp-line-strong: rgba(120, 170, 255, 0.32);
   --hp-fill: #071330;
   --hp-fill-2: #0a1a3d;
@@ -37,7 +37,7 @@
   background-position: 0 0, 0 0, -1px -1px, -1px -1px;
   background-attachment: fixed;
   color: var(--holo-ice);
-  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--hp-display);
 }
 .vt-page h1,
 .vt-page h2,
@@ -247,8 +247,6 @@
 @keyframes hp-pulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
 .hp-pulse { animation: hp-pulse 2.2s ease-in-out infinite; }
 
-/* JS-driven reveals start hidden only once HoloMotion has armed them (no-JS still sees everything) */
-html.hp-motion [data-reveal]:not(.hp-in) { opacity: 0; }
 html.lenis, html.lenis body { height: auto; }
 .lenis.lenis-smooth { scroll-behavior: auto !important; }
 .lenis.lenis-smooth [data-lenis-prevent] { overscroll-behavior: contain; }
@@ -256,7 +254,6 @@ html.lenis, html.lenis body { height: auto; }
 
 @media (prefers-reduced-motion: reduce) {
   .hp-scan, .hp-pulse { animation: none !important; }
-  html.hp-motion [data-reveal]:not(.hp-in) { opacity: 1; }
 }
 
 @keyframes vt-fade-up {
@@ -370,3 +367,6 @@ html.lenis, html.lenis body { height: auto; }
    sit inside the console shell, which already has one — hide the nested copy. */
 .vt-console-body [data-vt-site-header] { display: none; }
 .vt-console-body .vt-page { min-height: auto; background: none; }
+
+/* SplitText masked lines keep descenders */
+.hp-line { padding-bottom: 0.08em; margin-bottom: -0.08em; }

@@ -1,4 +1,5 @@
 import "./ui.css";
+import { HoloMotion } from "./HoloMotion";
 import Link from "next/link";
 import type { User } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
@@ -45,6 +46,7 @@ export async function SiteHeader({ user, wide }: { user?: User | null; wide?: bo
           </span>
         )}
       </div>
+      <HoloMotion />
     </header>
   );
 }
