@@ -83,6 +83,8 @@ export type RoomTileProps = {
   zoom: number;
   /** quality "high": 2x sprites */
   hiDpi?: boolean;
+  /** engine=mall: move the interior from its iso cell onto its mall unit (stage px) */
+  shift?: { x: number; y: number };
 };
 
 export type ExteriorComponent = NonNullable<RoomTileProps["Exterior"]>;
@@ -91,7 +93,7 @@ export type ExteriorComponent = NonNullable<RoomTileProps["Exterior"]>;
  * A room on the map: slab/tower + art, positioned so the art's floor diamond sits exactly on its cell.
  * The whole tile is one absolutely-positioned box in the depth layer (z-index = painter's order).
  */
-export const RoomTile = memo(function RoomTile({ room, hovered, focused, dimmed, building, growing, highlighted, eager, priority, lod, revealDelay, assets, Exterior, zoom, hiDpi }: RoomTileProps) {
+export const RoomTile = memo(function RoomTile({ room, hovered, focused, dimmed, building, growing, highlighted, eager, priority, lod, revealDelay, assets, Exterior, zoom, hiDpi, shift }: RoomTileProps) {
   const [exteriorFailed, setExteriorFailed] = useState(false);
   const city = !!Exterior && !exteriorFailed;
   // city mode: the interior (plinth + room art) only shows when the room is entered or being built
@@ -107,8 +109,8 @@ export const RoomTile = memo(function RoomTile({ room, hovered, focused, dimmed,
       className={cls}
       data-slug={room.slug}
       style={{
-        left: box.left,
-        top: box.top,
+        left: box.left + (shift?.x ?? 0),
+        top: box.top + (shift?.y ?? 0),
         width: box.width,
         height: box.height,
         zIndex: zIndexOf(room.x, room.y),

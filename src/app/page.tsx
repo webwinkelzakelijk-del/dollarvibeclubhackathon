@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { World } from "@/components/world/World";
-import { engine3dHint, likelyDaylight, loadWorld, siteOrigin, worldBootScript } from "@/components/world/server";
+import { engineHint, likelyDaylight, loadWorld, siteOrigin, worldBootScript } from "@/components/world/server";
 
 export const dynamic = "force-dynamic";
 
@@ -22,12 +22,13 @@ export async function generateMetadata(): Promise<Metadata> {
 /** The world map (Lane C). Server renders the live rooms so the city paints on first load. */
 export default async function Home({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { rooms, assets } = await loadWorld();
-  const engine3d = await engine3dHint(await searchParams);
+  const engine = await engineHint(await searchParams);
+  const engine3d = engine === "3d";
   return (
     <>
-      <World initialRooms={rooms} assets={assets} likelyDaylight={likelyDaylight()} engine3dHint={engine3d} />
+      <World initialRooms={rooms} assets={assets} likelyDaylight={likelyDaylight()} engineHint={engine} />
       {/* places the camera + day/night before first paint (see components/world/boot.ts) */}
-      <script dangerouslySetInnerHTML={{ __html: worldBootScript(rooms, null) }} />
+      <script dangerouslySetInnerHTML={{ __html: worldBootScript(rooms, null, engine3d) }} />
     </>
   );
 }

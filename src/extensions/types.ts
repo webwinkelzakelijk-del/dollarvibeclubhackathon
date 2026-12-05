@@ -77,7 +77,7 @@ export type WorldApi = {
   quality?: "low" | "medium" | "high";
 
   /** Which renderer draws the city right now: "3d" once the three.js scene is up (engine=3d), else "2d". */
-  engine?: "2d" | "3d";
+  engine?: "2d" | "3d" | "mall";
 };
 
 export type RoomProps = { room: LiveRoom };
