@@ -1,7 +1,7 @@
 import "server-only";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { listLiveRooms, type LiveRoom } from "@/lib/rooms";
 import type { DecorSheet, WorldAssets } from "./types";
 import { bootScript, daylightOf } from "./boot";
@@ -81,5 +81,17 @@ export async function siteOrigin(): Promise<URL> {
     return new URL(`${proto.split(",")[0]}://${host.split(",")[0]}`);
   } catch {
     return new URL("http://localhost:3000");
+  }
+}
+
+/** engine=3d hint for server rendering (cookie set by the client switch, or ?engine=3d): skip 2D art downloads. */
+export async function engine3dHint(searchParams?: Record<string, string | string[] | undefined>): Promise<boolean> {
+  const q = searchParams?.engine;
+  if (q === "3d") return true;
+  if (q === "2d") return false;
+  try {
+    return (await cookies()).get("vt_engine")?.value === "3d";
+  } catch {
+    return false;
   }
 }

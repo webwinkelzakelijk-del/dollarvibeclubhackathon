@@ -55,3 +55,26 @@ Props: `prop__flyer_1..4`, `prop__drone`, `prop__maglev_head`, `prop__maglev_car
 "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b --factory-startup -P art/blender/city3d/kit.py
 node art/city3d-optimize.mjs && node art/city3d-manifest.mjs
 ```
+
+## Library packs (lazy-loaded, CC0 + procedural)
+`manifest.json -> library` indexes every library asset: `{ category, pack, tris, size: [x, y, z]
+in cells, origin: "foot" | "centre", source }`, plus `packs.<category> = { file, bytes, nodes }`.
+Load a pack only when its category is needed (same GLTFLoader + MeshoptDecoder as the kit):
+```ts
+const lib = (await fetch("/city3d/manifest.json").then((r) => r.json())).library;
+const pack = await loader.loadAsync(`/city3d/${lib.packs.nature.file}`);
+const tree = pack.scene.getObjectByName("tree__tree_oak")!.clone();
+tree.position.set(gx + 0.8, 0, gy + 0.8);                 // foot on the ground
+tree.rotation.y = rand() * Math.PI * 2;                   // free rotation for nature/props
+```
+Placement rules:
+- **Scale is already final** (1 unit = 1 cell): cars ~0.24 long, trees ~0.3–0.6 tall, people
+  ~0.1, lamps ~0.48, boats 0.3–1.0, maglev cars ~0.5, `maglev_track__*` = 1 cell.
+- **Vehicles, boats, flyers and maglev cars face +X**; rotate about Y by -90° to drive along +Z.
+  Flyers (`flyer__*`) have their origin at the craft centre — set `position.y` to the sky lane.
+- **Buildings** (`building__*`): whole buildings fitted to the 0.76 block (origin = block ground
+  centre), heights vary (skyscrapers up to ~2.5). Brand tint via `Brand_Primary` like the kit.
+- **Materials**: one shared palette for kit + library (`L_*` neutral, `P_*` car paints,
+  `C_*` clothing, `Glass`, `Windows_Lit`, `Brand_*`, `LED_Brand`, `L_Light` warm emissive) — so
+  merging per material keeps draw calls low across the whole city.
+- Contact sheets: `docs/art/library-<category>.png`. Licences: `LICENSES.md`.
