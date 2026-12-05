@@ -12,6 +12,18 @@ import { buildKitCity, createLedMaterial, loadKit } from "./kit";
 import { buildSpaces, screenClick, type SpaceLayer } from "./space";
 import { buildExtras, EXTRA_PACKS } from "./extras";
 import { Construction, hoverRig } from "./fx";
+import { buildTerraces, terraceLayout } from "./terraces3d";
+import { createStorefrontKit, fallbackStorefront, storefrontRenderer } from "./storefronts";
+import { cellToTerrace, storefrontHeight, storefrontTopY, terraceBounds, terraceSlots, terraceTier, withSponsor, type StorefrontOutput, type TerraceSlot } from "@/lib/terraces";
+
+/** "mall" = the terrace mall (default on this branch); "streets" = the street-grid city. ?layout=streets overrides. */
+export function defaultLayout(): "mall" | "streets" {
+  if (typeof window !== "undefined") {
+    const q = new URLSearchParams(window.location.search).get("layout");
+    if (q === "streets" || q === "mall") return q;
+  }
+  return "mall";
+}
 import { createAtlasMaterial, createCityMaterial, type CityUniforms } from "./materials";
 
 /**
@@ -43,9 +55,25 @@ export type CityContext = {
 
 export type CityOptions = { daylight?: number; quality?: Quality; lights?: boolean; /** false = force procedural buildings */ kit?: boolean; /** slug of the entered room: its building is hidden */ focused?: string | null;
   /** Lane N's Space Editor: single-plot preview (no traffic), focusSlug stays visible */
-  editor?: boolean; focusSlug?: string };
+  editor?: boolean; focusSlug?: string;
+  /** "mall" (terrace mall) or "streets" (street grid); default defaultLayout() */
+  layout?: "mall" | "streets";
+  /** slugs with a sponsored storefront (Lane G sponsor slots); default: the demo-labelled ones */
+  sponsored?: string[] };
 
 export type CityHandle = {
+  /** "mall" when the terrace mall layout is active */
+  layout?: "mall" | "streets";
+  /** terrace mall: fascia sign point + storefront floor centre (world space) */
+  anchorOf?: (slug: string) => { sign: { x: number; y: number; z: number }; floor: { x: number; y: number; z: number } } | null;
+  /** terrace mall: world bounds of the whole mall */
+  bounds?: () => { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } };
+  /** terrace mall: the plaza stage LED wall (world rect facing +Z) for in-world billboard content */
+  stageScreen?: () => { center: { x: number; y: number; z: number }; width: number; height: number };
+  setSponsored?: (slugs: string[]) => void;
+  /** play the live construction for a room's storefront; returns its duration in ms */
+  construct?: (slug: string) => number;
+  slotOf?: (slug: string) => TerraceSlot | null;
   update: (rooms: LiveRoom[]) => void;
   pick: (ndcX: number, ndcY: number) => string | null;
   buildingTopY: (slug: string) => number;
@@ -67,6 +95,8 @@ export type CityHandle = {
 };
 
 const NIGHT_GLASS = new THREE.Color("#1a2430");
+import { PLAZA as TERRACE_PLAZA } from "@/lib/terraces";
+const TERRACE_STAGE_Z = TERRACE_PLAZA.z0 + 0.09;
 const DAY_GLASS = new THREE.Color("#a7bfd2");
 
 function tint(b: ResolvedBuilding, led?: string): ResolvedBuilding {
@@ -107,6 +137,8 @@ type Entry = { room: LiveRoom; b: ResolvedBuilding; group: THREE.Group; body: TH
 export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityOptions = {}): Promise<CityHandle> {
   let quality: Quality = opts.quality ?? ctx.quality ?? "medium";
   const editor = opts.editor === true;
+  const mall = (opts.layout ?? defaultLayout()) === "mall";
+  let sponsored = new Set(opts.sponsored ?? ["breezedeploy", "tommyyipxyz"]);
   let daylight = opts.daylight ?? ctx.daylight ?? 0;
   if (typeof document !== "undefined" && document.fonts?.ready) await document.fonts.ready.catch(() => {});
 
@@ -155,8 +187,8 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
   const ownLights = opts.lights ?? !shellLights;
   if (ownLights) root.add(lights);
 
-  let L: Layout = layout(rooms);
-  let ground: Ground = buildGround(L, cityMat, quality, kit);
+  let L: Layout = mall ? terraceLayout(rooms) : layout(rooms);
+  let ground: Ground = mall ? buildTerraces(rooms, L, cityMat, kit) : buildGround(L, cityMat, quality, kit);
   root.add(ground.group);
   const buildings = new THREE.Group();
   buildings.name = "buildings";
@@ -206,15 +238,16 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
     };
     for (const e of entries.values()) {
       if (e.room.slug === hidden) continue;
-      const { x, z } = e.group.position;
-      quad(x, z, 0.62, e.room.profile.space?.ambient?.light ?? e.b.led ?? e.b.facade);
+      const { x, y, z } = e.group.position;
+      if (mall) quad(x, z + 0.55, 0.55, e.room.profile.space?.ambient?.light ?? e.b.led ?? e.b.facade, 0.9, y + 0.02);
+      else quad(x, z, 0.62, e.room.profile.space?.ambient?.light ?? e.b.led ?? e.b.facade);
     }
     // Tribe Center: the brightest, warmest pool in the city
     quad(1, 1, 1.35, "#ffc35a", 1.6, 0.045);
     quad(1, 1, 0.7, "#ffe2a8", 1.2, 0.046);
     // warm pools under every street lamp (same positions as the lamp posts)
     const { land } = L;
-    for (let gx = land.x0 + 1; gx <= land.x1; gx++) for (let gz = land.z0 + 1; gz <= land.z1; gz++) if (!(gx === 1 && gz === 1)) quad(gx + 0.11, gz + 0.11, 0.2, "#ffcf8a", 0.9, 0.006);
+    if (!mall) for (let gx = land.x0 + 1; gx <= land.x1; gx++) for (let gz = land.z0 + 1; gz <= land.z1; gz++) if (!(gx === 1 && gz === 1)) quad(gx + 0.11, gz + 0.11, 0.2, "#ffcf8a", 0.9, 0.006);
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
@@ -259,6 +292,7 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
     lastSlots = slots;
     rebuildPools();
     queueMicrotask(rebuildSpaces);
+    if (mall) return rebuildStorefronts();
     if (kit) return rebuildKit(slots);
     const geos: THREE.BufferGeometry[] = [];
     for (const e of entries.values()) {
@@ -353,6 +387,20 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
     void slots;
     group.name = r.slug;
     group.position.set(r.x + 0.5, 0.025, r.y + 0.5);
+    if (mall) {
+      const slot = cellToTerrace(r.x, r.y);
+      const tier = terraceTier(r.netVotes);
+      const h = storefrontHeight(tier);
+      group.position.set(slot.position.x, slot.position.y + 0.012, (slot.box.z0 + slot.box.z1) / 2);
+      const hb = new THREE.Mesh(new THREE.BoxGeometry(slot.width, h, slot.box.z1 - slot.box.z0).translate(0, h / 2, 0), hitMat);
+      hb.userData.slug = r.slug;
+      group.add(hb);
+      group.visible = r.slug !== hidden;
+      if (!prev) buildings.add(group);
+      const e: Entry = { room: r, b, group, body: hb, top: slot.position.y + 0.012 + h - 0.025, sig: signature(r, b) + b.floors + "|" + tier, rise: null };
+      entries.set(r.slug, e);
+      return e;
+    }
     const body = new THREE.Mesh(built.body, kit ? hitMat : cityMat);
     group.visible = r.slug !== hidden;
     if (kit) body.scale.y = built.height;
@@ -415,8 +463,71 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
     rebuildDecals(slots);
   }
 
+  // ---------------------------------------------------------------- terrace mall storefronts
+  const sfKit = createStorefrontKit(cityMat, ctx.requestRender, ctx.renderer.capabilities.getMaxAnisotropy());
+  const storefronts = new Map<number, { out: StorefrontOutput; key: string; slug: string | null; slot: TerraceSlot; tier?: number }>();
+  /** run the construction / growth sequence on a storefront (clip reveal, beam, sparks); returns ms */
+  function startStorefrontFx(slug: string, mode: "build" | "grow", from?: number): number {
+    const s = [...storefronts.values()].find((x) => x.slug === slug);
+    if (!s) return 0;
+    const obj = s.out.object as THREE.Object3D;
+    const brand = rooms.find((r) => r.slug === slug)?.profile.brand?.primary ?? "#F2C06B";
+    storefrontLayer.remove(obj);
+    fx.get(slug)?.c.dispose();
+    const c = new Construction(obj, s.slot.position.x, (s.slot.box.z0 + s.slot.box.z1) / 2, s.out.topY, Math.max(1, Math.round((s.out.topY - s.slot.position.y) / 0.3)), brand, editor ? "low" : quality, from ?? s.slot.position.y, mode);
+    fx.set(slug, { c, owned: [] });
+    root.add(c.group);
+    startAnim();
+    return Math.round((editor || quality === "low" ? (mode === "grow" ? 1.1 : 0.8) : mode === "grow" ? 1.1 : 3.5) * 1000);
+  }
+  const storefrontLayer = new THREE.Group();
+  storefrontLayer.name = "storefronts";
+  root.add(storefrontLayer);
+  function rebuildStorefronts() {
+    if (!mall) return;
+    const byslug = new Map(rooms.map((r) => [r.slug, r]));
+    const seen = new Set<number>();
+    const render = storefrontRenderer();
+    for (const { slot: raw, slug } of terraceSlots(rooms)) {
+      const room = slug ? (byslug.get(slug) ?? null) : null;
+      const slot = withSponsor(raw, !!slug && sponsored.has(slug));
+      const tier = room ? terraceTier(room.netVotes) : 1;
+      seen.add(slot.order);
+      const key = JSON.stringify([slot.premium, slug, tier, room?.profile.name, room?.profile.brand, room?.profile.building?.signText, room?.artUrl, quality, slug === hidden]);
+      const prev = storefronts.get(slot.order);
+      if (prev?.key === key) continue;
+      // live construction: a new neighbour moved in (available -> room), or the storefront grew a tier
+      const fxMode: "build" | "grow" | null = !mountedReady || !slug ? null : !prev || !prev.slug ? "build" : prev.slug === slug && tier > (prev.tier ?? 1) ? "grow" : null;
+      const fromY = prev && fxMode === "grow" ? prev.out.topY : slot.position.y;
+      if (prev) {
+        storefrontLayer.remove(prev.out.object as THREE.Object3D);
+        prev.out.dispose();
+      }
+      let out: StorefrontOutput;
+      try {
+        out = render(sfKit, { slot, room, tier, quality, daylight });
+      } catch (err) {
+        console.warn("[city3d] storefront renderer failed, using fallback", err);
+        out = fallbackStorefront(sfKit, { slot, room, tier, quality, daylight });
+      }
+      const obj = out.object as THREE.Object3D;
+      obj.visible = !slug || slug !== hidden;
+      storefrontLayer.add(obj);
+      storefronts.set(slot.order, { out, key, slug, slot, tier });
+      if (fxMode && slug) startStorefrontFx(slug, fxMode, fromY);
+    }
+    for (const [k, s] of storefronts)
+      if (!seen.has(k)) {
+        storefrontLayer.remove(s.out.object as THREE.Object3D);
+        s.out.dispose();
+        storefronts.delete(k);
+      }
+    ctx.requestRender();
+  }
+  const storefrontOf = (slug: string) => [...storefronts.values()].find((s) => s.slug === slug) ?? null;
+
   function rebuildKit(slots: ReturnType<typeof rebuildAtlas>) {
-    if (!kit) return;
+    if (!kit || mall) return;
     if (kitGroup) {
       root.remove(kitGroup);
       kitGroup.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
@@ -452,6 +563,21 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
   function finishFx(slug: string) {
     const f = fx.get(slug);
     if (!f) return;
+    if (mall) {
+      root.remove(f.c.group);
+      f.c.dispose();
+      fx.delete(slug);
+      const s = [...storefronts.values()].find((x) => x.slug === slug);
+      if (s) {
+        s.out.dispose();
+        storefronts.delete(s.slot.order);
+      }
+      const ready = mountedReady;
+      mountedReady = false; // re-render without re-triggering the sequence
+      rebuildStorefronts();
+      mountedReady = ready;
+      return;
+    }
     root.remove(f.c.group);
     f.c.group.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
     f.c.dispose();
@@ -463,7 +589,7 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
   // ---------------------------------------------------------------- library extras (lazy packs)
   let extras: THREE.Group | null = null;
   function rebuildExtras() {
-    if (!kit || !kit.loaded.size) return;
+    if (!kit || !kit.loaded.size || mall) return;
     if (extras) {
       root.remove(extras);
       extras.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
@@ -576,6 +702,20 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
   const ndc = new THREE.Vector2();
 
   const handle: CityHandle = {
+    layout: mall ? "mall" : "streets",
+    anchorOf(slug) {
+      if (!mall) return null;
+      const s = storefrontOf(slug);
+      if (!s) return null;
+      return { sign: { x: s.slot.position.x, y: s.out.topY, z: s.slot.box.z1 }, floor: { x: s.slot.position.x, y: s.slot.position.y, z: (s.slot.box.z0 + s.slot.box.z1) / 2 } };
+    },
+    bounds: () => terraceBounds(rooms),
+    stageScreen: () => ({ center: { x: 1, y: 0.62, z: TERRACE_STAGE_Z }, width: 2.2, height: 0.95 }),
+    setSponsored(slugs) {
+      sponsored = new Set(slugs);
+      rebuildStorefronts();
+    },
+    slotOf: (slug) => storefrontOf(slug)?.slot ?? null,
     update(list) {
       const cellsChanged = list.length !== rooms.length || list.some((r, i) => rooms[i]?.x !== r.x || rooms[i]?.y !== r.y);
       rooms = list;
@@ -583,8 +723,8 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
         root.remove(ground.group, life.group);
         ground.dispose();
         life.dispose();
-        L = layout(list);
-        ground = buildGround(L, cityMat, quality, kit);
+        L = mall ? terraceLayout(list) : layout(list);
+        ground = mall ? buildTerraces(list, L, cityMat, kit) : buildGround(L, cityMat, quality, kit);
         life = new CityLife(L, cityMat, editor ? "low" : quality, brandColours(list), kit);
         root.add(ground.group, life.group);
         fitShadow();
@@ -613,6 +753,12 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
       return (hits[0]?.object.userData.slug as string | undefined) ?? null;
     },
     buildingTopY(slug) {
+      if (mall) {
+        const s = storefrontOf(slug);
+        if (s) return s.out.topY;
+        const r = rooms.find((x) => x.slug === slug);
+        return r ? storefrontTopY(cellToTerrace(r.x, r.y), terraceTier(r.netVotes)) : 0;
+      }
       const e = entries.get(slug);
       return e ? 0.025 + e.top * e.group.scale.y : 0;
     },
@@ -630,9 +776,15 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
       rebuildPools();
       rebuildSpaces();
       rebuildExtras();
+      rebuildStorefronts();
       ctx.requestRender();
     },
     hover(slug) {
+      if (mall) {
+        for (const s of storefronts.values()) (s.out.object as THREE.Object3D).position.y = s.slug && s.slug === slug ? 0.04 : 0;
+        ctx.requestRender();
+        return;
+      }
       if (hoverState?.slug === slug) return;
       if (focusMesh) {
         root.remove(focusMesh);
@@ -672,6 +824,10 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
       root.add(rig.group);
       ctx.requestRender();
     },
+    construct(slug) {
+      if (!mall) return 0;
+      return startStorefrontFx(slug, "build");
+    },
     skipConstruction() {
       for (const f of fx.values()) f.c.skip();
       ctx.requestRender();
@@ -706,7 +862,7 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
       root.remove(ground.group, life.group);
       ground.dispose();
       life.dispose();
-      ground = buildGround(L, cityMat, q, kit);
+      ground = mall ? buildTerraces(rooms, L, cityMat, kit) : buildGround(L, cityMat, q, kit);
       life = new CityLife(L, cityMat, editor ? "low" : q, brandColours(rooms), kit);
       root.add(ground.group, life.group);
       rebuildExtras();
@@ -718,6 +874,8 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
     dispose() {
       disposed = true;
       offSettings?.();
+      for (const s of storefronts.values()) s.out.dispose();
+      sfKit.dispose();
       extras?.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
       if (spaces) {
         root.remove(spaces.group);
