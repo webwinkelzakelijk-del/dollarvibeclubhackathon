@@ -5,11 +5,11 @@
  * ray toward the fixed dimetric camera; any ad volume on that ray covers the store -> a hit. Also checks
  * that ad volumes do not intersect the store recesses. Exit code 1 on any hit.
  */
-import { TERRACE, terraceSlots } from "@/lib/terraces";
-import { plazaProps } from "@/features/city3d/terrace-props";
-import { adAnchors, anchorVolumes, TO_CAMERA, type Obb, type V3 } from "./anchors";
+import { levelCount, TERRACE, terraceSlots } from "@/lib/terraces";
+import { adAnchors } from "@/features/city3d/terrace-props";
+import { anchorVolumes, domeColumnAnchors, safeAnchors, TO_CAMERA, type Obb, type V3 } from "./anchors";
 
-function rayHitsObb(p: V3, d: V3, b: Obb): boolean {
+export function rayHits(p: V3, d: V3, b: Obb): boolean {
   const c = Math.cos(b.yaw),
     s = Math.sin(b.yaw);
   const rel = { x: p.x - b.c.x, y: p.y - b.c.y, z: p.z - b.c.z };
@@ -34,11 +34,8 @@ function rayHitsObb(p: V3, d: V3, b: Obb): boolean {
 }
 
 export function checkAds(levelsRooms: { x: number; y: number; slug: string }[] = []) {
-  const anchors = adAnchors(levelsRooms);
+  const anchors = [...safeAnchors(adAnchors(levelsRooms, levelCount(levelsRooms))), ...domeColumnAnchors(levelsRooms)];
   const vols = anchors.flatMap((a) => anchorVolumes(a).map((v) => ({ a, v })));
-  // baseline: T-1's own stage LED wall (our stage screen sits on its face, inside its silhouette)
-  const wall = plazaProps().find((q) => q.name === "led-wall")!;
-  const wallObb: Obb = { c: { x: wall.cx, y: (wall.y0 + wall.y1) / 2, z: wall.cz }, h: { x: wall.hx, y: (wall.y1 - wall.y0) / 2, z: wall.hz }, yaw: wall.rot };
   const hits = new Map<string, number>();
   let samples = 0;
   for (const { slot } of terraceSlots(levelsRooms)) {
@@ -47,9 +44,8 @@ export function checkAds(levelsRooms: { x: number; y: number; slug: string }[] =
       for (let y = 0.0; y <= TERRACE.ceiling; y += 0.04) {
         const p = slot.facing === "+z" ? { x: box.x0 + (box.x1 - box.x0) * k, y: position.y + y, z: box.z1 + 0.001 } : { x: box.x1 + 0.001, y: position.y + y, z: box.z0 + (box.z1 - box.z0) * k };
         samples++;
-        const behindWall = rayHitsObb(p, TO_CAMERA, wallObb);
         for (const { a, v } of vols)
-          if (rayHitsObb(p, TO_CAMERA, v) && !(a.kind === "stage_wall" && behindWall)) {
+          if (rayHits(p, TO_CAMERA, v)) {
             const key = `${a.id} covers L${slot.level}-${slot.wing}${slot.index}`;
             hits.set(key, (hits.get(key) ?? 0) + 1);
           }
