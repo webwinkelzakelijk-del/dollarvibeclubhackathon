@@ -113,6 +113,7 @@ export async function createEngine(
   let bloomPass: { strength: number } | null = null;
   /** T-7: realistic light rig + post for the terrace mall (replaces the shell sun/hemi and bloom composer) */
   let mallLight: import("@/features/terrace/materials/lighting").MallLighting | null = null;
+  let unsubTex: (() => void) | null = null;
 
   const frame = (t: number) => {
     raf = 0;
@@ -316,7 +317,19 @@ export async function createEngine(
 
   const upgrade = async () => {
     try {
+      // T-7: in mall layout, fetch the material textures while the city chunk loads, and re-render on every
+      // texture arrival (an unloaded texture samples black; a static day scene would keep that frame)
+      const pre =
+        wantLayout === "mall"
+          ? import("@/features/terrace/materials/library")
+              .then((m) => {
+                if (!unsubTex) unsubTex = m.onMallTextureLoad(() => requestRender());
+                return Promise.race([m.preloadMallTextures({ quality }), new Promise((r) => setTimeout(r, 4000))]);
+              })
+              .catch(() => undefined)
+          : null;
       const mod = await init.loadCity();
+      await pre;
       if (disposed) return;
       const next = await mod.mountCity(ctx, rooms, { focused, daylight, quality, layout: wantLayout });
       // ?layout=mall: until the detailed city supports the terrace layout, keep the terrace stub
@@ -485,6 +498,8 @@ export async function createEngine(
       document.removeEventListener("visibilitychange", onVis);
       city.dispose();
       composer?.dispose?.();
+      unsubTex?.();
+      mallLight?.dispose();
       skyTex.dispose();
       renderer.dispose();
       frameCbs.clear();
