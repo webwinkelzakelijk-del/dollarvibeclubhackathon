@@ -28,6 +28,7 @@ import {
   SIGN_VERT,
 } from "./shaders";
 import { drawSignAtlas, signGrid } from "./signs";
+import { createDistricts, districtsOf } from "./districts";
 import { CELL, CROWN_H, DEFAULT_SPONSORED, HUB_FOOT, HUB_H, HUB_ID, blockHeight, buildingStyle, clamp01, defaultCellToWorld, expoOut, floorBand, floorsFor, seedOf } from "./layout";
 
 export type * from "./types";
@@ -51,9 +52,9 @@ const COLORS = {
   active: new THREE.Color("#72C6BD"),
   activeHi: new THREE.Color("#9FD8D1"),
 };
-/** zoom LOD (camera -> ground focus distance, m): rooftop signs below SIGN_NEAR, all names up to MID_FAR, premium only beyond */
-const SIGN_NEAR = 720;
-const MID_FAR = 1500;
+/** zoom LOD in metres-per-CSS-px x 1000 at the focus: rooftop signs below SIGN_NEAR, all names up to MID_FAR, premium only beyond */
+const SIGN_NEAR = 500;
+const MID_FAR = 580;
 
 /** silhouette: 0 plain, 1 setback crown, 2 antenna, 3 crown + antenna (sponsors always 3) */
 type Style = 0 | 1 | 2 | 3;
@@ -183,6 +184,9 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       uGain: gain,
     },
   });
+
+  const districts = createDistricts(labelMat.uniforms.uFocusDist);
+  root.add(districts.mesh);
 
   /* ------------------------------------------------------------------ instanced meshes */
   const boxGeo = new THREE.BoxGeometry(1, 1, 1);
@@ -571,6 +575,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     indexGold();
     drawLabels();
     drawSigns();
+    districts.update(districtsOf(blocks.map((b) => b.room), cell));
     writeAll();
     syncFocusUniform();
     requestRender();
@@ -664,7 +669,11 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     if (++tuneT % 30 === 1) tuneForViewport(); // cheap; catches rotation / resize
     const cam = opts.camera();
     cam.getWorldDirection(fwd);
-    labelMat.uniforms.uFocusDist.value = fwd.y < -0.02 ? Math.max(cell * 2, (cam.position.y - hubBase.y) / -fwd.y) : 1e6;
+    const fd = fwd.y < -0.02 ? Math.max(cell * 2, (cam.position.y - hubBase.y) / -fwd.y) : 1e6;
+    // LOD by on-screen scale (metres per CSS px at the focus, x1000) so phones and desktops switch at the same look
+    const vh = labelMat.uniforms.uViewportH.value as number;
+    const fov = (cam as THREE.PerspectiveCamera).isPerspectiveCamera ? (cam as THREE.PerspectiveCamera).fov : 34;
+    labelMat.uniforms.uFocusDist.value = ((fd * 2 * Math.tan(THREE.MathUtils.degToRad(fov) / 2)) / Math.max(1, vh)) * 1000;
     // hub rings + beam fade out as the camera closes in on the hub (no additive blow-out up close)
     const dh = Math.hypot(cam.position.x - hubBase.x, Math.max(0, cam.position.y - hubBase.y - hubH), cam.position.z - hubBase.z);
     const t = Math.min(1, Math.max(0, (dh - cell * 1.5) / (cell * 5)));
@@ -699,7 +708,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
   function tuneForViewport() {
     const vw = opts.viewport?.().width ?? (typeof window !== "undefined" ? window.innerWidth : 1440);
     const phone = vw < 640;
-    labelMat.uniforms.uPx.value = phone ? 170 : 220;
+    labelMat.uniforms.uPx.value = phone ? 150 : 180;
     labelMat.uniforms.uViewportH.value = opts.viewport?.().height ?? (typeof window !== "undefined" ? window.innerHeight : 900);
   }
 
@@ -1142,6 +1151,15 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       z1 = Math.max(z1, b.base.z);
     }
     if (!isFinite(x0)) return;
+    // a whole category: include its district plate so the flight lands on the neighbourhood
+    const key = [...slugs].sort().join(",");
+    const dist = districts.list.find((d) => [...d.slugs].sort().join(",") === key);
+    if (dist) {
+      x0 = Math.min(x0, dist.x);
+      x1 = Math.max(x1, dist.x);
+      z0 = Math.min(z0, dist.z);
+      z1 = Math.max(z1, dist.z);
+    }
     const span = Math.max(x1 - x0, z1 - z0);
     void cam3.flyTo({ x: (x0 + x1) / 2, y: 0, z: (z0 + z1) / 2 }, { distance: Math.max(cell * 8, span * 2.6 + cell * 5), ms: 1100 });
   }
@@ -1233,6 +1251,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       poolGeo.dispose();
       labelGeo.dispose();
       signGeo.dispose();
+      districts.dispose();
       signMat.dispose();
       signTex?.dispose();
       signMesh?.geometry.dispose();

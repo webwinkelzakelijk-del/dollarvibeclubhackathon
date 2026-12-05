@@ -511,7 +511,12 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
     last = now;
     const keyMove = applyKeys(dt);
-    const moving = cam.update(dt) || keyMove;
+    // cursor light: eased strength, radius grows with distance; off in a room view / while flying
+    const curTo = cam.locked || cam.flying ? 0 : hoverCur.to;
+    const curMoving = Math.abs(curTo - hoverCur.on) > 0.002;
+    hoverCur.on = curMoving ? hoverCur.on + (curTo - hoverCur.on) * (1 - Math.exp(-6 * dt)) : curTo;
+    shared.uCursor.value.set(hoverCur.x, hoverCur.z, Math.max(30, cam.cur.dist * 0.16), hoverCur.on);
+    const moving = cam.update(dt) || keyMove || curMoving;
     const t = (now - t0) / 1000;
     for (let i = 0; i < frameCbs.length; i++) frameCbs[i](dt, t);
     // ---- kinetic: screen-space camera velocity -> strength + direction (smoothed, clamped dt) ----
@@ -657,7 +662,28 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     }
     requestRender();
   };
+  // C-2 hover parallax + cursor light (mouse only, not with reduced motion)
+  const hoverCur = { x: 0, z: 0, on: 0, to: 0 };
+  const onHover = (e: PointerEvent) => {
+    if (e.pointerType !== "mouse" || reduced) return;
+    const p = rel(e);
+    cam.par.on = true;
+    cam.par.tx = Math.max(-1, Math.min(1, (p.x / W) * 2 - 1));
+    cam.par.ty = Math.max(-1, Math.min(1, (p.y / H) * 2 - 1));
+    if (cam.groundAt(p.x, p.y, cam.cur, tmpP)) {
+      hoverCur.x = tmpP.x;
+      hoverCur.z = tmpP.z;
+      hoverCur.to = pointers.size ? 0 : 1;
+    } else hoverCur.to = 0;
+    requestRender();
+  };
+  const onHoverLeave = () => {
+    cam.par.tx = cam.par.ty = 0;
+    hoverCur.to = 0;
+    requestRender();
+  };
   const onMove = (e: PointerEvent) => {
+    onHover(e);
     if (!pointers.has(e.pointerId)) return;
     const p = rel(e);
     pointers.set(e.pointerId, p);
@@ -732,6 +758,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
   canvas.addEventListener("pointermove", onMove);
   canvas.addEventListener("pointerup", onUp);
   canvas.addEventListener("pointercancel", onUp);
+  canvas.addEventListener("pointerleave", onHoverLeave);
   canvas.addEventListener("wheel", onWheel, { passive: false });
   window.addEventListener("keydown", onKey);
   window.addEventListener("keyup", onKey);
@@ -892,6 +919,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
       canvas.removeEventListener("pointermove", onMove);
       canvas.removeEventListener("pointerup", onUp);
       canvas.removeEventListener("pointercancel", onUp);
+      canvas.removeEventListener("pointerleave", onHoverLeave);
       canvas.removeEventListener("wheel", onWheel);
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keyup", onKey);
