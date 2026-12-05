@@ -77,8 +77,8 @@ export function layoutCity(roomCells: { x: number; y: number }[]): CityLayout {
   const all = [...anchors, ...lots];
   const xs = all.map((c) => c[0]);
   const ys = all.map((c) => c[1]);
-  const land = { x0: Math.min(...xs) - 1, y0: Math.min(...ys) - 1, x1: Math.max(...xs) + 1, y1: Math.max(...ys) + 1 };
-  const water = { x0: land.x0 - 3, y0: land.y0 - 3, x1: land.x1 + 3, y1: land.y1 + 3 };
+  const land = { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
+  const water = { x0: land.x0 - 2, y0: land.y0 - 2, x1: land.x1 + 2, y1: land.y1 + 2 };
   const lotSet = new Set(lots.map(([x, y]) => k(x, y)));
   const plazaSet = new Set(PLAZA.map(([x, y]) => k(x, y)));
 
@@ -204,9 +204,9 @@ export function layoutCity(roomCells: { x: number; y: number }[]): CityLayout {
   for (let gx = land.x0 + 1; gx <= land.x1; gx++) if (gx !== 1) roads.push({ a: toW(gx, land.y0 + 0.2), b: toW(gx, land.y1 + 0.8) });
   for (let gy = land.y0 + 1; gy <= land.y1; gy++) if (gy !== 1) roads.push({ a: toW(land.x0 + 0.2, gy), b: toW(land.x1 + 0.8, gy) });
   const channels: CityLayout["channels"] = [
-    { a: toW(water.x0 + 0.3, land.y1 + 2.2), b: toW(water.x1 + 0.7, land.y1 + 2.2) },
-    { a: toW(land.x1 + 2.3, water.y1 + 0.7), b: toW(land.x1 + 2.3, water.y0 + 0.3) },
-    { a: toW(water.x1 + 0.6, land.y0 - 1.6), b: toW(water.x0 + 0.4, land.y0 - 1.6) },
+    { a: toW(water.x0 + 0.3, land.y1 + 2.4), b: toW(water.x1 + 0.7, land.y1 + 2.4) },
+    { a: toW(land.x1 + 2.4, water.y1 + 0.7), b: toW(land.x1 + 2.4, water.y0 + 0.3) },
+    { a: toW(water.x1 + 0.6, land.y0 - 1.5), b: toW(water.x0 + 0.4, land.y0 - 1.5) },
   ];
 
   const tl = P(water.x0, water.y1 + 1);

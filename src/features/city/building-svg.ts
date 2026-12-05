@@ -139,194 +139,189 @@ export function buildingSvg(b: ResolvedBuilding, o: RenderOpts): string {
   const top = GH + b.floors * fh;
   const st = styleColours(b);
   const night = o.daylight === undefined ? null : 1 - o.daylight;
-  const lightsAttr = night === null ? `class="vtk-lights"` : `opacity="${r1(night)}"`;
-  const nightAttr = (k: number) => (night === null ? `class="vtk-night" style="--k:${k}"` : `opacity="${r1(night * k)}"`);
+  // browser: CSS var --d drives these; server: explicit opacities
+  const lights = night === null ? `class="vtk-lights"` : `opacity="${r1(night)}"`;
+  const glow = night === null ? `class="vtk-glow"` : `opacity="${r1(0.45 + 0.55 * night)}"`;
+  const dark = (k: number) => (night === null ? `class="vtk-night" style="--k:${k}"` : `opacity="${r1(night * k)}"`);
 
-  const defs = windowPatterns(id, b.style, fh, st);
-  const shadow = `<polygon points="${pts([CX - HW + 26, CY + 8], [CX + 26, CY + HH + 8], [CX + HW + 34, CY + 4], [CX + 34, CY - HH + 4])}" fill="#05080d" opacity=".28"/>`;
+  const Lf = (z0: number, z1: number) => pts(L(z0), B(z0), B(z1), L(z1));
+  const Rf = (z0: number, z1: number) => pts(B(z0), R(z0), R(z1), B(z1));
+  const lidPts = pts(T(top), R(top), B(top), L(top));
 
-  // ground floor
-  const ground = [
-    `<polygon points="${pts(L(0), B(0), B(GH), L(GH))}" fill="${st.groundL}"/>`,
-    `<polygon points="${pts(B(0), R(0), R(GH), B(GH))}" fill="${st.groundR}"/>`,
-    // shop glass + door (left = entrance side)
-    `<g transform="${leftFrame(GH)}"><rect x="5" y="12" width="${r1(HW - 10)}" height="${GH - 14}" fill="${st.glass}"/><rect x="5" y="12" width="${r1(HW - 10)}" height="${GH - 14}" fill="${st.lit}" ${lightsAttr}/><rect x="${r1(HW / 2 - 6)}" y="14" width="12" height="${GH - 14}" fill="${shade(st.glass, -0.35)}"/><path d="M5 12h${r1(HW - 10)}" stroke="${b.accent}" stroke-width="1.4"/></g>`,
-    `<g transform="${rightFrame(GH)}"><rect x="6" y="12" width="${r1(HW - 12)}" height="${GH - 16}" fill="${shade(st.glass, -0.15)}"/><rect x="6" y="12" width="${r1(HW - 12)}" height="${GH - 16}" fill="${st.lit}" ${lightsAttr} style="--o:.8"/></g>`,
+  const shadow = `<polygon points="${pts([CX - HW + 26, CY + 8], [CX + 26, CY + HH + 8], [CX + HW + 34, CY + 4], [CX + 34, CY - HH + 4])}" fill="#04070c" opacity=".26"/>`;
+
+  /* 1. materials */
+  const base = [
+    `<polygon points="${Lf(0, GH)}" fill="${st.groundL}"/>`,
+    `<polygon points="${Rf(0, GH)}" fill="${st.groundR}"/>`,
+    b.floors > 0 ? `<polygon points="${Lf(GH, top)}" fill="${st.left}"/><polygon points="${Rf(GH, top)}" fill="${st.right}"/>` : "",
+    b.floors > 0 ? `<polygon points="${Lf(GH, top)}" fill="url(#${id}-wl)"/><polygon points="${Rf(GH, top)}" fill="url(#${id}-wr)"/>` : "",
+    // shop glass (left = entrance) + side glazing
+    `<g transform="${leftFrame(GH)}"><rect x="5" y="13" width="${r1(HW - 10)}" height="${GH - 15}" fill="${st.glass}"/><rect x="${r1(HW / 2 - 6)}" y="16" width="12" height="${GH - 16}" fill="${shade(st.glass, -0.4)}"/></g>`,
+    `<g transform="${rightFrame(GH)}"><rect x="6" y="13" width="${r1(HW - 12)}" height="${GH - 17}" fill="${shade(st.glass, -0.12)}"/></g>`,
     groundExtras(b, st),
-    // sign band over the entrance
-    `<g transform="${leftFrame(GH)}"><rect x="4" y="1.5" width="${r1(HW - 8)}" height="9" rx="1.5" fill="${st.sign}" stroke="${b.accent}" stroke-width=".8"/>${
-      detail ? signText(b.signText, HW - 12, st.signInk) : ""
-    }</g>`,
+    `<polygon points="${lidPts}" fill="${st.roof}"/>`,
+    // soft vertical light gradient on the lit face
+    `<polygon points="${Lf(0, top)}" fill="url(#${id}-sheen)"/>`,
   ].join("");
 
-  // body (all upper floors as one prism; floors read through the window pattern)
-  const body =
-    b.floors > 0
-      ? [
-          `<polygon points="${pts(L(GH), B(GH), B(top), L(top))}" fill="${st.left}"/>`,
-          `<polygon points="${pts(B(GH), R(GH), R(top), B(top))}" fill="${st.right}"/>`,
-          `<polygon points="${pts(L(GH), B(GH), B(top), L(top))}" fill="url(#${id}-wl)"/>`,
-          `<polygon points="${pts(B(GH), R(GH), R(top), B(top))}" fill="url(#${id}-wr)"/>`,
-          `<g ${lightsAttr}><polygon points="${pts(L(GH), B(GH), B(top), L(top))}" fill="url(#${id}-ll)"/><polygon points="${pts(B(GH), R(GH), R(top), B(top))}" fill="url(#${id}-lr)"/></g>`,
-          // floor slab lines in accent
-          `<path d="${floorLines(b.floors, fh)}" stroke="${st.trim}" stroke-width="1" fill="none" opacity=".75"/>`,
-          // corner highlight (light edge like concept 17)
-          `<path d="M${pts(B(GH))}L${pts(B(top))}" stroke="${st.edge}" stroke-width="1.2" opacity=".85"/>`,
-          styleExtras(b, st, top, fh, detail, lightsAttr),
-          detail && b.logo ? logoOnFacade(b.logo, top, fh) : "",
-        ].join("")
-      : "";
+  /* 2. night darkening (materials only) */
+  const darken = `<g fill="#070d18"><polygon ${dark(0.5)} points="${Lf(0, top)}"/><polygon ${dark(0.62)} points="${Rf(0, top)}"/><polygon ${dark(0.55)} points="${lidPts}"/></g>`;
 
-  const roof = roofSvg(b, st, top, detail, night);
-  const darken = `<g fill="#0a1220"><polygon ${nightAttr(0.32)} points="${pts(L(0), B(0), B(top), L(top))}"/><polygon ${nightAttr(0.42)} points="${pts(B(0), R(0), R(top), B(top))}"/></g>`;
+  /* 3. light: windows, LED lines, holographic sign, logo, roof */
+  const lit = [
+    `<g ${lights}><g transform="${leftFrame(GH)}"><rect x="5" y="13" width="${r1(HW - 10)}" height="${GH - 15}" fill="${st.lit}" opacity=".7"/></g><g transform="${rightFrame(GH)}"><rect x="6" y="13" width="${r1(HW - 12)}" height="${GH - 17}" fill="${st.lit}" opacity=".5"/></g>${
+      b.floors > 0 ? `<polygon points="${Lf(GH, top)}" fill="url(#${id}-ll)"/><polygon points="${Rf(GH, top)}" fill="url(#${id}-lr)"/>` : ""
+    }</g>`,
+    ledLines(b, st, top, fh, glow),
+    styleExtras(b, st, top, fh, detail, lights, glow),
+    holoSign(b, st, detail, glow),
+    detail && b.logo && b.floors > 0 ? logoOnFacade(b.logo, top, fh) : "",
+    roofSvg(b, st, top, detail, night, glow),
+  ].join("");
 
+  const defs = windowPatterns(id, b.style, fh, st) + `<linearGradient id="${id}-sheen" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity=".16"/></linearGradient>`;
   const grow = o.growFrom !== undefined && o.growFrom < b.floors ? ` class="vtk-grow" style="--g:${r1((GH + o.growFrom * fh + 6) / (top + 6))};transform-origin:${CX - VIEW.x}px ${CY + HH - VIEW.y}px"` : "";
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${VIEW.x} ${VIEW.y} ${VIEW.w} ${VIEW.h}" width="${VIEW.w}" height="${VIEW.h}"><defs>${defs}</defs>${shadow}<g${grow}>${ground}${body}${darken}${roof}</g></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${VIEW.x} ${VIEW.y} ${VIEW.w} ${VIEW.h}" width="${VIEW.w}" height="${VIEW.h}"><defs>${defs}</defs>${shadow}<g${grow}>${base}${darken}${lit}</g></svg>`;
 }
 
-/* --------------------------------- style colours --------------------------------- */
-type Colours = { left: string; right: string; roof: string; groundL: string; groundR: string; glass: string; lit: string; win: string; trim: string; edge: string; sign: string; signInk: string };
+/* --------------------------------- materials --------------------------------- */
+type Colours = { left: string; right: string; roof: string; groundL: string; groundR: string; glass: string; lit: string; win: string; trim: string; led: string; holo: string };
 function styleColours(b: ResolvedBuilding): Colours {
-  const f = b.facade;
-  let base: string;
-  let glass = "#22313f";
+  // Futuristic material language: white / glass bodies; the BRAND is the light (LEDs, holo sign).
+  const brand = b.facade;
+  const led = luma(brand) < 0.22 ? mix(brand, "#ffffff", 0.45) : brand;
+  let body: string;
+  let win = "#2c3e52";
   switch (b.style) {
     case "glass-tower":
-      base = mix(f, "#8fb3cf", 0.55);
-      glass = mix(f, "#1c3a52", 0.6);
+      body = mix("#c4d6e4", brand, 0.14);
+      win = mix("#5f84a3", brand, 0.12);
       break;
     case "office":
-      base = mix(f, "#ece6da", 0.62);
+      body = mix("#eef1f4", brand, 0.07);
       break;
     case "brick-loft":
-      base = mix(f, "#9a4a33", 0.55);
+      body = mix("#d8b39b", brand, 0.22);
+      win = "#33363c";
       break;
     case "storefront":
-      base = mix(f, "#f3ece0", 0.45);
+      body = mix("#f3f0ea", brand, 0.14);
       break;
     case "studio":
-      base = mix(f, "#1a2230", 0.62);
+      body = mix("#1f2734", brand, 0.16);
+      win = "#0f151d";
       break;
     case "landmark":
     default:
-      base = mix(f, "#eee8dc", 0.75);
+      body = mix("#f7f5f0", brand, 0.05);
   }
-  const ground = b.style === "glass-tower" ? mix(base, "#2a3644", 0.35) : shade(base, -0.06);
+  const ground = mix(body, "#26303c", b.style === "studio" ? 0.2 : 0.42);
   return {
-    left: base,
-    right: shade(base, -0.26),
-    roof: shade(base, 0.12),
+    left: body,
+    right: shade(body, -0.22),
+    roof: shade(body, b.style === "studio" ? 0.08 : 0.06),
     groundL: ground,
-    groundR: shade(ground, -0.26),
-    glass,
-    lit: "#ffd48a",
-    win: b.style === "glass-tower" ? shade(glass, 0.1) : b.style === "studio" ? mix(b.accent, "#0f141c", 0.55) : "#2a3644",
-    trim: b.style === "studio" || b.style === "glass-tower" ? mix(b.accent, base, 0.3) : shade(base, -0.18),
-    edge: luma(base) > 0.6 ? "#ffffff" : mix(b.accent, "#ffffff", 0.5),
-    sign: mix(f, "#10151d", 0.55),
-    signInk: "#ffffff",
+    groundR: shade(ground, -0.25),
+    glass: mix("#22344a", brand, 0.12),
+    lit: "#ffe0a3",
+    win,
+    trim: shade(body, -0.14),
+    led,
+    holo: mix(led, "#ffffff", 0.25),
   };
 }
 
 function windowPatterns(id: string, style: BuildingStyle, fh: number, st: Colours): string {
-  // u spacing so windows tile the face evenly (face length HW)
   const n = style === "glass-tower" ? 6 : style === "landmark" ? 4 : 5;
   const ww = HW / n;
-  const lw = (frame: string) => `patternUnits="userSpaceOnUse" width="${r1(ww)}" height="${fh}" patternTransform="${frame}"`;
-  const lit = (frame: string) => `patternUnits="userSpaceOnUse" width="${r1(ww * 3)}" height="${fh * 2}" patternTransform="${frame}"`;
+  const tile = (frame: string, w: number, h: number) => `patternUnits="userSpaceOnUse" width="${r1(w)}" height="${r1(h)}" patternTransform="${frame}"`;
   const lf = leftFrame(GH);
   const rf = rightFrame(GH);
-  let cell: string;
-  let litCell: string;
   const w = (x: number, y: number, wd: number, h: number, fill: string, extra = "") => `<rect x="${r1(x)}" y="${r1(y)}" width="${r1(wd)}" height="${r1(h)}" fill="${fill}"${extra}/>`;
-  switch (style) {
-    case "glass-tower":
-      cell = `${w(0, 0, ww, fh, st.win, ` opacity=".55"`)}<path d="M${r1(ww / 2)} 0v${fh}M0 ${fh - 0.5}h${r1(ww)}" stroke="${st.trim}" stroke-width=".7"/>`;
-      litCell = [0, 1, 2, 3, 4, 5].map((i) => ([0, 2, 3, 4].includes(i) ? w((i % 3) * ww + 0.8, Math.floor(i / 3) * fh + 2, ww - 1.6, fh - 4, st.lit, ` opacity=".85"`) : "")).join("");
-      break;
-    case "brick-loft":
-      cell = `${w(ww * 0.25, fh * 0.2, ww * 0.5, fh * 0.6, "#f3ead8")}${w(ww * 0.25 + 1, fh * 0.2 + 1, ww * 0.5 - 2, fh * 0.6 - 2, st.win)}`;
-      litCell = [0, 1, 2, 3, 4, 5].map((i) => ([1, 3, 5].includes(i) ? w((i % 3) * ww + ww * 0.25 + 1, Math.floor(i / 3) * fh + fh * 0.2 + 1, ww * 0.5 - 2, fh * 0.6 - 2, st.lit) : "")).join("");
-      break;
-    case "landmark":
-      cell = `${w(ww * 0.3, fh * 0.18, ww * 0.4, fh * 0.66, st.win)}<path d="M${r1(ww * 0.3)} ${r1(fh * 0.18)}q${r1(ww * 0.2)} -4 ${r1(ww * 0.4)} 0" fill="${st.win}"/>`;
-      litCell = [0, 1, 2, 3, 4, 5].map((i) => ([0, 2, 4].includes(i) ? w((i % 3) * ww + ww * 0.3, Math.floor(i / 3) * fh + fh * 0.18, ww * 0.4, fh * 0.66, st.lit) : "")).join("");
-      break;
-    case "studio":
-      cell = w(ww * 0.12, fh * 0.3, ww * 0.76, fh * 0.42, st.win);
-      litCell = [0, 1, 2, 3, 4, 5].map((i) => ([0, 1, 4].includes(i) ? w((i % 3) * ww + ww * 0.12, Math.floor(i / 3) * fh + fh * 0.3, ww * 0.76, fh * 0.42, st.lit) : "")).join("");
-      break;
-    default: // office, storefront: ribbon windows
-      cell = w(0.6, fh * 0.26, ww - 1.2, fh * 0.48, st.win);
-      litCell = [0, 1, 2, 3, 4, 5].map((i) => ([0, 1, 3, 5].includes(i) ? w((i % 3) * ww + 0.6, Math.floor(i / 3) * fh + fh * 0.26, ww - 1.2, fh * 0.48, st.lit) : "")).join("");
-  }
+  // window geometry per style (x0, y0, width, height) within one ww x fh cell
+  const g: Record<BuildingStyle, [number, number, number, number]> = {
+    "glass-tower": [0.6, 1.5, ww - 1.2, fh - 3],
+    office: [0.5, fh * 0.24, ww - 1, fh * 0.5],
+    "brick-loft": [ww * 0.22, fh * 0.18, ww * 0.56, fh * 0.62],
+    storefront: [0.5, fh * 0.22, ww - 1, fh * 0.52],
+    studio: [ww * 0.08, fh * 0.3, ww * 0.84, fh * 0.4],
+    landmark: [ww * 0.3, fh * 0.16, ww * 0.4, fh * 0.68],
+  };
+  const [x0, y0, wd, h] = g[style];
+  const cell = style === "glass-tower" ? `${w(x0, y0, wd, h, st.win, ` opacity=".75"`)}<path d="M${r1(ww - 0.3)} 0v${fh}" stroke="#ffffff" stroke-opacity=".35" stroke-width=".6"/>` : w(x0, y0, wd, h, st.win);
+  const litOn = style === "glass-tower" ? [0, 2, 3, 4] : style === "studio" ? [0, 1, 4] : style === "landmark" ? [0, 2, 4] : [0, 1, 3, 5];
+  const litCell = [0, 1, 2, 3, 4, 5].map((i) => (litOn.includes(i) ? w((i % 3) * ww + x0, Math.floor(i / 3) * fh + y0, wd, h, st.lit, ` opacity=".78"`) : "")).join("");
   return [
-    `<pattern id="${id}-wl" ${lw(lf)}>${cell}</pattern>`,
-    `<pattern id="${id}-wr" ${lw(rf)}>${cell}</pattern>`,
-    `<pattern id="${id}-ll" ${lit(lf)}>${litCell}</pattern>`,
-    `<pattern id="${id}-lr" ${lit(rf)}>${litCell}</pattern>`,
+    `<pattern id="${id}-wl" ${tile(lf, ww, fh)}>${cell}</pattern>`,
+    `<pattern id="${id}-wr" ${tile(rf, ww, fh)}>${cell}</pattern>`,
+    `<pattern id="${id}-ll" ${tile(lf, ww * 3, fh * 2)}>${litCell}</pattern>`,
+    `<pattern id="${id}-lr" ${tile(rf, ww * 3, fh * 2)}>${litCell}</pattern>`,
   ].join("");
 }
 
-function floorLines(floors: number, fh: number): string {
-  let d = "";
-  for (let i = 1; i < floors; i++) {
+/** Brand-coloured LED lines: floor slabs + corner edges (glow = wide faint stroke under a thin bright one). */
+function ledLines(b: ResolvedBuilding, st: Colours, top: number, fh: number, glow: string): string {
+  let d = `M${pts(L(GH))}L${pts(B(GH))}L${pts(R(GH))}`;
+  const every = b.style === "glass-tower" ? 1 : 2;
+  for (let i = every; i < b.floors; i += every) {
     const z = GH + i * fh;
     d += `M${pts(L(z))}L${pts(B(z))}L${pts(R(z))}`;
   }
-  return d || "M0 0";
+  d += `M${pts(L(top))}L${pts(B(top))}L${pts(R(top))}M${pts(B(0))}L${pts(B(top))}`;
+  return `<g ${glow}><path d="${d}" stroke="${st.led}" stroke-width="3.4" stroke-opacity=".28" fill="none" stroke-linecap="round"/></g><path d="${d}" stroke="${st.holo}" stroke-width="1" fill="none" stroke-linecap="round"/>`;
 }
 
-function signText(text: string, width: number, ink: string): string {
-  const size = Math.max(4.5, Math.min(7.6, width / (Math.max(3, text.length) * 0.66)));
-  return `<text x="${r1(HW / 2)}" y="8.4" text-anchor="middle" font-family="Geist, Inter, ui-sans-serif, system-ui, sans-serif" font-weight="700" font-size="${r1(size)}" letter-spacing=".5" fill="${ink}">${esc(text)}</text>`;
+/** Holographic sign above the entrance: translucent brand panel, bright frame, glowing text. */
+function holoSign(b: ResolvedBuilding, st: Colours, detail: boolean, glow: string): string {
+  const w = HW - 8;
+  const size = Math.max(4.6, Math.min(7.8, (w - 6) / (Math.max(3, b.signText.length) * 0.64)));
+  const text = detail
+    ? `<text x="${r1(HW / 2)}" y="8.6" text-anchor="middle" font-family="Geist, Inter, ui-sans-serif, system-ui, sans-serif" font-weight="700" font-size="${r1(size)}" letter-spacing=".6" fill="#ffffff">${esc(b.signText)}</text>`
+    : "";
+  return `<g transform="${leftFrame(GH + 1)}"><g ${glow}><rect x="3" y="0" width="${r1(w)}" height="11" rx="2" fill="none" stroke="${st.led}" stroke-width="3" stroke-opacity=".3"/></g><rect x="4" y="0.5" width="${r1(w - 2)}" height="10" rx="1.6" fill="${mix(st.led, "#0b1320", 0.55)}" fill-opacity=".86" stroke="${st.holo}" stroke-width=".9"/>${text}</g>`;
 }
 
 function groundExtras(b: ResolvedBuilding, st: Colours): string {
   if (b.style === "storefront") {
-    // striped awning over the shop window (left face)
-    const stripes = Array.from({ length: 7 }, (_, i) => `<rect x="${r1(5 + i * ((HW - 10) / 7))}" y="0" width="${r1((HW - 10) / 14)}" height="6" fill="#ffffff" opacity=".85"/>`).join("");
-    return `<g transform="${leftFrame(GH - 11)}"><path d="M3 0h${r1(HW - 6)}l-3 7h${r1(-(HW - 12))}z" fill="${b.accent === "#F4F1E9" ? b.facade : b.accent}"/>${stripes}</g>`;
+    // brand canopy over the shop window
+    return `<g transform="${leftFrame(GH - 11)}"><path d="M2 0h${r1(HW - 4)}l-4 6h${r1(-(HW - 12))}z" fill="${st.led}" opacity=".95"/><path d="M2 0h${r1(HW - 4)}" stroke="#ffffff" stroke-opacity=".6" stroke-width=".8"/></g>`;
   }
   if (b.style === "landmark") {
-    const cols = Array.from({ length: 5 }, (_, i) => `<rect x="${r1(6 + i * ((HW - 16) / 4))}" y="11" width="3.2" height="${GH - 11}" fill="#f7f3ea"/>`).join("");
+    const cols = Array.from({ length: 5 }, (_, i) => `<rect x="${r1(6 + i * ((HW - 16) / 4))}" y="12" width="3.2" height="${GH - 12}" fill="#fbfaf6"/>`).join("");
     return `<g transform="${leftFrame(GH)}">${cols}</g>`;
   }
   return "";
 }
 
-function styleExtras(b: ResolvedBuilding, st: Colours, top: number, fh: number, detail: boolean, lightsAttr: string): string {
-  if (b.style === "studio" && detail) {
-    // LED screen on the right face, accent glow at night
-    const h = Math.min(top - GH - 8, fh * 1.6);
-    return `<g transform="${rightFrame(top - 6)}"><rect x="10" y="0" width="${r1(HW - 20)}" height="${r1(h)}" rx="1.5" fill="#0c1118" stroke="${b.accent}" stroke-width="1"/><rect x="12" y="2" width="${r1(HW - 24)}" height="${r1(h - 4)}" fill="${mix(b.facade, "#72c6bd", 0.35)}" opacity=".9"/><rect x="12" y="2" width="${r1(HW - 24)}" height="${r1(h - 4)}" fill="${b.facade}" ${lightsAttr}/></g>`;
-  }
-  if (b.style === "brick-loft") {
-    // cornice
-    return `<path d="M${pts(L(top - 3))}L${pts(B(top - 3))}L${pts(R(top - 3))}" stroke="#f3ead8" stroke-width="2" fill="none" opacity=".9"/>`;
+function styleExtras(b: ResolvedBuilding, st: Colours, top: number, fh: number, detail: boolean, lights: string, glow: string): string {
+  if (b.style === "studio" && detail && b.floors > 0) {
+    const h = Math.min(top - GH - 8, fh * 1.7);
+    return `<g transform="${rightFrame(top - 6)}"><rect x="9" y="0" width="${r1(HW - 18)}" height="${r1(h)}" rx="1.5" fill="#06090e"/><rect x="11" y="2" width="${r1(HW - 22)}" height="${r1(h - 4)}" fill="${mix(st.led, "#0b1320", 0.25)}"/><rect x="11" y="2" width="${r1(HW - 22)}" height="${r1((h - 4) / 2)}" fill="#ffffff" opacity=".12"/><g ${glow}><rect x="8" y="-1" width="${r1(HW - 16)}" height="${r1(h + 2)}" rx="2" fill="none" stroke="${st.led}" stroke-width="3" stroke-opacity=".35"/></g></g>`;
   }
   if (b.style === "glass-tower") {
-    // reflective sheen on the lit face
-    return `<polygon points="${pts(L(GH), [CX - HW + 30, CY + 15 - GH], [CX - HW + 12, CY + 6 - top], L(top))}" fill="#ffffff" opacity=".12"/>`;
+    return `<polygon points="${pts(L(GH), [CX - HW + 30, CY + 15 - GH], [CX - HW + 12, CY + 6 - top], L(top))}" fill="#ffffff" opacity=".14"/>`;
   }
+  if (b.style === "brick-loft") {
+    return `<path d="M${pts(L(top - 3))}L${pts(B(top - 3))}L${pts(R(top - 3))}" stroke="#f6eee2" stroke-width="2" fill="none" opacity=".85"/>`;
+  }
+  void lights;
   return "";
 }
 
 function logoOnFacade(logo: string, top: number, fh: number): string {
   const s = Math.min(24, fh * 0.95);
-  const z = top - 5;
-  return `<g transform="${rightFrame(z)}"><rect x="${r1(HW - s - 9)}" y="0" width="${r1(s + 4)}" height="${r1(s + 4)}" rx="3" fill="#ffffff"/><image href="${esc(logo)}" x="${r1(HW - s - 7)}" y="2" width="${r1(s)}" height="${r1(s)}" preserveAspectRatio="xMidYMid meet"/></g>`;
+  return `<g transform="${rightFrame(top - 5)}"><rect x="${r1(HW - s - 9)}" y="0" width="${r1(s + 4)}" height="${r1(s + 4)}" rx="3" fill="#ffffff"/><image href="${esc(logo)}" x="${r1(HW - s - 7)}" y="2" width="${r1(s)}" height="${r1(s)}" preserveAspectRatio="xMidYMid meet"/></g>`;
 }
 
 /* ------------------------------------- roofs ------------------------------------- */
-function roofSvg(b: ResolvedBuilding, st: Colours, top: number, detail: boolean, night: number | null): string {
-  const lid = `<polygon points="${pts(T(top), R(top), B(top), L(top))}" fill="${st.roof}"/>`;
-  const parapet = `<polygon points="${pts(T(top), R(top), B(top), L(top))}" fill="none" stroke="${shade(st.roof, -0.2)}" stroke-width="1.6"/><path d="M${pts(L(top))}L${pts(B(top))}L${pts(R(top))}" stroke="${st.edge}" stroke-width="1" fill="none" opacity=".8"/>`;
+function roofSvg(b: ResolvedBuilding, st: Colours, top: number, detail: boolean, night: number | null, glow: string): string {
   const inset = (k: number, z: number) => {
     const p = (x: number, y: number): P => [CX + (x - CX) * k, CY + (y - CY) * k - z];
     return pts(p(CX, CY - HH), p(CX + HW, CY), p(CX, CY + HH), p(CX - HW, CY));
   };
-  const blink = night === null ? `class="vtk-blink"` : night > 0.5 ? "" : `opacity=".35"`;
+  const blink = night === null ? `class="vtk-blink"` : "";
+  const cy = CY - top;
   switch (b.rooftop) {
     case "garden": {
       const trees = detail
@@ -336,40 +331,37 @@ function roofSvg(b: ResolvedBuilding, st: Colours, top: number, detail: boolean,
             [26, 6, 10],
             [-6, 12, 7],
           ]
-            .map(([dx, dy, r]) => `<ellipse cx="${CX + dx}" cy="${CY + dy - top - 4}" rx="${r}" ry="${r * 0.8}" fill="#5f9b57"/><ellipse cx="${CX + dx - 2}" cy="${CY + dy - top - 6}" rx="${r * 0.6}" ry="${r * 0.45}" fill="#86c07a"/>`)
+            .map(([dx, dy, r]) => `<ellipse cx="${CX + dx}" cy="${cy + dy - 4}" rx="${r}" ry="${r * 0.8}" fill="#4f8f59"/><ellipse cx="${CX + dx - 2}" cy="${cy + dy - 6}" rx="${r * 0.6}" ry="${r * 0.45}" fill="#7fc07d"/>`)
             .join("")
         : "";
-      return `${lid}<polygon points="${inset(0.82, top)}" fill="#6f9f5f"/>${parapet}${trees}`;
+      return `<polygon points="${inset(0.84, top)}" fill="#5e9a5c"/>${trees}`;
     }
     case "terrace": {
-      const umb = detail
-        ? [
-            [-20, 0],
-            [18, -6],
-          ]
-            .map(([dx, dy]) => `<path d="M${CX + dx} ${CY + dy - top}v-12" stroke="#d9d2c4" stroke-width="1.2"/><ellipse cx="${CX + dx}" cy="${CY + dy - top - 12}" rx="11" ry="4.5" fill="${b.accent === "#F4F1E9" ? b.facade : b.accent}"/>`)
-            .join("")
-        : "";
-      return `${lid}<polygon points="${inset(0.86, top)}" fill="#b98a5e"/>${parapet}<path d="M${pts(L(top + 6))}L${pts(B(top + 6))}L${pts(R(top + 6))}" stroke="#e8e2d6" stroke-width=".9" fill="none" opacity=".8"/>${umb}`;
+      const lamps = detail ? `<g ${glow}><path d="M${pts(L(top + 7))}L${pts(B(top + 7))}L${pts(R(top + 7))}" stroke="#ffd98f" stroke-width="1.2" stroke-dasharray="1.5 4" fill="none"/></g>` : "";
+      return `<polygon points="${inset(0.86, top)}" fill="#b98f66"/><path d="M${pts(L(top + 5))}L${pts(B(top + 5))}L${pts(R(top + 5))}" stroke="#ffffff" stroke-opacity=".55" stroke-width=".8" fill="none"/>${lamps}`;
     }
     case "antenna": {
-      const mast = `<path d="M${CX + 10} ${CY - top - 4}v-52" stroke="#c9ced6" stroke-width="2"/><path d="M${CX + 4} ${CY - top - 30}h12M${CX + 6} ${CY - top - 42}h8" stroke="#c9ced6" stroke-width="1.2"/><circle cx="${CX + 10}" cy="${CY - top - 57}" r="2.6" fill="#ff4d4d" ${blink}/>`;
-      return `${lid}<polygon points="${inset(0.55, top + 6)}" fill="${shade(st.roof, -0.1)}"/>${parapet}${detail ? mast : ""}`;
+      const spire = detail
+        ? `<path d="M${CX - 5} ${cy - 2}L${CX} ${cy - 62}L${CX + 5} ${cy - 2}Z" fill="${shade(st.roof, -0.12)}"/><path d="M${CX} ${cy - 2}V${cy - 62}" stroke="${st.holo}" stroke-width=".8"/><g ${glow}><circle cx="${CX}" cy="${cy - 64}" r="5" fill="${st.led}" opacity=".35"/></g><circle cx="${CX}" cy="${cy - 64}" r="2.2" fill="#ffffff" ${blink}/>`
+        : "";
+      return `<polygon points="${inset(0.55, top + 5)}" fill="${shade(st.roof, -0.08)}"/>${spire}`;
     }
     case "billboard": {
       const board = detail
-        ? `<path d="M${CX - 22} ${CY - top + 4}v-14M${CX + 14} ${CY - top + 22}v-14" stroke="#9aa3ad" stroke-width="1.6"/><g transform="matrix(1 0.5 0 1 ${CX - 34} ${CY - top - 30})"><rect x="0" y="0" width="${r1(HW * 0.72)}" height="22" rx="2" fill="${st.sign}" stroke="${b.accent}" stroke-width="1"/>${signTextAt(b.signText, HW * 0.72, 22)}</g>`
+        ? `<g transform="matrix(1 0.5 0 1 ${CX - 36} ${cy - 30})"><g ${glow}><rect x="-1.5" y="-1.5" width="${r1(HW * 0.74 + 3)}" height="25" rx="3" fill="none" stroke="${st.led}" stroke-width="3.5" stroke-opacity=".3"/></g><rect x="0" y="0" width="${r1(HW * 0.74)}" height="22" rx="2" fill="${mix(st.led, "#0b1320", 0.5)}" fill-opacity=".72" stroke="${st.holo}" stroke-width="1"/>${signTextAt(b.signText, HW * 0.74, 22)}</g><path d="M${CX - 24} ${cy + 3}v-12M${CX + 12} ${cy + 20}v-12" stroke="${st.holo}" stroke-opacity=".5" stroke-width="1"/>`
         : "";
-      return `${lid}${parapet}${board}`;
+      return board;
     }
     case "dome": {
-      const dz = top + 6;
-      const dome = `<polygon points="${inset(0.6, top + 0.5)}" fill="${shade(st.roof, -0.08)}"/><path d="M${CX - 34} ${CY - dz}a34 17 0 0 0 68 0v-6h-68z" fill="${shade(b.accent === "#F4F1E9" ? "#6fb3a9" : b.accent, -0.15)}"/><path d="M${CX - 34} ${CY - dz - 6}a34 36 0 0 1 68 0z" fill="${b.accent === "#F4F1E9" ? "#7cc2b8" : b.accent}"/><path d="M${CX - 22} ${CY - dz - 20}a26 30 0 0 1 18 -18" stroke="#ffffff" stroke-width="2" fill="none" opacity=".45"/><path d="M${CX} ${CY - dz - 42}v-8" stroke="#e8d7a6" stroke-width="2"/>`;
-      return `${lid}${parapet}${dome}`;
+      const dz = cy - 6;
+      return `<polygon points="${inset(0.62, top + 0.5)}" fill="${shade(st.roof, -0.06)}"/><path d="M${CX - 34} ${dz}a34 17 0 0 0 68 0v-5h-68z" fill="${shade(st.roof, -0.2)}"/><path d="M${CX - 34} ${dz - 5}a34 38 0 0 1 68 0z" fill="#dff1f4" fill-opacity=".55" stroke="${st.holo}" stroke-width="1"/><path d="M${CX} ${dz - 43}v38M${CX - 22} ${dz - 33}q22 8 44 0M${CX - 31} ${dz - 18}q31 9 62 0" stroke="${st.holo}" stroke-width=".8" fill="none" opacity=".85"/><g ${glow}><path d="M${CX - 34} ${dz - 5}a34 38 0 0 1 68 0z" fill="${st.led}" opacity=".22"/></g><path d="M${CX - 22} ${dz - 24}a26 30 0 0 1 16 -15" stroke="#ffffff" stroke-width="2" fill="none" opacity=".6"/>`;
     }
     default: {
-      const units = detail ? `<polygon points="${inset(0.3, top + 7)}" fill="${shade(st.roof, -0.15)}"/><polygon points="${inset(0.3, top + 7)}" fill="none" stroke="${shade(st.roof, -0.3)}" stroke-width=".8" transform="translate(-18 4)"/>` : "";
-      return `${lid}${parapet}${units}`;
+      // flat roof -> landing pad
+      const pad = `<ellipse cx="${CX}" cy="${cy}" rx="34" ry="17" fill="${shade(st.roof, -0.18)}"/><ellipse cx="${CX}" cy="${cy}" rx="34" ry="17" fill="none" stroke="${st.holo}" stroke-width="1.2"/><g ${glow}><ellipse cx="${CX}" cy="${cy}" rx="34" ry="17" fill="none" stroke="${st.led}" stroke-width="4" stroke-opacity=".3"/></g>${
+        detail ? `<path d="M${CX - 9} ${cy - 1.5}l6 3M${CX + 3} ${cy - 4.5}l6 3M${CX - 6} ${cy}l12 -3" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity=".85" transform="translate(0 1)"/>` : ""
+      }`;
+      return pad;
     }
   }
 }
