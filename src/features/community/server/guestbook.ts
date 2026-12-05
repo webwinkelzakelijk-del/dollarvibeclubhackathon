@@ -29,20 +29,25 @@ export async function listGuestbook(room: RoomRef, viewer: User | null, limit = 
   return { entries: rows.map(toEntry), count: Number(n), canModerate: mod };
 }
 
-/** Max 4 signatures per IP/client per 10 minutes, and one per room per 2 minutes. */
+/**
+ * Rate limits (stateless — counted from rows): per visitor (client id / account) 5 signatures per
+ * 10 min and one per room per 2 min; per IP 15 per 10 min (IPs are shared at venues / NAT).
+ */
 async function assertGuestbookRate(room: RoomRef, ipHash: string, clientId: string | null, userId: string | null) {
   const db = await getDb();
   const since = new Date(Date.now() - 10 * 60_000);
-  const who = [eq(t.guestbook.ipHash, ipHash)];
+  const who = [];
   if (clientId) who.push(eq(t.guestbook.clientId, clientId));
   if (userId) who.push(eq(t.guestbook.userId, userId));
   const recent = await db
-    .select({ roomId: t.guestbook.roomId, createdAt: t.guestbook.createdAt })
+    .select({ roomId: t.guestbook.roomId, createdAt: t.guestbook.createdAt, ipHash: t.guestbook.ipHash, clientId: t.guestbook.clientId, userId: t.guestbook.userId })
     .from(t.guestbook)
-    .where(and(gt(t.guestbook.createdAt, since), or(...who)))
-    .limit(10);
-  if (recent.length >= 4) throw new HttpError(429, "Easy there — you've signed a lot of guestbooks. Try again in a few minutes.");
-  if (recent.some((r) => r.roomId === room.id && r.createdAt.getTime() > Date.now() - 120_000))
+    .where(and(gt(t.guestbook.createdAt, since), or(eq(t.guestbook.ipHash, ipHash), ...who)))
+    .limit(40);
+  const mine = recent.filter((r) => (clientId && r.clientId === clientId) || (userId && r.userId === userId));
+  const fromIp = recent.filter((r) => r.ipHash === ipHash);
+  if (mine.length >= 5 || fromIp.length >= 15) throw new HttpError(429, "Easy there — you've signed a lot of guestbooks. Try again in a few minutes.");
+  if (mine.some((r) => r.roomId === room.id && r.createdAt.getTime() > Date.now() - 120_000))
     throw new HttpError(429, "You just signed this guestbook. Give it a couple of minutes.");
 }
 

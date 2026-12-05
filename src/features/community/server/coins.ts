@@ -133,7 +133,8 @@ export async function thankDonation(user: User, donationId: string, messageIn: u
   const message = maskProfanity(cleanText(messageIn, THANKS_MAX, "Thank-you"));
   const [row] = await db.update(t.donations).set({ thankYou: message, thankedAt: new Date() }).where(eq(t.donations.id, d.id)).returning();
   const [donor] = await db.select({ name: schema.users.displayName }).from(schema.users).where(eq(schema.users.id, d.donorId)).limit(1);
-  await db.insert(t.notifications).values({
+  if (!d.thankYou)
+    await db.insert(t.notifications).values({
     id: newId("ntf"),
     userId: d.donorId,
     kind: "thank_you",

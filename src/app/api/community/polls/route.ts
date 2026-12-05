@@ -15,7 +15,7 @@ export async function GET(req: Request) {
   }
 }
 
-/** POST {question, options[]} — owner creates a poll for their room.  POST {action:"close"} closes it. */
+/** POST {question, options[]} — owner creates a poll for their room (admins may pass {room} to target any room).  POST {action:"close"} closes it. */
 export async function POST(req: Request) {
   try {
     const user = await requireUser();
@@ -24,7 +24,7 @@ export async function POST(req: Request) {
       await closeMyPoll(user);
       return Response.json({ ok: true });
     }
-    return Response.json(await createPoll(user, b.question, b.options), { status: 201 });
+    return Response.json(await createPoll(user, b.question, b.options, b.room), { status: 201 });
   } catch (e) {
     return errorResponse(e);
   }

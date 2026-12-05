@@ -35,6 +35,22 @@ export function DevHarness() {
     void refresh();
   }, [refresh]);
 
+  // ?enter=<slug>&tab=<tab> for screenshots / Playwright
+  const booted = useRef(false);
+  useEffect(() => {
+    if (booted.current || !rooms.length) return;
+    booted.current = true;
+    const sp = new URLSearchParams(window.location.search);
+    const s = sp.get("enter");
+    const r = rooms.find((x) => x.slug === s);
+    if (r) {
+      setEntered(r.slug);
+      const c = cellCenter(r.x, r.y);
+      setCam({ x: c.x, y: c.y - 40, zoom: Number(sp.get("zoom")) || 1.4 });
+      if (sp.get("tab")) setProfile({ slug: r.slug, tab: sp.get("tab")! });
+    } else if (sp.get("zoom")) setCam((c) => ({ ...c, zoom: Number(sp.get("zoom")) }));
+  }, [rooms]);
+
   useEffect(() => {
     const es = new EventSource("/api/events");
     es.addEventListener("world", (m) => {
@@ -136,7 +152,7 @@ export function DevHarness() {
   const ext = extension;
   return (
     <WorldContext.Provider value={api}>
-      <div style={{ position: "fixed", inset: 0, overflow: "hidden", background: "#10151D", touchAction: "none", userSelect: "none" }}>
+      <div style={{ position: "fixed", inset: 0, overflow: "hidden", background: "#10151D", color: "#F4F1E9", touchAction: "none", userSelect: "none" }}>
         <div
           ref={vpRef}
           style={{ position: "absolute", inset: 0, cursor: "grab" }}

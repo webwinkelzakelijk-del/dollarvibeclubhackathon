@@ -58,7 +58,7 @@ const BAD = [
   "fuck", "fucker", "fucking", "motherfucker", "shit", "bullshit", "bitch", "bastard", "asshole", "dick", "cunt", "cock",
   "pussy", "whore", "slut", "fag", "faggot", "retard", "nigger", "nigga", "twat", "wanker", "prick", "douche", "kys",
 ];
-const BAD_RE = new RegExp(`\b(${BAD.join("|")})(s|es|ed|ing|er|ers)?\b`, "gi");
+const BAD_RE = new RegExp(String.raw`\b(${BAD.join("|")})(s|es|ed|ing|er|ers)?\b`, "gi");
 export function maskProfanity(s: string): string {
   return s.replace(BAD_RE, (m) => m[0] + "*".repeat(m.length - 1));
 }

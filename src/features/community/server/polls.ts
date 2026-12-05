@@ -1,6 +1,6 @@
 import "server-only";
 import { and, desc, eq, sql } from "drizzle-orm";
-import { getDb } from "@/db";
+import { getDb, schema } from "@/db";
 import * as t from "@/db/schema-community";
 import type { User } from "@/db/schema";
 import { HttpError, } from "@/lib/auth";
@@ -50,9 +50,16 @@ export async function getRoomPoll(roomId: string, key: string | null): Promise<P
   return { poll: toPoll(p), counts: c, total: c.reduce((a, b) => a + b, 0), myVote };
 }
 
-/** Owner creates a poll for THEIR room (closes the previous open one). */
-export async function createPoll(user: User, questionIn: unknown, optionsIn: unknown): Promise<{ poll: Poll; roomSlug: string }> {
-  const room = await getRoomByOwner(user.id);
+/** Owner creates a poll for THEIR room; admins may target any room by slug (moderation / demos). */
+export async function createPoll(user: User, questionIn: unknown, optionsIn: unknown, roomSlug?: unknown): Promise<{ poll: Poll; roomSlug: string }> {
+  let room: { id: string; slug: string } | null = null;
+  if (typeof roomSlug === "string" && roomSlug) {
+    const db0 = await getDb();
+    const [r] = await db0.select().from(schema.rooms).where(eq(schema.rooms.slug, roomSlug)).limit(1);
+    if (!r) throw new HttpError(404, "Room not found");
+    if (r.ownerId !== user.id && user.role !== "admin") throw new HttpError(403, "You can only create polls for your own room");
+    room = r;
+  } else room = await getRoomByOwner(user.id);
   if (!room) throw new HttpError(404, "You don't have a room yet — build one first, then ask your visitors a question.");
   const question = maskProfanity(cleanText(questionIn, POLL_QUESTION_MAX, "Question"));
   const raw = Array.isArray(optionsIn) ? optionsIn : typeof optionsIn === "string" ? optionsIn.split("\n") : [];

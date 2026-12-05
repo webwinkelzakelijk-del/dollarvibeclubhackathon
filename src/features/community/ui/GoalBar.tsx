@@ -90,8 +90,9 @@ export function GoalBar() {
         aria-valuenow={goal.raised}
         aria-label={`${goal.title}: ${goal.raised} of ${goal.target} coins`}
       >
-        <div className={`vtc-bar-fill${reached ? " vtc-reached" : ""}`} style={{ transform: `scaleX(${pct})` }} />
-        <div className="vtc-bar-shine" />
+        <div className={`vtc-bar-fill${reached ? " vtc-reached" : ""}`} style={{ transform: `scaleX(${pct})` }}>
+          <div className="vtc-bar-shine" />
+        </div>
       </div>
       {open && (
         <div className="vtc-goal-body">
