@@ -74,18 +74,11 @@ async function run(name, viewport, phone) {
   await shot("2-city-far");
   const vp = page.viewportSize();
   const zoom = async (steps) => {
-    if (phone) {
-      for (let i = 0; i < steps; i++) {
-        const btn = page.getByRole("button", { name: /zoom in/i }).first();
-        if (await btn.isVisible().catch(() => false)) await btn.click();
-        await page.waitForTimeout(350);
-      }
-    } else {
-      await page.mouse.move(vp.width / 2, vp.height / 2);
-      for (let i = 0; i < steps; i++) {
-        await page.mouse.wheel(0, -260);
-        await page.waitForTimeout(160);
-      }
+    // wheel on both (the phone HUD has no zoom buttons; the map takes wheel events on touch devices too)
+    await page.mouse.move(vp.width / 2, vp.height / 2);
+    for (let i = 0; i < steps; i++) {
+      await page.mouse.wheel(0, -260);
+      await page.waitForTimeout(160);
     }
     await page.waitForTimeout(1300);
   };
