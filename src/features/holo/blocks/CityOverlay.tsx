@@ -13,6 +13,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { LiveRoom } from "@/lib/rooms";
 import { holoTag } from "@/features/holo/tokens";
 import { holoSound } from "@/features/holo/ui/sound";
+import { launchPhase, type WorldLaunches } from "@/features/launches/types";
 import type { BlocksHandle } from "./types";
 import { HUB_ID } from "./layout";
 
@@ -169,6 +170,45 @@ export function CityOverlay({ blocks, hovered, focused, onOpenRoom }: Props) {
       style.remove();
     };
   }, [fine, blocks]);
+
+  /* ------------------------------------------------ data streams (live launches + people online in a room) ---- */
+  useEffect(() => {
+    if (!blocks) return;
+    let stop = false;
+    let timer = 0;
+    const poll = async () => {
+      if (stop) return;
+      if (!document.hidden) {
+        const list: { slug: string; kind: "online" | "launch" }[] = [];
+        try {
+          const r = await fetch("/api/launches", { cache: "no-store" });
+          if (r.ok) {
+            const d = (await r.json()) as WorldLaunches;
+            const now = Date.now();
+            for (const l of d.launches ?? []) if (l.roomSlug && launchPhase(l, now) === "live") list.push({ slug: l.roomSlug, kind: "launch" });
+          }
+        } catch {}
+        try {
+          const r = await fetch("/api/connect/online", { cache: "no-store" });
+          if (r.ok) {
+            const d = (await r.json()) as { people?: { roomSlug: string | null }[] };
+            for (const p of d.people ?? []) if (p.roomSlug) list.push({ slug: p.roomSlug, kind: "online" });
+          }
+        } catch {}
+        // ?streams=demo: every brand streams (premium = launch) — for screenshots and stage demos
+        if (new URLSearchParams(window.location.search).get("streams") === "demo")
+          for (const b of blocks.all()) list.push({ slug: b.slug, kind: b.gold ? "launch" : "online" });
+        if (!stop) blocks.setStreams(list);
+      }
+      timer = window.setTimeout(poll, 30_000);
+    };
+    // after the entry settles (never on the critical path)
+    timer = window.setTimeout(poll, 2500);
+    return () => {
+      stop = true;
+      window.clearTimeout(timer);
+    };
+  }, [blocks]);
 
   /* ------------------------------------------------ search -------------------------------------------------- */
   const [q, setQ] = useState("");

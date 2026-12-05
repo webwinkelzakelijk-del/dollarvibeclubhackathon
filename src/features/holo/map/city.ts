@@ -214,9 +214,15 @@ varying vec3 vN;
 varying vec3 vWorld;
 varying float vSeed;
 varying float vProg;
+varying float vGrow;
 void main() {
   float prog = holoTileProgress(aA.xy);
-  float grow = holoRise(clamp((prog - 0.3) / 0.7, 0.0, 1.0));
+  // entry reveal: a wave from the Tribe Center outwards, every building rising from the ground (small jitter)
+  float rr = clamp(length(aA.xy) / (uWorldR * 1.3), 0.0, 1.0);
+  float delay = 0.16 + 0.6 * rr + holoHash(aA.xy * 0.37) * 0.05;
+  float wave = clamp((uReveal - delay) / 0.14, 0.0, 1.0);
+  float grow = holoRise(wave);
+  vGrow = wave;
   vec3 size = vec3(aB.x, max(0.01, aA.w * grow) * (1.0 - aB.w), aB.y);
   vec3 p = position * size;
   float c = cos(aA.z);
@@ -249,6 +255,7 @@ varying vec3 vN;
 varying vec3 vWorld;
 varying float vSeed;
 varying float vProg;
+varying float vGrow;
 void main() {
   vec3 n = normalize(vN);
   float isTop = step(0.5, n.y);
@@ -287,7 +294,10 @@ void main() {
   col += uShadow * vEdge * 0.35;
   col += winCol * win * 0.38 * uGain;
   col += uOutline * rim * (0.05 + 0.11 * uDetail) * uGain;
-  float a = holoAtmos(vWorld) * smoothstep(0.3, 0.9, vProg);
+  // rising buildings: a teal crest on the roof line while they grow
+  float crest = vGrow * (1.0 - vGrow) * 4.0;
+  col += uActive * crest * (rim * 0.9 + 0.12);
+  float a = holoAtmos(vWorld) * smoothstep(0.0, 0.25, vGrow) * smoothstep(0.2, 0.7, vProg);
   col = mix(uFogColor, col, a);
   float alpha = (0.8 + fres * 0.12 + rim * 0.1) * mix(0.4, 1.0, a);
   gl_FragColor = vec4(col, alpha);
@@ -348,6 +358,7 @@ export function createCity(d: District, shared: Record<string, THREE.IUniform>, 
     },
     setRooms: (rooms) => {
       const hide = new Set<number>();
+      // each brand stands in a small clearing (its plot + the eight around it)
       for (const r of rooms) for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) hide.add(cellKey(r.x + dx, r.y + dy));
       // the plaza's own ring (open plots next to the Tribe Center)
       for (let gx = -1; gx <= 2; gx++) for (let gy = -1; gy <= 2; gy++) hide.add(cellKey(gx, gy));

@@ -69,14 +69,91 @@ export function buildingStyle(slug: string, gold: boolean, cell: number): { w: n
   return { w: cell * (0.58 + 0.18 * fracOf(s * 7.31)), d: cell * (0.58 + 0.18 * fracOf(s * 13.7)), crown: gold || fracOf(s * 9.13) < 0.5 };
 }
 
+/* ------------------------------------------------------------------------------------------------------------
+ * C-2 BRAND LAYOUT: the brands are spread over a zigzag ring around the Tribe Center, grouped by category (each
+ * category's brands side by side, so its district plate sits outward of them), every brand on its own grid plot
+ * with at least one empty plot to any other brand and to the plaza. Neighbours alternate between an inner and an
+ * outer radius, so at mid zoom their names sit at different heights on screen and never collide. Pure +
+ * deterministic for a room list; the server's grid cell (room.x, room.y) only breaks ties.
+ * ------------------------------------------------------------------------------------------------------------ */
+export type LayoutRoom = { slug: string; x: number; y: number; profile: { category: string } };
+export type BrandSlot = { slug: string; gx: number; gy: number; x: number; z: number };
+
+/** ring radii in cells (150 m / 200 m on the 40 m map grid) */
+const R_IN = 3.75;
+const R_OUT = 5;
+let lastLayout: { key: string; cell: number; map: Map<string, BrandSlot> } | null = null;
+
+export function brandLayout(rooms: readonly LayoutRoom[], cell = 40): Map<string, BrandSlot> {
+  const key = rooms.map((r) => `${r.slug}:${r.profile.category}`).sort().join("|");
+  if (lastLayout && lastLayout.key === key && lastLayout.cell === cell) return lastLayout.map;
+  const sorted = [...rooms].sort((a, b) => {
+    const ca = a.profile.category.trim().toLowerCase();
+    const cb = b.profile.category.trim().toLowerCase();
+    return ca < cb ? -1 : ca > cb ? 1 : a.y - b.y || a.x - b.x || (a.slug < b.slug ? -1 : 1);
+  });
+  const n = sorted.length;
+  // the ring grows with the brand count (about 100 m of ring per brand)
+  const grow = Math.max(1, (n * 2.5) / (2 * Math.PI) / R_IN);
+  const used: [number, number][] = [];
+  const free = (gx: number, gy: number) => {
+    if (gx >= -1 && gx <= 2 && gy >= -1 && gy <= 2) return false; // plaza + its ring
+    for (const [ux, uy] of used) if (Math.max(Math.abs(ux - gx), Math.abs(uy - gy)) < 2) return false;
+    return true;
+  };
+  const out = new Map<string, BrandSlot>();
+  sorted.forEach((r, i) => {
+    const a = -Math.PI / 2 + (i / Math.max(1, n)) * Math.PI * 2;
+    const R = (i % 2 === 0 ? R_IN : R_OUT) * grow * cell;
+    const tx = Math.cos(a) * R;
+    const tz = Math.sin(a) * R;
+    const cx = Math.round(tx / cell + 0.5);
+    const cy = Math.round(tz / cell + 0.5);
+    let best: [number, number] | null = null;
+    let bd = Infinity;
+    for (let rad = 0; rad < 12 && !best; rad++)
+      for (let dy = -rad; dy <= rad; dy++)
+        for (let dx = -rad; dx <= rad; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== rad) continue;
+          const gx = cx + dx;
+          const gy = cy + dy;
+          if (!free(gx, gy)) continue;
+          const d = ((gx - 0.5) * cell - tx) ** 2 + ((gy - 0.5) * cell - tz) ** 2;
+          if (d < bd) {
+            bd = d;
+            best = [gx, gy];
+          }
+        }
+    const [gx, gy] = best ?? [cx, cy];
+    used.push([gx, gy]);
+    out.set(r.slug, { slug: r.slug, gx, gy, x: (gx - 0.5) * cell, z: (gy - 0.5) * cell });
+  });
+  lastLayout = { key, cell, map: out };
+  return out;
+}
+
+/** world position of one brand (layout of the given room list; falls back to the last layout, then its grid cell) */
+export function brandPosition(room: LayoutRoom, rooms?: readonly LayoutRoom[], cell = 40): { x: number; z: number; gx: number; gy: number } {
+  const m = rooms ? brandLayout(rooms, cell) : lastLayout?.cell === cell ? lastLayout.map : null;
+  const s = m?.get(room.slug);
+  return s ?? { x: (room.x - 0.5) * cell, z: (room.y - 0.5) * cell, gx: room.x, gy: room.y };
+}
+
 /**
  * C-2: the world box (metres, y up from the ground) of a brand building at the map's cell size (40 m) as drawn:
  * x/z centre, w/d footprint, h body incl. vote floors, top = h + crown (the rooftop sign stands on top).
+ * Pass `rooms` (the whole live list) to get the brand layout position; without it the last computed layout is used.
  */
-export function buildingBox(room: { slug: string; x: number; y: number; netVotes: number }, cell = 40, sponsored: readonly string[] = DEFAULT_SPONSORED) {
+export function buildingBox(
+  room: LayoutRoom & { netVotes: number },
+  cell = 40,
+  sponsored: readonly string[] = DEFAULT_SPONSORED,
+  rooms?: readonly LayoutRoom[],
+) {
   const st = buildingStyle(room.slug, sponsored.includes(room.slug), cell);
   const h = blockHeight(floorsFor(room.netVotes), cell);
-  return { x: (room.x - 0.5) * cell, z: (room.y - 0.5) * cell, w: st.w, d: st.d, h, top: h + (st.crown ? CROWN_H * cell : 0) };
+  const p = brandPosition(room, rooms, cell);
+  return { x: p.x, z: p.z, w: st.w, d: st.d, h, top: h + (st.crown ? CROWN_H * cell : 0) };
 }
 
 /** C-2: the Tribe Center hub box (metres) at the map's cell size; top includes its crown tier */
