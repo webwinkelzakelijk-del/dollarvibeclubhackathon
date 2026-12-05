@@ -12,11 +12,13 @@ import gsap from "gsap";
 import { MAP_HALF } from "./district";
 
 export const DEFAULT_DIST = 2000;
-export const MIN_DIST = 110;
+/** nearest the USER can zoom (wheel / pinch / keys); authored flights (room view) may go to FLY_MIN */
+export const MIN_DIST = 190;
+export const FLY_MIN = 50;
 export const MAX_DIST = 4300;
 const PHI_CLOSE = THREE.MathUtils.degToRad(54);
-const NEAR_TILT = Math.log(420);
-const FAR_TILT = Math.log(2300);
+const NEAR_TILT = Math.log(260);
+const FAR_TILT = Math.log(1500);
 const BOUND = MAP_HALF * 0.78;
 const FOV = 34;
 
@@ -106,8 +108,35 @@ export class HoloCamera {
     return true;
   }
 
-  clampState(s: CamState) {
-    s.dist = Math.min(MAX_DIST, Math.max(MIN_DIST, s.dist));
+  /**
+   * Soft collision: returns true when the eye for `s` would be inside (or within a margin of) an obstacle.
+   * Set by the engine from the lane layers (block instances).
+   */
+  blocked: ((ex: number, ey: number, ez: number) => boolean) | null = null;
+  /** minimum distance when focusing (x, z): set by the engine from the building under the focus */
+  minDistAt: ((x: number, z: number) => number) | null = null;
+  private readonly eye = new THREE.Vector3();
+  eyeOf(s: CamState, out: THREE.Vector3) {
+    const phi = this.polar(s);
+    const hd = THREE.MathUtils.degToRad(s.heading);
+    const sp = Math.sin(phi);
+    return out.set(s.x + Math.sin(hd) * sp * s.dist, Math.cos(phi) * s.dist, s.z + Math.cos(hd) * sp * s.dist);
+  }
+  /** push `s` outwards (larger distance) until the eye is clear of obstacles; true if it moved */
+  resolveCollision(s: CamState): boolean {
+    if (!this.blocked) return false;
+    let moved = false;
+    for (let i = 0; i < 40; i++) {
+      this.eyeOf(s, this.eye);
+      if (!this.blocked(this.eye.x, this.eye.y, this.eye.z)) break;
+      s.dist = Math.min(MAX_DIST, s.dist * 1.05);
+      moved = true;
+    }
+    return moved;
+  }
+
+  clampState(s: CamState, minDist = MIN_DIST) {
+    s.dist = Math.min(MAX_DIST, Math.max(minDist, s.dist));
     s.x = Math.min(BOUND, Math.max(-BOUND, s.x));
     s.z = Math.min(BOUND, Math.max(-BOUND, s.z));
   }
@@ -215,10 +244,15 @@ export class HoloCamera {
     this.vx = this.vz = 0;
     const from = { ...this.cur };
     const to: CamState = { x, z, dist: dist ?? this.cur.dist, heading: this.cur.heading };
-    this.clampState(to);
+    this.clampState(to, FLY_MIN);
     const tw0 = this.tiltW;
     const tw1 = tilt === undefined ? 0 : 1;
     if (tilt !== undefined) this.tiltOverride = Math.max(0, Math.min(1, tilt)) * PHI_CLOSE;
+    // never end a flight inside (or nose-first against) a building: resolve the destination with its own tilt
+    if (this.minDistAt) to.dist = Math.max(to.dist, this.minDistAt(to.x, to.z));
+    this.tiltW = tw1;
+    this.resolveCollision(to);
+    this.tiltW = tw0;
     // arc: lift out a little on long hops so the flight reads
     const hop = Math.hypot(to.x - from.x, to.z - from.z);
     const lift = Math.min(1.6, 1 + hop / Math.max(from.dist, to.dist) * 0.35);
@@ -290,6 +324,10 @@ export class HoloCamera {
         c.dist = g.dist;
         c.heading = g.heading;
       }
+    }
+    // soft collision for user-driven motion (authored flights / locked room view are exempt)
+    if (!this.flying && !this.locked && moving && this.resolveCollision(this.cur)) {
+      if (this.goal.dist < this.cur.dist) this.goal.dist = this.cur.dist;
     }
     this.apply(this.cam, this.cur);
     this.target.set(this.cur.x, 0, this.cur.z);
