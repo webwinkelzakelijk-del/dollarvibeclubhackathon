@@ -485,25 +485,4 @@ export function templateTour(rooms: LiveRoom[], pairs: PairScore[], sig: string,
   return { title: "Guided tour", stops, source: "template", sig };
 }
 
-/* ---------------------------------- new arrivals ----------------------------- */
-
-const DAY = 86_400_000;
-
-/** Placed in the last 7 days; seed rooms only when placed today. Pure, uses the caller's clock. */
-export function isNewArrival(r: Pick<LiveRoom, "placedAt" | "isSeed">, now = Date.now()): boolean {
-  if (!r.placedAt) return false;
-  const t = Date.parse(r.placedAt);
-  if (!Number.isFinite(t)) return false;
-  if (r.isSeed) return new Date(t).toDateString() === new Date(now).toDateString();
-  return now - t < 7 * DAY && now - t > -DAY;
-}
-
-export function ago(iso: string | null, now = Date.now()): string {
-  if (!iso) return "";
-  const d = Math.max(0, now - Date.parse(iso));
-  if (d < 60_000) return "just now";
-  if (d < 3_600_000) return `${Math.round(d / 60_000)} min ago`;
-  if (d < DAY) return `${Math.round(d / 3_600_000)} h ago`;
-  const days = Math.round(d / DAY);
-  return days === 1 ? "yesterday" : `${days} days ago`;
-}
+export { ago, isNewArrival } from "./time";

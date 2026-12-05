@@ -4,8 +4,12 @@ import { useWorld } from "@/extensions/world-context";
 import type { RoomProps } from "@/extensions/types";
 import { flyTo, setHighlight } from "./actions";
 import { IconBookmark, IconCollection, IconHandshake, IconPlus, IconWalk } from "./icons";
-import { createCollection, ensureMatches, loadSaved, loginHref, matchesStore, savedStore, setInCollection, toggleBookmark, useStore } from "./store";
-import { DiscoveryStyles } from "./styles";
+import { ensureMatches, loginHref, matchesStore, savedStore, useStore } from "./store";
+import { createCollection, loadSaved, setInCollection, toggleBookmark } from "./saved";
+import { coreCss } from "./css-core";
+import { panelCss } from "./css-panel";
+import { profileCss } from "./css-profile";
+import { StyleTag } from "./styles";
 
 /** Profile tab "Neighbours you should meet". */
 export function NeighboursTab({ room }: RoomProps) {
@@ -29,7 +33,9 @@ export function NeighboursTab({ room }: RoomProps) {
 
   return (
     <div className="vtd" style={{ display: "grid", gap: 14 }}>
-      <DiscoveryStyles />
+      <StyleTag id="core" css={coreCss} />
+      <StyleTag id="profile" css={profileCss} />
+      <StyleTag id="panel" css={panelCss} />
       <div>
         <div style={{ fontSize: 20, fontWeight: 750, lineHeight: 1.2 }}>Neighbours you should meet</div>
         <div style={{ fontSize: 13.5, opacity: 0.72, marginTop: 4 }}>
@@ -125,7 +131,9 @@ export function DiscoveryActions({ room }: RoomProps) {
 
   return (
     <div className="vtd" ref={ref} style={{ display: "contents" }}>
-      <DiscoveryStyles />
+      <StyleTag id="core" css={coreCss} />
+      <StyleTag id="profile" css={profileCss} />
+      <StyleTag id="panel" css={panelCss} />
       <button type="button" className="vtd-btn" onClick={() => introduce()} title="Neighbours this business should meet">
         <IconHandshake size={18} /> Introduce me
       </button>
