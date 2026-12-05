@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { myHistory } from "@/features/community/server/coins";
 import { Coin } from "@/features/community/ui/Coin";
+import "@/features/community/core.css";
+import "@/features/community/ui/base.css";
 import "@/features/community/ui/community.css";
 
 export const dynamic = "force-dynamic";
