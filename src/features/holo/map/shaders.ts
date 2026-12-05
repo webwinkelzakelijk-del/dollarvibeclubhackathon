@@ -1,0 +1,234 @@
+/**
+ * H-2 — GLSL for the map. One shared uniform block (`createSharedUniforms`) drives everything:
+ * time, camera focus (vignette), tile reveal, fog. H-3 can include HOLO_COMMON in its own
+ * ShaderMaterials (and spread `shared` into its uniforms) so blocks reveal, fade and fog with the map.
+ */
+import * as THREE from "three";
+import { HOLO_HEX } from "../tokens";
+import { MAP_HALF } from "./district";
+
+export const TILE = 320;
+export const TILE_DROP = 70;
+
+export type SharedUniforms = {
+  uTime: THREE.IUniform<number>;
+  uFocus: THREE.IUniform<THREE.Vector3>;
+  uViewR: THREE.IUniform<number>;
+  uReveal: THREE.IUniform<number>;
+  uWorldR: THREE.IUniform<number>;
+  uFogColor: THREE.IUniform<THREE.Color>;
+  uFogNear: THREE.IUniform<number>;
+  uFogFar: THREE.IUniform<number>;
+  uTile: THREE.IUniform<number>;
+  uDrop: THREE.IUniform<number>;
+  uRoadGain: THREE.IUniform<number>;
+  uViewportH: THREE.IUniform<number>;
+};
+
+export function createSharedUniforms(): SharedUniforms {
+  return {
+    uTime: { value: 0 },
+    uFocus: { value: new THREE.Vector3() },
+    uViewR: { value: 2000 },
+    uReveal: { value: 0 },
+    uWorldR: { value: MAP_HALF },
+    uFogColor: { value: new THREE.Color(HOLO_HEX.bg) },
+    uFogNear: { value: 1500 },
+    uFogFar: { value: 9000 },
+    uTile: { value: TILE },
+    uDrop: { value: TILE_DROP },
+    uRoadGain: { value: 1 },
+    uViewportH: { value: 900 },
+  };
+}
+
+/** Shared GLSL: hash, tile reveal progress, atmosphere (vignette around focus + distance fog + district edge). */
+export const HOLO_COMMON = /* glsl */ `
+uniform float uTime;
+uniform vec3 uFocus;
+uniform float uViewR;
+uniform float uReveal;
+uniform float uWorldR;
+uniform vec3 uFogColor;
+uniform float uFogNear;
+uniform float uFogFar;
+uniform float uTile;
+uniform float uDrop;
+uniform float uRoadGain;
+uniform float uViewportH;
+
+float holoHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+
+/** 0..1 assembly progress of the reveal tile containing xz (centre first, staggered outwards). */
+float holoTileProgress(vec2 xz) {
+  vec2 id = floor(xz / uTile);
+  vec2 c = (id + 0.5) * uTile;
+  float d = clamp(length(c) / uWorldR, 0.0, 1.0);
+  float delay = d * 0.62 + holoHash(id) * 0.18;
+  return clamp((uReveal - delay) / 0.2, 0.0, 1.0);
+}
+float holoRise(float p) { float q = 1.0 - p; return 1.0 - q * q * q; }
+
+/** 1 = fully visible, 0 = lost in the dark (vignette around the focus, district edge, distance fog). */
+float holoAtmos(vec3 wp) {
+  float r = length(wp.xz - uFocus.xz) / max(uViewR, 1.0);
+  float vig = 1.0 - smoothstep(0.45, 1.35, r);
+  float edge = 1.0 - smoothstep(uWorldR * 0.72, uWorldR * 1.02, max(abs(wp.x), abs(wp.z)));
+  float fd = distance(cameraPosition, wp);
+  float fog = 1.0 - smoothstep(uFogNear, uFogFar, fd);
+  return vig * edge * fog;
+}
+`;
+
+export const TERRAIN_VERT = /* glsl */ `
+${HOLO_COMMON}
+attribute vec2 aTile;
+varying vec3 vWorld;
+varying vec2 vLocal;
+varying float vProg;
+varying float vSkirt;
+varying float vTileHash;
+void main() {
+  vec2 origin = aTile * uTile;
+  vec3 w = vec3(origin.x + position.x * uTile, position.y * uDrop * 1.4, origin.y + position.z * uTile);
+  float prog = holoTileProgress(origin + 0.5 * uTile);
+  w.y -= (1.0 - holoRise(prog)) * uDrop;
+  vWorld = w;
+  vLocal = position.xz;
+  vProg = prog;
+  vSkirt = -position.y;
+  vTileHash = holoHash(aTile + 3.7);
+  gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
+}
+`;
+
+export const TERRAIN_FRAG = /* glsl */ `
+${HOLO_COMMON}
+uniform sampler2D uData;
+uniform float uMapHalf;
+uniform float uTexel;
+uniform vec3 uDeep;
+uniform vec3 uLand;
+uniform vec3 uGlow;
+uniform vec3 uWater;
+uniform float uContours;
+varying vec3 vWorld;
+varying vec2 vLocal;
+varying float vProg;
+varying float vSkirt;
+varying float vTileHash;
+
+void main() {
+  vec2 uv = vWorld.xz / (2.0 * uMapHalf) + 0.5;
+  vec4 d = texture2D(uData, uv);
+  float h = d.r;
+  float hx = texture2D(uData, uv + vec2(uTexel, 0.0)).r - texture2D(uData, uv - vec2(uTexel, 0.0)).r;
+  float hz = texture2D(uData, uv + vec2(0.0, uTexel)).r - texture2D(uData, uv - vec2(0.0, uTexel)).r;
+  vec3 n = normalize(vec3(-hx * 9.0, 1.0, -hz * 9.0));
+  float lit = clamp(dot(n, normalize(vec3(-0.55, 0.7, -0.45))), 0.0, 1.0);
+
+  vec3 col = mix(uDeep * 0.55, uLand, smoothstep(0.15, 0.85, h));
+  col *= 0.55 + 0.75 * lit;
+
+  // faint contour lines
+  float c = h * uContours;
+  float fw = max(fwidth(c), 1e-4);
+  float line = 1.0 - min(abs(fract(c) - 0.5) / fw * 0.5 - 0.0, 1.0);
+  line = clamp(1.0 - abs(fract(c + 0.5) - 0.5) / fw, 0.0, 1.0);
+  float water = smoothstep(0.42, 0.62, d.g);
+  col += uGlow * line * 0.045 * (1.0 - water);
+
+  // light pools from the road network
+  col += uGlow * d.b * d.b * 0.22 * uRoadGain;
+
+  // water: darker, slow shimmer streaks
+  float sh = sin(vWorld.x * 0.045 + vWorld.z * 0.012 + uTime * 0.9 + sin(vWorld.z * 0.02 + uTime * 0.4) * 3.0);
+  sh = smoothstep(0.92, 1.0, sh) * (0.5 + 0.5 * sin(vWorld.z * 0.07 - uTime * 0.6));
+  vec3 wcol = uWater * (0.7 + 0.3 * smoothstep(0.6, 1.0, d.g)) + uGlow * sh * 0.08;
+  col = mix(col, wcol, water);
+
+  // reveal tiles: per-tile tint, seams, landing flash
+  col *= 0.92 + vTileHash * 0.12;
+  float e = min(min(vLocal.x, 1.0 - vLocal.x), min(vLocal.y, 1.0 - vLocal.y)) * uTile;
+  float efw = fwidth(e) * 1.5;
+  float seam = 1.0 - smoothstep(0.0, max(efw, 1.2), e);
+  col *= 1.0 - seam * 0.55;
+  float flash = sin(vProg * 3.14159);
+  col += uGlow * (seam * 0.9 + 0.06) * flash * flash;
+
+  // skirts (visible while tiles rise)
+  if (vSkirt > 0.001) col = uDeep * 0.35 + uGlow * 0.08 * (1.0 - vSkirt) * flash;
+
+  col *= smoothstep(0.0, 0.55, vProg);
+  float a = holoAtmos(vWorld);
+  gl_FragColor = vec4(mix(uFogColor, col, a), 1.0);
+}
+`;
+
+export const ROAD_VERT = /* glsl */ `
+${HOLO_COMMON}
+attribute vec2 aNormal;
+attribute vec4 aRoad; // class, along (m), core half width (m), seed
+attribute float aSide;
+varying float vAcross;
+varying float vCore;
+varying float vWpp;
+varying float vEnergy;
+varying vec4 vRoad;
+varying vec3 vWorld;
+uniform float uHalo;
+void main() {
+  vec3 c = vec3(position.x, 0.6, position.z);
+  float prog = holoTileProgress(c.xz);
+  c.y -= (1.0 - holoRise(prog)) * uDrop;
+  vec4 cc = projectionMatrix * viewMatrix * vec4(c, 1.0);
+  float wpp = cc.w * 2.0 / (projectionMatrix[1][1] * uViewportH);
+  float core = aRoad.z;
+  float coreEff = max(core, 0.55 * wpp);
+  float halo = coreEff * uHalo + 2.0 * wpp;
+  vec3 w = c + vec3(aNormal.x, 0.0, aNormal.y) * halo * aSide;
+  vAcross = aSide * halo;
+  vCore = coreEff;
+  vWpp = wpp;
+  vEnergy = core / coreEff;
+  vRoad = aRoad;
+  vWorld = w;
+  gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
+}
+`;
+
+export const ROAD_FRAG = /* glsl */ `
+${HOLO_COMMON}
+uniform vec3 uCol0;
+uniform vec3 uCol1;
+uniform vec3 uCol2;
+uniform vec3 uCol3;
+uniform vec4 uClassGain;
+uniform float uSweep;
+varying float vAcross;
+varying float vCore;
+varying float vWpp;
+varying float vEnergy;
+varying vec4 vRoad;
+varying vec3 vWorld;
+void main() {
+  float cls = vRoad.x;
+  float d = abs(vAcross);
+  float core = 1.0 - smoothstep(vCore - vWpp * 0.6, vCore + vWpp * 0.6, d);
+  float glow = exp(-d / (vCore * 1.8 + vWpp * 1.5));
+  vec3 col = cls < 0.5 ? uCol0 : cls < 1.5 ? uCol1 : cls < 2.5 ? uCol2 : uCol3;
+  float gain = cls < 0.5 ? uClassGain.x : cls < 1.5 ? uClassGain.y : cls < 2.5 ? uClassGain.z : uClassGain.w;
+  float I = core * 0.85 + glow * 0.4;
+  // slow light sweeps along arterials and streets
+  if (cls < 1.5 && uSweep > 0.0) {
+    float period = cls < 0.5 ? 900.0 : 520.0;
+    float s = fract((vRoad.y + vRoad.w * 131.0) / period - uTime * (cls < 0.5 ? 0.045 : 0.03));
+    float pulse = smoothstep(0.0, 0.035, s) * (1.0 - smoothstep(0.035, 0.11, s));
+    I += pulse * (core * 1.6 + glow * 0.7) * uSweep;
+  }
+  float prog = holoTileProgress(vWorld.xz);
+  float a = holoAtmos(vWorld);
+  float k = I * gain * mix(0.35, 1.0, vEnergy) * vEnergy * uRoadGain * smoothstep(0.35, 1.0, prog) * a;
+  gl_FragColor = vec4(col * k, 1.0);
+}
+`;
