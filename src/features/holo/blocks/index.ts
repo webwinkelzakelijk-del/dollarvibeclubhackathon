@@ -224,7 +224,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     depthWrite: false,
     side: THREE.DoubleSide,
     blending: THREE.AdditiveBlending,
-    uniforms: { uTime: time, uGain: gain, uBlueHi: { value: COLORS.blueHi }, uIce: { value: COLORS.ice }, uBeamH: { value: beamH }, uGlow: { value: 1 } },
+    uniforms: { uTime: time, uGain: gain, uBlueHi: { value: COLORS.blueHi }, uIce: { value: COLORS.ice }, uBeamH: { value: beamH }, uGlow: { value: 1 }, uNearHub: { value: 1 } },
   });
   const ringMesh = (() => {
     const parts: THREE.BufferGeometry[] = [];
@@ -341,7 +341,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     const p = aPool.array as Float32Array;
     const r = HUB_FOOT * cell * 3.4;
     writeMatrix(poolMesh, SLOT_HUB, hubBase.x, hubBase.y + 0.03 * cell, hubBase.z, r, 1, r);
-    p[0] = 1.25; p[1] = 0; p[2] = hubHover; p[3] = dim;
+    p[0] = 0.7; p[1] = 0; p[2] = hubHover; p[3] = dim;
     (aLab.array as Float32Array)[2] = 1;
     (aLab.array as Float32Array)[SLOT_PILLAR * 4 + 2] = 1;
   }
@@ -431,7 +431,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
   function styleFor(slug: string, gold: number): { style: Style; w: number; d: number } {
     const s = seedOf(slug);
     const style = (gold ? 3 : Math.floor(frac(s * 9.13) * 4)) as Style;
-    return { style, w: cell * (0.46 + 0.18 * frac(s * 7.31)), d: cell * (0.46 + 0.18 * frac(s * 13.7)) };
+    return { style, w: cell * (0.58 + 0.18 * frac(s * 7.31)), d: cell * (0.58 + 0.18 * frac(s * 13.7)) };
   }
 
   function makeBlock(room: LiveRoom, idx: number): Block {
@@ -574,6 +574,10 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     const cam = opts.camera();
     cam.getWorldDirection(fwd);
     labelMat.uniforms.uFocusDist.value = fwd.y < -0.02 ? Math.max(cell * 2, (cam.position.y - hubBase.y) / -fwd.y) : 1e6;
+    // hub rings + beam fade out as the camera closes in on the hub (no additive blow-out up close)
+    const dh = Math.hypot(cam.position.x - hubBase.x, Math.max(0, cam.position.y - hubBase.y - hubH), cam.position.z - hubBase.z);
+    const t = Math.min(1, Math.max(0, (dh - cell * 1.5) / (cell * 5)));
+    ringMat.uniforms.uNearHub.value = t * t * (3 - 2 * t);
   }
   if (opts.onFrame)
     unsubFrame = opts.onFrame((dt) => {
@@ -616,7 +620,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       const y0 = b.base.y + b.hover * lift;
       box.min.set(b.base.x - b.w / 2, y0, b.base.z - b.d / 2);
       box.max.set(b.base.x + b.w / 2, y0 + topOf(b), b.base.z + b.d / 2);
-      if (ray.intersectBox(box, hit)) {
+      if (!box.containsPoint(ray.origin) && ray.intersectBox(box, hit)) {
         const d = hit.distanceTo(ray.origin);
         if (d < bestD) {
           bestD = d;
@@ -627,7 +631,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     const hh = (HUB_FOOT * cell) / 2;
     box.min.set(hubBase.x - hh, hubBase.y, hubBase.z - hh);
     box.max.set(hubBase.x + hh, hubBase.y + hubH, hubBase.z + hh);
-    if (ray.intersectBox(box, hit)) {
+    if (!box.containsPoint(ray.origin) && ray.intersectBox(box, hit)) {
       const d = hit.distanceTo(ray.origin);
       if (d < bestD) {
         bestD = d;
