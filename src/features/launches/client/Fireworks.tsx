@@ -1,10 +1,6 @@
 "use client";
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { useWorld } from "@/extensions/world-context";
-import { cellCenter, cellTop } from "@/lib/iso";
-import { FIREWORKS_AFTER_START_MS, PALETTE } from "../types";
-import { useLaunchEvents, useNow, usePreviews, useWorldLaunches } from "./store";
-import { brandOf } from "./brand";
+import { useState, type CSSProperties } from "react";
+import "../fireworks.css";
 
 const WARM_WHITE = "#FFF4DC";
 const MAX_SHELLS = 7;
@@ -122,64 +118,10 @@ export function FireworksShow({ x, y, shells: n, colors }: { x: number; y: numbe
   );
 }
 
-/**
- * SkyLayer: fireworks over every room whose launch just went live (first few minutes),
- * plus admin "preview" shows broadcast to every viewer. Everything is derived from timestamps.
- */
-export function LaunchSky() {
-  const world = useWorld();
-  useLaunchEvents(world);
-  const { launches } = useWorldLaunches();
-  const previews = usePreviews();
-  const coarse = useNow(60_000);
-  const hot = launches.some((l) => {
-    const s = Date.parse(l.startsAt);
-    return !l.cancelled && coarse > s - 12 * 60_000 && coarse < s + FIREWORKS_AFTER_START_MS + 60_000;
-  });
-  const fine = useNow(hot || previews.length ? 1000 : 60_000);
-  const now = hot || previews.length ? fine : coarse;
+export type FireworksTarget = { key: string; x: number; y: number; colors: string[] };
 
-  // Toast when a launch goes live while the page is open.
-  const phases = useRef(new Map<string, boolean>());
-  useEffect(() => {
-    if (!now) return;
-    for (const l of launches) {
-      if (l.cancelled) continue;
-      const s = Date.parse(l.startsAt);
-      const live = now >= s && now < s + l.durationMinutes * 60_000;
-      const was = phases.current.get(l.id);
-      if (was === false && live) world.toast(`${l.roomName} is live now: ${l.title}`, { tone: "celebrate", durationMs: 6000 });
-      phases.current.set(l.id, live);
-    }
-  }, [now, launches, world]);
-
-  const targets = useMemo(() => {
-    const out: { key: string; x: number; y: number; colors: string[] }[] = [];
-    const seen = new Set<string>();
-    const add = (key: string, slug: string | null) => {
-      const id = slug ?? "__plaza";
-      if (seen.has(id)) return;
-      if (slug) {
-        const room = world.roomBySlug(slug);
-        if (!room) return;
-        const c = cellCenter(room.x, room.y);
-        out.push({ key, x: c.x, y: c.y - 24, colors: brandOf(room).light });
-      } else {
-        const c = cellTop(1, 1); // centre of the 2x2 Tribe Center plaza
-        out.push({ key, x: c.x, y: c.y, colors: [PALETTE.sign, PALETTE.screen] });
-      }
-      seen.add(id);
-    };
-    for (const p of previews) if (p.until > now) add(`p-${p.key}`, p.slug);
-    for (const l of launches) {
-      if (l.cancelled || !now) continue;
-      const s = Date.parse(l.startsAt);
-      if (now >= s && now < s + Math.min(FIREWORKS_AFTER_START_MS, l.durationMinutes * 60_000)) add(`l-${l.id}`, l.roomSlug);
-    }
-    return out;
-  }, [previews, launches, now, world]);
-
-  if (!targets.length) return null;
+/** Lazy chunk: only loaded when a show is running (live launch or admin preview). */
+export default function FireworksLayer({ targets }: { targets: FireworksTarget[] }) {
   const per = Math.max(2, Math.min(4, Math.floor(MAX_SHELLS / targets.length)));
   return (
     <>

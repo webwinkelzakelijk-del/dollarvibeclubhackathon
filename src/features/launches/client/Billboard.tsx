@@ -7,8 +7,10 @@ import { useLaunchEvents, useNow, useSponsors } from "./store";
 import { onColor } from "./brand";
 
 /** Size of the LED screen in world px (scales with the camera like the rest of the world). */
-const W = 300;
-const H = 124;
+const W = 224;
+const H = 88;
+/** Arch top in plaza-art-box coordinates (world px from the box top). */
+const ARCH_TOP = 206;
 
 const HOUSE: SponsorSlotDTO = {
   id: "house",
@@ -41,9 +43,9 @@ export default function PlazaBillboard() {
   const day = (world.daylight ?? 0) > 0.5;
 
   const box = plazaArtBox();
-  // Centre of the plaza horizontally; the screen floats above the plaza's back corner.
+  // Crowns the Tribe Center arch: centred on the plaza, bottom edge resting on the arch top.
   const left = box.left + box.width / 2 - W / 2;
-  const top = box.top - H + 18;
+  const top = box.top + ARCH_TOP - H;
 
   const visit = (e: React.SyntheticEvent) => {
     e.stopPropagation();

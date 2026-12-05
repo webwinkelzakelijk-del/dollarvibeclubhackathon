@@ -257,11 +257,28 @@ export function refreshInbox(): Promise<void> {
 }
 const refreshInboxSoon = debounce(() => void refreshInbox(), 400);
 
-export function useInbox(viewerId: string | null): InboxState {
+/**
+ * The bell's data. `defer` (the badge) waits until the browser is idle so it never competes with
+ * first paint; opening the panel fetches immediately.
+ */
+export function useInbox(viewerId: string | null, opts?: { defer?: boolean }): InboxState {
   const s = useSyncExternalStore(inboxStore.subscribe, inboxStore.get, inboxStore.get);
+  const defer = !!opts?.defer;
   useEffect(() => {
-    void refreshInbox();
-  }, [viewerId]);
+    if (!viewerId) return;
+    if (!defer) {
+      void refreshInbox();
+      return;
+    }
+    if (inboxStore.get().loaded) return;
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+    if (w.requestIdleCallback) {
+      const id = w.requestIdleCallback(() => void refreshInbox(), { timeout: 5000 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const t = setTimeout(() => void refreshInbox(), 3000);
+    return () => clearTimeout(t);
+  }, [viewerId, defer]);
   return s;
 }
 

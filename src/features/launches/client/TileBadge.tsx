@@ -3,7 +3,9 @@ import { useEffect, useRef } from "react";
 import { useWorld } from "@/extensions/world-context";
 import type { RoomProps } from "@/extensions/types";
 import { TILE_W } from "@/lib/iso";
-import { activeLaunchFor, useLaunchEvents, useNow, useWorldLaunches } from "./store";
+import { useNow, useWorldLaunches } from "./store";
+import { RocketGlyph } from "./icons";
+import "../badge.css";
 import { countdown, shortDuration } from "./format";
 import { brandOf, onColor } from "./brand";
 
@@ -21,28 +23,10 @@ function useCounterScale(ref: React.RefObject<HTMLDivElement | null>) {
   }, [camera, ref]);
 }
 
-export function RocketGlyph({ size = 11 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M9.5 2.5c2.2-.6 3.6-.4 4 0 .4.4.6 1.8 0 4L9 11 5 7l4.5-4.5Z" />
-      <path d="M5 7 2.8 6.6 4.6 4.8l3 .2M9 11l.4 2.2 1.8-1.8-.2-3" />
-      <path d="M4.6 11.4c-.8.8-1.1 2.1-1.1 2.1s1.3-.3 2.1-1.1" />
-    </svg>
-  );
-}
 
-/** TileOverlay: countdown sign above a room with an upcoming launch; LIVE banner during the launch window. */
-export function LaunchTileBadge({ room }: RoomProps) {
-  const world = useWorld();
-  useLaunchEvents(world);
-  const { launches } = useWorldLaunches();
-  const coarse = useNow(60_000);
-  const launch = activeLaunchFor(launches, room.id, coarse);
-  if (!launch) return null;
-  return <Badge room={room} launchId={launch.id} />;
-}
 
-function Badge({ room, launchId }: RoomProps & { launchId: string }) {
+/** Countdown sign / LIVE banner (lazy chunk: only loaded when some room has a launch). */
+export default function Badge({ room, launchId }: RoomProps & { launchId: string }) {
   const world = useWorld();
   const ref = useRef<HTMLDivElement>(null);
   useCounterScale(ref);

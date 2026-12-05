@@ -4,7 +4,7 @@ import { formatPrice, type LaunchDTO, type MyLaunches, type UpdateDTO } from "@/
 import { useRouter } from "next/navigation";
 import { api, ApiError, useNow } from "@/features/launches/client/store";
 import { localWhen, shortDuration, timeAgo } from "@/features/launches/client/format";
-import "@/features/launches/launches.css";
+import "@/features/launches/hud.css";
 import { KIND_META, RocketIcon } from "@/features/launches/client/icons";
 
 const input =

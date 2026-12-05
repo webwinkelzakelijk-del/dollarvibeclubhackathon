@@ -6,8 +6,8 @@ import type { RoomProps } from "@/extensions/types";
 import { formatPrice, type LaunchDTO, type RoomLaunchInfo, type UpdateDTO } from "../types";
 import { api, ApiError, loginHref, noteFollowChange, patchLaunch, refreshRoom, setRoomInfo, useLaunchEvents, useNow, useRoomInfo } from "./store";
 import { localWhen, parts, shortDuration, timeAgo, viewerZone } from "./format";
-import { RocketGlyph } from "./TileBadge";
-import { CalendarIcon, CheckIcon, KIND_META, RepostIcon } from "./icons";
+import { CalendarIcon, CheckIcon, KIND_META, RepostIcon, RocketGlyph } from "./icons";
+import "../hud.css";
 
 const btn =
   "inline-flex h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition-transform active:scale-95 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#72C6BD]";
