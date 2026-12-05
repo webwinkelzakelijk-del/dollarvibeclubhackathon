@@ -32,24 +32,11 @@ export function plazaProps(): Prop[] {
   ];
 }
 
-/** Staircase run (from the walkway up to the next terrace's front edge) in the end bay of each wall. */
-export const STAIR = { run: 0.95, half: 0.2 };
+/** (compat) staircases were replaced by escalators: see escalators() */
+export const STAIR = { run: 0, half: 0 };
 export function stairProps(levels: number): (Prop & { axis: "x" | "z"; u0: number; u1: number; w: number })[] {
-  const out: (Prop & { axis: "x" | "z"; u0: number; u1: number; w: number })[] = [];
-  const F = TERRACE.front;
-  const o = TERRACE.overhang;
-  const mid = F - TERRACE.endBay / 2;
-  for (let L = 0; L < levels - 1; L++) {
-    const y = levelY(L);
-    const Z = levelZ(L);
-    const X = levelX(L);
-    // wall A end bay: climbs along -Z (toward the back) at x = mid; wall B end bay: along -X at z = mid
-    const a = { u0: Z + o + STAIR.run, u1: Z + o };
-    const b = { u0: X + o + STAIR.run, u1: X + o };
-    out.push({ name: `stairs-A-${L}`, axis: "z", ...a, w: mid, cx: mid, cz: (a.u0 + a.u1) / 2, hx: STAIR.half, hz: STAIR.run / 2, rot: 0, y0: y, y1: y + TERRACE.levelHeight });
-    out.push({ name: `stairs-B-${L}`, axis: "x", ...b, w: mid, cx: (b.u0 + b.u1) / 2, cz: mid, hx: STAIR.run / 2, hz: STAIR.half, rot: 0, y0: y, y1: y + TERRACE.levelHeight });
-  }
-  return out;
+  void levels;
+  return [];
 }
 
 /** Glass lift core in the corner of every level (where the two store rows meet). */
@@ -151,7 +138,7 @@ export function adAnchors(rooms: Pick<LiveRoom, "x" | "y">[], levels: number): A
     const Zf = levelZ(L - 1) + o + 0.012;
     const Xf = levelX(L - 1) + o + 0.012;
     const a0 = Xf + 0.45,
-      a1 = F - TERRACE.endBay - 0.1;
+      a1 = F - TERRACE.escalatorBay - 0.1; // arm A: the banner stops at the escalator bay
     if (a1 - a0 > 0.8) out.push({ id: `fascia-A-${L}`, kind: "fascia_led", center: { x: (a0 + a1) / 2, y, z: Zf }, width: a1 - a0, height: 0.32, normal: { x: 0, y: 0, z: 1 }, level: L });
     const b0 = Zf + 0.45,
       b1 = F - TERRACE.endBay - 0.1;
@@ -178,6 +165,59 @@ export function adAnchors(rooms: Pick<LiveRoom, "x" | "y">[], levels: number): A
   for (const c of columnProps(levels)) {
     const L = Number(c.name.split("-")[1]);
     out.push({ id: `column-${L}`, kind: "column_wrap", center: { x: c.cx, y: c.y0 + 0.75, z: c.cz }, width: 0.3, height: 0.55, normal: DIAG, level: L - 1, radius: c.hx + 0.01 });
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------------ escalators */
+export type Escalator = {
+  name: string;
+  /** the level it starts on (it lands on level + 1) */
+  level: number;
+  /** runs along +X (wall A's escalator bay): bottom comb at x0 (floor of `level`), top comb at x1 (next floor) */
+  x0: number;
+  x1: number;
+  /** centre line (z) and tread width */
+  z: number;
+  width: number;
+  y0: number;
+  y1: number;
+  /** +1 = up (steps move toward x1), -1 = down */
+  dir: 1 | -1;
+};
+/** Up + down pair in wall A's escalator bay of every level but the top one. */
+export function escalators(levels: number): Escalator[] {
+  const out: Escalator[] = [];
+  const F = TERRACE.front;
+  for (let L = 0; L < levels - 1; L++) {
+    const Z = levelZ(L);
+    const y0 = levelY(L);
+    const x0 = F - TERRACE.escalatorBay + 0.55;
+    const x1 = F - 0.75;
+    out.push({ name: `escalator-up-${L}`, level: L, x0, x1, z: Z + 0.36, width: 0.5, y0, y1: y0 + TERRACE.levelHeight, dir: 1 });
+    out.push({ name: `escalator-down-${L}`, level: L, x0, x1, z: Z + 0.92, width: 0.5, y0, y1: y0 + TERRACE.levelHeight, dir: -1 });
+  }
+  return out;
+}
+/** The opening an escalator pair needs in the slab of the level above (arm A), world XZ. */
+export function escalatorOpening(L: number): { x0: number; x1: number; z0: number; z1: number } {
+  const F = TERRACE.front;
+  const Z = levelZ(L);
+  return { x0: F - TERRACE.escalatorBay + 0.75, x1: F - 0.75, z0: Z + 0.06, z1: Z + 1.2 };
+}
+/** Escalator volumes for the overlap check (the inclined body as its bounding box minus the landings). */
+export function escalatorProps(levels: number): Prop[] {
+  // the inclined body as 6 sloped segments: truss 0.35 under the treads, balustrade 0.95 above them
+  const out: Prop[] = [];
+  for (const e of escalators(levels)) {
+    const n = 6;
+    for (let i = 0; i < n; i++) {
+      const xa = e.x0 + ((e.x1 - e.x0) * i) / n;
+      const xb = e.x0 + ((e.x1 - e.x0) * (i + 1)) / n;
+      const ya = e.y0 + ((e.y1 - e.y0) * i) / n;
+      const yb = e.y0 + ((e.y1 - e.y0) * (i + 1)) / n;
+      out.push({ name: `${e.name}:${i}`, cx: (xa + xb) / 2, cz: e.z, hx: (xb - xa) / 2, hz: e.width / 2, rot: 0, y0: Math.max(e.y0, ya - 0.35), y1: yb + 0.95 });
+    }
   }
   return out;
 }
