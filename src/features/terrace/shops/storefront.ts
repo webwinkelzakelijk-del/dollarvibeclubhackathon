@@ -9,6 +9,7 @@ import { themeFor } from "./theme";
 import { cloneNode, flatMaterials, flatten, KIT_HG, KIT_HT, loadedPacks, loadPacks, moduleFor, type Packs } from "./glb";
 import { LAYOUTS } from "./layouts";
 import { boxUV } from "@/features/terrace/materials";
+import { animQuad, clockHook } from "./anim";
 
 /**
  * T-2 — one storefront per brand, copied from Kevin's reference (21-kevin-terrace-mall.jpg):
@@ -191,6 +192,8 @@ function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null):
   const pw = mall ? new Parts() : p; // ceiling
   const glass: THREE.BufferGeometry[] = [];
   const sign: THREE.BufferGeometry[] = [];
+  const signAnim: THREE.BufferGeometry[] = []; // living sign boards + window screens (shared shader)
+  const animate = quality !== "low";
   const art: THREE.BufferGeometry[] = []; // WORLD-axis frame (root), not local
   const zF = D; // facade plane
   const rec = 0.05; // glass recess behind the facade plane
@@ -373,7 +376,23 @@ function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null):
     const s = kit.signs.sign({ key: room.slug, name: profile.name, primary, accent, logo: profile.brand?.logo ?? null, style });
     // sign box (slight depth) + face
     p.box(W / 2 - sw / 2 - 0.006, sy0 - 0.006, zF + 0.004, W / 2 + sw / 2 + 0.006, sy0 + sh + 0.006, zS - 0.001, style === "white" ? "#d8dadc" : CHARCOAL_2, SATIN, style === "lightbox" ? emitOf(mixHex(primary, "#ffffff", 0.5), KIND.led, 0.8) : undefined);
-    sign.push(face(W / 2 - sw / 2, sy0, W / 2 + sw / 2, sy0 + sh, zS, s.fascia()));
+    if (animate) {
+      // living ad board: logo + name -> tagline (LED ticker when long) -> call to action / dated metric
+      const m = profile.metric;
+      const cta = m ? `${m.value} ${m.label}` : `${profile.cta.label} →`;
+      const st = kit.signs.animated({ key: room.slug, name: profile.name, primary, accent, logo: profile.brand?.logo ?? null, style }, profile.tagline, cta, room.thumbUrl2x || room.artUrl);
+      const phase = (h % 997) / 997;
+      signAnim.push(animQuad(W / 2 - sw / 2, sy0, W / 2 + sw / 2, sy0 + sh, zS, [s.fascia(), st.b, st.c], { phase, ticker: st.tickB }));
+      // a small display inside the window, facing out: room art -> logo + name -> call to action
+      const ww = Math.min(0.34, (W - 2 * pil) * 0.24);
+      const wh = ww * (120 / 192);
+      const wx = W - pil - 0.06 - ww / 2;
+      const wy = Hg * 0.3;
+      const wz = zF - rec - 0.07;
+      p.box(wx - ww / 2 - 0.012, wy - 0.012, wz - 0.02, wx + ww / 2 + 0.012, wy + wh + 0.012, wz - 0.002, "#14171c", SATIN);
+      p.box(wx - 0.008, 0, wz - 0.02, wx + 0.008, wy, wz - 0.01, "#2a2f37", METAL);
+      signAnim.push(animQuad(wx - ww / 2, wy, wx + ww / 2, wy + wh, wz, [st.slides[0], st.slides[1], st.slides[2]], { phase: (phase + 0.37) % 1, slideshow: true }));
+    } else sign.push(face(W / 2 - sw / 2, sy0, W / 2 + sw / 2, sy0 + sh, zS, s.fascia()));
     if (premium || slot.anchor) {
       const ge = emitOf(GOLD, KIND.led, 1.0);
       p.box(W / 2 - sw / 2 - 0.016, sy0 - 0.016, zF + 0.004, W / 2 + sw / 2 + 0.016, sy0 - 0.006, zS + 0.002, GOLD, METAL, ge);
@@ -477,11 +496,11 @@ function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null):
 
   /* ---- assemble: one mesh per shared material ---- */
   const meshes: THREE.Mesh[] = [];
-  const add = (geo: THREE.BufferGeometry | null, mat: THREE.Material, name: string, parent: THREE.Object3D, shadow = true) => {
+  const add = (geo: THREE.BufferGeometry | null, mat: THREE.Material, name: string, parent: THREE.Object3D) => {
     if (!geo) return null;
     const m = new THREE.Mesh(geo, mat);
     m.name = name;
-    m.castShadow = shadow && quality !== "low";
+    m.castShadow = false; // static: baked AO + lit interiors, no real-time shadow casting (render rules)
     m.receiveShadow = true;
     m.userData.slug = room?.slug ?? null;
     parent.add(m);
@@ -492,11 +511,11 @@ function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null):
   root.updateMatrixWorld(true);
   const toWorld = local.matrixWorld.clone();
   const texd = (g: THREE.BufferGeometry | null) => (g ? boxUV(g, { matrix: toWorld }) : null);
-  add(p.build(), kit.city, "shell", local);
+  const shellMesh = add(p.build(), kit.city, "shell", local);
   if (mall) {
     if (!pc.empty) add(texd(pc.build()), mall.wallCladding, "tex-cladding", local);
     if (!pf.empty) add(texd(pf.build()), mall.floorWood, "tex-floor", local);
-    if (!pw.empty) add(texd(pw.build()), mall.ceilingWhite, "tex-ceiling", local, false);
+    if (!pw.empty) add(texd(pw.build()), mall.ceilingWhite, "tex-ceiling", local);
   }
   if (kitFrame.children.length && packs) {
     // flatten every kit clone into 3 shared-material meshes (solid with baked AO, glow, glass)
@@ -506,15 +525,20 @@ function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null):
     const fm = flatMaterials(packs);
     add(merged(f.solid), fm.solid, "kit-solid", local);
     if (mall) for (const [key, geos] of Object.entries(f.tex)) add(texd(merged(geos)), mall[key as "wallCladding"], `tex-${key}`, local);
-    add(merged(f.glow), fm.glow, "kit-glow", local, false);
+    add(merged(f.glow), fm.glow, "kit-glow", local);
     glass.push(...f.glass);
   }
-  const spillMesh = add(merged(spill), kit.spill, "light-pools", local, false);
+  const spillMesh = add(merged(spill), kit.spill, "light-pools", local);
   if (spillMesh) spillMesh.renderOrder = 3;
   const growMesh = grow.empty ? null : add(grow.build(), kit.city, "growth", local);
-  add(merged(art), kit.art, "interior", local, false);
-  add(merged(glass), mall ? mall.glass : kit.glass, "glass", local, false);
-  add(merged(sign), kit.sign, "signs", local, false);
+  add(merged(art), kit.art, "interior", local);
+  add(merged(glass), mall ? mall.glass : kit.glass, "glass", local);
+  add(merged(sign), kit.sign, "signs", local);
+  const animMesh = add(merged(signAnim), kit.signAnim, "signs-animated", local);
+  if (animMesh) {
+    animMesh.onBeforeRender = clockHook(kit.signAnimUniforms);
+    kit.motion.start();
+  }
 
   /* ---- growth animation ---- */
   const slug = room?.slug;
@@ -523,6 +547,43 @@ function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null):
   let growT = slug && prev !== undefined && tier > prev ? 0 : 1;
   const signMesh = meshes.find((m) => m.name === "signs");
   if (growT === 0 && growMesh) growMesh.scale.y = 0.001;
+
+  // per-frame animation (door glow / pulse, tier growth): driven by the shell mesh's onBeforeRender, so it
+  // runs whenever the mall renders, whether or not the host calls update(); idempotent within a frame
+  let lastNow = 0;
+  const step = (dt: number, t?: number) => {
+    // door outline: eases to full glow on hover; gentle pulse when asked (touch devices)
+    const target = Math.max(doorTarget, pulse ? 0.5 + 0.5 * Math.sin((t ?? 0) * 3) : 0);
+    if (Math.abs(doorHover - target) > 0.01 || pulse) {
+      doorHover += (target - doorHover) * Math.min(1, dt * 10);
+      doorMat.color.set(room ? primary : "#F4F1E9").multiplyScalar(0.6 + 1.4 * doorHover);
+      enterMat.opacity = Math.min(1, doorHover * 1.2);
+      if (enterPlate) enterPlate.visible = doorHover > 0.02;
+      root.userData.animating = true;
+      if (!pulse && Math.abs(doorHover - target) <= 0.01) root.userData.animating = false;
+      if (growT >= 1) return;
+    }
+    if (growT >= 1) {
+      root.userData.animating = false;
+      return;
+    }
+    growT = Math.min(1, growT + dt / 0.9);
+    const k = easeOutBack(growT);
+    if (growMesh) growMesh.scale.y = Math.max(0.001, k);
+    if (signMesh) {
+      const pulse = 1 + 0.08 * Math.sin(growT * Math.PI);
+      signMesh.scale.set(pulse, pulse, 1);
+    }
+    root.userData.animating = growT < 1;
+  };
+  const tick = () => {
+    const now = performance.now();
+    if (now - lastNow < 1) return;
+    const dt = lastNow ? Math.min(0.1, (now - lastNow) / 1000) : 0;
+    lastNow = now;
+    step(dt, now / 1000);
+  };
+  if (shellMesh) shellMesh.onBeforeRender = tick;
 
   const doorApi = {
     /** the door group (local frame); meshes with userData.door = true are the click target */
@@ -551,30 +612,8 @@ function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null):
     topY,
     door: doorApi,
     pickables: room ? [...meshes, ...door.children] : meshes,
-    update(dt: number, t?: number) {
-      // door outline: eases to full glow on hover; gentle pulse when asked (touch devices)
-      const target = Math.max(doorTarget, pulse ? 0.5 + 0.5 * Math.sin((t ?? 0) * 3) : 0);
-      if (Math.abs(doorHover - target) > 0.01 || pulse) {
-        doorHover += (target - doorHover) * Math.min(1, dt * 10);
-        doorMat.color.set(room ? primary : "#F4F1E9").multiplyScalar(0.6 + 1.4 * doorHover);
-        enterMat.opacity = Math.min(1, doorHover * 1.2);
-        if (enterPlate) enterPlate.visible = doorHover > 0.02;
-        root.userData.animating = true;
-        if (!pulse && Math.abs(doorHover - target) <= 0.01) root.userData.animating = false;
-        if (growT >= 1) return;
-      }
-      if (growT >= 1) {
-        root.userData.animating = false;
-        return;
-      }
-      growT = Math.min(1, growT + dt / 0.9);
-      const k = easeOutBack(growT);
-      if (growMesh) growMesh.scale.y = Math.max(0.001, k);
-      if (signMesh) {
-        const pulse = 1 + 0.08 * Math.sin(growT * Math.PI);
-        signMesh.scale.set(pulse, pulse, 1);
-      }
-      root.userData.animating = growT < 1;
+    update() {
+      tick();
     },
     setDaylight(d: number) {
       kit.setDaylight(d);
