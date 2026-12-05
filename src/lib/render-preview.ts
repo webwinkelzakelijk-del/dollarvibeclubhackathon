@@ -16,10 +16,11 @@ import { FLOOR, FLOOR_POLYGON, PALETTE, ROOM_CANVAS, SLAB_HEIGHT } from "./room-
  * below the floor, empty mainframe box) and returns actionable warnings.
  */
 
-const FONT_CANDIDATES = [path.join(process.cwd(), "node_modules/next/dist/compiled/@vercel/og/Geist-Regular.ttf")];
+// Geist (OFL) ships inside next; resolved at runtime, not traced by the bundler.
+const FONT_CANDIDATES = [path.join(/*turbopackIgnore: true*/ process.cwd(), "node_modules/next/dist/compiled/@vercel/og/Geist-Regular.ttf")];
 const fontFiles = FONT_CANDIDATES.filter((f) => {
   try {
-    return fs.existsSync(f);
+    return fs.existsSync(/*turbopackIgnore: true*/ f);
   } catch {
     return false;
   }
