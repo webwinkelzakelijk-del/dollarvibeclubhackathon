@@ -194,13 +194,13 @@ async function seedDemo(): Promise<void> {
       id: "launch_demo_dollarvibeclub",
       room: dvc,
       title: "Vibe Tribe launch night",
-      description: "The whole tribe opens its doors at once. Walk the map, RSVP to a room, and watch the sky light up over Tribe Center.",
+      description: "Every business in the district opens its doors at once. Walk the map, meet the owners, and celebrate together at Tribe Center.",
       startsAt: nextLocalTime(20, "Europe/Brussels", now),
       url: "https://dollarvibeclub.com",
       rsvps: 7,
       updates: [
-        { kind: "milestone", title: "Ten rooms are open on the map", body: "From Vestige to YipLabs: the first ten businesses moved into the Tribe.", agoMin: 180 },
-        { kind: "update", title: "Doors open at 20:00 Brussels", body: "Bring your agent. Fireworks over the plaza when we go live.", agoMin: 35 },
+        { kind: "milestone", title: "Ten businesses are open in the district", body: "From Vestige to YipLabs: the first ten businesses have moved in.", agoMin: 180 },
+        { kind: "update", title: "Doors open at 20:00 Brussels", body: "Meet the owners, bring your agent, and celebrate with us at Tribe Center.", agoMin: 35 },
       ],
     });
   if (breeze) {
@@ -244,7 +244,7 @@ async function seedDemo(): Promise<void> {
         authorId: s.room.ownerId,
         launchId: s.id,
         kind: "launch" as const,
-        title: `Launch scheduled: ${s.title}`,
+        title: `Launch event announced: ${s.title}`,
         body: s.description,
         url: s.url,
         createdAt: new Date(now.getTime() - 60 * 60_000),
@@ -403,7 +403,7 @@ export async function scheduleLaunch(user: User, input: unknown, roomSlug?: stri
     authorId: user.id,
     launchId: id,
     kind: "launch",
-    title: `Launch scheduled: ${data.title}`,
+    title: `Launch event announced: ${data.title}`,
     body: data.description,
     url: data.url || null,
   });
