@@ -1,0 +1,302 @@
+/**
+ * The 3D engine shell (engine=3d). Loaded ONLY via dynamic import so the 2D path never ships three.js.
+ *
+ * - WebGLRenderer, sRGB output, ACES tone mapping, DPR capped by quality (low 1 / medium 1.25 / high 2)
+ * - OrthographicCamera synced to the DOM camera through orthoForDomCamera() (pixel-aligned overlays)
+ * - gradient sky + hemisphere/sun lights following daylight; shadows + bloom only on "high"
+ * - render ON DEMAND: requestRender() / setAnimating() counter / onFrame(); paused while the tab is hidden
+ */
+import * as THREE from "three";
+import { orthoForDomCamera, worldToStagePx } from "@/lib/city3d";
+import type { LiveRoom } from "@/lib/rooms";
+import type { CityHandle, CityModule, Quality, Scene3D } from "./types";
+
+export type EngineStats = { frames: number; lastFrameMs: number; totalMs: number; firstFrameAt: number; drawCalls: number; triangles: number };
+
+export type Engine = {
+  ctx: Scene3D;
+  setCamera: (camX: number, camY: number, zoom: number) => void;
+  setSize: (w: number, h: number) => void;
+  setQuality: (q: Quality) => void;
+  setDaylight: (d: number) => void;
+  setRooms: (rooms: LiveRoom[]) => void;
+  setFocused: (slug: string | null) => void;
+  setHovered: (slug: string | null) => void;
+  pick: (ndcX: number, ndcY: number) => string | null;
+  buildingTopY: (slug: string) => number;
+  stats: EngineStats;
+  dispose: () => void;
+};
+
+const DPR_CAP: Record<Quality, number> = { low: 1, medium: 1.25, high: 2 };
+
+const NIGHT_SKY = [new THREE.Color("#0a0f17"), new THREE.Color("#18233a")];
+const DAY_SKY = [new THREE.Color("#f1ece2"), new THREE.Color("#cfe2f3")];
+
+export async function createEngine(
+  canvas: HTMLCanvasElement,
+  init: { width: number; height: number; quality: Quality; daylight: number; rooms: LiveRoom[]; loadCity: () => Promise<CityModule> },
+): Promise<Engine> {
+  let quality = init.quality;
+  let daylight = init.daylight;
+  let w = init.width;
+  let h = init.height;
+
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: quality !== "low", alpha: false, powerPreference: quality === "high" ? "high-performance" : "default", stencil: false });
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.0;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, DPR_CAP[quality]));
+  renderer.setSize(w, h, false);
+  renderer.shadowMap.enabled = quality === "high";
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.info.autoReset = false; // count draw calls across all passes of a frame
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
+
+  // sky: tiny vertical gradient texture, recoloured on daylight change
+  const skyCanvas = document.createElement("canvas");
+  skyCanvas.width = 2;
+  skyCanvas.height = 128;
+  const skyTex = new THREE.CanvasTexture(skyCanvas);
+  skyTex.colorSpace = THREE.SRGBColorSpace;
+  scene.background = skyTex;
+
+  const hemi = new THREE.HemisphereLight(0xdde8ff, 0x2a2420, 1);
+  const sun = new THREE.DirectionalLight(0xfff1dc, 2);
+  // key light from the upper left of the screen (−X side), slightly from the camera's side
+  sun.position.set(-6, 12, 8);
+  sun.target.position.set(1, 0, 1);
+  sun.shadow.mapSize.set(2048, 2048);
+  const sc = sun.shadow.camera as THREE.OrthographicCamera;
+  sc.left = -12;
+  sc.right = 12;
+  sc.top = 12;
+  sc.bottom = -12;
+  sc.near = 1;
+  sc.far = 40;
+  sun.shadow.bias = -0.0005;
+  scene.add(hemi, sun, sun.target);
+
+  /* ------------------------------ render loop ------------------------------ */
+  let needs = true;
+  let animating = 0;
+  let raf = 0;
+  let last = 0;
+  let hidden = document.hidden;
+  const frameCbs = new Set<(dt: number, t: number) => void>();
+  const settingsCbs = new Set<(s: { quality: Quality; daylight: number }) => void>();
+  const stats: EngineStats = { frames: 0, lastFrameMs: 0, totalMs: 0, firstFrameAt: 0, drawCalls: 0, triangles: 0 };
+  let composer: { render: (dt?: number) => void; setSize: (w: number, h: number) => void; setPixelRatio: (r: number) => void; dispose?: () => void } | null = null;
+  let bloomPass: { strength: number } | null = null;
+
+  const frame = (t: number) => {
+    raf = 0;
+    if (hidden) return;
+    const dt = last ? Math.min(0.1, (t - last) / 1000) : 0;
+    last = t;
+    for (const cb of frameCbs) cb(dt, t / 1000);
+    const t0 = performance.now();
+    renderer.info.reset();
+    if (composer) composer.render(dt);
+    else renderer.render(scene, camera);
+    stats.lastFrameMs = performance.now() - t0;
+    stats.totalMs += stats.lastFrameMs;
+    stats.frames++;
+    if (!stats.firstFrameAt) stats.firstFrameAt = performance.now();
+    stats.drawCalls = renderer.info.render.calls;
+    stats.triangles = renderer.info.render.triangles;
+    needs = false;
+    if (animating > 0 || needs) schedule();
+    else last = 0;
+  };
+  const schedule = () => {
+    if (!raf && !hidden) raf = requestAnimationFrame(frame);
+  };
+  const requestRender = () => {
+    needs = true;
+    schedule();
+  };
+  const onVis = () => {
+    hidden = document.hidden;
+    if (!hidden) requestRender();
+  };
+  document.addEventListener("visibilitychange", onVis);
+
+  const ctx: Scene3D = {
+    THREE,
+    scene,
+    camera,
+    renderer,
+    get quality() {
+      return quality;
+    },
+    get daylight() {
+      return daylight;
+    },
+    requestRender,
+    setAnimating(on) {
+      animating = Math.max(0, animating + (on ? 1 : -1));
+      if (animating > 0) schedule();
+    },
+    onFrame(cb) {
+      frameCbs.add(cb);
+      return () => frameCbs.delete(cb);
+    },
+    onSettings(cb) {
+      settingsCbs.add(cb);
+      cb({ quality, daylight });
+      return () => settingsCbs.delete(cb);
+    },
+    worldToStagePx,
+  };
+
+  /* ------------------------------ look ------------------------------ */
+  const applyDaylight = () => {
+    const g = skyCanvas.getContext("2d")!;
+    const top = NIGHT_SKY[1].clone().lerp(DAY_SKY[1], daylight);
+    const bottom = NIGHT_SKY[0].clone().lerp(DAY_SKY[0], daylight);
+    const grad = g.createLinearGradient(0, 0, 0, 128);
+    grad.addColorStop(0, `#${top.getHexString()}`);
+    grad.addColorStop(1, `#${bottom.getHexString()}`);
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 2, 128);
+    skyTex.needsUpdate = true;
+    hemi.intensity = 0.35 + daylight * 1.15;
+    hemi.color.set(daylight > 0.5 ? 0xeef4ff : 0x9fb3d9);
+    hemi.groundColor.set(daylight > 0.5 ? 0x8d8172 : 0x1a1d26);
+    sun.intensity = 0.25 + daylight * 2.4;
+    sun.color.set(daylight > 0.5 ? 0xfff3e0 : 0x9fb6ff);
+    renderer.toneMappingExposure = 0.95 + daylight * 0.15;
+    if (bloomPass) bloomPass.strength = 0.25 + (1 - daylight) * 0.75;
+  };
+
+  const applyQuality = async () => {
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, DPR_CAP[quality]));
+    renderer.setSize(w, h, false);
+    renderer.shadowMap.enabled = quality === "high";
+    sun.castShadow = quality === "high";
+    scene.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+      if (m) for (const mm of Array.isArray(m) ? m : [m]) mm.needsUpdate = true;
+    });
+    if (quality === "high" && !composer) {
+      // bloom is lazy: only the high tier downloads the post-processing code
+      const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }] = await Promise.all([
+        import("three/examples/jsm/postprocessing/EffectComposer.js"),
+        import("three/examples/jsm/postprocessing/RenderPass.js"),
+        import("three/examples/jsm/postprocessing/UnrealBloomPass.js"),
+        import("three/examples/jsm/postprocessing/OutputPass.js"),
+      ]);
+      if (quality !== "high") return;
+      const c = new EffectComposer(renderer);
+      c.addPass(new RenderPass(scene, camera));
+      const bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.6, 0.5, 0.82);
+      c.addPass(bloom);
+      c.addPass(new OutputPass());
+      c.setPixelRatio(renderer.getPixelRatio());
+      c.setSize(w, h);
+      composer = c;
+      bloomPass = bloom;
+    } else if (quality !== "high" && composer) {
+      composer.dispose?.();
+      composer = null;
+      bloomPass = null;
+    }
+    applyDaylight();
+    for (const cb of settingsCbs) cb({ quality, daylight });
+    requestRender();
+  };
+
+  applyDaylight();
+  void applyQuality();
+
+  /* ------------------------------ camera ------------------------------ */
+  let cam = { x: 0, y: 0, z: 1 };
+  const applyCamera = () => {
+    const o = orthoForDomCamera(cam.x, cam.y, cam.z, w, h);
+    camera.left = o.left;
+    camera.right = o.right;
+    camera.top = o.top;
+    camera.bottom = o.bottom;
+    camera.near = o.near;
+    camera.far = o.far;
+    camera.position.set(o.position.x, o.position.y, o.position.z);
+    camera.lookAt(o.target.x, o.target.y, o.target.z);
+    camera.updateProjectionMatrix();
+    // keep the sun's shadow frustum around what's on screen
+    sun.position.set(o.target.x - 6, 12, o.target.z + 8);
+    sun.target.position.set(o.target.x, 0, o.target.z);
+    requestRender();
+  };
+
+  /* ------------------------------ city ------------------------------ */
+  let rooms = init.rooms;
+  let city: CityHandle | null = null;
+  let focused: string | null = null;
+  try {
+    const mod = await init.loadCity();
+    city = await mod.mountCity(ctx, rooms, { focused });
+  } catch (e) {
+    console.warn("[engine3d] city module failed, using the placeholder city", e);
+    const ph = await import("./placeholder");
+    city = ph.mountCity(ctx, rooms);
+  }
+  requestRender();
+
+  return {
+    ctx,
+    stats,
+    setCamera(x, y, z) {
+      cam = { x, y, z };
+      applyCamera();
+    },
+    setSize(nw, nh) {
+      w = Math.max(1, nw);
+      h = Math.max(1, nh);
+      renderer.setSize(w, h, false);
+      composer?.setPixelRatio(renderer.getPixelRatio());
+      composer?.setSize(w, h);
+      applyCamera();
+    },
+    setQuality(q) {
+      if (q === quality) return;
+      quality = q;
+      void applyQuality();
+    },
+    setDaylight(d) {
+      if (Math.abs(d - daylight) < 0.001) return;
+      daylight = d;
+      applyDaylight();
+      for (const cb of settingsCbs) cb({ quality, daylight });
+      requestRender();
+    },
+    setRooms(next) {
+      rooms = next;
+      city?.update(next);
+      requestRender();
+    },
+    setFocused(slug) {
+      focused = slug;
+      city?.focus?.(slug);
+      requestRender();
+    },
+    setHovered(slug) {
+      city?.hover?.(slug);
+      requestRender();
+    },
+    pick: (x, y) => city?.pick(x, y) ?? null,
+    buildingTopY: (slug) => city?.buildingTopY(slug) ?? 0.3,
+    dispose() {
+      cancelAnimationFrame(raf);
+      document.removeEventListener("visibilitychange", onVis);
+      city?.dispose();
+      composer?.dispose?.();
+      skyTex.dispose();
+      renderer.dispose();
+      frameCbs.clear();
+      settingsCbs.clear();
+    },
+  };
+}
