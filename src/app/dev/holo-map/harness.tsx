@@ -46,9 +46,27 @@ export function HoloMapHarness() {
       mapRef.current = map;
       (window as unknown as { __holoMap: unknown }).__holoMap = map;
 
-      // stand-in blocks (H-3 owns the real ones)
+      // ?blocks=h3: H-3's real blocks layer on this map (integration test); default: throwaway stand-in boxes
+      if (sp.get("blocks") === "h3") {
+        const { mountBlocks } = await import("@/features/holo/blocks");
+        const blocks = mountBlocks(map.layer("blocks"), {
+          rooms,
+          tier,
+          camera: map.camera,
+          requestRender: map.requestRender,
+          setAnimating: map.setAnimating,
+          onFrame: map.onFrame,
+          timeUniform: map.timeUniform,
+          cellToWorld: map.cellToWorld,
+          cellSize: map.cellSize,
+          groundY: map.groundY,
+          camera3: map.camera3,
+          viewport: () => ({ width: canvas.clientWidth, height: canvas.clientHeight }),
+        });
+        (window as unknown as { __holoBlocks: unknown }).__holoBlocks = blocks;
+      }
       let mesh: import("three").InstancedMesh | null = null;
-      if (sp.get("blocks") !== "0" && rooms.length) {
+      if (sp.get("blocks") !== "0" && sp.get("blocks") !== "h3" && rooms.length) {
         const g = new THREE.BoxGeometry(1, 1, 1);
         g.translate(0, 0.5, 0);
         const m = new THREE.MeshBasicMaterial({ color: 0x3aa0ff });
@@ -115,7 +133,7 @@ export function HoloMapHarness() {
       const mm = map.minimap?.();
       if (mm && miniHost.current) miniHost.current.appendChild(mm);
       map.setRooms(rooms);
-      if (zoom > 0) map.camera3.setState({ x: startAt?.x ?? 0, z: startAt?.z ?? 0, dist: 3400 / zoom }, { ms: 0 });
+      if (zoom > 0) map.camera3.setState({ x: startAt?.x ?? 0, z: startAt?.z ?? 0, dist: 2000 / zoom }, { ms: 0 });
       if (sp.get("noreveal") === "1" || startAt) map.shared.uReveal.value = 1;
       else void map.reveal();
       map.requestRender();

@@ -28,3 +28,16 @@ Needs `npm --prefix e2e install` once (Playwright) and Google Chrome (hardware G
 Columns: `calls`/`tris` = one frame of the default (inside) view; `fps`/`p95` = loop forced on for 3 s;
 `cpuFrame` = CPU ms inside render(); `gpuMB` = geometry + textures (with mips) + framebuffer + shadow map
 estimate; `jsInitialKB` = JS until the load event, `jsTotalKB` = all JS until the detailed mall settled.
+
+## Holo world (`--world holo`)
+
+```sh
+npm run build && npx next start -p 3145
+node scripts/perf/measure.mjs --world holo --only desktop-high,desktop-low-4x,phone-low-4x   # prints HOLO GATE: PASS/FAIL (exit 1 on fail)
+node scripts/perf/measure.mjs --world holo --slug vestige                                    # the /p/<slug> deep link
+```
+
+Loads `/?world=holo&quality=<q>` as a returning visitor (short boot, no how-to), waits for the map's
+`holo:revealed` performance mark (entry tile reveal done), then measures as above. `first3d` = the map's
+`holo:first-frame` mark. Gate: draw calls < 80 high / < 50 low, fps >= 55 at desktop-low-4x, no page errors.
+idleFps is ~30 on medium+ (ambient road sweeps + water, capped) and 0 on low / potato.
