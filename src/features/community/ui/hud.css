@@ -1,0 +1,132 @@
+/* Lane J — HUD: goal bar. */
+/* ===================================== HUD ===================================== */
+.vtc-hud {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: none;
+  /* host dock (bottom-left) leaves ~100px for the zoom controls on the right */
+  width: min(340px, calc(100vw - 100px));
+}
+.vtc-hud > * {
+  pointer-events: auto;
+}
+
+/* goal bar */
+.vtc-goal {
+  width: 100%;
+  padding: 10px 12px 11px;
+}
+.vtc-goal-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+}
+.vtc-goal-title {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vtc-goal-nums {
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--vtc-sign);
+  white-space: nowrap;
+}
+.vtc-bar {
+  position: relative;
+  height: 8px;
+  margin-top: 9px;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--vtc-ink-3);
+}
+.vtc-bar-fill {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  transform-origin: 0 50%;
+  background: linear-gradient(90deg, #c99439, var(--vtc-sign));
+  border-radius: 999px;
+  transition: transform 1.1s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+.vtc-bar-fill.vtc-reached {
+  background: linear-gradient(90deg, #4fa59c, var(--vtc-screen));
+}
+.vtc-bar-shine {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+  width: 40%;
+  animation: vtc-shine 2.8s ease-in-out infinite;
+}
+@keyframes vtc-shine {
+  from {
+    transform: translateX(-120%);
+  }
+  to {
+    transform: translateX(320%);
+  }
+}
+.vtc-goal-body {
+  margin-top: 10px;
+  display: grid;
+  gap: 8px;
+  animation: vtc-drop 0.25s ease both;
+}
+@keyframes vtc-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+.vtc-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.vtc-plus {
+  position: absolute;
+  right: 12px;
+  top: -6px;
+  color: var(--vtc-sign);
+  font-weight: 800;
+  pointer-events: none;
+  animation: vtc-plus 1.4s ease-out both;
+}
+@keyframes vtc-plus {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(-26px);
+    opacity: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  /* phone: an open chat replaces the goal bar so the HUD never covers the room */
+  .vtc-hud.vtc-chat-open .vtc-goal {
+    display: none;
+  }
+}

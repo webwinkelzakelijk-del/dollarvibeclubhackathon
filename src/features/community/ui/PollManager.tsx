@@ -1,4 +1,6 @@
 "use client";
+import "./base.css";
+import "./community.css";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "../client";

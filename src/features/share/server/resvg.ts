@@ -61,7 +61,7 @@ export async function svgToPng(svg: string, fitWidth?: number): Promise<Buffer> 
  */
 export async function optimizePng(png: Buffer, effort = 7): Promise<Buffer> {
   try {
-    const sharp = (await import("sharp")).default;
+    const sharp = await getSharp();
     const out = await sharp(png).png({ palette: true, quality: 90, effort, compressionLevel: 9, dither: 0.6 }).toBuffer();
     return out.length < png.length ? out : png;
   } catch {
@@ -69,27 +69,45 @@ export async function optimizePng(png: Buffer, effort = 7): Promise<Buffer> {
   }
 }
 
+
+type SharpFn = typeof import("sharp");
+let sharpMod: Promise<SharpFn> | null = null;
+/** sharp, configured for a 512 MiB box: no libvips op cache, one worker thread. */
+function getSharp(): Promise<SharpFn> {
+  sharpMod ??= import("sharp").then((m) => {
+    const sharp = (m as unknown as { default: SharpFn }).default;
+    sharp.cache(false);
+    sharp.concurrency(1);
+    return sharp;
+  });
+  return sharpMod;
+}
+
 /* ------------------------------ room art ------------------------------ */
 
 const WEBP_RE = /data:image\/webp;base64,([A-Za-z0-9+/=\s]+)/g;
 
-async function transcodeWebp(svg: string): Promise<string> {
+/**
+ * Embedded WebP -> PNG (resvg 2.6 can't decode WebP). `maxDim` downsizes big layers first: a
+ * 1024 px painted layer drawn into a 256 px tile only needs ~512 px, which is 4x less pixel memory.
+ */
+async function transcodeWebp(svg: string, maxDim?: number): Promise<string> {
   if (!svg.includes("data:image/webp")) return svg;
   const found = [...svg.matchAll(WEBP_RE)];
   let out = svg;
   let sharp: typeof import("sharp");
   try {
     // Apache-2.0; installed with Next as its optional image dependency.
-    sharp = ((await import("sharp")) as unknown as { default: typeof import("sharp") }).default;
+    sharp = await getSharp();
   } catch {
     for (const m of found) out = out.replace(m[0], "data:,");
     return out;
   }
   for (const m of found) {
     try {
-      const png = await sharp(Buffer.from(m[1].replace(/\s+/g, ""), "base64"))
-        .png({ compressionLevel: 3 })
-        .toBuffer();
+      let img = sharp(Buffer.from(m[1].replace(/\s+/g, ""), "base64"));
+      if (maxDim) img = img.resize(maxDim, maxDim, { fit: "inside", withoutEnlargement: true });
+      const png = await img.png({ compressionLevel: 2 }).toBuffer();
       out = out.replace(m[0], `data:image/png;base64,${png.toString("base64")}`);
     } catch {
       // Undecodable image: drop it rather than fail the whole card.
@@ -105,7 +123,20 @@ async function transcodeWebp(svg: string): Promise<string> {
  * `const png = await rasterizeArtSvg(svg, width)`.
  */
 export async function rasterizeArtSvg(svg: string, width: number): Promise<Buffer> {
-  return svgToPng(await transcodeWebp(svg), width);
+  return svgToPng(await transcodeWebp(svg, Math.ceil(width * 2)), width);
+}
+
+/** Room art rasterized to PNG bytes at `px` wide (null on failure). */
+export async function roomArtPng(art: RoomArt | undefined, px: number): Promise<Buffer | null> {
+  if (!art) return null;
+  if (art.kind === "png") return art.png;
+  try {
+    const w = Math.min(1024, Math.max(16, Math.ceil(px)));
+    return await svgToPng(await transcodeWebp(art.svg, w * 2), w);
+  } catch (e) {
+    console.warn("[share] room art rasterize failed", e);
+    return null;
+  }
 }
 
 /** Room art as a PNG data URI at `px` pixels wide (the 512 canvas scaled). */
@@ -113,7 +144,7 @@ export async function roomArtDataUri(art: RoomArt | undefined, px: number): Prom
   if (!art) return null;
   if (art.kind === "png") return `data:image/png;base64,${art.png.toString("base64")}`;
   try {
-    const svg = await transcodeWebp(art.svg);
+    const svg = await transcodeWebp(art.svg, Math.ceil(Math.min(1024, px) * 2));
     const png = await svgToPng(svg, Math.min(1024, Math.max(16, Math.ceil(px))));
     return `data:image/png;base64,${png.toString("base64")}`;
   } catch (e) {
@@ -131,7 +162,7 @@ export async function logoDataUri(logo: string | null | undefined, px: number): 
     const buf = Buffer.from(m[2].replace(/\s+/g, ""), "base64");
     if (m[1] === "png") return logo;
     if (m[1] === "webp") {
-      const sharp = ((await import("sharp")) as unknown as { default: typeof import("sharp") }).default;
+      const sharp = await getSharp();
       const png = await sharp(buf).resize(Math.ceil(px), Math.ceil(px), { fit: "inside" }).png().toBuffer();
       return `data:image/png;base64,${png.toString("base64")}`;
     }
