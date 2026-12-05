@@ -245,6 +245,7 @@ function apiOf(e: Engine): EngineApi {
     anchorOf: e.hasAnchors() ? e.anchorOf : undefined,
     bounds: e.hasAnchors() ? e.bounds : undefined,
     frame: e.hasAnchors() ? e.frame : undefined,
+    entrance: e.entrance() ?? undefined,
     version: Date.now(),
   };
 }

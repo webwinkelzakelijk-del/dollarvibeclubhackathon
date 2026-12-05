@@ -203,9 +203,9 @@ export function mountEntrance(scene: THREE.Object3D, dome: DomeInfo, opts: Entra
   doorGlassMat.opacity = Math.max(doorGlassMat.opacity, 0.3);
   const goldMat = own(
     new THREE.MeshPhysicalMaterial({
-      color: "#e3ac58",
-      roughness: 0.3,
-      metalness: 1,
+      color: "#ecb862",
+      roughness: 0.32,
+      metalness: 0.85,
       clearcoat: quality === "high" ? 0.5 : 0,
       clearcoatRoughness: 0.15,
       emissive: "#5a3a0c",
@@ -215,7 +215,7 @@ export function mountEntrance(scene: THREE.Object3D, dome: DomeInfo, opts: Entra
     }),
   );
   const bronzeMat = own(goldMat.clone());
-  bronzeMat.color.set("#a8793a");
+  bronzeMat.color.set("#b88842");
   bronzeMat.roughness = 0.42;
   bronzeMat.clearcoat = 0;
   const warmMat = own(new THREE.MeshBasicMaterial({ color: WARM, toneMapped: false }));
