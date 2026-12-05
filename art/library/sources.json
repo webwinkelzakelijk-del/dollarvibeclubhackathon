@@ -126,6 +126,171 @@
       ],
       "retrieved": "2026-12-05",
       "bytes": 6677531
+    },
+    {
+      "id": "polyhaven/street_lamp_01",
+      "title": "Poly Haven — Street Lamp 01",
+      "author": "Josh Dean",
+      "url": "https://polyhaven.com/a/street_lamp_01",
+      "license": "CC0 1.0 Universal (public domain dedication)",
+      "licenseUrl": "https://polyhaven.com/license",
+      "evidence": [
+        "https://polyhaven.com/license — \"CC0 means absolute freedom\"",
+        "https://api.polyhaven.com/info/street_lamp_01"
+      ],
+      "retrieved": "2026-12-05"
+    },
+    {
+      "id": "polyhaven/street_lamp_02",
+      "title": "Poly Haven — Street Lamp 02",
+      "author": "Josh Dean",
+      "url": "https://polyhaven.com/a/street_lamp_02",
+      "license": "CC0 1.0 Universal (public domain dedication)",
+      "licenseUrl": "https://polyhaven.com/license",
+      "evidence": [
+        "https://polyhaven.com/license — \"CC0 means absolute freedom\"",
+        "https://api.polyhaven.com/info/street_lamp_02"
+      ],
+      "retrieved": "2026-12-05"
+    },
+    {
+      "id": "polyhaven/modular_street_seating",
+      "title": "Poly Haven — Modular Street Seating",
+      "author": "Stuart Attenborrow",
+      "url": "https://polyhaven.com/a/modular_street_seating",
+      "license": "CC0 1.0 Universal (public domain dedication)",
+      "licenseUrl": "https://polyhaven.com/license",
+      "evidence": [
+        "https://polyhaven.com/license — \"CC0 means absolute freedom\"",
+        "https://api.polyhaven.com/info/modular_street_seating"
+      ],
+      "retrieved": "2026-12-05"
+    },
+    {
+      "id": "polyhaven/planter_box_01",
+      "title": "Poly Haven — Planter Box 01",
+      "author": "James Ray Cock",
+      "url": "https://polyhaven.com/a/planter_box_01",
+      "license": "CC0 1.0 Universal (public domain dedication)",
+      "licenseUrl": "https://polyhaven.com/license",
+      "evidence": [
+        "https://polyhaven.com/license — \"CC0 means absolute freedom\"",
+        "https://api.polyhaven.com/info/planter_box_01"
+      ],
+      "retrieved": "2026-12-05"
+    },
+    {
+      "id": "polyhaven/planter_box_02",
+      "title": "Poly Haven — Planter Box 02",
+      "author": "James Ray Cock",
+      "url": "https://polyhaven.com/a/planter_box_02",
+      "license": "CC0 1.0 Universal (public domain dedication)",
+      "licenseUrl": "https://polyhaven.com/license",
+      "evidence": [
+        "https://polyhaven.com/license — \"CC0 means absolute freedom\"",
+        "https://api.polyhaven.com/info/planter_box_02"
+      ],
+      "retrieved": "2026-12-05"
+    },
+    {
+      "id": "polyhaven/planter_box_03",
+      "title": "Poly Haven — Planter Box 03",
+      "author": "James Ray Cock",
+      "url": "https://polyhaven.com/a/planter_box_03",
+      "license": "CC0 1.0 Universal (public domain dedication)",
+      "licenseUrl": "https://polyhaven.com/license",
+      "evidence": [
+        "https://polyhaven.com/license — \"CC0 means absolute freedom\"",
+        "https://api.polyhaven.com/info/planter_box_03"
+      ],
+      "retrieved": "2026-12-05"
+    },
+    {
+      "id": "polyhaven/bronze_whale_statue",
+      "title": "Poly Haven — Bronze Whale Statue",
+      "author": "Tina",
+      "url": "https://polyhaven.com/a/bronze_whale_statue",
+      "license": "CC0 1.0 Universal (public domain dedication)",
+      "licenseUrl": "https://polyhaven.com/license",
+      "evidence": [
+        "https://polyhaven.com/license — \"CC0 means absolute freedom\"",
+        "https://api.polyhaven.com/info/bronze_whale_statue"
+      ],
+      "retrieved": "2026-12-05"
+    },
+    {
+      "id": "polyhaven/bronze_ray_statue",
+      "title": "Poly Haven — Bronze Ray Statue",
+      "author": "Tina",
+      "url": "https://polyhaven.com/a/bronze_ray_statue",
+      "license": "CC0 1.0 Universal (public domain dedication)",
+      "licenseUrl": "https://polyhaven.com/license",
+      "evidence": [
+        "https://polyhaven.com/license — \"CC0 means absolute freedom\"",
+        "https://api.polyhaven.com/info/bronze_ray_statue"
+      ],
+      "retrieved": "2026-12-05"
+    },
+    {
+      "id": "polyhaven/bronze_shark_statue",
+      "title": "Poly Haven — Bronze Shark Statue",
+      "author": "Tina",
+      "url": "https://polyhaven.com/a/bronze_shark_statue",
+      "license": "CC0 1.0 Universal (public domain dedication)",
+      "licenseUrl": "https://polyhaven.com/license",
+      "evidence": [
+        "https://polyhaven.com/license — \"CC0 means absolute freedom\"",
+        "https://api.polyhaven.com/info/bronze_shark_statue"
+      ],
+      "retrieved": "2026-12-05"
+    },
+    {
+      "id": "polyhaven/wooden_picnic_table",
+      "title": "Poly Haven — Wooden Picnic Table",
+      "author": "Ulan Cabanilla",
+      "url": "https://polyhaven.com/a/wooden_picnic_table",
+      "license": "CC0 1.0 Universal (public domain dedication)",
+      "licenseUrl": "https://polyhaven.com/license",
+      "evidence": [
+        "https://polyhaven.com/license — \"CC0 means absolute freedom\"",
+        "https://api.polyhaven.com/info/wooden_picnic_table"
+      ],
+      "retrieved": "2026-12-05"
+    },
+    {
+      "id": "polyhaven/outdoor_table_chair_set_01",
+      "title": "Poly Haven — Outdoor Table Chair Set 01",
+      "author": "James Ray Cock",
+      "url": "https://polyhaven.com/a/outdoor_table_chair_set_01",
+      "license": "CC0 1.0 Universal (public domain dedication)",
+      "licenseUrl": "https://polyhaven.com/license",
+      "evidence": [
+        "https://polyhaven.com/license — \"CC0 means absolute freedom\"",
+        "https://api.polyhaven.com/info/outdoor_table_chair_set_01"
+      ],
+      "retrieved": "2026-12-05"
+    },
+    {
+      "id": "polyhaven/potted_plant_02",
+      "title": "Poly Haven — Potted Plant 02",
+      "author": "Rico Cilliers",
+      "url": "https://polyhaven.com/a/potted_plant_02",
+      "license": "CC0 1.0 Universal (public domain dedication)",
+      "licenseUrl": "https://polyhaven.com/license",
+      "evidence": [
+        "https://polyhaven.com/license — \"CC0 means absolute freedom\"",
+        "https://api.polyhaven.com/info/potted_plant_02"
+      ],
+      "retrieved": "2026-12-05"
+    }
+  ],
+  "evaluated": [
+    {
+      "id": "quaternius",
+      "url": "https://quaternius.com/",
+      "license": "CC0 1.0 (stated on every pack page)",
+      "status": "not shipped",
+      "reason": "pack downloads are Google Drive folders that currently return Drive \"Quota exceeded\" pages, so the files and the pack License.txt could not be fetched and verified by script on 2026-12-05"
     }
   ]
 }
