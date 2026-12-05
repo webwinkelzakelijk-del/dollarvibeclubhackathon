@@ -1,7 +1,7 @@
 import type { LiveRoom } from "@/lib/rooms";
 import { cellTop, type Pt } from "@/lib/iso";
 import { PLAZA_CELLS } from "@/lib/room-template";
-import { HATS, AVATAR_COLORS, hash, type Look } from "./looks";
+import { STYLES, hash, type Look } from "./looks";
 import { mainframeSpot, planPath, rng, type Grid } from "./grid";
 
 /**
@@ -102,5 +102,5 @@ export function pickResidents(rooms: LiveRoom[], humans: number, now: number): L
 
 export function npcLook(slug: string): Look {
   const h = hash(slug + ":look");
-  return { color: h % AVATAR_COLORS.length, hat: HATS[(h >>> 5) % HATS.length] };
+  return { tone: h % 7, style: STYLES[(h >>> 5) % STYLES.length] };
 }

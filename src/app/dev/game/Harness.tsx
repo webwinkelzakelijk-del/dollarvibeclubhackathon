@@ -7,6 +7,7 @@ import type { WorldEvent } from "@/lib/events";
 import type { LiveRoom } from "@/lib/rooms";
 import { cellTop, roomArtBox, TILE_H, TILE_W } from "@/lib/iso";
 import { PLAZA_CELLS } from "@/lib/room-template";
+import { daylightAt } from "@/features/game/time";
 
 /**
  * DEV HARNESS for Lane F (game) — a minimal stand-in for Lane C's world host so the game slots
@@ -66,6 +67,8 @@ export default function Harness() {
   const [profile, setProfile] = useState<string | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [hl, setHl] = useState<string[] | null>(null);
+  const [dayOverride, setDayOverride] = useState<number | null>(null);
+  const daylight = dayOverride ?? daylightAt(new Date().getHours() + new Date().getMinutes() / 60);
   const camRef = useRef(cam);
   useLayoutEffect(() => {
     camRef.current = cam;
@@ -159,8 +162,10 @@ export default function Harness() {
       },
       toast,
       highlight: setHl,
+      daylight,
+      setDaylightOverride: setDayOverride,
     }),
-    [rooms, viewer, refresh, entered, profile, toast, screenToWorld],
+    [rooms, viewer, refresh, entered, profile, toast, screenToWorld, daylight],
   );
 
   // Pan (drag), zoom (wheel / pinch). Tap on a room = enter (onClick, so plugins can intercept in capture).
@@ -282,7 +287,9 @@ export default function Harness() {
                       style={{ position: "absolute", left: b.left + mf.x * s, top: b.top + mf.y * s, width: mf.w * s, height: mf.h * s, borderRadius: 6, outline: "2px dashed #F2C06B" }}
                     />
                   ) : null}
-                  {EXTENSIONS.map((x) => (x.TileOverlay ? <x.TileOverlay key={x.id} room={r} /> : null))}
+                  <div style={{ position: "absolute", left: b.left, top: b.top, width: b.width, height: b.height, pointerEvents: "none" }}>
+                    {EXTENSIONS.map((x) => (x.TileOverlay ? <x.TileOverlay key={x.id} room={r} /> : null))}
+                  </div>
                 </Fragment>
               );
             })}
@@ -290,6 +297,8 @@ export default function Harness() {
             {EXTENSIONS.map((x) => (x.SkyLayer ? <x.SkyLayer key={x.id} /> : null))}
           </div>
         </div>
+        {/* stand-in for the host's day/night grade */}
+        <div className="pointer-events-none fixed inset-0" style={{ background: "#1b2a5c", mixBlendMode: "multiply", opacity: (1 - daylight) * 0.45, transition: "opacity .6s" }} />
         <div className="pointer-events-none fixed inset-0">{EXTENSIONS.map((x) => (x.ScreenOverlay ? <x.ScreenOverlay key={x.id} /> : null))}</div>
         <div className="pointer-events-none fixed left-3 top-3 rounded-xl border border-[#F4F1E9]/15 bg-[#121a2c]/85 px-3 py-2 text-xs">
           <b className="text-[#F2C06B]">Lane F dev harness</b> · {viewer ? `signed in as ${viewer.displayName}` : "guest"}

@@ -1,21 +1,20 @@
 "use client";
 import { useEffect, useLayoutEffect, useReducer, useRef } from "react";
-import { cellTop } from "@/lib/iso";
-import { AVATAR_COLORS } from "./looks";
-import { AvatarArt, EmoteArt } from "./art";
-import { game, useGame, type Actor } from "./store";
-import { act, markerFx, renderHooks, useGameEngine } from "./engine";
-import { Lamps } from "./Lamps";
+import { cellTop, TILE_W } from "@/lib/iso";
+import { SLAB_HEIGHT, towerTiles } from "@/lib/room-template";
+import { key } from "./grid";
+import { ReactionArt, Silhouette } from "./art";
+import { game, useGame, useHydrated, type Actor } from "./store";
+import { act, getGrid, markerFx, renderHooks, useGameEngine } from "./engine";
 import s from "./game.module.css";
 
 function ActorView({ a }: { a: Actor }) {
-  // Re-rendered by timers (renderHooks.bump) when emotes / bubbles expire.
+  // Re-rendered by timers (renderHooks.bump) when reactions / bubbles expire.
   // eslint-disable-next-line react-hooks/purity
   const now = Date.now();
   const emoteOn = a.emote && now - a.emote.at < 2400;
   const chatOn = a.chat && now - a.chat.at < 5000;
   const prompt = useGame((u) => (a.kind === "me" ? u.prompt : null));
-  const color = AVATAR_COLORS[a.look.color];
   return (
     <div
       ref={(el) => {
@@ -26,23 +25,25 @@ function ActorView({ a }: { a: Actor }) {
       data-actor={a.kind}
     >
       <div className={s.scaler}>
-        {prompt && !chatOn ? (
-          <button type="button" data-game-ui className={s.prompt} onClick={act} onPointerDown={(e) => e.stopPropagation()}>
-            {prompt.kind === "enter" ? `Enter ${prompt.name}` : "Meet the owner"}
+        {prompt?.kind === "enter" && !chatOn ? (
+          <button type="button" data-game-ui data-interactive className={s.prompt} onClick={act} onPointerDown={(e) => e.stopPropagation()}>
+            Visit {prompt.name}
             <kbd>E</kbd>
           </button>
         ) : null}
         {chatOn ? <div className={s.bubble}>{a.chat!.text}</div> : null}
-        {emoteOn && !chatOn && !prompt ? (
+        {emoteOn && !chatOn && prompt?.kind !== "enter" ? (
           <div key={a.emote!.at} className={s.emote}>
-            <EmoteArt id={a.emote!.id} />
+            <ReactionArt id={a.emote!.id} size={18} color={a.emote!.id === "heart" ? "#F2C06B" : "#F4F1E9"} />
           </div>
         ) : null}
         <div className={`${s.tag} ${a.kind === "me" ? s.tagMe : ""} ${a.kind === "npc" ? s.tagNpc : ""}`}>
-          {a.kind === "npc" ? <span className={s.npcBadge}>RESIDENT</span> : <span className={s.dot} style={{ background: color }} />}
-          <span>{a.kind === "me" ? `${a.name} (you)` : a.name}</span>
+          {a.kind === "me" ? "You" : a.kind === "npc" ? `${a.name} team` : a.name}
         </div>
-        <AvatarArt look={a.look} back={a.facing.back} npc={a.kind === "npc"} />
+        <div style={{ position: "relative" }}>
+          {a.kind === "me" ? <span className={s.ring} /> : null}
+          <Silhouette look={a.look} muted={a.kind === "npc"} />
+        </div>
       </div>
     </div>
   );
@@ -55,9 +56,9 @@ function Marker() {
   const p = cellTop(m.x, m.y);
   return (
     <div key={m.at} className={s.marker} style={{ transform: `translate(${p.x}px, ${p.y}px)`, zIndex: 0 }}>
-      <svg width="44" height="22" viewBox="0 0 44 22" aria-hidden>
-        <ellipse cx="22" cy="11" rx="20" ry="9.5" fill="none" stroke="#F2C06B" strokeWidth="2.5" />
-        <ellipse cx="22" cy="11" rx="7" ry="3.3" fill="#F2C06B" />
+      <svg width="36" height="18" viewBox="0 0 36 18" aria-hidden>
+        <ellipse cx="18" cy="9" rx="16" ry="7.5" fill="none" stroke="#F2C06B" strokeWidth="1.5" />
+        <ellipse cx="18" cy="9" rx="3.5" ry="1.7" fill="#F2C06B" />
       </svg>
     </div>
   );
@@ -78,7 +79,10 @@ export function ActorsLayer() {
         const a = actors.get(id);
         if (!a) continue;
         const p = cellTop(a.x, a.y);
-        el.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0)`;
+        // Rooms raised by votes (towers): stand on the raised floor.
+        const room = getGrid().roomAt.get(key(Math.floor(a.x), Math.floor(a.y)));
+        const raise = room ? (towerTiles(room.netVotes) - 1) * SLAB_HEIGHT * (TILE_W / 512) : 0;
+        el.style.transform = `translate3d(${p.x.toFixed(1)}px, ${(p.y - raise).toFixed(1)}px, 0)`;
         el.style.zIndex = String(Math.round(p.y) + 10000);
         el.classList.toggle(s.walking, a.moving);
         el.classList.toggle(s.facingLeft, a.facing.left);
@@ -97,10 +101,11 @@ export function ActorsLayer() {
     renderHooks.onFrame?.(0);
   });
 
+  const hydrated = useHydrated();
+  if (!hydrated) return <div ref={layerRef} className={s.layer} data-game-layer="actors" />;
   const actors = game().sim.actors;
   return (
     <div ref={layerRef} className={s.layer} data-game-layer="actors">
-      <Lamps />
       <Marker />
       {ids.map((id) => {
         const a = actors.get(id);

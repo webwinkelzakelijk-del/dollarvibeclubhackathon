@@ -1,4 +1,4 @@
-/* Lane F (game) — every animation is transform/opacity only; all are disabled under reduced motion. */
+/* Lane F (visitors layer) — calm, transform/opacity-only motion; everything stills under reduced motion. */
 
 .layer {
   position: absolute;
@@ -38,38 +38,13 @@
 .flip {
   transform-box: fill-box;
   transform-origin: 50% 50%;
+  transition: transform 0.18s ease;
 }
 .facingLeft .flip {
   transform: scaleX(-1);
 }
 
-/* idle breathing bob */
-.bob {
-  animation: bob 2.6s ease-in-out infinite;
-}
-@keyframes bob {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-1.4px);
-  }
-}
-
-/* walk cycle */
-.walking .bob {
-  animation: walkBob 0.36s ease-in-out infinite;
-}
-@keyframes walkBob {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-3px);
-  }
-}
+/* smooth stride: limbs swing, the body never bounces */
 .legL,
 .legR,
 .armL,
@@ -77,151 +52,132 @@
   transform-box: fill-box;
   transform-origin: 50% 0%;
 }
-.walking .legL {
-  animation: stepA 0.36s ease-in-out infinite;
-}
-.walking .legR {
-  animation: stepB 0.36s ease-in-out infinite;
-}
-.walking .armL {
-  animation: stepB 0.36s ease-in-out infinite;
-}
+.walking .legL,
 .walking .armR {
-  animation: stepA 0.36s ease-in-out infinite;
+  animation: strideA 0.62s ease-in-out infinite;
 }
-@keyframes stepA {
+.walking .legR,
+.walking .armL {
+  animation: strideB 0.62s ease-in-out infinite;
+}
+@keyframes strideA {
   0%,
   100% {
-    transform: rotate(24deg);
+    transform: rotate(11deg);
   }
   50% {
-    transform: rotate(-24deg);
+    transform: rotate(-11deg);
   }
 }
-@keyframes stepB {
+@keyframes strideB {
   0%,
   100% {
-    transform: rotate(-24deg);
+    transform: rotate(-11deg);
   }
   50% {
-    transform: rotate(24deg);
+    transform: rotate(11deg);
   }
 }
 .waving .armR {
-  animation: wave 0.5s ease-in-out 4;
   transform-origin: 50% 0%;
+  animation: wave 0.7s ease-in-out 3;
 }
 @keyframes wave {
   0%,
   100% {
-    transform: rotate(-150deg);
+    transform: rotate(-155deg);
   }
   50% {
-    transform: rotate(-110deg);
+    transform: rotate(-125deg);
   }
 }
-.shadow {
-  transform-box: fill-box;
-  transform-origin: 50% 50%;
+
+/* own-visitor ring on the floor */
+.ring {
+  position: absolute;
+  left: 50%;
+  bottom: -5px;
+  width: 34px;
+  height: 13px;
+  margin-left: -17px;
+  border-radius: 50%;
+  border: 1.5px solid #f2c06b;
+  box-shadow: 0 0 10px rgba(242, 192, 107, 0.45);
+  animation: breathe 3.6s ease-in-out infinite;
 }
-.walking .shadow {
-  animation: shadow 0.36s ease-in-out infinite;
-}
-@keyframes shadow {
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
   50% {
-    transform: scale(0.86);
+    opacity: 1;
   }
 }
 
 .tag {
-  margin-bottom: 2px;
-  padding: 2px 8px 3px;
+  margin-bottom: 3px;
+  padding: 2px 7px 2px;
   border-radius: 999px;
-  border: 1.5px solid #f4f1e9;
-  background: rgba(16, 21, 29, 0.88);
+  border: 1px solid rgba(244, 241, 233, 0.16);
+  background: rgba(16, 21, 29, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   color: #f4f1e9;
-  font: 600 11px/1.15 var(--font-geist-sans), system-ui, sans-serif;
+  font: 500 10px/1.25 var(--font-geist-sans), system-ui, sans-serif;
+  letter-spacing: 0.01em;
   white-space: nowrap;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  max-width: 180px;
-}
-.tag > span:last-child {
+  max-width: 160px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .tagMe {
-  border-color: #f2c06b;
+  border-color: rgba(242, 192, 107, 0.7);
+  color: #f2c06b;
+  font-weight: 600;
 }
 .tagNpc {
-  border-style: dashed;
-  border-color: #8da0b0;
-  color: #cfd6dc;
-  font-weight: 500;
-}
-.dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  flex: none;
-}
-.npcBadge {
-  font-size: 8.5px;
-  letter-spacing: 0.08em;
-  padding: 0 4px;
-  border-radius: 4px;
-  background: #566675;
-  color: #f4f1e9;
-  font-weight: 700;
+  background: none;
+  border: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  color: rgba(244, 241, 233, 0.62);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+  font-size: 9.5px;
 }
 
-/* emote floating above the head */
+/* reaction: a small glass disc that rises and fades */
 .emote {
   position: absolute;
-  bottom: calc(100% - 14px);
+  bottom: calc(100% + 2px);
   left: 50%;
-  width: 40px;
-  height: 40px;
-  margin-left: -20px;
-  animation: emoteUp 2.4s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  width: 30px;
+  height: 30px;
+  margin-left: -15px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(16, 21, 29, 0.78);
+  border: 1px solid rgba(244, 241, 233, 0.22);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  animation: reactUp 2.4s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
   pointer-events: none;
 }
-@keyframes emoteUp {
+@keyframes reactUp {
   0% {
-    transform: translateY(14px) scale(0.3);
+    transform: translateY(6px);
     opacity: 0;
   }
-  14% {
-    transform: translateY(0) scale(1.15);
+  15% {
+    transform: translateY(0);
     opacity: 1;
-  }
-  24% {
-    transform: translateY(-4px) scale(1);
-  }
-  78% {
-    opacity: 1;
-  }
-  100% {
-    transform: translateY(-34px) scale(0.95);
-    opacity: 0;
-  }
-}
-.emoteWiggle {
-  transform-box: fill-box;
-  transform-origin: 50% 80%;
-  animation: wiggle 0.6s ease-in-out 3;
-}
-@keyframes wiggle {
-  0%,
-  100% {
-    transform: rotate(0);
-  }
-  25% {
-    transform: rotate(-12deg);
   }
   75% {
-    transform: rotate(12deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-22px);
+    opacity: 0;
   }
 }
 
@@ -230,14 +186,15 @@
   bottom: calc(100% + 6px);
   left: 50%;
   transform: translateX(-50%);
-  max-width: 200px;
+  max-width: 190px;
   width: max-content;
   padding: 6px 10px;
-  border-radius: 12px;
-  background: #f4f1e9;
+  border-radius: 10px;
+  background: rgba(244, 241, 233, 0.96);
   color: #10151d;
-  font: 500 12px/1.3 var(--font-geist-sans), system-ui, sans-serif;
-  animation: pop 0.25s ease-out;
+  font: 500 11.5px/1.35 var(--font-geist-sans), system-ui, sans-serif;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+  animation: fadeIn 0.3s ease-out;
   overflow-wrap: anywhere;
 }
 .bubble::after {
@@ -245,18 +202,14 @@
   position: absolute;
   top: 100%;
   left: 50%;
-  margin-left: -6px;
-  border: 6px solid transparent;
-  border-top-color: #f4f1e9;
+  margin-left: -5px;
+  border: 5px solid transparent;
+  border-top-color: rgba(244, 241, 233, 0.96);
 }
-@keyframes pop {
+@keyframes fadeIn {
   from {
-    transform: translateX(-50%) scale(0.6);
     opacity: 0;
-  }
-  to {
-    transform: translateX(-50%) scale(1);
-    opacity: 1;
+    transform: translateX(-50%) translateY(4px);
   }
 }
 
@@ -267,35 +220,35 @@
   left: 50%;
   transform: translateX(-50%);
   white-space: nowrap;
-  padding: 6px 12px;
-  border-radius: 10px;
-  border: 2px solid #f2c06b;
-  background: #10151d;
-  color: #f2c06b;
-  font: 700 12.5px/1 var(--font-geist-sans), system-ui, sans-serif;
-  box-shadow: 0 4px 0 #566675;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 7px 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(242, 192, 107, 0.55);
+  background: rgba(16, 21, 29, 0.86);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #f4f1e9;
+  font: 600 12px/1 var(--font-geist-sans), system-ui, sans-serif;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
   cursor: pointer;
-  animation: promptIn 0.3s ease-out, promptPulse 1.6s ease-in-out 0.3s infinite;
+  animation: fadeIn 0.3s ease-out;
+  transition: border-color 0.2s;
+}
+.prompt:hover {
+  border-color: #f2c06b;
 }
 .prompt kbd {
-  margin-left: 6px;
-  padding: 1px 5px;
-  border-radius: 4px;
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 5px;
   background: #f2c06b;
   color: #10151d;
-  font: inherit;
-  font-size: 11px;
-}
-@keyframes promptIn {
-  from {
-    transform: translateX(-50%) translateY(6px);
-    opacity: 0;
-  }
-}
-@keyframes promptPulse {
-  50% {
-    transform: translateX(-50%) translateY(-3px);
-  }
+  font: 700 10.5px/1 var(--font-geist-sans), system-ui, sans-serif;
 }
 
 /* click-to-walk marker */
@@ -306,91 +259,52 @@
 }
 .marker svg {
   position: absolute;
-  left: -22px;
-  top: -11px;
+  left: -18px;
+  top: -9px;
   overflow: visible;
   animation: markerPing 0.9s ease-out forwards;
 }
 @keyframes markerPing {
   from {
-    transform: scale(0.4);
-    opacity: 1;
+    transform: scale(0.5);
+    opacity: 0.9;
   }
   to {
-    transform: scale(1.3);
+    transform: scale(1.25);
     opacity: 0;
   }
 }
 
-/* plaza lamps */
 .lampGlow {
   transition: opacity 1.2s ease;
 }
-.flicker {
-  animation: flicker 4s ease-in-out infinite;
-}
-@keyframes flicker {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  45% {
-    opacity: 0.85;
-  }
-  50% {
-    opacity: 0.96;
-  }
-}
 
-/* day/night overlay */
+/* screen-space night accents */
 .sky {
   position: absolute;
   inset: 0;
   pointer-events: none;
   overflow: hidden;
 }
-.tint {
-  position: absolute;
-  inset: 0;
-  mix-blend-mode: multiply;
-  transition: background-color 0.6s linear, opacity 0.6s linear;
-}
-.haze {
-  position: absolute;
-  inset: 0;
-  mix-blend-mode: soft-light;
-}
 .star {
   position: absolute;
-  width: 3px;
-  height: 3px;
   border-radius: 50%;
   background: #f4f1e9;
-  box-shadow: 0 0 6px 1px rgba(244, 241, 233, 0.6);
-  animation: twinkle 3.2s ease-in-out infinite;
+  box-shadow: 0 0 5px rgba(244, 241, 233, 0.5);
+  animation: twinkle 4.2s ease-in-out infinite;
 }
 @keyframes twinkle {
   0%,
   100% {
-    opacity: 0.2;
-    transform: scale(0.7);
+    opacity: 0.15;
   }
   50% {
-    opacity: 1;
-    transform: scale(1.1);
+    opacity: 0.85;
   }
 }
 .moon {
   position: absolute;
-  transition: opacity 1s ease;
-}
-.moonFloat {
-  animation: moonFloat 9s ease-in-out infinite;
-}
-@keyframes moonFloat {
-  50% {
-    transform: translateY(-6px);
-  }
+  transition: opacity 1.2s ease;
 }
 
 /* tile glow at night */
@@ -399,69 +313,24 @@
   border-radius: 50%;
   pointer-events: none;
   mix-blend-mode: screen;
-  transition: opacity 1s ease;
+  transition: opacity 1.2s ease;
 }
 .glowPulse {
   transform-box: fill-box;
   transform-origin: 50% 50%;
-  animation: glowPulse 5s ease-in-out infinite;
-}
-@keyframes glowPulse {
-  50% {
-    transform: scale(1.08);
-  }
+  animation: breathe 5s ease-in-out infinite;
 }
 .seal {
   position: absolute;
   pointer-events: none;
 }
 
-/* passport stamp slam */
-.slam {
-  animation: slam 0.55s cubic-bezier(0.2, 1.6, 0.4, 1) both;
-}
-@keyframes slam {
-  0% {
-    transform: scale(2.6) rotate(-24deg);
-    opacity: 0;
-  }
-  60% {
-    opacity: 1;
-  }
-  100% {
-    transform: scale(1) rotate(-8deg);
-    opacity: 1;
-  }
-}
-.ink {
-  animation: ink 0.9s ease-out 0.35s both;
-}
-@keyframes ink {
-  from {
-    transform: scale(0.6);
-    opacity: 0.9;
-  }
-  to {
-    transform: scale(1.6);
-    opacity: 0;
-  }
-}
-.fxOut {
-  animation: fxOut 0.5s ease-in 1.9s forwards;
-}
-@keyframes fxOut {
-  to {
-    opacity: 0;
-    transform: translateY(-20px);
-  }
-}
-
 .sheetIn {
-  animation: sheetIn 0.28s cubic-bezier(0.2, 0.9, 0.3, 1);
+  animation: sheetIn 0.3s cubic-bezier(0.2, 0.9, 0.3, 1);
 }
 @keyframes sheetIn {
   from {
-    transform: translateY(24px);
+    transform: translateY(16px);
     opacity: 0;
   }
 }
@@ -470,17 +339,7 @@
 }
 @keyframes popIn {
   from {
-    transform: scale(0.85);
-    opacity: 0;
-  }
-}
-
-.radialItem {
-  animation: radialIn 0.22s cubic-bezier(0.2, 1.4, 0.4, 1) both;
-}
-@keyframes radialIn {
-  from {
-    transform: translate(0, 0) scale(0.3);
+    transform: translateY(6px);
     opacity: 0;
   }
 }
@@ -488,37 +347,28 @@
 .meDot {
   transform-box: fill-box;
   transform-origin: 50% 50%;
-  animation: meDot 1.6s ease-in-out infinite;
-}
-@keyframes meDot {
-  50% {
-    transform: scale(1.5);
-    opacity: 0.6;
-  }
+  animation: breathe 2.4s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bob,
-  .walking .bob,
   .walking .legL,
   .walking .legR,
   .walking .armL,
   .walking .armR,
-  .walking .shadow,
   .waving .armR,
-  .emoteWiggle,
+  .ring,
   .star,
-  .moonFloat,
   .glowPulse,
-  .flicker,
-  .prompt,
   .meDot {
     animation: none !important;
   }
-  .emote {
-    animation: emoteFade 2.4s linear forwards;
+  .waving .armR {
+    transform: rotate(-140deg);
   }
-  @keyframes emoteFade {
+  .emote {
+    animation: reactFade 2.4s linear forwards;
+  }
+  @keyframes reactFade {
     0%,
     80% {
       opacity: 1;
@@ -527,16 +377,11 @@
       opacity: 0;
     }
   }
-  .slam,
-  .ink,
   .sheetIn,
   .popIn,
-  .radialItem,
   .bubble,
+  .prompt,
   .marker svg {
     animation-duration: 0.01ms !important;
-  }
-  .waving .armR {
-    transform: rotate(-140deg);
   }
 }

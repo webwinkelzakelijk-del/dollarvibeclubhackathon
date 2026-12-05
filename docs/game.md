@@ -1,60 +1,60 @@
-# Game layer (Lane F) — controls & how it works
+# Visitors layer (Lane F, plugin id `game`) — controls & how it works
 
-The world is a place you walk around in, together with everyone online, collecting passport stamps.
-Everything lives in `src/features/game/**`, plugged into the host through `src/extensions/game.tsx`
-(`ActorsLayer`, `TileOverlay`, `ScreenOverlay`, `Hud` docked bottom-right).
+Vibe Tribe is a business district you can walk through, together with everyone online.
+Every visitor is a small, calm silhouette; the brands supply the colour. Code: `src/features/game/**`,
+plugged into the host through `src/extensions/game.tsx` (`ActorsLayer`, `TileOverlay`, `ScreenOverlay`, `Hud` docked bottom-right).
 
 ## Controls
 
 | Action | Desktop | Phone / touch |
 |---|---|---|
-| Walk | Click empty plaza floor, double-click any walkable tile, or **W A S D / arrow keys** | Tap the plaza floor |
-| Walk anywhere | Toggle **Walk mode** (walker icon): every click on a tile walks there; rooms then open with **E** | Walk mode also shows a **joystick** (bottom-left) |
-| Enter a room | Click it (the host enters it, your avatar walks in) — or stand on its tile and press **E** / tap “Enter <name>” | Tap it, or tap the prompt |
-| Meet the owner | Walk to the room's screen, press **E** / tap “Meet the owner” | Tap the prompt |
-| Emotes | Keys **1–5** (wave, heart, fire, clap, party) or the hand button (radial picker) | Hand button |
-| Avatar | Face button: colour + 8 hats (saved in this browser) | same |
-| Camera follow | Target button (off by default, so drag-to-pan/zoom behave normally) | same |
-| Time of day | Sun/moon clock: scrub 0–24h, “Play a day”, “Back to live” | same |
-| Passport | Gold **Tribe Passport** button | same (bottom sheet) |
+| Walk | Click the plaza floor, double-click any walkable tile, or **W A S D / arrow keys** | Tap the plaza floor |
+| Visit a place | Click it (the host opens it and you walk to its screen) — or stand on its tile and press **E** / click “Visit <name>” | Tap it |
+| Meet the owner | Stand at the screen (gold floor ring) and press **E**, or use the host's “Meet the owner” label | Tap the screen |
+| Walk inside a place | Click anywhere inside the place you are in | Tap inside it |
+| Reactions | Keys **1–3** (wave, applause, appreciate) or the hand button | Hand button |
+| Appearance | Silhouette button: tone (8 neutral tones) + style (coat, suit, dress, casual), saved in this browser | same |
+| Camera follows you | Target button (off by default, so drag-to-pan / zoom behave exactly as the host defines) | same |
+| Time of day | Clock pill: slider 00:00–24:00, “Preview 24 hours”, “Live” | same |
+| Places you've been | Pin button (“3/10”) | bottom sheet |
 | Minimap | Bottom-right; click to pan; × to collapse (collapsed by default on phones) | same |
 
-Hint shown once (dismissible): *“Click the plaza or double-click anywhere to walk · WASD/arrows · E enter · 1–5 emotes · Walk mode: every click walks.”*
+A one-time hint explains this (dismissible, auto-hides after 14 s).
 
-### Why walking does not break pan / tap-to-enter
+### How walking coexists with the host's pan / tap-to-visit
 - Drags (> 8 px or > 700 ms) never walk.
-- Default mode only walks on **plaza** clicks, double-clicks, or clicks inside the room you are in. A single tap on a room is left to the host
-  (tap-to-enter); when the host's `enteredSlug` changes, the avatar walks to that room's screen.
-- **Walk mode** intercepts clicks on the world in the capture phase (`stopPropagation`) so taps walk instead of entering;
-  links, inputs, `[data-allow-click]` and small (< 140 px) buttons inside the world still work.
-  ⚠ Host requirement: tap-to-enter must run on `click` (not `pointerup`) for walk mode to suppress it.
+- A single tap on a place is the host's (it enters the place); when `enteredSlug` changes, your silhouette walks to that place's screen.
+  The room you were in is captured on `pointerdown`, so the tap that enters a place never also counts as “walk inside it”.
+- Walking happens on plaza taps, double-clicks, taps inside the place you're in, and keys. Nothing is intercepted from the host.
 
 ## Multiplayer
-- `POST /api/game/presence` `{clientId, look, x, y, facing, moving, emote, hello?, leave?}` → `broadcast("game.avatar", {...,name,userId,ts})`.
-  Sent ~4/s while moving, once on stop, heartbeat every 10 s, `hello` on join (others answer with their position), `leave` via `sendBeacon` on pagehide.
-  The server sets the name (display name when signed in, `Guest 1234` otherwise) — clients cannot spoof names.
-- Clients interpolate remote avatars and drop ones silent > 30 s. Nothing is stored server-side.
-- `chat.message` events (`{ roomSlug, clientId, name, text }`, optional `userId`) show a 5 s speech bubble over that avatar.
-  The client id lives in `localStorage["vt_client_id"]` — Lane J can read it to tag chat messages.
-- Positions are continuous cell coordinates (world = `cellTop(x, y)`); A* runs over walkable cells (plaza + live rooms).
+- `POST /api/game/presence` `{clientId, look:{tone,style}, x, y, facing, moving, emote, hello?, leave?}` → `broadcast("game.avatar", {...,name,userId,ts})`.
+  ~4/s while moving, once on stop, heartbeat every 10 s, `hello` on join (others answer with their position), `leave` via `sendBeacon` on pagehide.
+  The server sets the display name (account name when signed in, `Guest 1234` otherwise).
+- Clients interpolate remote visitors and drop ones silent > 30 s. Nothing is stored server-side (scale-to-zero safe).
+- `chat.message` events (`{ roomSlug, clientId, name, text }`, optional `userId`) show a 5 s speech bubble over that visitor.
+  The client id is `localStorage["vt_client_id"]`.
+- Positions are continuous cell coordinates (world = `cellTop(x, y)`); A* over walkable cells (plaza + live places).
+  Visitors stand on raised floors of voted-up towers.
 
-## Ambient residents
-When fewer than 6 humans are online, up to 4 **RESIDENT**-tagged NPCs (dashed name tag, labelled with their room's name)
-stroll between their room's screen and the plaza and wave. Their movement is a pure function of wall-clock time
-(`npc.ts`), so every client sees the same residents in the same places without server state. They are never counted in “N here”.
+## Residents
+When fewer than 6 people are online, up to 4 “<Brand> team” residents stroll between their place's screen and the plaza and wave.
+Movement is a pure function of wall-clock time (`npc.ts`), so every client sees the same residents without server state.
+They are never counted as people (the host's “N active” is separate).
 
 ## Day / night
-Follows the viewer's local time (dawn 05–07, day, dusk 17–20, night). Night = deep-blue multiply tint, twinkling stars, a moon;
-room interiors and screens glow (TileOverlay), plaza lamps light up at dusk. All CSS/SVG, transform/opacity only, and
-`prefers-reduced-motion` disables twinkle, bob, walk cycle and pulses.
+The host owns the grade (`useWorld().daylight`, `setDaylightOverride`). This layer derives accents from it: stars and a quiet moon
+after dusk, warm interior light and a **brand-coloured** screen glow per place. Without a host value it computes daylight from the
+viewer's local clock. The time-of-day control calls `setDaylightOverride`. All motion is CSS (transform/opacity) and stills under
+`prefers-reduced-motion`.
 
-## Tribe Passport
-- Stamp when you enter a room or open its profile. Toast + stamp-slam animation; badge toasts at 3 **Explorer**, 5 **Regular**,
-  10 **Tribe Elder**, all rooms **Tribe Legend**.
-- Guests: `localStorage["vt_passport"]`; signed in: table `game_passport_stamps` (migration `game-0001_passport`);
-  guest stamps are merged on sign-in (`POST /api/game/passport {slugs}`; `GET` lists).
-- “Next unstamped room →” flies the camera to the nearest unstamped room and highlights it.
-- MCP tool `tribe_passport` (src/extensions/mcp/game.ts): stamps, badges and suggested rooms for the member's agent.
+## Places you've been
+- A place is added when you enter it or open its profile; a quiet toast says “Added to places you've been · 3 of 10”.
+- The panel shows “Explorer · 3 of 10 visited”, a progress line, visited (with date) and not-yet lists, and
+  “Next place to visit →” which flies the camera to the nearest unvisited place and highlights it.
+- Guests: `localStorage["vt_passport"]`; members: table `game_passport_stamps` (migration `game-0001_passport`), merged on sign-in
+  (`GET /api/game/passport`, `POST {slugs}`).
+- MCP tool `tribe_passport` (`src/extensions/mcp/game.ts`): visited places and suggestions for the member's agent.
 
 ## Dev harness
-`/dev/game` — a stand-in world host (pan/zoom/pinch, rooms, SSE) used to build and screenshot the layer. Screenshots in `docs/game-shots/`.
+`/dev/game` — a stand-in host (pan/zoom/pinch, rooms, SSE, daylight) for isolated work; the screenshots in `docs/game-shots/` are from the real host at `/`.

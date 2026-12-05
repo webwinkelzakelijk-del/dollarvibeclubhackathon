@@ -6,7 +6,7 @@ import type { WorldEvent } from "@/lib/events";
 import { cellTop, worldToCell, type Pt } from "@/lib/iso";
 import { buildGrid, isPlaza, isWalkable, key, mainframeSpot, planPath, type Grid } from "./grid";
 import { game, setUi, syncActorIds, type Actor } from "./store";
-import { EMOTES, guestName, isLook, type EmoteId } from "./looks";
+import { REACTIONS, guestName, isLook, type ReactionId } from "./looks";
 import { heartbeatDue, sendLeave, sendPresence } from "./net";
 import { npcAt, npcLook, pickResidents } from "./npc";
 import { localHour } from "./time";
@@ -47,7 +47,7 @@ export function walkTo(p: Pt, showMarker = true): boolean {
   return true;
 }
 
-export function emote(id: EmoteId) {
+export function emote(id: ReactionId) {
   const { me } = game().sim;
   me.emote = { id, at: Date.now() };
   sendPresence({ force: true });
@@ -127,7 +127,7 @@ function onAvatar(p: Record<string, unknown>) {
       id,
       kind: "remote",
       name: String(p.name ?? guestName(id)).slice(0, 40),
-      look: isLook(p.look) ? p.look : { color: 0, hat: "none" },
+      look: isLook(p.look) ? p.look : { tone: 0, style: "suit" },
       x,
       y,
       tx: x,
@@ -147,7 +147,7 @@ function onAvatar(p: Record<string, unknown>) {
   const name = String(p.name ?? a.name).slice(0, 40);
   const look = isLook(p.look) ? p.look : a.look;
   const f = p.facing as Actor["facing"] | undefined;
-  let changed = name !== a.name || look.color !== a.look.color || look.hat !== a.look.hat;
+  let changed = name !== a.name || look.tone !== a.look.tone || look.style !== a.look.style;
   a.name = name;
   a.look = look;
   if (f && typeof f === "object") {
@@ -156,9 +156,9 @@ function onAvatar(p: Record<string, unknown>) {
     if (!a.moving) a.facing = nf;
   }
   const e = p.emote as { id?: string; at?: number } | null;
-  if (e && EMOTES.includes(e.id as EmoteId) && typeof e.at === "number" && (!a.emote || e.at > a.emote.at) && Date.now() - e.at < 5000) {
+  if (e && REACTIONS.includes(e.id as ReactionId) && typeof e.at === "number" && (!a.emote || e.at > a.emote.at) && Date.now() - e.at < 5000) {
     // Use local receive time so clock skew between devices never hides the emote.
-    a.emote = { id: e.id as EmoteId, at: Date.now() };
+    a.emote = { id: e.id as ReactionId, at: Date.now() };
     changed = true;
     setTimeout(() => renderHooks.bump(), 2500);
   }
@@ -276,8 +276,8 @@ export function useGameEngine(layerRef: React.RefObject<HTMLDivElement | null>) 
           e.preventDefault();
           act();
         }
-      } else if (/^[1-5]$/.test(k)) {
-        emote(EMOTES[Number(k) - 1]);
+      } else if (/^[1-3]$/.test(k)) {
+        emote(REACTIONS[Number(k) - 1]);
       } else if (k === "escape") {
         setUi({ panel: null });
       }
@@ -296,9 +296,11 @@ export function useGameEngine(layerRef: React.RefObject<HTMLDivElement | null>) 
 
   // Click / tap to walk (see docs/game.md for the rules that keep pan + tap-to-enter intact).
   useEffect(() => {
-    let downAt: { x: number; y: number; t: number } | null = null;
+    let downAt: { x: number; y: number; t: number; entered: string | null } | null = null;
     const pd = (e: PointerEvent) => {
-      downAt = e.isPrimary ? { x: e.clientX, y: e.clientY, t: performance.now() } : null;
+      // Remember which room we were in BEFORE this tap: a tap that makes the host enter a room
+      // must not also count as "walk inside the current room".
+      downAt = e.isPrimary ? { x: e.clientX, y: e.clientY, t: performance.now(), entered: worldLatest.current.enteredSlug } : null;
     };
     const click = (e: MouseEvent) => {
       const w = worldLatest.current;
@@ -315,18 +317,9 @@ export function useGameEngine(layerRef: React.RefObject<HTMLDivElement | null>) 
       const cx = Math.floor(c.x);
       const cy = Math.floor(c.y);
       if (!grid.walk.has(key(cx, cy))) return;
-      const ui = game().ui;
-      if (ui.walkMode) {
-        const ctl = target.closest("a, input, textarea, select, [data-allow-click]");
-        const btn = target.closest("button");
-        const small = btn && btn.getBoundingClientRect().width < 140 && btn.getBoundingClientRect().height < 140;
-        if (ctl || small) return;
-        e.stopPropagation();
-        e.preventDefault();
-        walkTo(c);
-      } else if (isPlaza(cx, cy) || e.detail >= 2 || (w.enteredSlug && grid.roomAt.get(key(cx, cy))?.slug === w.enteredSlug)) {
-        // Empty plaza floor, or a double-click anywhere walkable. Rooms: the host enters them
-        // and the "entered" effect above walks you in.
+      // Plaza floor, a double-click anywhere walkable, or a spot inside the room you're in.
+      // A single tap on another room is the host's (it enters it); the "entered" effect walks you in.
+      if (isPlaza(cx, cy) || e.detail >= 2 || (downAt.entered && grid.roomAt.get(key(cx, cy))?.slug === downAt.entered)) {
         walkTo(c);
       }
     };
@@ -507,7 +500,7 @@ export function useGameEngine(layerRef: React.RefObject<HTMLDivElement | null>) 
             const mf = mainframeSpot(room);
             const a = cellTop(mf.x, mf.y);
             const b = cellTop(me.x, me.y);
-            if (Math.hypot(a.x - b.x, a.y - b.y) < 70) prompt = { kind: "profile", slug: room.slug, name: room.profile.name };
+            if (Math.hypot(a.x - b.x, a.y - b.y) < 60) prompt = { kind: "profile", slug: room.slug, name: room.profile.name };
           }
         }
       }

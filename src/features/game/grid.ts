@@ -111,7 +111,7 @@ export function planPath(g: Grid, from: Pt, to: Pt): Pt[] | null {
 export function mainframeSpot(room: LiveRoom): Pt {
   const mf = room.mainframe;
   // Stand on the floor just in front of (below-left of) the screen so the avatar never covers it.
-  const w = roomCanvasToWorld(room.x, room.y, mf.x + mf.w / 2 - 24, Math.min(500, mf.y + mf.h + 44));
+  const w = roomCanvasToWorld(room.x, room.y, mf.x + mf.w / 2 - 46, Math.min(500, mf.y + mf.h + 66));
   const c = worldToCell(w.x, w.y);
   // Clamp into the room's own cell.
   return insideCell({ x: Math.min(room.x + 0.99, Math.max(room.x, c.x)), y: Math.min(room.y + 0.99, Math.max(room.y, c.y)) }, 0.18);

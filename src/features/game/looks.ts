@@ -1,40 +1,33 @@
-/** Avatar looks: shared by client (picker, render) and server (presence validation). Pure data. */
-export const AVATAR_COLORS = [
-  "#F2C06B", // sign gold
-  "#72C6BD", // screen teal
-  "#E58A7B", // coral
-  "#A98BE0", // lilac
-  "#7FB77E", // moss
-  "#E9A3C9", // rose
-  "#6FA8DC", // sky
-  "#F08A4B", // tangerine
+/** Visitor looks: shared by client (picker, render) and server (presence validation). Pure data. */
+
+/** Neutral clothing tones — the brands are the colour, people stay calm silhouettes. */
+export const TONES = [
+  "#2A2F38", // charcoal
+  "#3E4652", // graphite
+  "#55606F", // slate
+  "#22304A", // navy
+  "#8A8174", // stone
+  "#9C7A55", // camel
+  "#5A2E38", // wine
+  "#D4CCBC", // ivory
 ] as const;
+export const TONE_LABELS = ["Charcoal", "Graphite", "Slate", "Navy", "Stone", "Camel", "Wine", "Ivory"] as const;
 
-export const HATS = ["none", "beanie", "cap", "crown", "party", "headphones", "antenna", "tophat"] as const;
-export type Hat = (typeof HATS)[number];
+export const STYLES = ["coat", "suit", "dress", "casual"] as const;
+export type Style = (typeof STYLES)[number];
+export const STYLE_LABELS: Record<Style, string> = { coat: "Long coat", suit: "Suit", dress: "Dress", casual: "Casual" };
 
-export const HAT_LABELS: Record<Hat, string> = {
-  none: "No hat",
-  beanie: "Beanie",
-  cap: "Cap",
-  crown: "Crown",
-  party: "Party hat",
-  headphones: "Headphones",
-  antenna: "Antenna",
-  tophat: "Top hat",
-};
-
-export type Look = { color: number; hat: Hat };
+export type Look = { tone: number; style: Style };
 
 export function isLook(v: unknown): v is Look {
   if (!v || typeof v !== "object") return false;
   const o = v as Record<string, unknown>;
-  return typeof o.color === "number" && o.color >= 0 && o.color < AVATAR_COLORS.length && Number.isInteger(o.color) && HATS.includes(o.hat as Hat);
+  return typeof o.tone === "number" && Number.isInteger(o.tone) && o.tone >= 0 && o.tone < TONES.length && STYLES.includes(o.style as Style);
 }
 
-export const EMOTES = ["wave", "heart", "fire", "clap", "party"] as const;
-export type EmoteId = (typeof EMOTES)[number];
-export const EMOTE_LABELS: Record<EmoteId, string> = { wave: "Wave", heart: "Love", fire: "Fire", clap: "Clap", party: "Party" };
+export const REACTIONS = ["wave", "applause", "heart"] as const;
+export type ReactionId = (typeof REACTIONS)[number];
+export const REACTION_LABELS: Record<ReactionId, string> = { wave: "Wave", applause: "Applause", heart: "Appreciate" };
 
 /** Small deterministic hash (FNV-1a). */
 export function hash(s: string): number {
@@ -50,7 +43,17 @@ export function guestName(clientId: string): string {
   return `Guest ${String(1000 + (hash(clientId) % 9000))}`;
 }
 
-/** Stable per-room accent colour (stamps, NPC look). */
-export function roomColor(slug: string): string {
-  return AVATAR_COLORS[hash(slug) % AVATAR_COLORS.length];
+export const GOLD = "#F2C06B";
+const HEX = /^#[0-9a-fA-F]{6}$/;
+
+/** A room's brand colour (brand kit), falling back to gold. */
+export function brandColor(room: { profile: { brand?: { primary?: string } } }): string {
+  const c = room.profile.brand?.primary;
+  return c && HEX.test(c) ? c : GOLD;
+}
+
+/** `#RRGGBB` + alpha -> rgba(). */
+export function alpha(hex: string, a: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 }

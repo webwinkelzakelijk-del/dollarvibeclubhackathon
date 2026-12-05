@@ -1,18 +1,18 @@
 import { z } from "zod";
 import { broadcast } from "@/lib/events";
 import { errorResponse, getCurrentUser, SESSION_COOKIE } from "@/lib/auth";
-import { EMOTES, guestName, HATS, AVATAR_COLORS } from "@/features/game/looks";
+import { REACTIONS, guestName, STYLES, TONES } from "@/features/game/looks";
 
 export const dynamic = "force-dynamic";
 
 const Body = z.object({
   clientId: z.string().regex(/^[a-zA-Z0-9_-]{6,40}$/),
-  look: z.object({ color: z.number().int().min(0).max(AVATAR_COLORS.length - 1), hat: z.enum(HATS) }),
+  look: z.object({ tone: z.number().int().min(0).max(TONES.length - 1), style: z.enum(STYLES) }),
   x: z.number().min(-200).max(200),
   y: z.number().min(-200).max(200),
   facing: z.object({ left: z.boolean(), back: z.boolean() }).optional(),
   moving: z.boolean().optional(),
-  emote: z.object({ id: z.enum(EMOTES), at: z.number() }).nullable().optional(),
+  emote: z.object({ id: z.enum(REACTIONS), at: z.number() }).nullable().optional(),
   hello: z.boolean().optional(),
   leave: z.boolean().optional(),
 });

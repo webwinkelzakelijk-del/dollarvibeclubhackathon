@@ -1,50 +1,58 @@
 "use client";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useWorld } from "@/extensions/world-context";
-import { AVATAR_COLORS, EMOTES, EMOTE_LABELS, HATS, HAT_LABELS, type Look } from "./looks";
-import { AvatarArt, EmoteArt, SunMoon } from "./art";
-import { emote, input } from "./engine";
-import { game, setUi, useGame } from "./store";
-import { fmtHour, phaseOf } from "./time";
+import { REACTIONS, REACTION_LABELS, STYLES, STYLE_LABELS, TONES, TONE_LABELS, type Look } from "./looks";
+import { ReactionArt, Silhouette, SunMoon } from "./art";
+import { emote } from "./engine";
+import { game, setUi, useDaylight, useGame, useHydrated } from "./store";
+import { accents, daylightAt, fmtHour, phaseOf } from "./time";
 import { Minimap } from "./Minimap";
-import { PassportBook } from "./Passport";
+import { PlacesPanel } from "./Passport";
 import s from "./game.module.css";
 
-const glass = "border border-[#F4F1E9]/15 bg-[#121a2c]/85 shadow-[0_8px_30px_rgba(0,0,0,0.45)] backdrop-blur-md";
-const iconBtn = "grid h-10 w-10 place-items-center rounded-xl transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#F2C06B]";
+const glass = "border border-[#F4F1E9]/12 bg-[#10151D]/78 shadow-[0_10px_30px_rgba(0,0,0,0.35)] backdrop-blur-xl";
+const iconBtn =
+  "grid h-9 w-9 place-items-center rounded-lg text-[#F4F1E9]/85 transition-colors hover:bg-white/[0.07] hover:text-[#F4F1E9] focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#F2C06B]";
+type Panel = NonNullable<ReturnType<typeof game>["ui"]["panel"]>;
+const toggle = (p: Panel) => setUi((u) => ({ panel: u.panel === p ? null : p }));
 
-function togglePanel(p: NonNullable<ReturnType<typeof game>["ui"]["panel"]>) {
-  setUi((u) => ({ panel: u.panel === p ? null : p }));
-}
-
-function ClockPanel() {
+/** Time of day: follows the local clock; a slider previews any hour via the host's daylight override. */
+function TimePanel() {
+  const world = useWorld();
   const override = useGame((u) => u.hourOverride);
   const live = useGame((u) => u.liveHour);
   const hour = override ?? live;
-  const playing = useRef<number | null>(null);
-  useEffect(() => () => void (playing.current && cancelAnimationFrame(playing.current)), []);
-  const play = () => {
-    if (playing.current) cancelAnimationFrame(playing.current);
+  const raf = useRef<number | null>(null);
+  const stop = () => {
+    if (raf.current) cancelAnimationFrame(raf.current);
+    raf.current = null;
+  };
+  useEffect(() => stop, []);
+  const setHour = (h: number | null) => {
+    setUi({ hourOverride: h });
+    world.setDaylightOverride?.(h === null ? null : daylightAt(h));
+  };
+  const preview = () => {
+    stop();
     const start = performance.now();
     const from = hour;
     const step = (t: number) => {
-      const k = (t - start) / 14000;
+      const k = (t - start) / 16000;
       if (k >= 1) {
-        setUi({ hourOverride: from });
-        playing.current = null;
+        setHour(from);
+        raf.current = null;
         return;
       }
-      setUi({ hourOverride: (from + k * 24) % 24 });
-      playing.current = requestAnimationFrame(step);
+      setHour((from + k * 24) % 24);
+      raf.current = requestAnimationFrame(step);
     };
-    playing.current = requestAnimationFrame(step);
+    raf.current = requestAnimationFrame(step);
   };
   return (
-    <div className={`${glass} ${s.popIn} w-[260px] rounded-2xl p-3 text-[#F4F1E9]`}>
-      <div className="mb-1 flex items-baseline justify-between">
-        <span className="text-sm font-semibold capitalize">{phaseOf(hour)}</span>
-        <span className="font-mono text-lg tabular-nums">{fmtHour(hour)}</span>
+    <div className={`${glass} ${s.popIn} w-[264px] rounded-2xl p-4 text-[#F4F1E9]`}>
+      <div className="flex items-baseline justify-between">
+        <span className="text-[13px] font-medium capitalize text-[#F4F1E9]/80">{phaseOf(hour)}</span>
+        <span className="text-[20px] font-semibold tabular-nums tracking-tight">{fmtHour(hour)}</span>
       </div>
       <input
         type="range"
@@ -52,101 +60,96 @@ function ClockPanel() {
         max={23.99}
         step={0.05}
         value={hour}
-        aria-label="Scrub the time of day"
+        aria-label="Time of day"
         onChange={(e) => {
-          if (playing.current) cancelAnimationFrame(playing.current);
-          playing.current = null;
-          setUi({ hourOverride: Number(e.target.value) });
+          stop();
+          setHour(Number(e.target.value));
         }}
-        className="w-full accent-[#F2C06B]"
+        className="mt-3 w-full accent-[#F2C06B]"
       />
-      <div className="mt-1 flex justify-between text-[10px] text-[#8b97a3]">
-        <span>00</span>
-        <span>06</span>
-        <span>12</span>
-        <span>18</span>
-        <span>24</span>
+      <div className="mt-1 flex justify-between text-[10px] tabular-nums text-[#F4F1E9]/40">
+        <span>00:00</span>
+        <span>06:00</span>
+        <span>12:00</span>
+        <span>18:00</span>
+        <span>24:00</span>
       </div>
-      <div className="mt-2 flex gap-2">
-        <button type="button" onClick={play} className="flex-1 rounded-lg bg-[#F2C06B] px-2 py-1.5 text-xs font-bold text-[#10151D]">
-          Play a day
+      <div className="mt-3 flex gap-2">
+        <button type="button" onClick={preview} className="flex-1 rounded-lg border border-[#F4F1E9]/15 px-2 py-2 text-[12px] font-medium hover:bg-white/[0.06]">
+          Preview 24 hours
         </button>
         <button
           type="button"
           onClick={() => {
-            if (playing.current) cancelAnimationFrame(playing.current);
-            playing.current = null;
-            setUi({ hourOverride: null });
+            stop();
+            setHour(null);
           }}
           disabled={override === null}
-          className="flex-1 rounded-lg border border-[#F4F1E9]/25 px-2 py-1.5 text-xs font-semibold disabled:opacity-40"
+          className="flex-1 rounded-lg bg-[#F2C06B] px-2 py-2 text-[12px] font-semibold text-[#10151D] disabled:bg-[#F4F1E9]/10 disabled:text-[#F4F1E9]/40"
         >
-          Back to live ({fmtHour(live)})
+          Live · {fmtHour(live)}
         </button>
       </div>
-      <p className="mt-2 text-[10.5px] leading-snug text-[#8b97a3]">The sky follows your local time. Lamps and windows light up at dusk.</p>
+      <p className="mt-3 text-[11px] leading-snug text-[#F4F1E9]/45">The district follows your local time. Signs and windows light up at dusk.</p>
     </div>
   );
 }
 
-function AvatarPanel() {
+function AppearancePanel() {
   const world = useWorld();
   const look = useGame((u) => u.look);
   const set = (l: Look) => {
     setUi({ look: l });
     import("./net").then((m) => m.sendPresence({ force: true }));
   };
-  const name = game().sim.me.name;
   const next = typeof location !== "undefined" ? encodeURIComponent(location.pathname + location.search) : "%2F";
   return (
-    <div className={`${glass} ${s.popIn} w-[min(300px,calc(100vw-24px))] rounded-2xl p-3 text-[#F4F1E9]`}>
+    <div className={`${glass} ${s.popIn} w-[min(300px,calc(100vw-28px))] rounded-2xl p-4 text-[#F4F1E9]`}>
       <div className="flex items-center gap-3">
-        <div className="grid h-[84px] w-[64px] place-items-end justify-center rounded-xl bg-[#E9DFC9]">
-          <AvatarArt look={look} size={0.95} />
+        <div className="grid h-[76px] w-[56px] place-items-end justify-center rounded-xl bg-gradient-to-b from-[#E9E4DA] to-[#CFC8BA] pb-1">
+          <Silhouette look={look} size={0.95} />
         </div>
         <div className="min-w-0">
-          <p className="truncate text-sm font-bold">{name}</p>
-          {world.viewer ? (
-            <p className="text-[11px] text-[#8b97a3]">Shown to everyone online</p>
-          ) : (
-            <p className="text-[11px] text-[#8b97a3]">
-              <a className="text-[#F2C06B] underline" href={`/login?next=${next}`}>
+          <p className="text-[11px] uppercase tracking-[0.14em] text-[#F4F1E9]/45">You appear as</p>
+          <p className="truncate text-[14px] font-semibold">{game().sim.me.name}</p>
+          {!world.viewer ? (
+            <p className="text-[11px] text-[#F4F1E9]/50">
+              <a className="text-[#F2C06B] hover:underline" href={`/login?next=${next}`}>
                 Sign in
               </a>{" "}
-              to walk around with your own name
+              to use your name
             </p>
-          )}
+          ) : null}
         </div>
       </div>
-      <p className="mb-1 mt-3 text-[11px] font-semibold uppercase tracking-wider text-[#8b97a3]">Colour</p>
-      <div className="flex flex-wrap gap-1.5">
-        {AVATAR_COLORS.map((c, i) => (
+      <p className="mb-2 mt-4 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#F4F1E9]/45">Tone</p>
+      <div className="flex flex-wrap gap-2">
+        {TONES.map((c, i) => (
           <button
             key={c}
             type="button"
-            aria-label={`Colour ${i + 1}`}
-            aria-pressed={look.color === i}
-            onClick={() => set({ ...look, color: i })}
-            className={`h-8 w-8 rounded-full border-2 ${look.color === i ? "border-[#F4F1E9] ring-2 ring-[#F2C06B]" : "border-[#10151D]"}`}
+            title={TONE_LABELS[i]}
+            aria-label={TONE_LABELS[i]}
+            aria-pressed={look.tone === i}
+            onClick={() => set({ ...look, tone: i })}
+            className={`h-7 w-7 rounded-full border ${look.tone === i ? "border-[#F2C06B] ring-2 ring-[#F2C06B]/40" : "border-[#F4F1E9]/25"}`}
             style={{ background: c }}
           />
         ))}
       </div>
-      <p className="mb-1 mt-3 text-[11px] font-semibold uppercase tracking-wider text-[#8b97a3]">Hat</p>
-      <div className="grid grid-cols-4 gap-1.5">
-        {HATS.map((h) => (
+      <p className="mb-2 mt-4 text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#F4F1E9]/45">Style</p>
+      <div className="grid grid-cols-4 gap-2">
+        {STYLES.map((st) => (
           <button
-            key={h}
+            key={st}
             type="button"
-            title={HAT_LABELS[h]}
-            aria-label={HAT_LABELS[h]}
-            aria-pressed={look.hat === h}
-            onClick={() => set({ ...look, hat: h })}
-            className={`flex h-[58px] items-end justify-center overflow-hidden rounded-xl ${look.hat === h ? "bg-[#E9DFC9] ring-2 ring-[#F2C06B]" : "bg-[#E9DFC9]/60 hover:bg-[#E9DFC9]/85"}`}
+            title={STYLE_LABELS[st]}
+            aria-label={STYLE_LABELS[st]}
+            aria-pressed={look.style === st}
+            onClick={() => set({ ...look, style: st })}
+            className={`flex h-[64px] flex-col items-center justify-end rounded-xl pb-1 ${look.style === st ? "bg-[#E9E4DA] ring-2 ring-[#F2C06B]" : "bg-[#E9E4DA]/55 hover:bg-[#E9E4DA]/80"}`}
           >
-            <div style={{ marginBottom: -26 }}>
-              <AvatarArt look={{ ...look, hat: h }} size={0.85} />
-            </div>
+            <Silhouette look={{ ...look, style: st }} size={0.72} />
           </button>
         ))}
       </div>
@@ -154,82 +157,26 @@ function AvatarPanel() {
   );
 }
 
-function EmoteRadial() {
-  const R = 78;
+function ReactionsBar() {
   return (
-    <div className="pointer-events-none absolute bottom-1/2 left-1/2 h-0 w-0">
-      {EMOTES.map((id, i) => {
-        const ang = Math.PI * (1.12 + (i / (EMOTES.length - 1)) * 0.76); // fan over the top
-        const x = Math.cos(ang) * R;
-        const y = Math.sin(ang) * R - 14;
-        return (
-          <button
-            key={id}
-            type="button"
-            title={`${EMOTE_LABELS[id]} (${i + 1})`}
-            aria-label={`${EMOTE_LABELS[id]} (key ${i + 1})`}
-            onClick={() => {
-              emote(id);
-              setUi({ panel: null });
-            }}
-            className={`${glass} ${s.radialItem} pointer-events-auto absolute grid h-11 w-11 place-items-center rounded-full hover:scale-110`}
-            style={{ left: x - 22, top: y - 22, animationDelay: `${i * 30}ms`, transition: "transform .15s" }}
-          >
-            <EmoteArt id={id} size={28} animate={false} />
-            <span className="absolute -bottom-1 -right-1 grid h-4 w-4 place-items-center rounded-full bg-[#F2C06B] text-[9px] font-bold text-[#10151D]">{i + 1}</span>
-          </button>
-        );
-      })}
+    <div className={`${glass} ${s.popIn} flex items-center gap-1 rounded-xl p-1`}>
+      {REACTIONS.map((id, i) => (
+        <button
+          key={id}
+          type="button"
+          title={`${REACTION_LABELS[id]} (${i + 1})`}
+          aria-label={`${REACTION_LABELS[id]} (key ${i + 1})`}
+          onClick={() => {
+            emote(id);
+            setUi({ panel: null });
+          }}
+          className="flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[12px] text-[#F4F1E9]/85 hover:bg-white/[0.07]"
+        >
+          <ReactionArt id={id} size={17} color={id === "heart" ? "#F2C06B" : "#F4F1E9"} />
+          <span className="hidden sm:inline">{REACTION_LABELS[id]}</span>
+        </button>
+      ))}
     </div>
-  );
-}
-
-function Joystick() {
-  const knob = useRef<HTMLDivElement>(null);
-  const [active, setActive] = useState(false);
-  const R = 44;
-  const move = (e: React.PointerEvent<HTMLDivElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    let dx = e.clientX - (r.left + r.width / 2);
-    let dy = e.clientY - (r.top + r.height / 2);
-    const d = Math.hypot(dx, dy);
-    if (d > R) {
-      dx = (dx / d) * R;
-      dy = (dy / d) * R;
-    }
-    input.joyX = dx / R;
-    input.joyY = dy / R;
-    if (knob.current) knob.current.style.transform = `translate(${dx}px, ${dy}px)`;
-  };
-  const end = () => {
-    input.joyX = 0;
-    input.joyY = 0;
-    setActive(false);
-    if (knob.current) knob.current.style.transform = "translate(0,0)";
-  };
-  useEffect(() => end, []);
-  return createPortal(
-    <div
-      data-game-ui
-      role="application"
-      aria-label="Joystick: drag to walk"
-      className="fixed bottom-[236px] left-3 z-[45] grid h-[112px] w-[112px] sm:bottom-[120px] sm:left-4 touch-none select-none place-items-center rounded-full border-2 border-[#F4F1E9]/30 bg-[#121a2c]/60 backdrop-blur-sm"
-      onPointerDown={(e) => {
-        e.stopPropagation();
-        e.currentTarget.setPointerCapture(e.pointerId);
-        setActive(true);
-        move(e);
-      }}
-      onPointerMove={(e) => active && move(e)}
-      onPointerUp={end}
-      onPointerCancel={end}
-    >
-      <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 124 124" aria-hidden>
-        <path d="M62 14 l-6 7 h12 Z M62 110 l-6 -7 h12 Z M14 62 l7 -6 v12 Z M110 62 l-7 -6 v12 Z" fill="#F4F1E9" opacity="0.55" />
-      </svg>
-      <div ref={knob} className="h-14 w-14 rounded-full border-2 border-[#10151D] bg-[#F4F1E9] shadow-[0_4px_0_#566675]" style={{ transition: active ? "none" : "transform .18s ease-out" }} />
-    </div>,
-    document.body,
   );
 }
 
@@ -245,127 +192,107 @@ function useCoarse() {
   );
 }
 
-/** Game HUD, docked bottom-right: hint, time, emotes, avatar, walk mode, follow, passport, minimap. */
+/** Visitors HUD, docked bottom-right: hint, time of day, reactions, appearance, follow, places, minimap. */
 export function Hud() {
   const world = useWorld();
   const panel = useGame((u) => u.panel);
-  const walkMode = useGame((u) => u.walkMode);
   const follow = useGame((u) => u.follow);
   const hour = useGame((u) => u.hourOverride ?? u.liveHour);
-  const scrubbing = useGame((u) => u.hourOverride !== null);
-  const humans = useGame((u) => u.humans);
+  const previewing = useGame((u) => u.hourOverride !== null);
   const stamps = useGame((u) => u.stamps);
   const hintSeen = useGame((u) => u.hintSeen);
   const look = useGame((u) => u.look);
   const coarse = useCoarse();
-  const phase = phaseOf(hour);
-  const stampedCount = world.rooms.filter((r) => stamps[r.slug]).length;
+  const night = accents(useDaylight(world.daylight)).night;
+  const visited = world.rooms.filter((r) => stamps[r.slug]).length;
+  const hydrated = useHydrated();
 
   useEffect(() => {
     if (hintSeen) return;
-    const t = setTimeout(() => setUi({ hintSeen: true }), 15000);
+    const t = setTimeout(() => setUi({ hintSeen: true }), 14000);
     return () => clearTimeout(t);
   }, [hintSeen]);
 
+  if (!hydrated) return null;
   return (
-    <div data-game-ui className="pointer-events-auto flex flex-col items-end gap-2 text-[#F4F1E9]" onPointerDown={(e) => e.stopPropagation()}>
+    <div data-game-ui data-interactive className="pointer-events-auto flex flex-col items-end gap-2 text-[#F4F1E9]" onPointerDown={(e) => e.stopPropagation()}>
       {!hintSeen ? (
-        <div className={`${glass} ${s.popIn} flex max-w-[min(340px,calc(100vw-24px))] items-start gap-2 rounded-2xl px-3 py-2 text-[12px] leading-snug`}>
+        <div className={`${glass} ${s.popIn} flex max-w-[min(330px,calc(100vw-28px))] items-start gap-2 rounded-xl px-3 py-2 text-[12px] leading-snug text-[#F4F1E9]/85`}>
           <span>
             {coarse ? (
-              <>
-                <b className="text-[#F2C06B]">Tap the plaza</b> to walk, tap a room to step in. Turn on <b className="text-[#F2C06B]">Walk mode</b> for the joystick and tap-anywhere walking.
-              </>
+              <>You&apos;re on the map. Tap the plaza to walk; tap a place to visit it.</>
             ) : (
               <>
-                <b className="text-[#F2C06B]">Click the plaza</b> or double-click anywhere to walk · <b>WASD</b>/arrows · <b>E</b> enter · <b>1–5</b> emotes · <b>Walk mode</b>: every click walks.
+                You&apos;re on the map. Click the plaza or double-click to walk · <b className="font-semibold text-[#F4F1E9]">WASD</b> · <b className="font-semibold text-[#F4F1E9]">E</b> to visit ·{" "}
+                <b className="font-semibold text-[#F4F1E9]">1–3</b> reactions
               </>
             )}
           </span>
-          <button type="button" aria-label="Dismiss hint" onClick={() => setUi({ hintSeen: true })} className="-mr-1 px-1 text-[#8b97a3] hover:text-white">
+          <button type="button" aria-label="Dismiss hint" onClick={() => setUi({ hintSeen: true })} className="-mr-1 px-1 text-[#F4F1E9]/45 hover:text-[#F4F1E9]">
             ×
           </button>
         </div>
       ) : null}
 
-      {panel === "clock" ? <ClockPanel /> : null}
-      {panel === "avatar" ? <AvatarPanel /> : null}
+      {panel === "clock" ? <TimePanel /> : null}
+      {panel === "avatar" ? <AppearancePanel /> : null}
+      {panel === "emote" ? <ReactionsBar /> : null}
 
-      <div className={`${glass} relative flex items-center gap-0.5 rounded-2xl p-1`}>
+      <div className={`${glass} flex items-center gap-0.5 rounded-xl p-1`}>
         <button
           type="button"
-          onClick={() => togglePanel("clock")}
-          aria-label={`Time of day: ${phase} ${fmtHour(hour)}. Open the day/night scrubber`}
-          className={`${iconBtn} w-auto gap-1.5 px-2 ${panel === "clock" ? "bg-white/10" : ""}`}
+          onClick={() => toggle("clock")}
+          aria-label={`Time of day ${fmtHour(hour)}`}
+          title="Time of day"
+          className={`${iconBtn} w-auto gap-1.5 px-2 ${panel === "clock" ? "bg-white/[0.08]" : ""}`}
           style={{ display: "flex" }}
         >
-          <SunMoon night={phase === "night" || phase === "dusk"} />
-          <span className={`font-mono text-xs tabular-nums ${scrubbing ? "text-[#F2C06B]" : ""}`}>{fmtHour(hour)}</span>
+          <SunMoon night={night} size={16} />
+          <span className={`text-[12px] font-medium tabular-nums ${previewing ? "text-[#F2C06B]" : ""}`}>{fmtHour(hour)}</span>
         </button>
-        <div className="relative">
-          {panel === "emote" ? <EmoteRadial /> : null}
-          <button type="button" onClick={() => togglePanel("emote")} aria-label="Emotes (keys 1-5)" title="Emotes (1–5)" className={`${iconBtn} ${panel === "emote" ? "bg-white/10" : ""}`}>
-            <EmoteArt id="wave" size={24} animate={false} />
-          </button>
-        </div>
-        <button type="button" onClick={() => togglePanel("avatar")} aria-label="Change your avatar" title="Your avatar" className={`${iconBtn} overflow-hidden ${panel === "avatar" ? "bg-white/10" : ""}`}>
-          <AvatarArt look={look} size={0.8} headOnly />
+        <span className="mx-0.5 h-5 w-px bg-[#F4F1E9]/12" />
+        <button type="button" onClick={() => toggle("emote")} aria-label="Reactions" title="Reactions (1–3)" className={`${iconBtn} ${panel === "emote" ? "bg-white/[0.08]" : ""}`}>
+          <ReactionArt id="wave" size={18} />
         </button>
-        <button
-          type="button"
-          onClick={() => setUi((u) => ({ walkMode: !u.walkMode }))}
-          aria-pressed={walkMode}
-          aria-label="Walk mode: every tap walks, rooms open with E"
-          title="Walk mode"
-          className={`${iconBtn} ${walkMode ? "bg-[#F2C06B] text-[#10151D] hover:bg-[#F2C06B]" : ""}`}
-        >
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <circle cx="13" cy="4.5" r="2" />
-            <path d="M9 21 L11.5 14.5 L14 17 V21 M7.5 11 L10.5 8 H14 L16.5 11.5 L19 12.5 M11.5 14.5 L12.5 9" />
-          </svg>
+        <button type="button" onClick={() => toggle("avatar")} aria-label="Your appearance" title="Your appearance" className={`${iconBtn} overflow-hidden ${panel === "avatar" ? "bg-white/[0.08]" : ""}`}>
+          <Silhouette look={look} size={0.46} />
         </button>
         <button
           type="button"
           onClick={() => setUi((u) => ({ follow: !u.follow }))}
           aria-pressed={follow}
-          aria-label="Camera follows your avatar"
-          title="Follow camera"
-          className={`${iconBtn} ${follow ? "bg-[#72C6BD] text-[#10151D] hover:bg-[#72C6BD]" : ""}`}
+          aria-label="Camera follows you"
+          title="Camera follows you"
+          className={`${iconBtn} ${follow ? "bg-[#72C6BD]/20 text-[#72C6BD] hover:text-[#72C6BD]" : ""}`}
         >
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden>
-            <circle cx="12" cy="12" r="3.2" />
-            <path d="M12 2.5 V6 M12 18 V21.5 M2.5 12 H6 M18 12 H21.5" />
-            <circle cx="12" cy="12" r="7.5" opacity="0.6" />
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden>
+            <circle cx="12" cy="12" r="3" />
+            <circle cx="12" cy="12" r="7.5" />
+            <path d="M12 1.8V4.5M12 19.5v2.7M1.8 12h2.7M19.5 12h2.7" />
           </svg>
         </button>
-        <span className="ml-0.5 hidden items-center gap-1.5 rounded-xl px-2 text-xs sm:flex" title="Visitors walking around right now">
-          <span className="h-2 w-2 rounded-full bg-[#5fd38d] shadow-[0_0_6px_#5fd38d]" />
-          {humans} here
-        </span>
       </div>
 
       <div className="flex items-end gap-2">
         <button
           type="button"
-          onClick={() => togglePanel("passport")}
-          className="flex h-11 items-center gap-2 rounded-2xl bg-gradient-to-b from-[#F7CF85] to-[#E2A94A] pl-2 pr-3 font-bold text-[#10151D] shadow-[0_4px_0_#8a6420] active:translate-y-[2px] active:shadow-[0_2px_0_#8a6420]"
-          aria-label={`Tribe Passport: ${stampedCount} of ${world.rooms.length} rooms stamped`}
+          onClick={() => toggle("passport")}
+          className={`${glass} flex h-10 items-center gap-2 rounded-xl px-3 text-[12.5px] font-medium hover:border-[#F2C06B]/50`}
+          aria-label={`Places you've been: ${visited} of ${world.rooms.length}`}
         >
-          <svg width="22" height="26" viewBox="0 0 34 40" aria-hidden>
-            <rect x="2" y="2" width="30" height="36" rx="4" fill="#10151D" />
-            <circle cx="17" cy="17" r="7.5" fill="none" stroke="#F2C06B" strokeWidth="2" />
-            <path d="M9.5 17 H24.5 M17 9.5 C13 14 13 20 17 24.5 C21 20 21 14 17 9.5" fill="none" stroke="#F2C06B" strokeWidth="1.6" />
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F2C06B" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M12 21s-7-6.1-7-11.2A7 7 0 0 1 19 9.8C19 14.9 12 21 12 21Z" />
+            <circle cx="12" cy="9.8" r="2.4" />
           </svg>
-          <span className="hidden text-sm sm:inline">Tribe Passport</span>
-          <span className="rounded-lg bg-[#10151D]/15 px-1.5 text-xs tabular-nums">
-            {stampedCount}/{world.rooms.length}
+          <span className="hidden sm:inline">Places you&apos;ve been</span>
+          <span className="tabular-nums text-[#F4F1E9]/60">
+            {visited}/{world.rooms.length}
           </span>
         </button>
         <Minimap />
       </div>
 
-      <PassportBook />
-      {walkMode && coarse ? <Joystick /> : null}
+      <PlacesPanel />
     </div>
   );
 }

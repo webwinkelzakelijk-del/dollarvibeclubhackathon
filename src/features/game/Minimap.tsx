@@ -3,7 +3,6 @@ import { useEffect, useMemo, useState } from "react";
 import { useWorld } from "@/extensions/world-context";
 import { cellTop, TILE_H, TILE_W } from "@/lib/iso";
 import { PLAZA_CELLS } from "@/lib/room-template";
-import { AVATAR_COLORS } from "./looks";
 import { game, setUi, useGame } from "./store";
 import s from "./game.module.css";
 
@@ -52,7 +51,7 @@ export function Minimap() {
         data-game-ui
         aria-label="Show minimap"
         onClick={() => setUi({ minimapOpen: true })}
-        className="grid h-11 w-11 place-items-center rounded-2xl border border-[#F4F1E9]/15 bg-[#121a2c]/85 shadow-lg backdrop-blur-md"
+        className="grid h-10 w-10 place-items-center rounded-xl border border-[#F4F1E9]/12 bg-[#10151D]/78 shadow-lg backdrop-blur-xl"
       >
         <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden>
           <path d="M12 3 L21 8 L12 13 L3 8 Z M3 12 L12 17 L21 12 M3 16 L12 21 L21 16" fill="none" stroke="#F4F1E9" strokeWidth="1.7" strokeLinejoin="round" />
@@ -82,7 +81,7 @@ export function Minimap() {
   };
   const dotR = 7 / k;
   return (
-    <div data-game-ui className="relative rounded-2xl border border-[#F4F1E9]/15 bg-[#121a2c]/85 p-2 shadow-lg backdrop-blur-md">
+    <div data-game-ui className="relative rounded-xl border border-[#F4F1E9]/12 bg-[#10151D]/78 p-2 shadow-lg backdrop-blur-xl">
       <button
         type="button"
         aria-label="Hide minimap"
@@ -103,19 +102,19 @@ export function Minimap() {
           <polygon
             key={`${c.x},${c.y}`}
             points={dia(c.x, c.y)}
-            fill={c.plaza ? "#E9DFC9" : c.slug && stamps[c.slug] ? "#3c5a5f" : "#2a3446"}
-            stroke={c.plaza ? "#F2C06B" : "#566675"}
+            fill={c.plaza ? "#3a4350" : c.slug && stamps[c.slug] ? "#2f4a4d" : "#1d2430"}
+            stroke={c.plaza ? "rgba(242,192,107,0.7)" : "rgba(244,241,233,0.22)"}
             strokeWidth={2 / k}
           />
         ))}
-        {vp ? <rect x={vp.x} y={vp.y} width={vp.w} height={vp.h} fill="rgba(244,241,233,0.06)" stroke="#F4F1E9" strokeWidth={1.5 / k} rx={4 / k} /> : null}
+        {vp ? <rect x={vp.x} y={vp.y} width={vp.w} height={vp.h} fill="rgba(244,241,233,0.05)" stroke="rgba(244,241,233,0.45)" strokeWidth={1.2 / k} rx={4 / k} /> : null}
         {[...actors.values()].map((a) => {
           const p = cellTop(a.x, a.y);
           if (a.kind === "me") return null;
           return a.kind === "npc" ? (
             <circle key={a.id} cx={p.x} cy={p.y} r={dotR * 0.8} fill="none" stroke="#b9c3cc" strokeWidth={1.4 / k} />
           ) : (
-            <circle key={a.id} cx={p.x} cy={p.y} r={dotR} fill={AVATAR_COLORS[a.look.color]} stroke="#10151D" strokeWidth={1.2 / k} />
+            <circle key={a.id} cx={p.x} cy={p.y} r={dotR} fill="#F4F1E9" stroke="#10151D" strokeWidth={1.2 / k} />
           );
         })}
         {(() => {

@@ -1,7 +1,8 @@
 "use client";
 import { useSyncExternalStore } from "react";
 import type { Pt } from "@/lib/iso";
-import { AVATAR_COLORS, HATS, guestName, isLook, type EmoteId, type Look } from "./looks";
+import { STYLES, guestName, isLook, type ReactionId, type Look } from "./looks";
+import { daylightAt } from "./time";
 
 /**
  * Shared client state for every game slot (ActorsLayer, Hud, ScreenOverlay, TileOverlay are
@@ -10,7 +11,7 @@ import { AVATAR_COLORS, HATS, guestName, isLook, type EmoteId, type Look } from 
  *  - `sim` is mutable per-frame data (positions) read by the rAF loop and polled by the minimap.
  */
 export type Facing = { left: boolean; back: boolean };
-export type EmoteState = { id: EmoteId; at: number } | null;
+export type EmoteState = { id: ReactionId; at: number } | null;
 
 export type Actor = {
   id: string;
@@ -34,13 +35,12 @@ export type Actor = {
 };
 
 export type UiState = {
-  walkMode: boolean;
   follow: boolean;
   hourOverride: number | null;
   liveHour: number;
   look: Look;
   stamps: Record<string, string>;
-  panel: null | "passport" | "avatar" | "emote" | "clock" | "help";
+  panel: null | "passport" | "avatar" | "emote" | "clock";
   minimapOpen: boolean;
   /** Ids of actors currently in the world (re-render list on join/leave). */
   actorIds: string[];
@@ -48,12 +48,11 @@ export type UiState = {
   humans: number;
   /** Contextual action at my avatar. */
   prompt: null | { kind: "enter" | "profile"; slug: string; name: string };
-  stampFx: null | { slug: string; at: number };
   hintSeen: boolean;
 };
 
 const LS_ID = "vt_client_id";
-const LS_LOOK = "vt_game_look";
+const LS_LOOK = "vt_game_look2";
 const LS_HINT = "vt_game_hint_seen";
 
 function safeGet(k: string): string | null {
@@ -88,7 +87,7 @@ function initLook(id: string): Look {
   }
   let h = 0;
   for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  const look: Look = { color: h % AVATAR_COLORS.length, hat: HATS[(h >>> 4) % HATS.length] };
+  const look: Look = { tone: h % 7, style: STYLES[(h >>> 4) % STYLES.length] };
   return look;
 }
 
@@ -125,7 +124,6 @@ function create(): Store {
   return {
     clientId,
     ui: {
-      walkMode: false,
       follow: false,
       hourOverride: null,
       liveHour: 12,
@@ -136,7 +134,6 @@ function create(): Store {
       actorIds: [clientId],
       humans: 1,
       prompt: null,
-      stampFx: null,
       hintSeen: typeof window !== "undefined" && safeGet(LS_HINT) === "1",
     },
     sim: { me, actors: new Map([[clientId, me]]) },
@@ -196,3 +193,19 @@ export function syncActorIds() {
 }
 
 export type { Pt };
+
+/** Effective daylight: the host's value when it provides one, else our local clock / override. */
+export function useDaylight(hostDaylight: number | undefined): number {
+  const hour = useGame((u) => u.hourOverride ?? u.liveHour);
+  return typeof hostDaylight === "number" ? hostDaylight : daylightAt(hour);
+}
+
+const noop = () => () => {};
+/** false during SSR + hydration, true after: gate anything that depends on browser-only state. */
+export function useHydrated(): boolean {
+  return useSyncExternalStore(
+    noop,
+    () => true,
+    () => false,
+  );
+}
