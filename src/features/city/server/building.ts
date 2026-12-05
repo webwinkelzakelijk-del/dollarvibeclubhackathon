@@ -6,6 +6,7 @@ import path from "node:path";
 import type { User } from "@/db/schema";
 import { HttpError } from "@/lib/auth";
 import { BrandSchema, BuildingSchema, type Building, type Profile } from "@/lib/profile";
+import { svgHasExternalRefs } from "@/lib/svg-sanitize";
 import { createDraft, getRoomByOwner, listVersionsForOwner, submitDraft } from "@/lib/rooms";
 import { buildingHeight, buildingSvg, resolveBuilding, VIEW } from "../building-svg";
 
@@ -87,6 +88,9 @@ export async function buildingPreviewPng(spec: PreviewSpec, daylight = 1): Promi
 ${inner}
 <text x="128" y="${y0 + 22}" text-anchor="middle" font-family="Geist, sans-serif" font-size="11" font-weight="700" letter-spacing="2" fill="${d ? "#9a6514" : "#f2c06b"}">VIBE TRIBE · ${b.style.toUpperCase()} · ${b.floors + 1} FLOORS</text>
 </svg>`;
+  // SECURITY (lane S): resvg reads <image href="/abs/path"> from local disk; never render a
+  // composed SVG that references anything but #ids or embedded rasters.
+  if (svgHasExternalRefs(svg)) throw new HttpError(400, "Building spec produced an unsafe SVG");
   const img = await renderAsync(svg, { font: { loadSystemFonts: true, fontFiles, defaultFontFamily: fontFiles.length ? "Geist" : undefined }, logLevel: "off" });
   return img.asPng();
 }

@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { cx } from "@/components/ui/cx";
 import { LogoMark } from "@/components/ui/Logo";
 
-export type NavFlags = { kits: boolean; launches: boolean; poll: boolean; upload: boolean };
+export type NavFlags = { kits: boolean; launches: boolean; poll: boolean; upload: boolean; showcase?: boolean; space?: boolean; building?: boolean };
 type Item = { href: string; label: string; icon: ReactNode; badge?: number; children?: { href: string; label: string }[] };
 
 const I = (d: ReactNode) => (
@@ -61,6 +61,9 @@ export function ConsoleNav({
         ...(flags.upload ? [{ href: "/dashboard/upload", label: "PDF + PNG" }] : []),
       ],
     },
+    ...(flags.space ? [{ href: "/dashboard/space", label: "Space editor", icon: ICON.room }] : []),
+    ...(flags.building ? [{ href: "/dashboard/building", label: "Building", icon: ICON.build }] : []),
+    ...(flags.showcase ? [{ href: "/dashboard/showcase", label: "Showcase", icon: ICON.analytics }] : []),
     ...(flags.launches ? [{ href: "/dashboard/launches", label: "Launches", icon: ICON.launch }] : []),
     ...(flags.poll ? [{ href: "/dashboard/poll", label: "Polls", icon: ICON.poll }] : []),
     { href: "/dashboard/analytics", label: "Analytics", icon: ICON.analytics },
