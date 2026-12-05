@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getShareRoom } from "@/features/share/server/data";
 import { hostOf, requestOrigin } from "@/features/share/server/origin";
 import { qrSvg } from "@/features/share/qr";
+import { brandTone } from "@/features/share/brand";
 import { PrintButton } from "./PrintButton";
 import "./poster.css";
 
@@ -38,11 +39,12 @@ export default async function PosterPage({ params, searchParams }: Props) {
   const origin = await requestOrigin();
   const url = `${origin}/p/${room.slug}`;
   const p = room.profile;
+  const tone = brandTone(p);
   const where = [p.region, p.country].filter(Boolean).join(", ");
   const qr = qrSvg(url, { size: 600, margin: 2 });
 
   return (
-    <main className={`poster-screen size-${size}`}>
+    <main className={`poster-screen size-${size}`} style={{ ["--brand" as string]: tone.primary, ["--brand-dark" as string]: tone.onDark }}>
       {/* @page size must be global and static per document */}
       <style>{`@page{size:${size === "letter" ? "letter" : "A4"} portrait;margin:0}`}</style>
       <nav className="poster-toolbar" aria-label="Poster options">
@@ -66,7 +68,15 @@ export default async function PosterPage({ params, searchParams }: Props) {
               vibe<em>tribe</em>
             </span>
           </div>
-          <div className="poster-kicker">{p.category}</div>
+          <div className="poster-kicker">
+            {tone.logo ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={tone.logo} alt="" className="poster-logo" />
+            ) : (
+              <i />
+            )}
+            {p.category}
+          </div>
         </header>
 
         <div className="poster-hero">

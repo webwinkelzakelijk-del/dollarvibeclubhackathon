@@ -76,7 +76,7 @@
   border-radius: 6px;
   color: #f4f1e9;
   background:
-    radial-gradient(70% 45% at 50% 38%, rgba(114, 198, 189, 0.2), transparent 70%),
+    radial-gradient(70% 42% at 50% 42%, color-mix(in srgb, var(--brand, #f2c06b) 30%, transparent), transparent 70%),
     repeating-linear-gradient(26.565deg, rgba(244, 241, 233, 0.035) 0 1.5px, transparent 1.5px 34px),
     repeating-linear-gradient(-26.565deg, rgba(244, 241, 233, 0.035) 0 1.5px, transparent 1.5px 34px),
     #10151d;
@@ -115,10 +115,24 @@
   font-weight: 700;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: #f2c06b;
-  border: 0.25cqw solid rgba(242, 192, 107, 0.6);
+  color: var(--brand-dark, #f2c06b);
+  border: 0.25cqw solid color-mix(in srgb, var(--brand-dark, #f2c06b) 60%, transparent);
   border-radius: 99px;
   padding: 1cqw 2.4cqw;
+  display: inline-flex;
+  align-items: center;
+  gap: 1.2cqw;
+}
+.poster-kicker i {
+  width: 1.4cqw;
+  height: 1.4cqw;
+  border-radius: 50%;
+  background: var(--brand-dark, #f2c06b);
+}
+.poster-logo {
+  width: 4cqw;
+  height: 4cqw;
+  object-fit: contain;
 }
 .poster-hero {
   position: relative;
@@ -153,7 +167,7 @@
   font-size: 2.6cqw;
   font-weight: 650;
   margin-top: 1.8cqw;
-  color: #72c6bd;
+  color: rgba(244, 241, 233, 0.62);
 }
 .poster-metric {
   font-size: 2.4cqw;
@@ -161,7 +175,7 @@
   color: rgba(244, 241, 233, 0.8);
 }
 .poster-metric b {
-  color: #f2c06b;
+  color: var(--brand-dark, #f2c06b);
   font-size: 3.4cqw;
 }
 .poster-metric span {
@@ -194,7 +208,7 @@
   line-height: 1.05;
   font-weight: 800;
   letter-spacing: -0.02em;
-  color: #f2c06b;
+  color: var(--brand-dark, #f2c06b);
 }
 .poster-cta-small {
   font-size: 2.4cqw;

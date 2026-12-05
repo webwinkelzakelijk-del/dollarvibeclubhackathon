@@ -90,6 +90,28 @@ export async function roomArtDataUri(art: RoomArt | undefined, px: number): Prom
   }
 }
 
+/** Brand logo (data:image/svg+xml|png|webp;base64) as a PNG data URI resvg can composite. */
+export async function logoDataUri(logo: string | null | undefined, px: number): Promise<string | null> {
+  if (!logo) return null;
+  const m = /^data:image\/(svg\+xml|png|webp);base64,([A-Za-z0-9+/=\s]+)$/.exec(logo);
+  if (!m) return null;
+  try {
+    const buf = Buffer.from(m[2].replace(/\s+/g, ""), "base64");
+    if (m[1] === "png") return logo;
+    if (m[1] === "webp") {
+      const sharp = (await import("sharp")).default;
+      const png = await sharp(buf).resize(Math.ceil(px), Math.ceil(px), { fit: "inside" }).png().toBuffer();
+      return `data:image/png;base64,${png.toString("base64")}`;
+    }
+    const svg = await transcodeWebp(buf.toString("utf8"));
+    const png = await svgToPng(svg, Math.ceil(px));
+    return `data:image/png;base64,${png.toString("base64")}`;
+  } catch (e) {
+    console.warn("[share] logo rasterize failed", e);
+    return null;
+  }
+}
+
 /* ------------------------------ text helpers ------------------------------ */
 
 export function esc(s: string): string {
