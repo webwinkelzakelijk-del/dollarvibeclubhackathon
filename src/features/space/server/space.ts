@@ -63,7 +63,6 @@ export function knownAssetIds(): Set<string> {
 
 /* -------------------------------- sanitising ------------------------------- */
 
-// eslint-disable-next-line no-control-regex
 const CTRL = /[\u0000-\u001F\u007F-\u009F<>]/g;
 export const cleanText = (s: string | undefined) => (s == null ? s : s.replace(CTRL, " ").replace(/\s+/g, " ").trim() || undefined);
 
