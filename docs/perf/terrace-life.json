@@ -1,0 +1,144 @@
+{
+  "label": "terrace-life",
+  "base": "http://localhost:3144",
+  "view": "inside",
+  "at": "2026-12-05T19:56:21.836Z",
+  "results": [
+    {
+      "scenario": "desktop-high",
+      "fcp": 1636,
+      "first3d": 3154,
+      "detail": 11529,
+      "domContentLoaded": 1096,
+      "load": 1205,
+      "calls": 419,
+      "tris": 133416,
+      "fps": 116.5,
+      "p95": 11.6,
+      "cpuFrame": 5.02,
+      "idleFps": 116.5,
+      "longTaskMs": 18629,
+      "gpuMB": 169.2,
+      "geoMB": 10.1,
+      "texMB": 133.2,
+      "textures": 87,
+      "geometries": 315,
+      "programs": 99,
+      "meshes": 340,
+      "visibleMeshes": 308,
+      "dpr": 1,
+      "heapMB": 38,
+      "topGroups": [
+        [
+          "vt-city/storefronts",
+          234
+        ],
+        [
+          "vt-city/tribe-center",
+          21
+        ],
+        [
+          "vt-city/terrace-mall",
+          18
+        ],
+        [
+          "vt-city/terrace-ads",
+          14
+        ],
+        [
+          "vt-city/buildings",
+          10
+        ],
+        [
+          "vt-city/mall-life",
+          9
+        ],
+        [
+          "vt-city/light-pools",
+          1
+        ],
+        [
+          "vt-city/decals",
+          1
+        ]
+      ],
+      "jsInitialKB": 172,
+      "jsLazyKB": 411,
+      "jsTotalKB": 583,
+      "texKB": 1378,
+      "glbKB": 1156,
+      "jsonKB": 17,
+      "wireKB": 3796,
+      "wallS": 29.2,
+      "errors": []
+    },
+    {
+      "scenario": "desktop-low-4x",
+      "fcp": 672,
+      "first3d": 2275,
+      "detail": 9993,
+      "domContentLoaded": 441,
+      "load": 1060,
+      "calls": 274,
+      "tris": 45184,
+      "fps": 41.5,
+      "p95": 72.8,
+      "cpuFrame": 15.09,
+      "idleFps": 0,
+      "longTaskMs": 11781,
+      "gpuMB": 136,
+      "geoMB": 5.8,
+      "texMB": 120.3,
+      "textures": 56,
+      "geometries": 300,
+      "programs": 61,
+      "meshes": 329,
+      "visibleMeshes": 294,
+      "dpr": 1,
+      "heapMB": 34,
+      "topGroups": [
+        [
+          "vt-city/storefronts",
+          224
+        ],
+        [
+          "vt-city/tribe-center",
+          21
+        ],
+        [
+          "vt-city/terrace-mall",
+          17
+        ],
+        [
+          "vt-city/terrace-ads",
+          14
+        ],
+        [
+          "vt-city/buildings",
+          10
+        ],
+        [
+          "vt-city/mall-life",
+          6
+        ],
+        [
+          "vt-city/light-pools",
+          1
+        ],
+        [
+          "vt-city/decals",
+          1
+        ]
+      ],
+      "jsInitialKB": 172,
+      "jsLazyKB": 362,
+      "jsTotalKB": 534,
+      "texKB": 1378,
+      "glbKB": 1156,
+      "jsonKB": 17,
+      "wireKB": 3747,
+      "wallS": 23.8,
+      "errors": []
+    }
+  ]
+}

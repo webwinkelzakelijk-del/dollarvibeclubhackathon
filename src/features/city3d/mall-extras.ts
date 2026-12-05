@@ -5,6 +5,7 @@ import { mountAds, type AdHit, type AdsHandle } from "@/features/terrace/ads";
 import { mountEntrance, type EntranceHandle } from "@/features/terrace/dome";
 import { getMallMaterials } from "@/features/terrace/materials/library";
 import { mountPlaza, type PlazaHandle } from "@/features/terrace/plaza";
+import { mountLife } from "@/features/terrace/life";
 import { PLAZA } from "@/lib/terraces";
 import { adAnchors } from "./terrace-props";
 import type { Quality } from "./life";
@@ -97,6 +98,8 @@ export function mountMallExtras(root: THREE.Object3D, rooms: LiveRoom[], o: Opts
   let ads = makeAds();
   let entrance = makeEntrance();
   const plaza = mountPlaza(root, PLAZA, { renderer: o.renderer, quality, daylight, requestRender: o.requestRender });
+  // T-7 mall life (motes, drones, mobiles, turntables, ripples, LED chase, arrivals board, LED rain)
+  const life = mountLife(root, rooms, { quality, daylight, renderer: o.renderer, requestRender: o.requestRender });
 
   // Lane G's sponsor store: first fetch + refreshes on launch.sponsors_changed (its world plugins listen)
   let offSponsors: (() => void) | null = null;
@@ -112,7 +115,7 @@ export function mountMallExtras(root: THREE.Object3D, rooms: LiveRoom[], o: Opts
   const poll = setInterval(() => {
     if (busy || quality === "low" || (typeof document !== "undefined" && document.hidden)) return;
     const now = performance.now() / 1000;
-    if (entrance.update(0, now, o.camera) || plaza.update(0, now)) {
+    if (entrance.update(0, now, o.camera) || plaza.update(0, now) || life.busy) {
       busy = true;
       o.wake();
     }
@@ -153,22 +156,26 @@ export function mountMallExtras(root: THREE.Object3D, rooms: LiveRoom[], o: Opts
         ads.setRooms(next);
         entrance.setPosters(posters(next));
       }
+      life.update(next);
     },
     tick(dt, t) {
       const e = entrance.update(dt, t, o.camera);
-      busy = plaza.update(dt, t) || e;
+      life.tick(dt, t);
+      busy = plaza.update(dt, t) || e || life.busy;
     },
     setDaylight(d) {
       daylight = d;
       ads.setDaylight(d);
       entrance.setDaylight(d);
       plaza.setDaylight(d);
+      life.setDaylight(d);
     },
     setQuality(q) {
       quality = q;
       ads.setQuality(q);
       entrance.setQuality(q);
       plaza.setQuality(q);
+      life.setQuality(q);
       redrawWhenTexturesLoad(q);
     },
     setReveal(r) {
@@ -185,6 +192,7 @@ export function mountMallExtras(root: THREE.Object3D, rooms: LiveRoom[], o: Opts
       ads.dispose();
       entrance.dispose();
       plaza.dispose();
+      life.dispose();
     },
   };
 }
