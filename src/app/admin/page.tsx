@@ -19,10 +19,10 @@ export default async function AdminPage() {
       <div className="vt-page">
         <SiteHeader user={user} />
         <main className="mx-auto max-w-md px-4 py-24 text-center">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#F08A7E]">403</p>
+          <p className="hp-label text-[#F08A7E]">403</p>
           <h1 className="mt-2 text-2xl font-semibold">Admins only</h1>
-          <p className="mt-2 text-sm text-[#F4F1E9]/60">The approval queue is for Vibe Tribe admins.</p>
-          <Link href="/dashboard" className="mt-6 inline-block font-semibold text-[#F2C06B] hover:underline">
+          <p className="mt-2 text-sm text-[#DCE6FF]/60">The approval queue is for Vibe Tribe admins.</p>
+          <Link href="/dashboard" className="mt-6 inline-block font-semibold text-[#5FB6FF] hover:underline">
             Back to your dashboard →
           </Link>
         </main>

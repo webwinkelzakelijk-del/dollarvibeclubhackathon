@@ -33,21 +33,21 @@ function MiniWorld() {
         const sx = ox + ((c.x - c.y) * TW) / 2;
         const sy = oy + ((c.x + c.y) * TH) / 2;
         const top = `M${sx} ${sy} l${TW / 2} ${TH / 2} l${-TW / 2} ${TH / 2} l${-TW / 2} ${-TH / 2}Z`;
-        if (c.kind === "slot") return <path key={i} d={top} fill="none" stroke="#F4F1E9" strokeOpacity="0.25" strokeWidth="0.8" strokeDasharray="3 3" />;
+        if (c.kind === "slot") return <path key={i} d={top} fill="none" stroke="#DCE6FF" strokeOpacity="0.25" strokeWidth="0.8" strokeDasharray="3 3" />;
         const base = 6;
-        const edge = c.c ?? "#F2C06B";
+        const edge = c.c ?? "#5FB6FF";
         const ph = 22; // pavilion height
         return (
           <g key={i} className="vt-drop" style={{ animationDelay: `${i * 60}ms` }}>
             <path d={`M${sx - TW / 2} ${sy + TH / 2} v${base} l${TW / 2} ${TH / 2} v${-base}Z`} fill="#182231" />
             <path d={`M${sx + TW / 2} ${sy + TH / 2} v${base} l${-TW / 2} ${TH / 2} v${-base}Z`} fill="#111925" />
-            <path d={top} fill={c.kind === "plaza" ? "#1F2A3A" : "#1A2433"} />
+            <path d={top} fill={c.kind === "plaza" ? "#1F2A3A" : "#12224A"} />
             <path d={`M${sx - TW / 2} ${sy + TH / 2} l${TW / 2} ${TH / 2} l${TW / 2} ${-TH / 2}`} fill="none" stroke={edge} strokeOpacity="0.8" strokeWidth="0.9" style={{ filter: `drop-shadow(0 0 2px ${edge})` }} />
             {c.kind === "room" && (
               <g>
                 {/* glass pavilion: two lit walls + brand sign */}
-                <path d={`M${sx - TW / 2 + 8} ${sy + TH / 2 - 4} v${-ph} l${TW / 2 - 8} ${-(TH / 2 - 4)} v${ph}Z`} fill={edge} fillOpacity="0.16" stroke="#F4F1E9" strokeOpacity="0.35" strokeWidth="0.6" />
-                <path d={`M${sx} ${sy + 4} v${-ph} l${TW / 2 - 8} ${TH / 2 - 4} v${ph}Z`} fill={edge} fillOpacity="0.28" stroke="#F4F1E9" strokeOpacity="0.35" strokeWidth="0.6" />
+                <path d={`M${sx - TW / 2 + 8} ${sy + TH / 2 - 4} v${-ph} l${TW / 2 - 8} ${-(TH / 2 - 4)} v${ph}Z`} fill={edge} fillOpacity="0.16" stroke="#DCE6FF" strokeOpacity="0.35" strokeWidth="0.6" />
+                <path d={`M${sx} ${sy + 4} v${-ph} l${TW / 2 - 8} ${TH / 2 - 4} v${ph}Z`} fill={edge} fillOpacity="0.28" stroke="#DCE6FF" strokeOpacity="0.35" strokeWidth="0.6" />
                 <path d={`M${sx + 4} ${sy + 4 - ph + 4} l16 8`} stroke={edge} strokeWidth="2.2" strokeLinecap="round" className="vt-breathe" style={{ filter: `drop-shadow(0 0 3px ${edge})` }} />
                 <ellipse cx={sx} cy={sy + TH / 2} rx="12" ry="5" fill="#FFD9A0" opacity="0.18" />
               </g>
@@ -56,7 +56,7 @@ function MiniWorld() {
         );
       })}
       {/* Tribe Center arch */}
-      <path d={`M${ox - 18} ${oy + 34} q18 -34 36 0`} fill="none" stroke="#F4F1E9" strokeOpacity="0.85" strokeWidth="1.4" style={{ filter: "drop-shadow(0 0 3px #F2C06B)" }} />
+      <path d={`M${ox - 18} ${oy + 34} q18 -34 36 0`} fill="none" stroke="#DCE6FF" strokeOpacity="0.85" strokeWidth="1.4" style={{ filter: "drop-shadow(0 0 3px #5FB6FF)" }} />
       <ellipse cx={ox} cy={oy + 34} rx="16" ry="5" fill="#72C6BD" opacity="0.18" />
     </svg>
   );
@@ -73,9 +73,9 @@ export function AuthShell({ title, subtitle, children, footer }: { title: string
           <MiniWorld />
           <div>
             <h2 className="text-3xl font-semibold leading-tight tracking-tight">
-              Give your business a place in the <span className="text-[#F2C06B]">district</span>.
+              Give your business a place in the <span className="text-[#5FB6FF]">district</span>.
             </h2>
-            <p className="mt-3 max-w-md text-[15px] leading-relaxed text-[#F4F1E9]/65">
+            <p className="mt-3 max-w-md text-[15px] leading-relaxed text-[#DCE6FF]/65">
               Your agent designs your storefront. An admin places it on the map. Visitors stop by, open your profile and meet the owner.
             </p>
           </div>
@@ -85,9 +85,9 @@ export function AuthShell({ title, subtitle, children, footer }: { title: string
           <Link href="/" className="mb-6 inline-flex lg:hidden">
             <Wordmark />
           </Link>
-          <div className="vt-fade-up vt-ink-strong rounded-2xl bg-[#151C26] p-6 sm:p-8">
+          <div className="vt-fade-up vt-ink-strong rounded-[3px] bg-[#0A1733] p-6 sm:p-8">
             <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-            <div className="mt-1.5 text-sm text-[#F4F1E9]/60">{subtitle}</div>
+            <div className="mt-1.5 text-sm text-[#DCE6FF]/60">{subtitle}</div>
             <div className="mt-6">{children}</div>
           </div>
           {footer && <div className="mt-5">{footer}</div>}
@@ -104,12 +104,12 @@ export function Field({
 }: React.InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-xs font-medium text-[#F4F1E9]/70">{label}</span>
+      <span className="mb-1.5 block text-xs font-medium text-[#DCE6FF]/70">{label}</span>
       <input
         {...input}
-        className="h-11 w-full rounded-lg border-[1.5px] border-[#F4F1E9]/20 bg-[#0B0F15] px-3 text-[15px] text-[#F4F1E9] placeholder:text-[#F4F1E9]/30 transition-colors focus:border-[#72C6BD] focus:outline-none"
+        className="h-11 w-full rounded-[2px] border-[1.5px] border-[#DCE6FF]/20 bg-[#030B1C] px-3 text-[15px] text-[#DCE6FF] placeholder:text-[#DCE6FF]/30 transition-colors focus:border-[#72C6BD] focus:outline-none"
       />
-      {hint && <span className="mt-1 block text-[11px] text-[#F4F1E9]/45">{hint}</span>}
+      {hint && <span className="mt-1 block text-[11px] text-[#DCE6FF]/45">{hint}</span>}
     </label>
   );
 }

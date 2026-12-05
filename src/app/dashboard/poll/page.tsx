@@ -18,7 +18,7 @@ export default async function PollDashboardPage() {
   const room = await getRoomByOwner(user.id);
   const data = room ? await getRoomPoll(room.id, null) : null;
   return (
-    <main className="vtc-root" style={{ minHeight: "100dvh", padding: "32px 16px 64px", background: "radial-gradient(ellipse 70% 40% at 80% 0%, rgba(114,198,189,.08), transparent 70%), #10151D" }}>
+    <main className="vtc-root" style={{ minHeight: "100dvh", padding: "32px 16px 64px", background: "radial-gradient(ellipse 70% 40% at 80% 0%, rgba(114,198,189,.08), transparent 70%), #020814" }}>
       <div style={{ maxWidth: 720, margin: "0 auto", display: "grid", gap: 20 }}>
         <nav className="vtc-row" style={{ fontSize: 13 }}>
           <Link className="vtc-link" href="/dashboard">

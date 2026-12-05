@@ -11,12 +11,12 @@ import { area, Field, input, Section } from "./ui";
 function Quote({ t }: { t: TestimonialDTO }) {
   return (
     <div className="min-w-0 flex-1">
-      <p className="whitespace-pre-line text-[14.5px] leading-relaxed text-[#F4F1E9]/90">“{t.quote}”</p>
-      <p className="mt-1.5 flex flex-wrap items-center gap-2 text-[13px] text-[#F4F1E9]/60">
-        <strong className="text-[#F4F1E9]">{t.name}</strong>
+      <p className="whitespace-pre-line text-[14.5px] leading-relaxed text-[#DCE6FF]/90">“{t.quote}”</p>
+      <p className="mt-1.5 flex flex-wrap items-center gap-2 text-[13px] text-[#DCE6FF]/60">
+        <strong className="text-[#DCE6FF]">{t.name}</strong>
         {[t.role, t.company].filter(Boolean).join(" · ")}
-        {t.rating ? <span className="text-[#F2C06B]">{"★".repeat(t.rating)}</span> : null}
-        <span className="text-[#F4F1E9]/40">
+        {t.rating ? <span className="text-[#5FB6FF]">{"★".repeat(t.rating)}</span> : null}
+        <span className="text-[#DCE6FF]/40">
           · <TimeAgo iso={t.createdAt} />
         </span>
       </p>
@@ -72,11 +72,11 @@ export function TestimonialsSection({ ctx }: { ctx: Ctx }) {
       badge={data.pending.length > 0 ? <Pill tone="amber" dot>{data.pending.length} waiting</Pill> : undefined}
       sub="Visitors can send you a testimonial from your profile; nothing shows until you approve it. You can also add quotes you have permission to publish."
     >
-      <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#F4F1E9]/55">Waiting for your approval</h3>
+      <h3 className="mb-2 hp-label text-[#DCE6FF]/55">Waiting for your approval</h3>
       {data.pending.length ? (
         <ul className="mb-6 space-y-2.5">
           {data.pending.map((t) => (
-            <li key={t.id} className="flex flex-col gap-3 rounded-2xl border border-[#F2C06B]/25 bg-[#F2C06B]/[0.04] p-4 sm:flex-row sm:items-start">
+            <li key={t.id} className="flex flex-col gap-3 rounded-[3px] border border-[#5FB6FF]/25 bg-[#5FB6FF]/[0.04] p-4 sm:flex-row sm:items-start">
               <Quote t={t} />
               <span className="flex shrink-0 gap-1.5">
                 <Button size="sm" variant="teal" onClick={() => decide(t, "approved")}>
@@ -93,14 +93,14 @@ export function TestimonialsSection({ ctx }: { ctx: Ctx }) {
           ))}
         </ul>
       ) : (
-        <p className="mb-6 rounded-xl border border-dashed border-white/10 px-4 py-3 text-sm text-[#F4F1E9]/50">No visitor testimonials waiting.</p>
+        <p className="mb-6 rounded-[3px] border border-dashed border-white/10 px-4 py-3 text-sm text-[#DCE6FF]/50">No visitor testimonials waiting.</p>
       )}
 
-      <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#F4F1E9]/55">Published ({data.testimonials.length})</h3>
+      <h3 className="mb-2 hp-label text-[#DCE6FF]/55">Published ({data.testimonials.length})</h3>
       {data.testimonials.length > 0 && (
         <ul className="mb-6 space-y-2.5">
           {data.testimonials.map((t) => (
-            <li key={t.id} className="flex flex-col gap-3 rounded-2xl border border-white/[0.07] bg-[#0F151F] p-4 sm:flex-row sm:items-start">
+            <li key={t.id} className="flex flex-col gap-3 rounded-[3px] border border-white/[0.07] bg-[#0F151F] p-4 sm:flex-row sm:items-start">
               <Quote t={t} />
               <span className="flex shrink-0 items-center gap-1.5">
                 <Pill tone={t.source === "visitor" ? "teal" : "muted"}>{t.source === "visitor" ? "From a visitor" : "Curated"}</Pill>
@@ -113,7 +113,7 @@ export function TestimonialsSection({ ctx }: { ctx: Ctx }) {
         </ul>
       )}
 
-      <form onSubmit={add} className="grid gap-3 rounded-2xl border border-dashed border-white/15 p-3 sm:grid-cols-3 sm:p-4">
+      <form onSubmit={add} className="grid gap-3 rounded-[3px] border border-dashed border-white/15 p-3 sm:grid-cols-3 sm:p-4">
         <Field label="Name *">
           <input className={input} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} maxLength={60} required />
         </Field>

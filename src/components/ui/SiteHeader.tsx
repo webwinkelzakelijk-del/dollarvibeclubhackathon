@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { Wordmark } from "./Logo";
 import { SignOutButton } from "./SignOutButton";
 import { NavLink } from "./NavLink";
+import { buttonClass } from "./button-class";
 
 /**
  * Shared header for non-map pages (server component).
@@ -13,12 +14,12 @@ import { NavLink } from "./NavLink";
 export async function SiteHeader({ user, wide }: { user?: User | null; wide?: boolean }) {
   const u = user === undefined ? await getCurrentUser() : user;
   return (
-    <header data-vt-site-header="" className="sticky top-0 z-40 border-b border-[#F4F1E9]/10 bg-[#10151D]/85 backdrop-blur-md">
+    <header data-vt-site-header="" className="sticky top-0 z-40 border-b border-[rgba(120,170,255,0.18)] bg-[#020814]/80 backdrop-blur-[14px]">
       <div className={`mx-auto flex h-14 items-center gap-2 px-4 sm:px-6 ${wide ? "max-w-[1440px]" : "max-w-6xl"}`}>
         <Link href="/" className="mr-auto rounded-md focus-visible:outline-2 focus-visible:outline-[#72C6BD]" aria-label="Vibe Tribe — world map">
           <Wordmark />
         </Link>
-        <nav className="flex items-center gap-0.5 text-sm sm:gap-1">
+        <nav className="hp-mono flex items-center gap-0.5 text-[11px] uppercase tracking-[0.12em] sm:gap-1">
           <NavLink href="/" short="Map">
             World map
           </NavLink>
@@ -30,14 +31,14 @@ export async function SiteHeader({ user, wide }: { user?: User | null; wide?: bo
           {u ? (
             <SignOutButton />
           ) : (
-            <Link href="/login" className="ml-1 rounded-lg border-[1.5px] border-[#F2C06B] px-3 py-1.5 text-sm font-semibold text-[#F2C06B] hover:bg-[#F2C06B]/10">
+            <Link href="/login" className={buttonClass("primary", "sm", "ml-1")}>
               Sign in
             </Link>
           )}
         </nav>
         {u && (
           <span
-            className="ml-1 hidden h-8 w-8 shrink-0 place-items-center rounded-full border-[1.5px] border-[#72C6BD]/60 text-xs font-bold uppercase text-[#72C6BD] sm:grid"
+            className="ml-1 hidden h-8 w-8 shrink-0 place-items-center border border-[#72C6BD]/60 hp-mono text-xs font-bold uppercase text-[#72C6BD] sm:grid"
             title={`Signed in as ${u.username}`}
           >
             {u.displayName.slice(0, 1)}
