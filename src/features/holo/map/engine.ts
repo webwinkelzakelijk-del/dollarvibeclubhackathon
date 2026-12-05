@@ -12,6 +12,8 @@ import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import type { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
+import { createKineticPass } from "./kinetic";
 import type { LiveRoom } from "@/lib/rooms";
 import type { HoloCameraState, HoloMap, HoloMapOptions, P3, Tier } from "@/components/world/holo/contract";
 import { HOLO_HEX } from "../tokens";
@@ -30,6 +32,8 @@ const TIER_CFG: TierCfg[] = [
 ];
 
 export type HoloMapExtra = HoloMap & {
+  /** RGB kinetic transition pulse (tiers 2+, not with reduced motion): strength 0..1, seconds, radial (+ in / - out) */
+  kineticPulse: (strength?: number, duration?: number, radial?: number) => void;
   /** shared map uniforms + GLSL (reveal, vignette, fog) for lane shaders */
   shared: SharedUniforms;
   holoCommonGlsl: string;
@@ -241,6 +245,10 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
   // ---------- post ----------
   let composer: EffectComposer | null = null;
   let bloom: UnrealBloomPass | null = null;
+  let kineticPass: ShaderPass | null = null;
+  // RGB kinetic state: velocity-driven strength + GSAP pulses (transitions)
+  const kin = { v: 0, pulse: 0, prad: 0, dirX: 1, dirY: 0, radial: 0, px: 0, pz: 0, pl: 0, k: 0 };
+  const kineticOn = () => !reduced && tier >= 2;
   let W = Math.max(1, opts.width);
   let H = Math.max(1, opts.height);
   const setupPost = () => {
@@ -253,6 +261,11 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     composer.addPass(new RenderPass(scene, cam.cam));
     bloom = new UnrealBloomPass(new THREE.Vector2(W, H), 0.7, 0.5, 0.18);
     composer.addPass(bloom);
+    if (kineticOn()) {
+      kineticPass = createKineticPass();
+      kineticPass.uniforms.uOctaves.value = tier >= 3 ? 2 : 1;
+      composer.addPass(kineticPass);
+    } else kineticPass = null;
     composer.addPass(new OutputPass());
     composer.setPixelRatio(renderer.getPixelRatio());
     composer.setSize(W, H);
@@ -494,7 +507,34 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     const moving = cam.update(dt) || keyMove;
     const t = (now - t0) / 1000;
     for (let i = 0; i < frameCbs.length; i++) frameCbs[i](dt, t);
-    const full = dirty || moving || hostAnimating || revealing;
+    // ---- kinetic: screen-space camera velocity -> strength + direction (smoothed, clamped dt) ----
+    if (kineticPass && dt > 0) {
+      const mpp = cam.metresPerPx();
+      const dx = (cam.cur.x - kin.px) / dt;
+      const dz = (cam.cur.z - kin.pz) / dt;
+      const dl = (Math.log(cam.cur.dist) - kin.pl) / dt;
+      const hd = THREE.MathUtils.degToRad(cam.cur.heading);
+      // content moves opposite to the camera; uv y points north on screen
+      const sx = -(dx * Math.cos(hd) - dz * Math.sin(hd));
+      const sy = dx * Math.sin(hd) + dz * Math.cos(hd);
+      const speed = Math.hypot(sx, sy) / Math.max(1e-3, mpp); // css px / s
+      if (speed > 30) {
+        kin.dirX = sx;
+        kin.dirY = sy;
+      }
+      // a jump of more than half a screen in one frame is a teleport (setState ms 0, loop restart): no smear
+      const teleport = speed * dt > W * 0.5 || Math.abs(dl * dt) > 0.4;
+      const target = teleport ? kin.v : Math.min(1, Math.max(0, (speed - 150) / 2400)) + Math.min(0.8, Math.abs(dl) * 0.35);
+      const rate = target > kin.v ? 10 : 5;
+      kin.v += (Math.min(1, target) - kin.v) * (1 - Math.exp(-rate * dt));
+      kin.radial += (Math.max(-1, Math.min(1, -dl * 0.8)) - kin.radial) * (1 - Math.exp(-8 * dt));
+      kin.k = Math.max(kin.v * 0.75, kin.pulse);
+      if (kin.k < 0.001) kin.k = 0;
+    }
+    kin.px = cam.cur.x;
+    kin.pz = cam.cur.z;
+    kin.pl = Math.log(cam.cur.dist);
+    const full = dirty || moving || hostAnimating || revealing || kin.k > 0;
     const amb = cfg.ambientFps > 0 && now - lastDraw >= 1000 / cfg.ambientFps - 2;
     if (moving) {
       lastMove = now;
@@ -514,6 +554,15 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     }
     // uniforms
     shared.uTime.value = t;
+    if (kineticPass) {
+      kineticPass.enabled = kin.k > 0;
+      const u = kineticPass.uniforms;
+      u.uKinetic.value = kin.k;
+      u.uDir.value.set(kin.dirX, kin.dirY);
+      u.uRadial.value = Math.max(-1, Math.min(1, kin.radial + kin.prad));
+      u.uTime.value = t;
+      u.uAspect.value = W / H;
+    }
     shared.uFocus.value.copy(cam.target);
     shared.uViewR.value = cam.viewRadius();
     shared.uRoadGain.value = 0.42 + 0.58 * sstep(Math.log(300), Math.log(2600), Math.log(cam.cur.dist));
@@ -681,7 +730,24 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
 
   // ---------- API ----------
   const cellToWorld = (x: number, y: number): P3 => ({ x: (x - 0.5) * CELL, y: 0, z: (y - 0.5) * CELL });
+  let pulseTl: gsap.core.Timeline | null = null;
+  /** GSAP-timed kinetic pulse (0 -> strength -> 0) for transitions; radial > 0 = fly-in, < 0 = pull-out */
+  const kineticPulse = (strength = 1, duration = 0.9, radial = 0.6) => {
+    if (!kineticPass) return;
+    pulseTl?.kill();
+    requestRender();
+    pulseTl = gsap
+      .timeline({ onComplete: () => void (pulseTl = null) })
+      .to(kin, { pulse: strength, prad: radial, duration: duration * 0.28, ease: "power2.out" }, 0)
+      .to(kin, { pulse: 0, prad: 0, duration: duration * 0.72, ease: "power3.out" }, duration * 0.28);
+  };
   const flyTo = (target: P3, o: { distance?: number; tilt?: number; ms?: number } = {}) => {
+    const fms = reduced ? 0 : o.ms ?? 1400;
+    if (fms >= 500) {
+      const inward = (o.distance ?? cam.cur.dist) < cam.cur.dist * 0.8;
+      const outward = (o.distance ?? cam.cur.dist) > cam.cur.dist * 1.25;
+      kineticPulse(0.85, Math.min(1.1, Math.max(0.8, fms / 1000)), inward ? 0.7 : outward ? -0.6 : 0.2);
+    }
     const ms = reduced ? 0 : o.ms ?? 1400;
     requestRender();
     return cam.flyTo(target.x, target.z, o.distance, o.tilt, ms).finally(requestRender);
@@ -696,6 +762,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
       return Promise.resolve();
     }
     revealing = true;
+    kineticPulse(1, 1.0, 0.8);
     requestRender();
     shared.uReveal.value = 0;
     const startDist = cam.cur.dist;
@@ -777,6 +844,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
       cam.zoomAt(W / 2, H / 2, Math.pow(0.62, steps));
       requestRender();
     },
+    kineticPulse,
     home: () => void flyTo({ x: home.x, y: 0, z: home.z }, { distance: home.dist, ms: 1200 }),
     minimap,
     setSize,
@@ -786,6 +854,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
       cancelAnimationFrame(raf);
       running = false;
       revealTween?.kill();
+      pulseTl?.kill();
       cam.cancelFlight();
       gsap.killTweensOf(cam);
       canvas.removeEventListener("webglcontextlost", onLost);
