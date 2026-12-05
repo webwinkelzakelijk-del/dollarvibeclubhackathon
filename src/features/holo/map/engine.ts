@@ -246,6 +246,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
   let composer: EffectComposer | null = null;
   let bloom: UnrealBloomPass | null = null;
   let kineticPass: ShaderPass | null = null;
+  let flyW = 0;
   // RGB kinetic state: velocity-driven strength + GSAP pulses (transitions)
   const kin = { v: 0, pulse: 0, prad: 0, dirX: 1, dirY: 0, radial: 0, px: 0, pz: 0, pl: 0, k: 0 };
   const kineticOn = () => !reduced && tier >= 2;
@@ -260,6 +261,13 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     composer = new EffectComposer(renderer, rt);
     composer.addPass(new RenderPass(scene, cam.cam));
     bloom = new UnrealBloomPass(new THREE.Vector2(W, H), 0.7, 0.5, 0.18);
+    // cap what any pixel can feed into the bloom (HDR emissives such as the hub glow count like any bright edge)
+    const hp = bloom.materialHighPassFilter;
+    hp.fragmentShader = hp.fragmentShader.replace(
+      "gl_FragColor = mix( outputColor, texel, alpha );",
+      "gl_FragColor = min( mix( outputColor, texel, alpha ), vec4( 0.85 ) );",
+    );
+    hp.needsUpdate = true;
     composer.addPass(bloom);
     if (kineticOn()) {
       kineticPass = createKineticPass();
@@ -567,8 +575,10 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     shared.uViewR.value = cam.viewRadius();
     shared.uRoadGain.value = 0.42 + 0.58 * sstep(Math.log(300), Math.log(2600), Math.log(cam.cur.dist));
     if (bloom) {
+      // bloom fades with distance and drops to ~30% while flying (no sun-blob when passing over the hub)
+      flyW += ((cam.flying ? 1 : 0) - flyW) * (1 - Math.exp(-(cam.flying ? 9 : 3) * dt));
       const far = sstep(Math.log(160), Math.log(1400), Math.log(cam.cur.dist));
-      bloom.strength = 0.22 + 0.48 * far;
+      bloom.strength = (0.22 + 0.48 * far) * (1 - 0.7 * flyW);
       bloom.radius = 0.3 + 0.2 * far;
       bloom.threshold = 0.32 - 0.14 * far;
     }
