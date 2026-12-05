@@ -4,7 +4,8 @@ import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import { HttpError } from "@/lib/auth";
 import { getShareRoom } from "@/features/share/server/data";
-import { embedSnippets, roomShareText, shareTargets } from "@/features/share/links";
+import { roomShareText } from "@/features/share/links";
+import { embedSnippets, shareTargets } from "@/features/share/targets";
 import { qrSvg } from "@/features/share/qr";
 import type { McpToolExtension } from "../types";
 

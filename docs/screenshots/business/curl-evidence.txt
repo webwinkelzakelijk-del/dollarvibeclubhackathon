@@ -1,0 +1,30 @@
+### analytics hit (public)
+seed room: vestige
+{"ok":true}  [202]
+{"ok":false}  [404]
+{"error":"Invalid input","issues":[{"code":"invalid_value","values":["map_view","enter","profile_open","cta_click","website_click","share"],"path":["kind"],"message":"Invalid option: expected one of \
+### rate limit: 25 identical hits from one client (limit 20/min per client+room+kind)
+202 202 202 202 202 202 202 202 202 202 202 202 202 202 202 202 202 202 202 202 429 429 429 429 429 
+### lead on a Starter/seed room
+{"ok":true,"id":"lead_awjibsi06c0h7cs3","note":"The owner is notified in their dashboard."}  [201]
+### lead validation (bad email)
+{"error":"Invalid input","issues":[{"origin":"string","code":"invalid_format","format":"email","pattern":"/^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$/","pa
+### honeypot (silently accepted, not stored)
+{"ok":true}  [201]
+### lead rate limit (5 per 10 min per requester)
+201 201 429 429 
+### badges (public)
+{"badges":{}}
+### member flow: signup, Pro (simulated), key, connect, draft, plot request
+{"user":{"id":"usr_c0qe3c318413uk7w","username":"bean-byte","displayName":"Bean & Byte","role":"member","membershipPaid"
+{"plan":"pro","subscription":{"id":"sub_knxhuf4gego50pfy","plan":"pro","startedAt":"2026-12-05T12:43:25.144Z","customDomain":null,"simulated":true},"simulated":true}
+{"user":{"id":"usr_c0qe3c318413uk7w","username":"bean-byte","displayName":"Bean & Byte","role":"member","membershipPaid":true,"agentConnected":false}}
+agent /api/v1/me [200]
+draft ver_22j7pddy8v3225pz
+### request a prime plot [2,-1]
+{"request":{"x":2,"y":-1,"size":1,"tier":"prime","createdAt":"2026-12-05T12:43:29.226Z"}}  [200]
+### request a taken plot [-1,-1]
+{"error":"That plot isn't open — pick a highlighted plot"}  [409]
+submit [200]
+### admin queue item shows plan + plotRequest
+{"name":"Bean & Byte","plan":"pro","plotRequest":{"x":2,"y":-1,"size":1}}

@@ -35,12 +35,13 @@ export function artUrls(versionId: string, hash: string | null) {
   const amp = hash ? "&" : "?";
   return {
     artUrl: `/api/art/${versionId}${h}`,
-    thumbUrl: `/api/art/${versionId}${h}${amp}w=256`,
-    thumbUrl2x: `/api/art/${versionId}${h}${amp}w=512`,
+    thumbUrl: `/api/art/${versionId}${h}${amp}w=256&r=${THUMB_RENDERER}`,
+    thumbUrl2x: `/api/art/${versionId}${h}${amp}w=512&r=${THUMB_RENDERER}`,
   };
 }
 
-let resvgMod: typeof import("@resvg/resvg-js") | null = null;
+/** Bump when thumbnail rendering changes, so cached thumbnails re-render. */
+const THUMB_RENDERER = "r2";
 
 /** Rendered PNG thumbnail, cached in the DB keyed by (version, width) and invalidated by hash. */
 export async function getThumb(version: RoomVersion, width: ThumbWidth): Promise<Buffer> {
@@ -51,18 +52,22 @@ export async function getThumb(version: RoomVersion, width: ThumbWidth): Promise
     .from(schema.artThumbs)
     .where(and(eq(schema.artThumbs.versionId, version.id), eq(schema.artThumbs.width, width)))
     .limit(1);
-  if (hit && hit.artHash === hash) return hit.png;
+  // Cache key includes the renderer version so improved rendering invalidates old thumbnails.
+  const key = `${THUMB_RENDERER}:${hash}`;
+  if (hit && hit.artHash === key) return hit.png;
 
-  resvgMod ??= await import("@resvg/resvg-js");
   const svg =
     version.artKind === "png" && version.artPng
       ? `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><image href="data:image/png;base64,${version.artPng.toString("base64")}" width="512" height="512"/></svg>`
       : (version.artSvg ?? "");
-  const png = new resvgMod.Resvg(svg, { fitTo: { mode: "width", value: width }, background: "rgba(0,0,0,0)" }).render().asPng();
+  // Lane I's rasterizer: transcodes embedded WebP layers (resvg can't decode them) and uses the
+  // bundled Geist fonts (the Linux container has no system fonts); palette PNG keeps them small.
+  const { rasterizeArtSvg, optimizePng } = await import("@/features/share/server/resvg");
+  const png = await optimizePng(await rasterizeArtSvg(svg, width), 7);
   await db
     .insert(schema.artThumbs)
-    .values({ versionId: version.id, width, artHash: hash, png })
-    .onConflictDoUpdate({ target: [schema.artThumbs.versionId, schema.artThumbs.width], set: { artHash: hash, png, createdAt: new Date() } });
+    .values({ versionId: version.id, width, artHash: key, png })
+    .onConflictDoUpdate({ target: [schema.artThumbs.versionId, schema.artThumbs.width], set: { artHash: key, png, createdAt: new Date() } });
   return png;
 }
 

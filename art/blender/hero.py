@@ -1,5 +1,5 @@
 """Hero shots of the whole seeded district (marketing / OG image / trailer frames).
-  blender -b --factory-startup -P art/blender/hero.py -- [--variant night|dusk|both] [--samples 160] [--res 2560x1440]
+  blender -b --factory-startup -P art/blender/hero.py -- [--variant night|dusk|both] [--samples 160] [--size 2560x1440]
 Builds every room script INTO one scene (room scripts run in 'hero mode': no reset,
 no per-room render), puts each room on its plinth at its p.10 cell, adds the plaza,
 a few vote towers and dashed open lots, then renders with the octane look plus a
@@ -20,7 +20,7 @@ ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 args = vt.parse_args()
 VARIANTS = ["night", "dusk"] if args.get("variant", "both") == "both" else [args["variant"]]
 SAMPLES = int(args.get("samples", 160))
-RES = [int(v) for v in args.get("res", "2560x1440").split("x")]
+RES = [int(v) for v in args.get("size", "2560x1440").split("x")]
 
 # p.10 layout from src/db/seed-data.ts
 src = open(os.path.join(ROOT, "src", "db", "seed-data.ts"), encoding="utf-8").read()
@@ -59,6 +59,25 @@ def run_room(script, offset, lift=0.0):
         if o.parent is None:
             o.location = o.location + offset + Vector((0, 0, lift))
     return new
+
+
+def light_screens(objs):
+    """Dark screens get their animated content from SVG on the live site; in the hero
+    shot give them a soft lit screen colour instead of black."""
+    for o in objs:
+        if o.type != "MESH":
+            continue
+        for m in o.data.materials:
+            if not m or not m.use_nodes or m.get("vt_lit"):
+                continue
+            em = next((n for n in m.node_tree.nodes if n.bl_idname == "ShaderNodeEmission"), None)
+            if em is None:
+                continue
+            c = em.inputs["Color"].default_value
+            if 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] < 0.03:
+                em.inputs["Color"].default_value = (*hex_rgb("#3B6FB0"), 1)
+                em.inputs["Strength"].default_value = 1.6
+            m["vt_lit"] = True
 
 
 def sign_text(objs, text):
@@ -190,6 +209,7 @@ def build(variant):
         lift = n * W.H_SEG
         objs = run_room(os.path.join(HERE, "rooms", f"{slug}.py"), c, lift)
         sign_text(objs, NAMES[slug])
+        light_screens(objs)
         plinth(c + Vector((0, 0, lift)), 2 + n, pm, edge, hold)
     # --- plaza (2x2)
     pc = cell_center(0, 0, 2)
