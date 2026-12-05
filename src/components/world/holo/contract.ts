@@ -87,7 +87,7 @@ export type HoloMap = {
   setSize: (w: number, h: number) => void;
   setTier: (t: Tier) => void;
   /** perf probes (window.__vt3d) */
-  stats: { frames: number; drawCalls: number; triangles: number };
+  stats: { frames: number; drawCalls: number; triangles: number; /** CPU ms spent in render() so far */ totalMs?: number };
   dispose: () => void;
 };
 
@@ -110,3 +110,42 @@ export type HudProps = {
 /** H-1: `<HoloBoot onDone short />` and `<HoloHowTo onEnter />`, both full-screen over the map. */
 export type BootProps = { short: boolean; progress: number; onDone: () => void };
 export type HowToProps = { onEnter: () => void };
+
+/** H-3: the part of BlocksHandle (src/features/holo/blocks/types.ts) the host uses. H-3's handle must satisfy it. */
+export type HostBlocks = {
+  update: (rooms: LiveRoom[]) => void;
+  hover: (slug: string | null) => void;
+  /** NDC -> slug, "__hub" for the Tribe Center, or null */
+  pick: (ndcX: number, ndcY: number) => string | null;
+  construct: (slugOrRoom: string | LiveRoom) => number;
+  grow: (slug: string, floors: number) => void;
+  focus: (slug: string | null) => Promise<void>;
+  readonly focused: string | null;
+  click: (ndcX: number, ndcY: number) => boolean;
+  labelAnchor: (slug: string) => { x: number; y: number } | null;
+  info: (slug: string) => { slug: string; base: P3; top: P3; gold: boolean; floors: number } | null;
+  highlight: (slugs: string[] | null) => void;
+  setTier?: (tier: Tier) => void;
+  /** CSS px rect of the open room view's mainframe (the host puts the real DOM hotspot button there) */
+  mainframeAnchor?: () => { x: number; y: number; width: number; height: number } | null;
+  dispose: () => void;
+};
+
+/** the subset of BlocksOptions the host passes (H-3's BlocksOptions must accept it) */
+export type HostBlocksOptions = {
+  rooms: LiveRoom[];
+  tier: Tier;
+  camera: () => THREE.Camera;
+  requestRender: () => void;
+  setAnimating: (on: boolean) => void;
+  onFrame: (cb: (dt: number, t: number) => void) => () => void;
+  timeUniform: { value: number };
+  cellToWorld: (x: number, y: number) => P3;
+  cellSize: number;
+  groundY?: (x: number, z: number) => number;
+  camera3: CameraHooks;
+  viewport: () => { width: number; height: number };
+  onHover?: (slug: string | null) => void;
+  onOpenProfile: (slug: string) => void;
+  onRoomView: (slug: string | null) => void;
+};

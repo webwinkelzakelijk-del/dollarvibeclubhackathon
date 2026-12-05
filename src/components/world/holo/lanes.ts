@@ -1,0 +1,18 @@
+/**
+ * The ONE place the holo host points at each lane's module (H-5 swaps a stand-in for the lane's real export
+ * when it lands). Everything here is dynamically imported so the 2D fallback never downloads three.js.
+ */
+import type { HoloMap, HoloMapOptions, HostBlocks, HostBlocksOptions } from "./contract";
+
+export async function loadMap(): Promise<(canvas: HTMLCanvasElement, o: HoloMapOptions) => HoloMap | Promise<HoloMap>> {
+  const m = await import("@/features/holo/map"); // H-2 (stand-in: ./stub-map)
+  return m.createHoloMap;
+}
+
+export async function loadBlocks(): Promise<(root: import("three").Group, o: HostBlocksOptions) => HostBlocks> {
+  const m = await import("@/features/holo/blocks"); // H-3 (stand-in: ./stub-blocks)
+  return m.mountBlocks;
+}
+
+/** which pieces are still stand-ins (shown in the debug line, ?debug=1) */
+export const STANDINS = { map: false, blocks: false, boot: true, howto: true, hud: true };
