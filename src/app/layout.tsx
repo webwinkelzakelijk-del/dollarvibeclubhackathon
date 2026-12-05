@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import "@/styles/holo.css";
+import "@/components/ui/holo-profile.css";
 import { holoFontVars } from "@/features/holo/fonts";
 
 const geistSans = Geist({

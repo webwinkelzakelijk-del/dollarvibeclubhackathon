@@ -133,8 +133,9 @@ function QueueCard({
 
   return (
     <li
+      id={`q-${v.id}`}
       className={cx(
-        "vt-fade-up vt-ink relative overflow-hidden rounded-[3px] bg-[#0A1733]",
+        "vt-fade-up vt-ink relative scroll-mt-24 overflow-hidden rounded-[3px] bg-[#0A1733]",
         highlight && "vt-highlight",
         phase.kind === "approved" && "!border-[#72C6BD]",
         phase.kind === "sent_back" && "vt-collapse",
@@ -181,9 +182,9 @@ function QueueCard({
             Mainframe box {Math.round(v.mainframe.x)},{Math.round(v.mainframe.y)} · {Math.round(v.mainframe.w)}×{Math.round(v.mainframe.h)}
           </p>
         </div>
-        <div className="max-h-[440px] overflow-y-auto rounded-[3px] border border-[#DCE6FF]/25 bg-[#DCE6FF] [scrollbar-width:thin]">
+        <div className="max-h-[440px] overflow-y-auto rounded-[3px] border border-[#5FB6FF]/25 bg-[#071330] [scrollbar-width:thin]">
           <ProfileCard profile={v.profile} />
-          <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-[#020814]/10 bg-[#DCE6FF] px-5 py-3 font-mono text-[11px] text-[#020814]/55">
+          <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-[#5FB6FF]/15 bg-[#04112A] px-5 py-3 font-mono text-[11px] text-[#DCE6FF]/55">
             <span>CTA → {v.profile.cta.url}</span>
             {v.profile.website && <span>web → {v.profile.website}</span>}
           </div>
@@ -217,12 +218,12 @@ function QueueCard({
                 <TierLegend className="mt-2" compact />
                 <p className="mt-2 text-[12.5px] text-[#DCE6FF]/60">
                   {chosenTier && (
-                    <span className="mr-1.5 inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold" style={{ borderColor: `${chosenTier.color}80`, color: chosenTier.color }}>
+                    <span className="mr-1.5 inline-flex items-center border px-2 py-0.5 text-[11px] font-semibold" style={{ borderColor: `${chosenTier.color}80`, color: chosenTier.color }}>
                       {chosenTier.label} · {chosenTier.price}
                     </span>
                   )}
                   {chosenUnit?.premium && (
-                    <span className="mr-1.5 inline-flex items-center rounded-full border border-[#5FB6FF]/70 bg-[#5FB6FF]/15 px-2 py-0.5 text-[11px] font-semibold text-[#5FB6FF]">
+                    <span className="mr-1.5 inline-flex items-center border border-[#F2C06B]/70 bg-[#F2C06B]/15 px-2 py-0.5 text-[11px] font-semibold text-[#F2C06B]">
                       {chosenUnit.premium === "sponsored" ? "Sponsored spot" : "★ Premium spot"}
                     </span>
                   )}
@@ -281,7 +282,7 @@ function QueueCard({
                     key={q}
                     type="button"
                     onClick={() => setNote((n) => (n ? `${n}\n${q}` : q))}
-                    className="rounded-full border border-[#DCE6FF]/20 px-2.5 py-1 text-left text-[11px] text-[#DCE6FF]/70 hover:border-[#DCE6FF]/50 hover:text-[#DCE6FF]"
+                    className="border border-[#DCE6FF]/20 px-2.5 py-1 text-left text-[11px] text-[#DCE6FF]/70 hover:border-[#DCE6FF]/50 hover:text-[#DCE6FF]"
                   >
                     + {q.split(/[—.]/)[0].trim()}
                   </button>
@@ -326,32 +327,106 @@ function QueueCard({
 /* ------------------------------ recent list ------------------------------ */
 
 function RecentList({ items }: { items: ReviewedItemDTO[] }) {
-  if (!items.length) return <p className="rounded-[3px] border border-dashed border-[#DCE6FF]/15 px-4 py-6 text-center text-sm text-[#DCE6FF]/45">Nothing reviewed yet.</p>;
+  if (!items.length) return <p className="hp-mono border border-dashed border-[#5FB6FF]/20 px-4 py-6 text-center text-[11px] uppercase tracking-[0.12em] text-[#6E7FA6]">Nothing reviewed yet</p>;
   return (
-    <ul className="divide-y divide-[#DCE6FF]/10 overflow-hidden rounded-[3px] border border-[#DCE6FF]/10 bg-[#0A1733]">
-      {items.map(({ room, version: v, owner, reviewer }) => (
-        <li key={v.id} className="flex items-start gap-3 px-3 py-3 sm:px-4">
-          <img src={v.artUrl} alt="" className="h-12 w-12 shrink-0 rounded-md border border-[#DCE6FF]/10 bg-[#030B1C] object-contain" loading="lazy" />
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="truncate font-semibold">{v.profile.name}</span>
-              <span className="font-mono text-xs text-[#DCE6FF]/50">v{v.version}</span>
-              <StatusPill status={v.status} />
-            </div>
-            <p className="text-[12px] text-[#DCE6FF]/50">
-              @{owner?.username ?? "?"} · reviewed by {reviewer?.username ?? "?"} <TimeAgo iso={v.reviewedAt} />
-              {v.status === "approved" && room.gridX != null && ` · plot (${room.gridX}, ${room.gridY})`}
-            </p>
-            {v.status === "changes_requested" && v.adminNote && <p className="mt-1 line-clamp-2 text-[12.5px] italic text-[#F08A7E]/90">“{v.adminNote}”</p>}
-          </div>
-          {v.status === "approved" && (
-            <Link href={`/p/${room.slug}`} className="shrink-0 text-[12px] font-semibold text-[#72C6BD] hover:underline">
-              View →
-            </Link>
-          )}
-        </li>
-      ))}
-    </ul>
+    <div className="vt-ink hp-flat overflow-x-auto">
+      <table className="hp-table min-w-[640px]">
+        <thead>
+          <tr>
+            <th className="w-12">No.</th>
+            <th>Room</th>
+            <th>Status</th>
+            <th>Owner</th>
+            <th>Reviewed</th>
+            <th className="text-right">Plot</th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map(({ room, version: v, owner, reviewer }, i) => (
+            <tr key={v.id}>
+              <td className="hp-tag">{String(i + 1).padStart(3, "0")}</td>
+              <td>
+                <div className="flex items-center gap-3">
+                  <img src={v.artUrl} alt="" className="h-10 w-10 shrink-0 border border-[#5FB6FF]/20 bg-[#030B1C] object-contain" loading="lazy" />
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold">
+                      {v.profile.name} <span className="hp-mono text-[11px] text-[#6E7FA6]">v{v.version}</span>
+                    </p>
+                    {v.status === "changes_requested" && v.adminNote && <p className="line-clamp-1 max-w-[320px] text-[12px] italic text-[#F08A7E]/90">“{v.adminNote}”</p>}
+                  </div>
+                </div>
+              </td>
+              <td>
+                <StatusPill status={v.status} />
+              </td>
+              <td className="hp-mono text-[12px] text-[#DCE6FF]/70">@{owner?.username ?? "?"}</td>
+              <td className="text-[12px] text-[#DCE6FF]/55">
+                {reviewer?.username ?? "?"} · <TimeAgo iso={v.reviewedAt} />
+              </td>
+              <td className="text-right">
+                {v.status === "approved" && room.gridX != null ? (
+                  <Link href={`/p/${room.slug}`} className="hp-mono text-[11px] uppercase tracking-[0.12em] text-[#72C6BD] hover:underline">
+                    ({room.gridX}, {room.gridY}) View →
+                  </Link>
+                ) : (
+                  <span className="text-[#6E7FA6]">—</span>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** HUD summary of everything waiting: one row per submission, jump to its review dossier below. */
+function QueueTable({ queue }: { queue: QueueItemDTO[] }) {
+  return (
+    <div className="vt-ink hp-flat mb-8 overflow-x-auto">
+      <table className="hp-table min-w-[680px]">
+        <thead>
+          <tr>
+            <th className="w-12">No.</th>
+            <th>Room</th>
+            <th>Type</th>
+            <th>Route</th>
+            <th>Owner</th>
+            <th>Submitted</th>
+            <th className="text-right">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {queue.map((item, i) => {
+            const v = item.version;
+            return (
+              <tr key={v.id}>
+                <td className="hp-tag">{String(i + 1).padStart(3, "0")}</td>
+                <td>
+                  <a href={`#q-${v.id}`} className="flex items-center gap-3 hover:text-[#5FB6FF]">
+                    <img src={v.artUrl} alt="" className="h-10 w-10 shrink-0 border border-[#5FB6FF]/20 bg-[#030B1C] object-contain" loading="lazy" />
+                    <span className="truncate font-semibold">
+                      {v.profile.name} <span className="hp-mono text-[11px] text-[#6E7FA6]">v{v.version}</span>
+                    </span>
+                  </a>
+                </td>
+                <td>{item.liveVersion == null ? <Pill tone="amber" dot>New room</Pill> : <Pill tone="teal" dot>Update</Pill>}</td>
+                <td className="hp-mono text-[11px] uppercase tracking-[0.1em] text-[#DCE6FF]/70">{SOURCE_LABEL[v.source]}</td>
+                <td className="hp-mono text-[12px] text-[#DCE6FF]/70">@{item.owner?.username ?? "?"}</td>
+                <td className="text-[12px] text-[#DCE6FF]/55">
+                  <TimeAgo iso={v.submittedAt} />
+                </td>
+                <td className="text-right">
+                  <a href={`#q-${v.id}`} className="hp-mono text-[11px] uppercase tracking-[0.12em] text-[#5FB6FF] hover:underline">
+                    Review ↓
+                  </a>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -445,18 +520,18 @@ export function AdminQueue({
     <div className="mx-auto max-w-6xl px-4 pb-24 pt-6 sm:px-6 sm:pt-10">
       <header className="vt-fade-up mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="hp-label text-[#5FB6FF]">Admin</p>
+          <p className="hp-label flex items-center gap-2 text-[#5FB6FF]"><span className="hp-sq" aria-hidden />Admin · Curator console</p>
           <h1 className="mt-1 flex items-center gap-3 text-2xl font-semibold tracking-tight sm:text-3xl">
             Approval queue
-            <span className={cx("grid h-8 min-w-8 place-items-center rounded-full px-2 text-base", queue.length ? "bg-[#5FB6FF] text-[#020814]" : "bg-[#DCE6FF]/10 text-[#DCE6FF]/60")}>
+            <span className={cx("hp-mono grid h-8 min-w-8 place-items-center border px-2 text-base", queue.length ? "border-[#5FB6FF] bg-[#2F8BFF]/20 text-[#8CCBFF] shadow-[0_0_14px_rgba(47,139,255,0.5)]" : "border-[#5FB6FF]/25 text-[#DCE6FF]/60")}>
               {queue.length}
             </span>
           </h1>
           <p className="mt-1 text-sm text-[#DCE6FF]/60">Approve to drop a room onto the world map, or send it back with a note.</p>
         </div>
         <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-2 rounded-full border border-[#DCE6FF]/15 px-3 py-1.5 text-[12px] text-[#DCE6FF]/70">
-            <span className={cx("h-2 w-2 rounded-full", live ? "vt-ring bg-[#72C6BD]" : "bg-[#6E7FA6]")} />
+          <span className="hp-mono inline-flex items-center gap-2 border border-[#5FB6FF]/20 px-3 py-1.5 text-[10.5px] uppercase tracking-[0.12em] text-[#DCE6FF]/70">
+            <span className={cx("h-2 w-2", live ? "vt-ring bg-[#72C6BD]" : "bg-[#6E7FA6]")} />
             Live updates
           </span>
           <button
@@ -466,7 +541,7 @@ export function AdminQueue({
               if (!sound) chimeNew();
             }}
             aria-pressed={sound}
-            className="rounded-full border border-[#DCE6FF]/15 px-3 py-1.5 text-[12px] text-[#DCE6FF]/70 hover:border-[#DCE6FF]/40"
+            className="hp-mono border border-[#5FB6FF]/20 px-3 py-1.5 text-[10.5px] uppercase tracking-[0.12em] text-[#DCE6FF]/70 hover:border-[#5FB6FF]/60"
           >
             {sound ? "Sound on" : "Sound off"}
           </button>
@@ -474,16 +549,18 @@ export function AdminQueue({
       </header>
 
       {queue.length === 0 ? (
-        <div className="vt-fade-up rounded-[3px] border border-dashed border-[#DCE6FF]/20 px-6 py-14 text-center">
+        <div className="vt-fade-up hp-frame border border-dashed border-[#5FB6FF]/20 px-6 py-14 text-center">
           <svg viewBox="0 0 120 80" className="mx-auto h-20 w-32" aria-hidden>
             <path d="M60 10 110 35 60 60 10 35Z" fill="#72C6BD" fillOpacity="0.08" stroke="#DCE6FF" strokeOpacity="0.6" strokeWidth="2" />
             <path d="M10 35v10l50 25 50-25V35" fill="none" stroke="#DCE6FF" strokeOpacity="0.6" strokeWidth="2" />
             <path d="M44 34l10 8 22-16" fill="none" stroke="#72C6BD" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-          <p className="mt-4 text-lg font-semibold">Queue is clear</p>
+          <p className="hp-mono mt-4 text-[13px] font-semibold uppercase tracking-[0.16em] text-[#72C6BD]">Queue is clear</p>
           <p className="mx-auto mt-1 max-w-sm text-sm text-[#DCE6FF]/55">New submissions appear here instantly — keep this tab open and you&apos;ll hear a chime.</p>
         </div>
       ) : (
+        <>
+        <QueueTable queue={queue} />
         <ol className="space-y-6">
           {queue.map((item, i) => (
             <QueueCard
@@ -518,10 +595,11 @@ export function AdminQueue({
             />
           ))}
         </ol>
+        </>
       )}
 
       <section className="mt-14" aria-labelledby="recent">
-        <p className="hp-label text-[#5FB6FF]">History</p>
+        <p className="hp-label flex items-center gap-2 text-[#5FB6FF]"><span className="hp-sq" aria-hidden />History</p>
         <h2 id="recent" className="mb-4 text-xl font-semibold tracking-tight">
           Recently reviewed
         </h2>
