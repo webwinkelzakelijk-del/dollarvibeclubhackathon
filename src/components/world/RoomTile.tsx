@@ -67,6 +67,10 @@ export type RoomTileProps = {
   growing: boolean;
   highlighted: boolean;
   eager: boolean;
+  /** fetchpriority=high for the rooms nearest the centre */
+  priority: boolean;
+  /** 0 = 256px thumb, 1 = 512px thumb, 2 = full SVG art */
+  lod: 0 | 1 | 2;
   revealDelay: number;
   assets: SlabAssets;
 };
@@ -75,7 +79,7 @@ export type RoomTileProps = {
  * A room on the map: slab/tower + art, positioned so the art's floor diamond sits exactly on its cell.
  * The whole tile is one absolutely-positioned box in the depth layer (z-index = painter's order).
  */
-export const RoomTile = memo(function RoomTile({ room, hovered, focused, dimmed, building, growing, highlighted, eager, revealDelay, assets }: RoomTileProps) {
+export const RoomTile = memo(function RoomTile({ room, hovered, focused, dimmed, building, growing, highlighted, eager, priority, lod, revealDelay, assets }: RoomTileProps) {
   const box = roomArtBox(room.x, room.y);
   const brand = brandOf(room.profile);
   const tiles = towerTiles(room.netVotes);
@@ -111,19 +115,35 @@ export const RoomTile = memo(function RoomTile({ room, hovered, focused, dimmed,
           <svg className="vt-pl-topsvg" width={512} height={512} viewBox="0 0 512 512" aria-hidden>
             <polygon className="vt-pl-top" points="256,256 512,384 256,512 0,384" />
           </svg>
-          {/* Room art is untrusted member content: always an <img>, never inline SVG. */}
+          {/* Room art is untrusted member content: always an <img>, never inline SVG.
+              Level of detail: 256px thumbnail on the map, 512px when zoomed in, full animated SVG up close / inside. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             key={room.versionId}
             className="vt-art"
-            src={room.artUrl}
+            src={room.thumbUrl ?? room.artUrl}
             alt={`${room.profile.name} — ${room.profile.tagline}`}
             width={512}
             height={512}
             decoding="async"
             loading={eager ? "eager" : "lazy"}
+            fetchPriority={priority ? "high" : "auto"}
             draggable={false}
           />
+          {lod > 0 && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              key={`${room.versionId}:${lod}`}
+              className="vt-art vt-art-hi"
+              src={lod === 1 ? (room.thumbUrl2x ?? room.artUrl) : room.artUrl}
+              alt=""
+              width={512}
+              height={512}
+              decoding="async"
+              draggable={false}
+              onLoad={(e) => e.currentTarget.classList.add("is-loaded")}
+            />
+          )}
         </div>
       </div>
       </div>

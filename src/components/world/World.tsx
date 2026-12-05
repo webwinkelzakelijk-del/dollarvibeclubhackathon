@@ -2,8 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { EXTENSIONS } from "@/extensions/registry";
-import type { HudDock, WorldApi } from "@/extensions/types";
+import type { HudDock, WorldApi, WorldExtension } from "@/extensions/types";
 import { WorldContext } from "@/extensions/world-context";
 import type { WorldEvent } from "@/lib/events";
 import { CameraController, type CameraState as CamState } from "./camera";
@@ -31,6 +30,7 @@ import { ProfilePanel } from "./ProfilePanel";
 import { BASE_H, RoomTile } from "./RoomTile";
 import { SlotBoundary } from "./SlotBoundary";
 import type { LiveRoom, Toast, ToastTone, Viewer, WorldAssets } from "./types";
+import { fitCamera, roomCamera } from "./boot";
 import { brandOf, daylightAt, daylightFromUrl } from "./daylight";
 
 export { useWorld } from "@/extensions/world-context";
@@ -85,6 +85,8 @@ type Props = {
   initialRooms: LiveRoom[];
   /** Deep link: open the world centred on this room with its profile already open. */
   initialSlug?: string | null;
+  /** Deep link `?tab=<id>`: profile tab to open (host or plugin tab id). */
+  initialTab?: string | null;
   /** Lane E world art in public/world/* (feature-detected on the server); vector fallbacks otherwise. */
   assets?: WorldAssets;
   children?: ReactNode;
@@ -92,7 +94,7 @@ type Props = {
 
 const NO_ASSETS: WorldAssets = { plazaNight: null, plazaDay: null, plaza: null, plinthNight: null, plinthDay: null, segmentNight: null, segmentDay: null, lot: null };
 
-export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, children }: Props) {
+export function World({ initialRooms, initialSlug = null, initialTab = null, assets = NO_ASSETS, children }: Props) {
   const slabAssets = useMemo(
     () => ({ baseNight: assets.plinthNight, baseDay: assets.plinthDay, segNight: assets.segmentNight, segDay: assets.segmentDay }),
     [assets.plinthNight, assets.plinthDay, assets.segmentNight, assets.segmentDay],
@@ -106,8 +108,8 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
   const [rooms, setRooms] = useState<LiveRoom[]>(initialRooms);
   const [hover, setHover] = useState<Target>(null);
   const [focused, setFocused] = useState<string | null>(startSlug);
-  const [profile, setProfile] = useState<{ slug: string; origin: DOMRect | null; tab: string | null } | null>(
-    startSlug ? { slug: startSlug, origin: null, tab: null } : null,
+  const [profile, setProfile] = useState<{ slug: string; origin: DOMRect | null; tab: string | null; nonce: number } | null>(
+    startSlug ? { slug: startSlug, origin: null, tab: initialTab, nonce: 0 } : null,
   );
   const [highlighted, setHighlighted] = useState<Set<string> | null>(null);
   const [building, setBuilding] = useState<Record<string, true>>({});
@@ -116,8 +118,10 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [viewer, setViewer] = useState<Viewer | undefined>(undefined);
   const [hint, setHint] = useState(true);
-  const [ready, setReady] = useState(false);
-  const [intro, setIntro] = useState(true);
+  const [clockReady, setClockReady] = useState(false);
+  const [lodTier, setLodTier] = useState<0 | 1 | 2>(0);
+  /** Plugins load after first paint (own lazy chunk) so they never delay the world's LCP. */
+  const [EXTENSIONS, setExtensions] = useState<WorldExtension[]>([]);
   const [daylightAuto, setDaylightAuto] = useState(0);
   const [daylightOverride, setDaylightOverride] = useState<number | null>(null);
   const daylight = daylightOverride ?? daylightAuto;
@@ -146,27 +150,9 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
   }, []);
 
   /* ------------------------------------------ camera ------------------------------------------ */
-  const fitCam = useCallback((): CamState => {
-    const b = worldBounds(roomsRef.current);
-    const small = camera.vw < 640;
-    const top = small ? 112 : 96;
-    const bottom = small ? 96 : 72;
-    const fitW = (camera.vw - 32) / b.w;
-    const fitH = (camera.vh - top - bottom) / b.h;
-    // portrait phones: let the city bleed a little past the sides instead of floating tiny in the middle
-    const z = Math.min(camera.vh > camera.vw * 1.3 ? fitW * 1.55 : fitW, fitH, 1.2);
-    return { x: b.cx, y: b.cy - (top - bottom) / 2 / z, z };
-  }, [camera]);
-
+  const fitCam = useCallback((): CamState => fitCamera(worldBounds(roomsRef.current), camera.vw, camera.vh), [camera]);
   const roomCam = useCallback(
-    (r: LiveRoom): CamState => {
-      const box = roomArtBox(r.x, r.y);
-      const raise = towerRaise(r.netVotes) * ART_SCALE;
-      const top = camera.vw < 640 ? 112 : 92;
-      const availH = camera.vh - top - 56;
-      const z = Math.min((camera.vw * 0.92) / (560 * ART_SCALE), availH / ((540 + towerRaise(r.netVotes)) * ART_SCALE), 2.9);
-      return { x: box.left + 256 * ART_SCALE, y: box.top + 300 * ART_SCALE - raise / 2 - (top - 56) / 2 / z, z };
-    },
+    (r: LiveRoom): CamState => roomCamera(roomArtBox(r.x, r.y), towerRaise(r.netVotes) * ART_SCALE, ART_SCALE, camera.vw, camera.vh),
     [camera],
   );
 
@@ -180,15 +166,8 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
     camera.attach(vp, st);
     camera.setBounds(worldBounds(roomsRef.current));
     const f = focusedRef.current ? getRoom(focusedRef.current) : undefined;
-    if (f) camera.set(roomCam(f));
-    else {
-      const fit = fitCam();
-      camera.set({ ...fit, z: fit.z * 1.6, y: fit.y - 60 });
-      void camera.flyTo(fit, { duration: 1500 });
-    }
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reveal the stage once the camera is placed
-    setReady(true);
-    const t = window.setTimeout(() => setIntro(false), 2600);
+    // same maths as the inline boot script, so hydration never moves the camera
+    camera.set(f ? roomCam(f) : fitCam());
     let lastSize = `${camera.vw}x${camera.vh}`;
     const ro = new ResizeObserver(() => {
       camera.measure();
@@ -201,7 +180,6 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
     ro.observe(vp);
     return () => {
       ro.disconnect();
-      clearTimeout(t);
       camera.detach();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -242,7 +220,11 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
       const r = getRoom(slug);
       if (!r) return;
       if (focusedRef.current !== slug) void enterRoom(slug, { animate: false });
-      setProfile({ slug, tab: tab ?? null, origin: origin ?? (focusedRef.current === slug ? hotspotRef.current?.getBoundingClientRect() : null) ?? null });
+      setProfile((cur) =>
+        cur && cur.slug === slug
+          ? { ...cur, tab: tab ?? cur.tab, nonce: cur.nonce + 1 } // already open: just switch tab
+          : { slug, tab: tab ?? null, nonce: 0, origin: origin ?? (focusedRef.current === slug ? hotspotRef.current?.getBoundingClientRect() : null) ?? null },
+      );
       syncUrl(slug);
     },
     [enterRoom, getRoom],
@@ -269,15 +251,49 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
     if (h) highlight(h.split(",").map((s) => s.trim()).filter(Boolean));
   }, [highlight]);
 
+  useEffect(() => {
+    let cancelled = false;
+    const load = () =>
+      import("@/extensions/registry")
+        .then((m) => !cancelled && setExtensions(m.EXTENSIONS))
+        .catch((e) => console.warn("[world] plugins failed to load", e));
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
+    const id = w.requestIdleCallback ? w.requestIdleCallback(load, { timeout: 1500 }) : window.setTimeout(load, 300);
+    return () => {
+      cancelled = true;
+      if (!w.requestIdleCallback) clearTimeout(id);
+    };
+  }, []);
+
   // day/night from the viewer's clock (+ ?time=day|night|dusk / ?daylight=0..1 for demos)
   useEffect(() => {
     const tick = () => setDaylightAuto(daylightAt(new Date()));
     tick();
     const fromUrl = daylightFromUrl(window.location.search);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- URL override, client-only
     if (fromUrl != null) setDaylightOverride(fromUrl);
+    setClockReady(true);
     const t = window.setInterval(tick, 60_000);
     return () => clearInterval(t);
+  }, []);
+
+  // daylight is applied imperatively (the boot script already set it before first paint; React never owns --d)
+  const worldRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const w = worldRef.current;
+    if (!w || !clockReady) return;
+    w.style.setProperty("--d", String(daylight));
+    w.toggleAttribute("data-day", daylight >= 0.5);
+    w.querySelectorAll<HTMLImageElement>("img[data-plaza]").forEach((im) => {
+      const v = im.dataset.plaza;
+      if (!im.getAttribute("src") && (v === "single" || (v === "night" && daylight < 1) || (v === "day" && daylight > 0))) im.src = im.dataset.src!;
+    });
+  }, [daylight, clockReady]);
+
+  // pause every CSS animation while the tab is hidden
+  useEffect(() => {
+    const on = () => worldRef.current?.classList.toggle("is-paused", document.hidden);
+    document.addEventListener("visibilitychange", on);
+    return () => document.removeEventListener("visibilitychange", on);
   }, []);
 
   // zoom tier drives label density (CSS): far = hovered only, mid/near = all labels
@@ -291,6 +307,7 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
         tier = next;
         vp.dataset.zoom = next;
       }
+      setLodTier(z < 1.3 ? 0 : z < 2.5 ? 1 : 2);
     };
     apply(camera.getCamera().z);
     return camera.onCameraChange((c) => apply(c.z));
@@ -811,11 +828,13 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
   return (
     <WorldContext.Provider value={api}>
       <div
-        className={`vt-world${focused ? " is-focus" : ""}${profile ? " has-profile" : ""}${intro ? " is-intro" : ""}${highlighted ? " has-highlight" : ""}${daylight >= 0.5 ? " is-day" : " is-night"}`}
-        style={{ ["--d" as string]: daylight }}
+        id="vt-world"
+        ref={worldRef}
+        suppressHydrationWarning
+        className={`vt-world${focused ? " is-focus" : ""}${profile ? " has-profile" : ""}${highlighted ? " has-highlight" : ""}`}
       >
         <div ref={viewportRef} className="vt-viewport" aria-label="World map. Drag to pan, scroll or pinch to zoom.">
-          <div ref={stageRef} className={`vt-stage${ready ? " is-ready" : ""}`}>
+          <div id="vt-stage" ref={stageRef} className="vt-stage" suppressHydrationWarning>
             {/* ground: grid, plaza glow, open lots, plugin ground layers */}
             <div className="vt-layer vt-layer-ground" aria-hidden>
               <GroundGrid bounds={bounds} />
@@ -866,18 +885,19 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
                 style={{ left: PLAZA_BOX.left, top: PLAZA_BOX.top, width: PLAZA_BOX.width, height: PLAZA_BOX.height, zIndex: PLAZA_Z }}
               >
                 <div className="vt-plaza-canvas" style={{ transform: `scale(${PLAZA_SCALE})` }}>
-                  {!assets.plaza && <PlazaSlab />}
+                  {!assets.plaza && !(assets.plazaNight && assets.plazaDay) && <PlazaSlab />}
                   {assets.plazaNight && assets.plazaDay ? (
                     <>
+                      {/* src is set by the boot script / daylight effect: only the visible variant is downloaded */}
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img className="vt-plaza-img vt-night-img" src={assets.plazaNight} alt="Tribe Center plaza" width={1024} height={1024} decoding="async" draggable={false} />
+                      <img className="vt-plaza-img vt-night-img" suppressHydrationWarning data-plaza="night" data-src={assets.plazaNight} alt="Tribe Center plaza" width={1024} height={1080} decoding="async" fetchPriority="high" draggable={false} />
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img className="vt-plaza-img vt-day-img" src={assets.plazaDay} alt="" width={1024} height={1024} decoding="async" draggable={false} />
+                      <img className="vt-plaza-img vt-day-img" suppressHydrationWarning data-plaza="day" data-src={assets.plazaDay} alt="" width={1024} height={1080} decoding="async" fetchPriority="high" draggable={false} />
                     </>
                   ) : assets.plaza ? (
                     // Lane E plaza: 1024x1080 canvas, diamond unchanged, includes its own plinth sides
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img className="vt-plaza-img" src={assets.plaza} alt="Tribe Center plaza" width={1024} height={1080} decoding="async" draggable={false} />
+                    <img className="vt-plaza-img" suppressHydrationWarning data-plaza="single" data-src={assets.plaza} alt="Tribe Center plaza" width={1024} height={1080} decoding="async" fetchPriority="high" draggable={false} />
                   ) : (
                     <PlazaArt />
                   )}
@@ -896,6 +916,8 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
                     growing={!!growing[r.slug]}
                     highlighted={!!highlighted?.has(r.slug)}
                     eager={dist < 4}
+                    priority={dist < 1.8}
+                    lod={focused === r.slug ? 2 : lodTier}
                     revealDelay={Math.round(dist * 110)}
                     assets={slabAssets}
                   />
@@ -1147,10 +1169,12 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
             room={profileRoom}
             origin={profile?.origin ?? null}
             initialTab={profile?.tab}
+            tabNonce={profile?.nonce}
             signedIn={viewer === undefined ? undefined : !!viewer}
             onClose={closeProfile}
             onToast={(t) => toast(t)}
             onVoted={(slug, net) => applyNet((r) => r.slug === slug, net)}
+            extensions={EXTENSIONS}
           />
         )}
       </div>

@@ -88,11 +88,10 @@ html:has(.vt-world) body {
   width: 0;
   height: 0;
   transform-origin: 0 0;
-  opacity: 0;
-  transition: opacity 0.7s ease;
 }
-.vt-stage.is-ready {
-  opacity: 1;
+/* until the boot script / camera has placed it (one parse step), keep the stage out of sight */
+.vt-stage:not([style]) {
+  visibility: hidden;
 }
 .vt-stage.is-moving {
   will-change: transform;
@@ -358,12 +357,6 @@ html:has(.vt-world) body {
 }
 
 /* intro: the city assembles from the plaza outwards */
-.vt-world.is-intro .vt-room-canvas {
-  animation: vt-room-pop 0.75s cubic-bezier(0.3, 1.4, 0.5, 1) var(--reveal, 0ms) both;
-}
-.vt-world.is-intro .vt-plaza-canvas {
-  animation: vt-fade-in 0.8s ease both;
-}
 
 /* ---------------------------------- construction (storyboard 09, ~3.5s) ---------------------------------- */
 .vt-build {
@@ -2271,9 +2264,6 @@ html:has(.vt-world) body {
 .vt-slab-stack {
   animation: vt-slab-rise 1s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-.vt-world.is-intro .vt-room-canvas {
-  animation: vt-room-pop 0.9s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal, 0ms) both;
-}
 .vt-room.is-growing .vt-room-lift {
   animation: none;
 }
@@ -2395,7 +2385,7 @@ html:has(.vt-world) body {
 .vt-mote {
   display: var(--motes, block);
 }
-.vt-world.is-day .vt-mote {
+.vt-world[data-day] .vt-mote {
   display: none;
 }
 
@@ -2641,7 +2631,7 @@ html:has(.vt-world) body {
   opacity: calc(0.45 + var(--night) * 0.55);
   filter: sepia(calc(var(--d) * 0.6)) brightness(calc(1 - var(--d) * 0.42));
 }
-.vt-world.is-day .vt-grid {
+.vt-world[data-day] .vt-grid {
   opacity: 0.32;
 }
 .vt-tile-plugins {
@@ -2667,4 +2657,40 @@ html:has(.vt-world) body {
 }
 .vt-tile-overlay.is-on .vt-pill > span {
   border-color: var(--brand);
+}
+
+/* ---- performance pass ---- */
+.vt-art {
+  animation: none;
+}
+.vt-art-hi {
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+.vt-art-hi.is-loaded {
+  opacity: 1;
+}
+/* no backdrop blur on per-room / animated elements (expensive on phones) */
+.vt-pill > span,
+.vt-toast,
+.vt-hint,
+.vt-room-hint {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.vt-pill > span {
+  background: rgba(16, 21, 29, 0.86);
+}
+.vt-toast {
+  background: rgba(16, 21, 29, 0.95);
+}
+/* pause ambient motion when zoomed far out or hidden */
+.vt-viewport[data-zoom="far"] .vt-mote,
+.vt-viewport[data-zoom="far"] .vt-lot {
+  animation-play-state: paused;
+}
+.vt-world.is-paused *,
+.vt-world.is-paused *::before,
+.vt-world.is-paused *::after {
+  animation-play-state: paused !important;
 }

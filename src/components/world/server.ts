@@ -4,6 +4,18 @@ import { join } from "node:path";
 import { headers } from "next/headers";
 import { listLiveRooms, type LiveRoom } from "@/lib/rooms";
 import type { WorldAssets } from "./types";
+import { bootScript } from "./boot";
+import { ART_SCALE, roomArtBox, towerRaise, worldBounds } from "./iso";
+
+/** Inline boot script for the world page (camera + daylight before first paint). */
+export function worldBootScript(rooms: LiveRoom[], slug?: string | null): string {
+  const r = slug ? rooms.find((x) => x.slug === slug) : undefined;
+  const b = worldBounds(rooms);
+  return bootScript({
+    bounds: { cx: b.cx, cy: b.cy, w: b.w, h: b.h },
+    room: r ? { box: roomArtBox(r.x, r.y), raise: towerRaise(r.netVotes) * ART_SCALE, s: ART_SCALE } : null,
+  });
+}
 
 /** Server-side data for the world page: live rooms + the plaza art URL if Lane E shipped one. */
 

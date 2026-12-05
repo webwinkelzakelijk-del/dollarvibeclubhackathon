@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentType } from "react";
-import { EXTENSIONS } from "@/extensions/registry";
-import type { RoomProps } from "@/extensions/types";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType } from "react";
+import type { RoomProps, WorldExtension } from "@/extensions/types";
 import type { LiveRoom, VoteState } from "./types";
 import { towerTiles, VOTES_PER_TILE } from "./iso";
 import { SlotBoundary } from "./SlotBoundary";
@@ -16,7 +15,7 @@ const HOST_TABS: TabDef[] = [
   { id: "updates", label: "Updates" },
 ];
 /** Host tabs first; a plugin tab with the same id REPLACES the host's (e.g. Lane G's "updates"). */
-function buildTabs(): TabDef[] {
+function buildTabs(EXTENSIONS: WorldExtension[]): TabDef[] {
   const tabs: TabDef[] = HOST_TABS.map((t) => ({ ...t }));
   for (const ext of EXTENSIONS)
     for (const t of ext.profileTabs ?? []) {
@@ -45,26 +44,38 @@ export function ProfilePanel({
   room,
   origin,
   initialTab,
+  tabNonce,
   signedIn,
   onClose,
   onToast,
   onVoted,
+  extensions,
 }: {
   room: LiveRoom;
   /** Screen rect of the mainframe the profile expands from. */
   origin: DOMRect | null;
   initialTab?: string | null;
+  /** Bumped by the host on every openProfile() so the same tab can be re-selected. */
+  tabNonce?: number;
   /** From the host's viewer state; undefined while unknown. */
   signedIn?: boolean;
   onClose: () => void;
   onToast: (text: string) => void;
   onVoted: (slug: string, netVotes: number) => void;
+  /** Plugins (loaded lazily by the host; empty on first paint). */
+  extensions: WorldExtension[];
 }) {
+  const EXTENSIONS = extensions;
   const p = room.profile;
   const ref = useRef<HTMLDivElement>(null);
   const closeBtn = useRef<HTMLButtonElement>(null);
-  const [tabs] = useState(buildTabs);
-  const [tab, setTab] = useState<Tab>(() => (initialTab && tabs.some((t) => t.id === initialTab) ? initialTab : "story"));
+  const tabs = useMemo(() => buildTabs(EXTENSIONS), [EXTENSIONS]);
+  const [tab, setTab] = useState<Tab>(initialTab ?? "story");
+  // openProfile(slug, tab) while already open, or ?tab= once plugin tabs arrive
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- follow the host's requested tab
+    if (initialTab) setTab(initialTab);
+  }, [initialTab, tabNonce]);
   const activeTab = tabs.find((t) => t.id === tab) ?? tabs[0];
   const [vote, setVote] = useState<VoteState | null>(null);
   const [busy, setBusy] = useState(false);
