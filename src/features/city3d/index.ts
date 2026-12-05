@@ -670,7 +670,7 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
   let lifeAcc = 0;
   let unFrame: (() => void) | null = null;
   function wantsFrames() {
-    return (life.animated && quality !== "low") || !!spaces?.animated || fx.size > 0 || [...entries.values()].some((e) => e.rise) || !!mallExtras?.busy;
+    return (life.animated && quality !== "low") || (!!ground.animated && quality !== "low") || !!spaces?.animated || fx.size > 0 || [...entries.values()].some((e) => e.rise) || !!mallExtras?.busy;
   }
   function frame(dt: number) {
     dt = Math.min(dt, 0.1);

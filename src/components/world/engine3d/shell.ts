@@ -95,6 +95,7 @@ export async function createEngine(
   const persp = new THREE.PerspectiveCamera(36, w / h, 0.05, 400);
   let activeCam: THREE.OrthographicCamera | THREE.PerspectiveCamera = camera;
   let renderPass: { camera: THREE.Camera } | null = null;
+  let composerCam: THREE.Camera | null = null;
 
   // sky: tiny vertical gradient texture, recoloured on daylight change
   const skyCanvas = document.createElement("canvas");
@@ -146,6 +147,12 @@ export async function createEngine(
     renderer.info.reset();
     stepCinematic();
     if (renderPass) renderPass.camera = activeCam;
+    // any composer (the shell bloom or T-7 mall post): its scene passes draw with the active camera
+    // (ortho overview or the store-view perspective camera)
+    if (composer && composerCam !== activeCam) {
+      composerCam = activeCam;
+      for (const pass of (composer as unknown as { passes?: { camera?: THREE.Camera }[] }).passes ?? []) if (pass.camera) pass.camera = activeCam;
+    }
     if (composer) composer.render(dt);
     else renderer.render(scene, activeCam);
     stats.lastFrameMs = performance.now() - t0;
@@ -303,6 +310,7 @@ export async function createEngine(
     const c = await L.post(camera);
     if (mallLight !== L) return;
     composer = c;
+    composerCam = null;
     requestRender();
   }
 
