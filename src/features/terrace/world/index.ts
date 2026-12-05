@@ -209,7 +209,7 @@ export function mountWorld(parent: THREE.Object3D, o: WorldOptions): WorldHandle
     u.uSnow.value = cur.snowCover;
     u.uCloud.value = cur.cover;
     u.uWind.value.set(cur.wind[0], cur.wind[1]);
-    sky.setClouds(cur.clouds, cur.dark);
+    sky.setClouds(quality === "low" && cur.cover < 0.2 ? 0 : cur.clouds, cur.dark);
     precip.set(cur.rain, cur.snow);
     city.setWeather(cur.wet, cur.cover);
     applySky();
@@ -237,6 +237,9 @@ export function mountWorld(parent: THREE.Object3D, o: WorldOptions): WorldHandle
   const _dir = new THREE.Vector3();
   const _pos = new THREE.Vector3();
   const _sz = new THREE.Vector2();
+  const _pm = new THREE.Matrix4();
+  const _fr = new THREE.Frustum();
+  let blimpsSeen = true;
   const onBefore = (renderer: THREE.WebGLRenderer, _s: THREE.Scene, camera: THREE.Camera) => {
     camera.updateMatrixWorld();
     sky.follow(camera);
@@ -251,6 +254,10 @@ export function mountWorld(parent: THREE.Object3D, o: WorldOptions): WorldHandle
     const t = _dir.y < -0.05 ? -_pos.y / _dir.y : 40;
     renderer.getDrawingBufferSize(_sz);
     precip.follow(_pos.x + _dir.x * t, _pos.z + _dir.z * t, _sz.y);
+    // frames only while something that moves is on screen (render on demand otherwise)
+    _pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    _fr.setFromProjectionMatrix(_pm);
+    blimpsSeen = blimps.inView(_fr);
   };
   if (scene)
     scene.onBeforeRender = function (this: THREE.Scene, ...args: Parameters<THREE.Object3D["onBeforeRender"]>) {
@@ -279,7 +286,7 @@ export function mountWorld(parent: THREE.Object3D, o: WorldOptions): WorldHandle
   const handle: WorldHandle = {
     group,
     get animated() {
-      return quality !== "low" || sphere.visible || cur.rain > 0.01 || cur.snow > 0.01 || transitioning || flashT >= 0;
+      return (quality !== "low" && blimpsSeen) || sphere.visible || cur.rain > 0.01 || cur.snow > 0.01 || transitioning || flashT >= 0;
     },
     update(dt, t, camera) {
       void camera;
@@ -339,6 +346,7 @@ export function mountWorld(parent: THREE.Object3D, o: WorldOptions): WorldHandle
       city.setQuality(q);
       blimps.setQuality(q);
       sphere.setQuality(q);
+      applyWeatherUniforms();
       precip.setMax(...precipMax(q));
       o.requestRender();
     },

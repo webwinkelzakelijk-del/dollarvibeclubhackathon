@@ -299,7 +299,7 @@ export function buildSphere(dome: DomeInfo, u: WorldUniforms, opts: { quality: Q
     uni.uSkin.value = k;
     mesh.visible = k > 0.01;
     poolMat.uniforms.uK.value = k * (0.12 + 0.4 * u.uNight.value);
-    pool.visible = mesh.visible;
+    pool.visible = mesh.visible && u.uNight.value > 0.1;
   };
 
   function paintSponsor(round: number) {

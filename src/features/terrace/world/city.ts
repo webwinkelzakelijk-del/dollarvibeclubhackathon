@@ -707,7 +707,9 @@ export function buildCity(dome: DomeInfo, u: WorldUniforms, quality: Quality): C
   for (const o of group.children) o.updateMatrix();
 
   let q = quality;
+  let day = 1;
   const applyQuality = () => {
+    lampPts.visible = q !== "low" || day < 0.85;
     farMesh.visible = q !== "low";
     ring.visible = q !== "low";
     boats.visible = true;
@@ -726,6 +728,8 @@ export function buildCity(dome: DomeInfo, u: WorldUniforms, quality: Quality): C
       waterMat.color.set("#0a2232").lerp(_dayWater, d);
       waterMat.envMapIntensity = 0.12 + 0.28 * d;
       streaks.visible = d < 0.85;
+      day = d;
+      applyQuality();
     },
     setWeather(wet) {
       waterMat.roughness = 0.24 + wet * 0.06;

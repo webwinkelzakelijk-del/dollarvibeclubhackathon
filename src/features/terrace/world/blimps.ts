@@ -12,7 +12,7 @@ import type { DomeInfo, Quality, WorldUniforms } from "./shared";
  * Kevin's rule (nothing covers a storefront): in the iso view an object at height h hides what lies
  * h·cot(30°) behind it, so each orbit is an ellipse whose front pass (toward the camera) is far enough out
  * that the blimp's image lands on the bay IN FRONT of the dome, and whose side passes clear the dome
- * laterally. Draw calls: hulls 1 (instanced) + panels 3 + nav lights 1.
+ * laterally. Draw calls: hulls 1 + panels 1 (both instanced, cards in one canvas atlas) + nav lights 1.
  */
 export type Blimps = {
   group: THREE.Group;
@@ -20,6 +20,8 @@ export type Blimps = {
   setSponsors: (s: SponsorsPayload | SponsorSlotDTO[] | null) => void;
   setRooms: (rooms: LiveRoom[]) => void;
   setQuality: (q: Quality) => void;
+  /** any blimp inside the frustum (frames are only needed while one is on screen) */
+  inView: (f: THREE.Frustum) => boolean;
   /** the current card pool (sponsors, DEMO brands, "Advertise here") */
   cards: () => AdCard[];
   /** ad panel under the ray -> the card's store slug (null = "Advertise here") */
@@ -162,22 +164,33 @@ export function buildBlimps(dome: DomeInfo, u: WorldUniforms, opts: { quality: Q
   hulls.frustumCulled = false;
   group.add(hulls);
 
+  // ad panels: ONE instanced mesh, the three cards in three rows of one canvas atlas
   const panelGeo = panelGeometry();
-  const panels = orbits.map((_, i) => {
-    const cv = document.createElement("canvas");
-    cv.width = quality === "low" ? 512 : 768;
-    cv.height = cv.width / 4;
-    const tex = new THREE.CanvasTexture(cv);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
-    const mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
-    mat.name = "vt-world-blimp-ad";
-    const mesh = new THREE.Mesh(panelGeo, mat);
-    mesh.name = `world-blimp-ad-${i}`;
-    mesh.matrixAutoUpdate = false;
-    group.add(mesh);
-    return { cv, tex, mat, mesh, card: null as AdCard | null };
-  });
+  const rowW = quality === "low" ? 512 : 768;
+  const rowH = rowW / 4;
+  const atlas = document.createElement("canvas");
+  atlas.width = rowW;
+  atlas.height = rowH * 3;
+  const rowCv = document.createElement("canvas");
+  rowCv.width = rowW;
+  rowCv.height = rowH;
+  const atlasTex = new THREE.CanvasTexture(atlas);
+  atlasTex.colorSpace = THREE.SRGBColorSpace;
+  atlasTex.anisotropy = 4;
+  panelGeo.setAttribute("aRow", new THREE.InstancedBufferAttribute(new Float32Array([0, 1, 2]), 1));
+  const panelMat = new THREE.MeshBasicMaterial({ map: atlasTex, toneMapped: false });
+  panelMat.name = "vt-world-blimp-ad";
+  panelMat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute float aRow;")
+      .replace("#include <uv_vertex>", "#include <uv_vertex>\nvMapUv.y = (vMapUv.y + 2.0 - aRow) / 3.0;");
+  };
+  panelMat.customProgramCacheKey = () => "vt-world-blimp-ad";
+  const panelMesh = new THREE.InstancedMesh(panelGeo, panelMat, 3);
+  panelMesh.name = "world-blimp-ads";
+  panelMesh.frustumCulled = false;
+  group.add(panelMesh);
+  const panels = orbits.map(() => ({ card: null as AdCard | null }));
 
   // navigation lights: port red, starboard green (fin tips), white strobe under the gondola
   const LIGHTS: [number, number, number, number][] = [
@@ -232,6 +245,7 @@ export function buildBlimps(dome: DomeInfo, u: WorldUniforms, opts: { quality: Q
 
   /* ---------------- motion (no allocations) ---------------- */
   const _sz = new THREE.Vector2();
+  const spots = orbits.map(() => new THREE.Sphere(new THREE.Vector3(), LEN * 0.6));
   const _m = new THREE.Matrix4();
   const _p = new THREE.Vector3();
   const _q = new THREE.Quaternion();
@@ -256,6 +270,7 @@ export function buildBlimps(dome: DomeInfo, u: WorldUniforms, opts: { quality: Q
     orbits.forEach((o, i) => {
       const th = o.phase + t * o.speed;
       at(o, th, t, _p);
+      spots[i].center.copy(_p);
       at(o, th + 0.01 * Math.sign(o.speed), t, _v);
       _fwd.subVectors(_v, _p).setY(0).normalize();
       _q.setFromUnitVectors(_X, _fwd);
@@ -263,8 +278,7 @@ export function buildBlimps(dome: DomeInfo, u: WorldUniforms, opts: { quality: Q
       _q.multiply(_q2);
       _m.compose(_p, _q, _s);
       hulls.setMatrixAt(i, _m);
-      panels[i].mesh.matrix.copy(_m);
-      panels[i].mesh.matrixWorldNeedsUpdate = true;
+      panelMesh.setMatrixAt(i, _m);
       for (let k = 0; k < LIGHTS.length; k++) {
         _v.set(LIGHTS[k][0], LIGHTS[k][1], LIGHTS[k][2]).applyMatrix4(_m);
         const o3 = (i * LIGHTS.length + k) * 3;
@@ -274,6 +288,8 @@ export function buildBlimps(dome: DomeInfo, u: WorldUniforms, opts: { quality: Q
       }
     });
     hulls.instanceMatrix.needsUpdate = true;
+    panelMesh.instanceMatrix.needsUpdate = true;
+    nav.visible = quality !== "low" || u.uNight.value > 0.15;
     navGeo.attributes.position.needsUpdate = true;
   }
   place(0);
@@ -319,11 +335,16 @@ export function buildBlimps(dome: DomeInfo, u: WorldUniforms, opts: { quality: Q
       const key = (c: AdCard | null) => (c ? c.key + (c.type === "sponsor" && c.logo?.complete ? "+logo" : "") : "");
       if (!force && key(pn.card) === key(card)) return;
       pn.card = card;
-      paintCard(pn.cv, card, { led: quality !== "low" });
-      pn.tex.needsUpdate = true;
+      paintCard(rowCv, card, { led: quality !== "low" });
+      const g = atlas.getContext("2d")!;
+      g.clearRect(0, i * rowH, rowW, rowH);
+      g.drawImage(rowCv, 0, i * rowH);
       changed = true;
     });
-    if (changed) opts.requestRender();
+    if (changed) {
+      atlasTex.needsUpdate = true;
+      opts.requestRender();
+    }
   }
   vibeMark(() => !disposed && paint(true));
   paint(true);
@@ -353,14 +374,10 @@ export function buildBlimps(dome: DomeInfo, u: WorldUniforms, opts: { quality: Q
       paint(true);
     },
     cards: () => pool(Date.now()),
+    inView: (f) => spots.some((sp) => f.intersectsSphere(sp)),
     pick(ray) {
-      for (let i = 0; i < panels.length; i++) {
-        const pn = panels[i];
-        pn.mesh.updateMatrixWorld();
-        if (ray.intersectObject(pn.mesh, false).length) return { slug: pn.card?.type === "sponsor" ? pn.card.slug : null, blimp: i };
-      }
-      // the hull itself: the card on its flank
-      const h = ray.intersectObject(hulls, false)[0];
+      // the panel, else the hull itself: the card on its flank
+      const h = ray.intersectObject(panelMesh, false)[0] ?? ray.intersectObject(hulls, false)[0];
       if (h && h.instanceId !== undefined) {
         const c = panels[h.instanceId].card;
         return { slug: c?.type === "sponsor" ? c.slug : null, blimp: h.instanceId };
@@ -375,7 +392,9 @@ export function buildBlimps(dome: DomeInfo, u: WorldUniforms, opts: { quality: Q
       hullMat.dispose();
       hulls.dispose();
       panelGeo.dispose();
-      panels.forEach((p) => (p.tex.dispose(), p.mat.dispose()));
+      atlasTex.dispose();
+      panelMat.dispose();
+      panelMesh.dispose();
       navGeo.dispose();
       navMat.dispose();
     },
