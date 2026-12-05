@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
-    "judge:e2e": "tsx scripts/judge-e2e.ts"
+    "judge:e2e": "tsx scripts/judge-e2e.ts",
+    "perf:measure": "node scripts/perf/measure.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.1",
