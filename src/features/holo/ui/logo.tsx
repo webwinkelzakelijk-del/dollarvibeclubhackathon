@@ -1,6 +1,6 @@
 /**
- * VIBE TRIBE pixel logotype — our own blocky letterforms drawn on a square grid, with the
- * Vibe Tribe arch (the gate into every room) as the mark between the two words.
+ * VIBE TRIBE pixel logotype — our own blocky letterforms drawn on a square grid, led by the
+ * Vibe Tribe arch mark (a gate block with an arched window: the door into every room).
  *
  * Glyphs are bitmaps; their outlines are traced once at module load into SVG paths, so the
  * filled and outline variants share exact geometry. LOGO_CELLS exposes the raw cells for
@@ -90,7 +90,8 @@ function tracePath(rows: string[], ox: number, scale: number): string {
 type Piece = { d: string; cells: Cell[]; mark?: boolean };
 
 const LETTER_GAP = 1;
-const WORD_GAP = 2;
+const WORD_GAP = 2.5;
+const MARK_GAP = 3;
 
 function build(): { pieces: Piece[]; width: number } {
   const pieces: Piece[] = [];
@@ -102,10 +103,11 @@ function build(): { pieces: Piece[]; width: number } {
       x += g[0].length + (i < w.length - 1 ? LETTER_GAP : 0);
     });
   };
+  // the mark leads, then VIBE <space> TRIBE (a mark between the words read as a letter)
+  pieces.push({ d: tracePath(ARCH_HALF, x, 0.5), cells: cellsOf(ARCH_HALF, x, 0.5), mark: true });
+  x += 5 + MARK_GAP;
   word("VIBE");
   x += WORD_GAP;
-  pieces.push({ d: tracePath(ARCH_HALF, x, 0.5), cells: cellsOf(ARCH_HALF, x, 0.5), mark: true });
-  x += 5 + WORD_GAP;
   word("TRIBE");
   return { pieces, width: x };
 }

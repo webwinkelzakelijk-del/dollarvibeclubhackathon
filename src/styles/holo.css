@@ -450,7 +450,7 @@
   margin-right: auto;
   transition: opacity 0.3s;
 }
-.holo-topbar-logo svg { height: 18px; width: auto; }
+.holo-topbar-logo svg { height: 20px; width: auto; display: block; } /* 4 px per logo cell: crisp */
 .holo-topbar-logo:hover { opacity: 0.8; }
 .holo-topbar-nav { display: flex; gap: 22px; }
 .holo-navlink {
@@ -491,7 +491,7 @@
   background: rgba(2, 8, 20, 0.86);
 }
 .holo-menu-head { display: flex; align-items: center; justify-content: space-between; }
-.holo-menu-logo { height: 18px; width: auto; color: var(--holo-ice); }
+.holo-menu-logo { height: 20px; width: auto; color: var(--holo-ice); }
 .holo-menu-links { margin: auto 0; display: flex; flex-direction: column; gap: 6px; }
 .holo-menu-link {
   display: flex;
@@ -779,8 +779,9 @@
 .holo-toasts {
   position: fixed;
   z-index: 70;
-  right: calc(var(--holo-frame-inset) + 16px + var(--holo-safe-r));
-  top: calc(var(--holo-frame-inset) + 70px + var(--holo-safe-t));
+  left: 50%;
+  transform: translateX(-50%);
+  top: calc(var(--holo-frame-inset) + 66px + var(--holo-safe-t));
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -806,7 +807,7 @@
   .holo-topbar-join,
   .holo-hud-left { display: none; }
   .holo-topbar { gap: 8px; }
-  .holo-topbar-logo svg { height: 14px; }
+  .holo-topbar-logo svg { height: 15px; }
   .holo-topbar-actions .holo-btn { padding: 0 12px; height: 36px; }
   .holo-hud-bl { bottom: calc(var(--hud-bar-h) + 12px); }
   .holo-hud-bl .holo-minimap { width: 76px !important; height: 76px !important; }
@@ -819,7 +820,7 @@
   .holo-drawer { top: auto; bottom: calc(var(--holo-frame-inset) + 50px + var(--holo-safe-b)); height: min(70dvh, 560px); }
   .holo-drawer-left,
   .holo-drawer-right { left: calc(var(--holo-frame-inset) + 6px); right: calc(var(--holo-frame-inset) + 6px); width: auto; }
-  .holo-toasts { top: auto; bottom: calc(var(--holo-frame-inset) + 60px + var(--holo-safe-b)); }
+  .holo-toasts { top: calc(var(--holo-frame-inset) + 58px + var(--holo-safe-t)); }
 }
 @media (max-width: 400px) {
   .holo-bottombar-sound .holo-label { display: none; }
