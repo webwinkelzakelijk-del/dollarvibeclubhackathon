@@ -247,7 +247,7 @@ export function PngUploadForm({
         return;
       }
       setDraft(json.draft);
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      requestAnimationFrame(() => document.getElementById("vtu-draft-done")?.scrollIntoView({ behavior: "smooth", block: "center" }));
     } catch {
       setServerError("Network error — check your connection and try again.");
     } finally {
@@ -266,7 +266,7 @@ export function PngUploadForm({
   /* --------------------------------- render ---------------------------------- */
   if (draft) {
     return (
-      <section className="vtu-pop mx-auto flex max-w-3xl flex-col items-center gap-6 rounded-[22px_18px_24px_20px] border-2 border-[#72C6BD]/60 bg-[#141B24] p-6 text-center sm:p-10">
+      <section id="vtu-draft-done" className="vtu-pop mx-auto flex max-w-3xl flex-col items-center gap-6 rounded-[22px_18px_24px_20px] border-2 border-[#72C6BD]/60 bg-[#141B24] p-6 text-center sm:p-10">
         <div className="vtu-checker relative aspect-square w-full max-w-[320px] overflow-hidden rounded-[14px] border-2 border-[#F4F1E9]/15">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={draft.artUrl} alt="Your uploaded room" className="absolute inset-0 h-full w-full object-contain" />
@@ -339,6 +339,20 @@ export function PngUploadForm({
                   </g>
                 )}
               </svg>
+              {!checking && (firstFail || pngOk) && (
+                <div
+                  className={`vtu-pop pointer-events-none absolute inset-x-3 bottom-3 rounded-[12px] border px-3 py-2 text-[13px] font-semibold leading-snug backdrop-blur ${
+                    firstFail ? "border-[#E58A75]/60 bg-[#2A1714]/90 text-[#F6B9AA]" : "border-[#72C6BD]/50 bg-[#10201F]/85 text-[#9FE0D8]"
+                  }`}
+                  role="status"
+                >
+                  {firstFail
+                    ? `✗ ${firstFail.label}: ${firstFail.detail ?? "fix this and export again"}`
+                    : box && box.w > 0
+                      ? "✓ PNG looks good and the mainframe is marked."
+                      : "✓ PNG looks good — now drag a box over your mainframe."}
+                </div>
+              )}
             </div>
           ) : (
             <button

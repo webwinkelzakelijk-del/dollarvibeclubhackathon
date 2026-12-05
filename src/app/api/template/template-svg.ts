@@ -35,12 +35,12 @@ export function templateSvg(opts: { divisions?: number } = {}): string {
     const b1 = floorPoint(0, t), b2 = floorPoint(1, t);
     grid.push(`M${r(a1.x)} ${r(a1.y)}L${r(a2.x)} ${r(a2.y)}`, `M${r(b1.x)} ${r(b1.y)}L${r(b2.x)} ${r(b2.y)}`);
   }
-  const verticals = [left, top, right].map((p) => `M${p.x} ${p.y}V0`).join("");
+  // Keep every guide clear of the 4 corner pixels so a PNG drawn on top still passes validation.
+  const verticals = [left, top, right].map((p) => `M${Math.min(Math.max(p.x, 1), width - 1)} ${p.y}V12`).join("");
   const mid = lerp(top, bottom, 0.5);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
   <title>Vibe Tribe room template — 512x512, 2:1 floor diamond, transparent background</title>
   <path d="${verticals}" fill="none" stroke="${PALETTE.shadows}" stroke-width="1.5" stroke-dasharray="6 6" opacity=".55"/>
-  <line x1="0" y1="1" x2="${width}" y2="1" stroke="${PALETTE.shadows}" stroke-width="2" stroke-dasharray="2 8" opacity=".6"/>
   <polygon points="${top.x},${top.y} ${right.x},${right.y} ${bottom.x},${bottom.y} ${left.x},${left.y}" fill="${PALETTE.outline}" fill-opacity=".06"/>
   <path d="${grid.join("")}" fill="none" stroke="${PALETTE.outline}" stroke-width="1" opacity=".18"/>
   <polygon points="${insetDiamond(EDGE_CLEARANCE)}" fill="none" stroke="${PALETTE.signs}" stroke-width="1.5" stroke-dasharray="5 5" opacity=".5"/>

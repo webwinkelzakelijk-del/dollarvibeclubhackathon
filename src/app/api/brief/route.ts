@@ -1,9 +1,18 @@
 import { getCurrentUser } from "@/lib/auth";
 import { buildBriefPdf, type BriefMember } from "@/lib/brief-pdf";
 import { getRoomByOwner, listVersionsForOwner } from "@/lib/rooms";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { publicOrigin } from "../template/origin";
 
 export const dynamic = "force-dynamic";
+
+/** Concept-10 style reference (~170 KB JPEG), read once per process. */
+let styleImage: Promise<Uint8Array | null> | null = null;
+const loadStyleImage = () =>
+  (styleImage ??= readFile(path.join(process.cwd(), "public", "brief", "style-reference.jpg"))
+    .then((b) => new Uint8Array(b))
+    .catch(() => null));
 
 /**
  * GET /api/brief — the room brief / art sheet as a PDF (eligibility gate 3).
@@ -26,7 +35,7 @@ export async function GET(req: Request) {
           : null,
     };
   }
-  const pdf = await buildBriefPdf({ origin: publicOrigin(req), member });
+  const pdf = await buildBriefPdf({ origin: publicOrigin(req), member, styleImage: await loadStyleImage() });
   return new Response(pdf as BodyInit, {
     headers: {
       "Content-Type": "application/pdf",

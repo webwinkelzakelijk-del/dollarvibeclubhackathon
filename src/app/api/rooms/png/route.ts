@@ -11,7 +11,8 @@ function fieldErrors(e: ZodError, prefix = ""): Record<string, string> {
   const out: Record<string, string> = {};
   for (const i of e.issues) {
     const key = prefix + (i.path.map(String).join(".") || "(root)");
-    out[key] ??= i.message;
+    const missing = (i.code === "invalid_type" && /undefined/.test(i.message)) || (i.code === "too_small" && "minimum" in i && i.minimum === 1);
+    out[key] ??= missing ? "Required" : i.message;
   }
   return out;
 }

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth";
 import { listVersionsForOwner } from "@/lib/rooms";
 import { PngUploadForm } from "@/components/png-upload-form";
@@ -75,12 +76,12 @@ export default async function UploadPage() {
       <style>{CSS}</style>
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-7 px-4 pb-16 pt-6 sm:px-6 sm:pt-10">
         <nav className="flex items-center justify-between gap-3 text-[13.5px]">
-          <a href="/dashboard" className="rounded-lg px-2 py-1 font-semibold text-[#F4F1E9]/70 hover:bg-[#F4F1E9]/5 hover:text-[#F4F1E9]">
+          <Link href="/dashboard" className="rounded-lg px-2 py-1 font-semibold text-[#F4F1E9]/70 hover:bg-[#F4F1E9]/5 hover:text-[#F4F1E9]">
             ← Dashboard
-          </a>
-          <a href="/" className="rounded-lg px-2 py-1 text-[#F4F1E9]/50 hover:text-[#F4F1E9]">
+          </Link>
+          <Link href="/" className="rounded-lg px-2 py-1 text-[#F4F1E9]/50 hover:text-[#F4F1E9]">
             View the map
-          </a>
+          </Link>
         </nav>
 
         <header className="flex flex-col gap-3">
