@@ -392,30 +392,32 @@ export function renderUnit(kit: UnitKit, input: UnitInput): UnitOutput {
     const b = mesh(geo(new THREE.BoxGeometry(D, hgt, 0.01)), hm, body);
     b.rotation.y = Math.PI / 2;
     b.position.set(W - 0.01, hgt / 2, D / 2);
-    const s2 = signTexture({ name: premium ? "PREMIUM SPOT" : "AVAILABLE", brand: premium ? PAL.sign : "#26303f", accent: PAL.screen }, 84);
-    owned.push(s2.tex);
-    s2.draw(null);
-    const bw = s2.w * SIGN_TEXEL * (premium ? 1.3 : 0.9);
-    const bh = s2.h * SIGN_TEXEL * (premium ? 1.3 : 0.9);
-    const board = new THREE.Group();
-    const bz = 0.1;
-    const bx = W / 2 - D / 2 + bz;
-    board.position.set(bx, h * 0.6 + bh / 2, bz);
-    board.rotation.order = "YXZ";
-    board.rotation.y = Math.PI / 4;
-    board.rotation.x = -PITCH * 0.85;
-    mesh(geo(new THREE.PlaneGeometry(bw, bh)), own(new THREE.MeshBasicMaterial({ map: s2.tex, toneMapped: false, transparent: !premium, opacity: premium ? 1 : 0.85 })), board);
     if (premium) {
-      const t2 = tagTexture("AVAILABLE - CLAIM IT", PAL.screen);
-      owned.push(t2.tex);
-      const tw = t2.w * SIGN_TEXEL;
-      const th = t2.h * SIGN_TEXEL;
-      const tg = mesh(geo(new THREE.PlaneGeometry(tw, th)), own(new THREE.MeshBasicMaterial({ map: t2.tex, toneMapped: false })), board);
-      tg.position.set(-bw / 2 + tw / 2, -bh / 2 - th / 2 - 0.01, 0.002);
-      root.userData.claimUrl = "/pricing";
+      const s2 = signTexture({ name: premium ? "PREMIUM SPOT" : "AVAILABLE", brand: premium ? PAL.sign : "#26303f", accent: PAL.screen }, 84);
+      owned.push(s2.tex);
+      s2.draw(null);
+      const bw = s2.w * SIGN_TEXEL * (premium ? 1.3 : 0.9);
+      const bh = s2.h * SIGN_TEXEL * (premium ? 1.3 : 0.9);
+      const board = new THREE.Group();
+      const bz = 0.1;
+      const bx = W / 2 - D / 2 + bz;
+      board.position.set(bx, h * 0.6 + bh / 2, bz);
+      board.rotation.order = "YXZ";
+      board.rotation.y = Math.PI / 4;
+      board.rotation.x = -PITCH * 0.85;
+      mesh(geo(new THREE.PlaneGeometry(bw, bh)), own(new THREE.MeshBasicMaterial({ map: s2.tex, toneMapped: false, transparent: !premium, opacity: premium ? 1 : 0.85 })), board);
+      if (premium) {
+        const t2 = tagTexture("AVAILABLE - CLAIM IT", PAL.screen);
+        owned.push(t2.tex);
+        const tw = t2.w * SIGN_TEXEL;
+        const th = t2.h * SIGN_TEXEL;
+        const tg = mesh(geo(new THREE.PlaneGeometry(tw, th)), own(new THREE.MeshBasicMaterial({ map: t2.tex, toneMapped: false })), board);
+        tg.position.set(-bw / 2 + tw / 2, -bh / 2 - th / 2 - 0.01, 0.002);
+        root.userData.claimUrl = "/pricing";
+      }
+      body.add(board);
+      topY = y0 + h * 0.6 + bh + 0.04;
     }
-    body.add(board);
-    topY = y0 + h * 0.6 + bh + 0.04;
   }
 
   /* ---------------- premium frame + brand light spill on the walkway ---------------- */
