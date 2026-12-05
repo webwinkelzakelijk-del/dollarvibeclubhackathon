@@ -36,6 +36,13 @@ const FROM: Record<string, gsap.TweenVars> = {
   clip: { clipPath: "inset(0 100% 0 0)", autoAlpha: 0 },
 };
 
+const REST: Record<string, gsap.TweenValue> = { x: 0, y: 0, scale: 1, autoAlpha: 1, clipPath: "inset(0 0% 0 0)" };
+function toOf(from: gsap.TweenVars): gsap.TweenVars {
+  const to: gsap.TweenVars = {};
+  for (const k of Object.keys(from)) if (k in REST) to[k] = REST[k];
+  return to;
+}
+
 export type EntranceOptions = {
   delay?: number;
   stagger?: number;
@@ -60,7 +67,12 @@ export function holoEntrance(root: Element, opts: EntranceOptions = {}): gsap.co
   const tl = g.timeline({ delay: opts.delay ?? 0, defaults: { ease: HOLO_MOTION.ease, duration: opts.duration ?? HOLO_MOTION.dur } });
   items.forEach((el, i) => {
     const kind = el.getAttribute("data-holo-in") || "up";
-    tl.from(el, { ...(FROM[kind] ?? FROM.up), clearProps: "transform,clipPath" }, i * (opts.stagger ?? HOLO_MOTION.stagger));
+    // CSS transitions on the same properties would fight the tween (and, after a StrictMode
+    // re-run, make GSAP capture a half-transitioned value as the end state): pause them.
+    // Explicit end values (fromTo) so a half-finished state is never captured as the target.
+    g.set(el, { transition: "none" });
+    const from = FROM[kind] ?? FROM.up;
+    tl.fromTo(el, from, { ...toOf(from), clearProps: "transform,clipPath,transition,opacity,visibility" }, i * (opts.stagger ?? HOLO_MOTION.stagger));
   });
   splits.forEach((el) => {
     const split = SplitText.create(el, { type: "lines,chars", mask: "lines" });
