@@ -13,9 +13,10 @@ import { freshUser, getOwnDraft, getStatus, roomBrief, STATUS_MEANING, summarize
 import { EXAMPLE_BRAND, EXAMPLE_ROOM } from "./example-room";
 import { KIT_IDS, KIT_SAMPLE_NAMES, listKits, renderKit, suggestKit, type KitId } from "@/lib/room-kits";
 import { kitThumbnail } from "@/lib/room-kits/thumb";
+import { getBrandImport, runBrandImport } from "@/lib/brand-import/service";
 
 const SERVER_INSTRUCTIONS = `Vibe Tribe is a premium business district on an isometric map: every brand (a law firm, a bank, a florist, a creator, a SaaS) owns one square plot with its own pavilion. The district is neutral; the brand supplies the colour. You are building the room for the account you are linked to.
-Fastest path: get_status -> (if unpaid, ask the owner, then simulate_listing_payment) -> get_room_brief -> interview the owner (incl. brand colours) -> list_room_kits -> create_room_from_kit -> show the owner -> submit_for_review.
+Fastest path: get_status -> (if unpaid, ask the owner, then simulate_listing_payment) -> import_brand { url } if they have a website (confirm the proposal) -> get_room_brief -> interview the owner for the rest -> list_room_kits -> create_room_from_kit { importId, profile } -> show the owner -> submit_for_review.
 Custom path: ... -> design an SVG room on the 512x512 template -> preview_room (you get a PNG back; look at it and fix issues) -> create_room_draft -> show the owner -> submit_for_review.
 Drafts are private until an admin approves them. Never invent facts, metrics or contact details about the owner's business: ask.`;
 
@@ -271,22 +272,68 @@ ${kits.map((k) => `- ${k.id}: ${k.description} Suits: ${k.industries.join(", ")}
     }),
   );
 
+  /* import_brand */
+  server.registerTool(
+    "import_brand",
+    {
+      title: "Import a brand from a website",
+      description:
+        "Type your website, get your building. Fetches the owner's public homepage and PROPOSES a brand kit: business name, tagline, primary + accent colours, a square logo, a building spec (style, floors, rooftop, facade colours) and the best room kit. Nothing is saved. Show the owner the proposal, confirm or adjust it with them, then pass the returned importId to create_room_from_kit (the logo comes along automatically). Works with company sites and with YouTube/GitHub profile pages. Rate limit: 10 per minute.",
+      inputSchema: { url: z.string().min(3).max(2000).describe("The business website, e.g. breezedeploy.dev or https://www.youtube.com/@channel") },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    safe(async ({ url }: { url: string }) => {
+      const r = await runBrandImport(await me(), url);
+      const content: CallToolResult["content"] = [];
+      const lines = [
+        `Brand import from ${r.url} (confidence: ${r.confidence}). importId: ${r.importId}`,
+        `Name: ${r.profile.name}`,
+        r.profile.tagline ? `Tagline: ${r.profile.tagline}` : "Tagline: (none found; ask the owner)",
+        `Category: ${r.profile.category}  ->  room kit "${r.kit}", building ${r.building.style} (${r.building.floors} floors, ${r.building.rooftop} rooftop)`,
+        `Colours: primary ${r.brand.primary} (${r.sources.primary ?? "default"}), accent ${r.brand.accent} (${r.sources.accent ?? "default"})`,
+        `Logo: ${r.brand.logo ? `found (${r.sources.logo}), shown below` : "none found; ask the owner for an SVG/PNG"}`,
+        ...(r.warnings.length ? ["", "Warnings:", ...r.warnings.map((w) => `- ${w}`)] : []),
+        "",
+        "This is a proposal: confirm it with the owner, ask for the missing required profile fields (ownerName, country, story, cta), then call create_room_from_kit { importId, profile } (leave brand.logo out; it is taken from the import).",
+      ];
+      content.push({ type: "text", text: lines.join("\n") });
+      if (r.brand.logo) content.push({ type: "image", data: r.brand.logo.split(",")[1], mimeType: "image/png" });
+      const { logo: _logo, ...brandNoLogo } = r.brand;
+      void _logo;
+      content.push({ type: "text", text: JSON.stringify({ importId: r.importId, profile: r.profile, brand: { ...brandNoLogo, logo: r.brand.logo ? "(stored with the import)" : undefined }, building: { ...r.building }, kit: r.kit, suggestions: r.suggestions }, null, 2) });
+      return { content };
+    }),
+  );
+
   /* create_room_from_kit */
   server.registerTool(
     "create_room_from_kit",
     {
       title: "Create a room from a kit (no drawing)",
       description:
-        "Builds a polished, on-brand room from a kit and saves it as a PRIVATE draft (source mcp): the kit's pavilion in profile.brand.primary / accent, the business name (and profile.brand.logo, if given) on the sign, and the kiosk mainframe already declared. Returns the version id and a preview IMAGE. Fill the profile with the owner's real answers (get_room_brief has the questions) and ask for brand colours first. Omit kit to pick one from profile.category. Set dryRun=true to see the result without saving. Then show the owner and call submit_for_review.",
+        "Builds a polished, on-brand room from a kit and saves it as a PRIVATE draft (source mcp): the kit's pavilion in profile.brand.primary / accent, the business name (and the logo) on the sign, and the kiosk mainframe already declared. Returns the version id and a preview IMAGE. If the owner has a website, call import_brand first and pass its importId: the imported logo, colours, building and kit fill anything you leave out (no need to copy the logo). Fill the profile with the owner's real answers (get_room_brief has the questions). Omit kit to pick one from profile.category. Set dryRun=true to see the result without saving. Then show the owner and call submit_for_review.",
       inputSchema: {
         kit: z.enum(KIT_IDS as [KitId, ...KitId[]]).optional().describe("office | shop | cafe | studio | clinic | showroom | workshop (see list_room_kits)"),
         profile: ProfileSchema.describe("The public business profile, including brand { primary, accent?, logo? }"),
         dryRun: z.boolean().optional().describe("true = preview only, do not save"),
+        importId: z.string().max(40).optional().describe("From import_brand: fills brand.logo/colours, building and the kit when you leave them out"),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
-    safe(async (args: { kit?: KitId; profile: z.infer<typeof ProfileSchema>; dryRun?: boolean }) => {
-      const kitId = args.kit ?? suggestKit(args.profile.category);
+    safe(async (args: { kit?: KitId; profile: z.infer<typeof ProfileSchema>; dryRun?: boolean; importId?: string }) => {
+      let importedKit: KitId | undefined;
+      if (args.importId) {
+        const imp = await getBrandImport(await me(), args.importId);
+        if (!imp) return { isError: true, content: [{ type: "text", text: `No brand import ${args.importId} on this account in the last 24 h. Call import_brand { url } again.` }] };
+        args.profile = {
+          ...args.profile,
+          brand: { ...imp.brand, ...(args.profile.brand ?? {}), logo: args.profile.brand?.logo ?? imp.brand.logo },
+          building: args.profile.building ?? ProfileSchema.shape.building.parse(imp.building),
+          website: args.profile.website ?? imp.profile.website,
+        };
+        importedKit = imp.kit as KitId;
+      }
+      const kitId = args.kit ?? importedKit ?? suggestKit(args.profile.category);
       const { svg, mainframe } = renderKit(kitId, args.profile.brand ?? null, { name: args.profile.name, category: args.profile.category });
       const brandColor = args.profile.brand?.primary;
       if (args.dryRun) {
@@ -422,9 +469,9 @@ ${JSON.stringify(summarizeVersion(version, origin), null, 2)}`,
 
 Follow these steps with the vibetribe tools:
 1. Call get_status. If membership is unpaid, ask me whether to pay the simulated $10 listing fee (no real money) and only then call simulate_listing_payment with confirm=true.
-2. Call get_room_brief and read the look, the brand kit and the profile questions.
+2. If I have a website, call import_brand with it and show me the proposed name, colours, logo, building and kit; ask me to confirm. Then call get_room_brief and read the look, the brand kit and the profile questions.
 3. Interview me with the profile questions, two or three at a time. Use only my answers; never invent numbers, quotes or contact details. Required: name, tagline, ownerName, category, country, story, cta (label + URL).
-4. Ask for my brand colours (primary hex, optional accent) and logo if I have one. FASTEST: call list_room_kits, suggest the kit that fits my business, and build it with create_room_from_kit { kit, profile } (skip to step 6's preview). Or, if I want something custom, design a 512x512 SVG room on the 2:1 isometric floor diamond as a premium branded pavilion or storefront in a business district (not a game): clean architecture, glass, warm interior light, furniture for my industry, my name on a sign in my brand colour, and a mainframe (computer/terminal/screen visitors tap, screen in #72C6BD). Light from the upper left, shadows down-right, transparent background, nothing drawn below the floor. Subtle motion is welcome (a glow breathing, light sweeping across glass).
+4. Ask for my brand colours (primary hex, optional accent) and logo if I have one. FASTEST: call list_room_kits, suggest the kit that fits my business (or the one import_brand proposed), and build it with create_room_from_kit { kit, profile, importId } (skip to step 6's preview). Or, if I want something custom, design a 512x512 SVG room on the 2:1 isometric floor diamond as a premium branded pavilion or storefront in a business district (not a game): clean architecture, glass, warm interior light, furniture for my industry, my name on a sign in my brand colour, and a mainframe (computer/terminal/screen visitors tap, screen in #72C6BD). Light from the upper left, shadows down-right, transparent background, nothing drawn below the floor. Subtle motion is welcome (a glow breathing, light sweeping across glass).
 5. Call preview_room with { svg, mainframe, brand } and look at the image. Fix every reported check and anything that looks off, then preview again.
 6. Custom path: call create_room_draft { profile, mainframe, svg }, then preview_room { versionId }. Either way, show me the result.
 7. When I say it's good, call submit_for_review and tell me where to follow it (${u.dashboard}).`,

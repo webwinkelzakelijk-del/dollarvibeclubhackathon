@@ -119,9 +119,9 @@ export async function importBrand(input: string): Promise<BrandImportResult> {
     const page = await safeFetch(start, { accept: HTML_TYPES, allowTruncate: true, acceptHeader: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5" });
     finalUrl = new URL(page.url);
     head = parseHead(page.body.toString("utf8"));
-    if (page.truncated) warnings.push("The homepage is larger than 2 MB; only the first 2 MB were read.");
+    if (page.truncated && head.metas.length < 3) warnings.push("The homepage is larger than 2 MB; only the first 2 MB were read.");
   } catch (e) {
-    if (e instanceof FetchBlocked && (e.code === "bad_url" || e.code === "blocked_address")) throw e;
+    if (e instanceof FetchBlocked && (e.code === "bad_url" || e.code === "blocked_address" || e.code === "dns_failed")) throw e;
     warnings.push(`Couldn't read the homepage (${(e as Error).message}). Filled in what we could; please check every field.`);
   }
   const finalHost = finalUrl.hostname.replace(/^www\./, "");
@@ -138,7 +138,7 @@ export async function importBrand(input: string): Promise<BrandImportResult> {
   }
   if (platform) {
     const ogTitle = meta(head, "og:title", "twitter:title");
-    if (ogTitle && ogTitle.length <= 60 && !/^(youtube|github)$/i.test(ogTitle)) name = ogTitle.replace(/\s+-\s+YouTube$/i, "");
+    if (ogTitle && ogTitle.length <= 60 && !/^(youtube|github)$/i.test(ogTitle)) name = ogTitle.replace(/\s*[|\-–—]\s*(YouTube|LinkedIn|GitHub|X|Twitter|Instagram|TikTok|Facebook|Medium|Substack|Twitch)$/i, "");
   }
   name = shorten(name, 60);
   const tagline = pickTagline(head);
