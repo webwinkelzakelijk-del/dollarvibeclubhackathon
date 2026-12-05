@@ -44,7 +44,7 @@ type Props = { initialRooms: LiveRoom[]; initialSlug?: string | null; initialTab
 
 const SEEN_KEY = "vt_holo_seen";
 const DRAG_PX = 6;
-/** close-up fly distance (m) for the hub / a new neighbour: above the map's near limit (110 m) */
+/** close-up fly distance (m) for a new neighbour (the map resolves it against its near limit / block collision) */
 const FLY_DIST = 220;
 /** device tier on <html> so the CSS kit can drop blur etc. on weak devices (src/styles/holo.css) */
 const setHtmlTier = (t: number) => document.documentElement.setAttribute("data-holo-tier", String(t));
@@ -406,8 +406,8 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
       const s = b.pick(x, y);
       if (!s) return;
       if (s === "__hub") {
-        // the Tribe Center sits on the plaza at the origin; the map clamps distance to its own near limit
-        void m.camera3.flyTo({ x: 0, y: 0, z: 0 }, { distance: FLY_DIST, ms: 900 });
+        // the Tribe Center is the district core: back to the home framing (brands around it in view)
+        m.home?.();
         return;
       }
       if (s !== b.focused) void enterRoom(s);
