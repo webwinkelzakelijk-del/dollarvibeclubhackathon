@@ -17,14 +17,14 @@ export const HUB_ID = "__hub";
 /** Block footprint as a fraction of a cell (the rest is street / light pool). */
 export const FOOT = 0.56;
 /** Base block height (1 floor) and each extra vote floor, as fractions of a cell. */
-export const BASE_H = 0.52;
-export const FLOOR_H = 0.26;
+export const BASE_H = 0.62;
+export const FLOOR_H = 0.28;
 /** Never draw taller than this many floors (a runaway vote count must not spear the camera). */
 export const MAX_FLOORS = 24;
 
 /** Tribe Center hub (spans the 2x2 plaza). */
 export const HUB_FOOT = 1.18;
-export const HUB_H = 1.25;
+export const HUB_H = 1.05;
 
 export { VOTES_PER_TILE };
 

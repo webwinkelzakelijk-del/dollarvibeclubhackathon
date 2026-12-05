@@ -111,6 +111,7 @@ void main() {
   vec3 lines = mix(hi, uIce, 0.3) * edge * 1.1 + hi * (edgeGlow * 0.16 + floorLine * 0.5);
   float topFloor = smoothstep(h - floorH * 1.05, h - floorH * 0.95, y);
   lines += hi * flash * (0.6 * topFloor * isSide + 0.12);            // vote growth: the newest floor lights up
+  if (kind > 0.5 && kind < 1.5) lines *= 0.62;                     // hub: capped so it never saturates to a white blob
   vec3 col = body * (1.0 + hover * 0.9) + lines * uGain * (1.0 + hover * 0.35);
   float alpha = 0.58 + fres * 0.2 + edge * 0.42 + isTop * 0.06 + floorLine * 0.15 + hover * 0.08;
 
@@ -208,6 +209,7 @@ uniform float uTime;
 uniform float uBeamH;
 uniform float uGlow;
 uniform float uGain;
+uniform float uNearHub;   // 0 = camera at the hub … 1 = far
 varying vec2 vRing;
 varying vec2 vUv;
 varying float vH;
@@ -227,7 +229,7 @@ void main() {
     a = pow(1.0 - t, 1.6) * 0.33 * (0.8 + 0.2 * sin(uTime * 2.0 + vH * 0.5));
     col = mix(uIce, uBlueHi, t);
   }
-  a *= uGlow * uGain;
+  a *= uGlow * uGain * uNearHub;
   gl_FragColor = vec4(col * a, a);
 }
 `;
@@ -282,12 +284,14 @@ varying float vA;
 void main() {
   vec4 c = viewMatrix * modelMatrix * vec4(instanceMatrix[3].xyz + vec3(0.0, aLab.w + aLab.y * uLift, 0.0), 1.0);
   float d = -c.z;
-  c.xy += position.xy * vec2(uW, uW / 8.0);
-  c.y += sin(uTime * 1.1 + aLab.x) * uW * 0.01;
+  // world size far away, capped on screen up close (a label never balloons over the view)
+  float w = min(uW, d * 0.22);
+  c.xy += position.xy * vec2(w, w / 8.0);
+  c.y += sin(uTime * 1.1 + aLab.x) * w * 0.01;
   float col = mod(aLab.x, 2.0);
   float row = floor(aLab.x / 2.0);
   vUv = vec2((col + uv.x) / 2.0, 1.0 - (row + 1.0 - uv.y) / uRows);
-  vA = smoothstep(uFar, uNear, d) * (1.0 - aLab.z) * (1.0 - smoothstep(uFocusDist * 1.08, uFocusDist * 1.55, d));
+  vA = smoothstep(uFar, uNear, d) * (1.0 - aLab.z) * (1.0 - smoothstep(uFocusDist * 1.08, uFocusDist * 1.55, d)) * smoothstep(uNear * 0.12, uNear * 0.3, d);
   gl_Position = projectionMatrix * c;
 }
 `;

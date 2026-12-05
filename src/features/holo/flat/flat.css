@@ -1,0 +1,373 @@
+/* HOLO flat world (2D fallback). Tokens from src/styles/holo.css. Every per-room effect is a transform / opacity;
+   no backdrop-filter or filter on per-room or animated elements (weak phones). */
+
+.hf-root {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--holo-bg, #020814);
+  color: var(--holo-ice, #dce6ff);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  overscroll-behavior: none;
+}
+.hf-stage {
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+  transition: opacity 0.6s var(--holo-ease, cubic-bezier(0.16, 1, 0.3, 1));
+}
+.hf-stage.is-dragging { cursor: grabbing; }
+.hf-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+.hf-layer {
+  position: absolute;
+  inset: 0;
+  --cell: 40px;
+}
+.hf-root.is-room .hf-stage { opacity: 0.38; }
+
+/* ---------------------------------------------------------------- rooms */
+.hf-room {
+  --c: 47, 139, 255;
+  --hi: 95, 182, 255;
+  --sz: calc(var(--cell) * 0.56);
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: max(var(--sz), 22px);
+  height: max(var(--sz), 22px);
+  margin: calc(max(var(--sz), 22px) / -2) 0 0 calc(max(var(--sz), 22px) / -2);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  pointer-events: auto; /* world.css sets .vt-room { pointer-events: none } for the classic map */
+  will-change: transform;
+  -webkit-tap-highlight-color: transparent;
+}
+/* phones: a bigger invisible tap target than the drawn square */
+.hf-root.is-phone .hf-room::before {
+  content: "";
+  position: absolute;
+  inset: -10px;
+}
+.hf-room.is-gold { --c: 201, 138, 46; --hi: 242, 192, 107; }
+.hf-pool {
+  position: absolute;
+  inset: -110%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(var(--c), calc(0.3 + var(--fl, 1) * 0.03)), rgba(var(--c), 0.08) 55%, transparent);
+  pointer-events: none;
+}
+.hf-block {
+  position: absolute;
+  inset: 0;
+  transition: transform 0.45s var(--holo-ease, ease);
+}
+/* vote floors: stacked glass layers offset up-left, one per floor (max 8 drawn) */
+.hf-floor {
+  position: absolute;
+  inset: 0;
+  transform: translate(calc(var(--i) * -2px), calc(var(--i) * -3px));
+  background: rgba(var(--c), 0.1);
+  border: 1px solid rgba(var(--hi), 0.45);
+  transition: transform 0.9s var(--holo-ease, ease);
+}
+.hf-top {
+  position: absolute;
+  inset: 0;
+  transform: translate(calc((var(--fl, 1) - 1) * -2px), calc((var(--fl, 1) - 1) * -3px));
+  background:
+    repeating-linear-gradient(0deg, rgba(var(--hi), 0.07) 0 1px, transparent 1px 4px),
+    linear-gradient(160deg, rgba(var(--hi), 0.32), rgba(var(--c), 0.16) 60%, rgba(var(--c), 0.24));
+  border: 1px solid rgba(var(--hi), 0.95);
+  box-shadow: 0 0 10px rgba(var(--c), 0.55), inset 0 0 10px rgba(var(--hi), 0.25);
+  transition: transform 0.9s var(--holo-ease, ease), box-shadow 0.3s;
+}
+.hf-room:hover .hf-block,
+.hf-room:focus-visible .hf-block { transform: translateY(-4px) scale(1.06); }
+.hf-room:hover .hf-top,
+.hf-room:focus-visible .hf-top { box-shadow: 0 0 18px rgba(var(--hi), 0.75), inset 0 0 14px rgba(var(--hi), 0.4); }
+.hf-room:focus-visible { outline: none; }
+.hf-room.is-dim { opacity: 0.25; }
+.hf-room.is-growing .hf-top { animation: hf-flash 1.2s ease-out; }
+@keyframes hf-flash {
+  0% { box-shadow: 0 0 30px rgba(var(--hi), 1), inset 0 0 20px rgba(255, 255, 255, 0.6); }
+}
+/* construction: scan-line build (the block fills from the bottom, a bright line climbs) */
+.hf-room.is-building .hf-block { animation: hf-build 2.6s cubic-bezier(0.45, 0, 0.55, 1) both; }
+.hf-room.is-building .hf-block::after {
+  content: "";
+  position: absolute;
+  left: -4px;
+  right: -4px;
+  height: 2px;
+  background: var(--holo-ice, #dce6ff);
+  box-shadow: 0 0 10px #fff;
+  animation: hf-scan 2.6s cubic-bezier(0.45, 0, 0.55, 1) both;
+}
+@keyframes hf-build {
+  from { clip-path: inset(100% -20px -20px -20px); }
+  to { clip-path: inset(-40px -20px -20px -20px); }
+}
+@keyframes hf-scan {
+  from { bottom: 0; opacity: 1; }
+  92% { opacity: 1; }
+  to { bottom: 100%; opacity: 0; }
+}
+
+/* name chips: hover / focus always; all of them only when zoomed in enough (set by the host: .show-names) */
+.hf-chip {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 8px);
+  translate: -50% 0;
+  display: grid;
+  gap: 2px;
+  padding: 5px 8px 6px;
+  white-space: nowrap;
+  text-align: left;
+  background: var(--holo-panel-solid, #0e1830);
+  border: 1px solid rgba(var(--hi), 0.4);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%);
+  opacity: 0;
+  transition: opacity 0.25s;
+  pointer-events: none;
+  z-index: 2;
+}
+.hf-chip b {
+  font: 700 10.5px/1.15 var(--holo-font-mono, ui-monospace, monospace);
+  letter-spacing: var(--holo-tracking, 0.12em);
+  text-transform: uppercase;
+  color: rgb(var(--hi));
+}
+.hf-room:not(.is-gold) .hf-chip b { color: var(--holo-ice, #dce6ff); }
+.hf-chip em {
+  font: 600 9px/1.1 var(--holo-font-mono, ui-monospace, monospace);
+  font-style: normal;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--holo-dim, #6e7fa6);
+}
+.hf-root.show-names .hf-chip,
+.hf-room:hover .hf-chip,
+.hf-room:focus-visible .hf-chip { opacity: 1; }
+.hf-root.show-names .hf-chip em { display: none; }
+.hf-root.show-names .hf-room:hover .hf-chip em { display: block; }
+.hf-room:hover { z-index: 3; }
+/* phones: names only for the room under the finger, or when really close */
+.hf-root.is-phone.show-names .hf-chip { padding: 4px 6px; }
+.hf-root.is-phone.show-names .hf-chip b { font-size: 9.5px; }
+
+/* ---------------------------------------------------------------- Tribe Center hub */
+.hf-hub {
+  --hs: calc(var(--cell) * 1.18);
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: max(var(--hs), 34px);
+  height: max(var(--hs), 34px);
+  margin: calc(max(var(--hs), 34px) / -2) 0 0 calc(max(var(--hs), 34px) / -2);
+  pointer-events: none;
+  will-change: transform;
+}
+.hf-hub-core {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(160deg, rgba(220, 230, 255, 0.35), rgba(47, 139, 255, 0.22));
+  border: 1px solid rgba(220, 230, 255, 0.95);
+  box-shadow: 0 0 22px rgba(95, 182, 255, 0.6), 0 0 0 calc(var(--cell) * 0.12) rgba(95, 182, 255, 0.08), inset 0 0 18px rgba(220, 230, 255, 0.35);
+}
+.hf-hub-core::after {
+  content: "";
+  position: absolute;
+  inset: 22%;
+  border: 1px solid rgba(220, 230, 255, 0.7);
+  background: rgba(220, 230, 255, 0.12);
+}
+.hf-hub::before {
+  content: "";
+  position: absolute;
+  inset: -140%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(95, 182, 255, 0.4), rgba(47, 139, 255, 0.1) 55%, transparent);
+}
+.hf-hub-ring {
+  position: absolute;
+  border-radius: 50%;
+  border: 1px dashed rgba(95, 182, 255, 0.55);
+  animation: hf-spin 40s linear infinite;
+}
+.hf-hub-ring.r1 { inset: -45%; }
+.hf-hub-ring.r2 { inset: -85%; border-color: rgba(95, 182, 255, 0.3); animation-duration: 70s; animation-direction: reverse; }
+@keyframes hf-spin { to { transform: rotate(360deg); } }
+.hf-hub-name {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 10px);
+  translate: -50% 0;
+  white-space: nowrap;
+  color: var(--holo-ice, #dce6ff);
+  text-shadow: 0 0 8px rgba(47, 139, 255, 0.9);
+  opacity: 0.85;
+}
+
+/* ---------------------------------------------------------------- room view */
+.hf-roomview {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 16px;
+  padding: 72px 16px 24px;
+  pointer-events: none;
+  animation: hf-in 0.6s var(--holo-ease, ease) both;
+}
+.hf-roomview > * { pointer-events: auto; }
+.hf-holo {
+  --hc: 95, 182, 255;
+  position: relative;
+  width: min(54dvh, 88vw, 620px);
+  aspect-ratio: 1;
+  background:
+    radial-gradient(circle at 50% 62%, rgba(47, 139, 255, 0.2), transparent 70%),
+    linear-gradient(rgba(4, 17, 42, 0.78), rgba(4, 17, 42, 0.78));
+  border: 1px solid rgba(var(--hc), 0.35);
+  animation: hf-materialise 0.9s var(--holo-ease, ease) both;
+}
+.hf-roomview.is-gold .hf-holo { --hc: 242, 192, 107; }
+@keyframes hf-materialise {
+  from { clip-path: inset(100% 0 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+.hf-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+.hf-scan {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(0deg, rgba(95, 182, 255, 0.07) 0 1px, transparent 1px 3px);
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+.hf-br {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  border: 0 solid rgb(var(--hc));
+  z-index: 2;
+  pointer-events: none;
+}
+.hf-br.tl { left: -1px; top: -1px; border-width: 2px 0 0 2px; }
+.hf-br.tr { right: -1px; top: -1px; border-width: 2px 2px 0 0; }
+.hf-br.bl { left: -1px; bottom: -1px; border-width: 0 0 2px 2px; }
+.hf-br.br { right: -1px; bottom: -1px; border-width: 0 2px 2px 0; }
+
+/* the MAINFRAME hotspot on the art's own mainframe box: a real button, at least 44 px */
+.hf-mainframe {
+  position: absolute;
+  z-index: 3;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: rgba(114, 198, 189, 0.08);
+  box-shadow: 0 0 0 1px rgba(114, 198, 189, 0.95), 0 0 16px rgba(114, 198, 189, 0.5);
+  cursor: pointer;
+  animation: hf-pulse 1.8s ease-in-out infinite;
+}
+.hf-mainframe::before {
+  content: "";
+  position: absolute;
+  left: 22%;
+  right: 22%;
+  bottom: 100%;
+  height: 160%;
+  background: linear-gradient(to top, rgba(114, 198, 189, 0.35), rgba(114, 198, 189, 0));
+  pointer-events: none;
+}
+.hf-mainframe:hover,
+.hf-mainframe:focus-visible { background: rgba(114, 198, 189, 0.18); box-shadow: 0 0 0 2px #72c6bd, 0 0 24px rgba(114, 198, 189, 0.75); outline: none; }
+.hf-mainframe span {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  translate: -50% 0;
+  padding: 5px 8px;
+  white-space: nowrap;
+  background: var(--holo-panel-solid, #0e1830);
+  border: 1px solid rgba(114, 198, 189, 0.7);
+  color: var(--holo-ice, #dce6ff);
+  font: 700 9.5px/1 var(--holo-font-mono, ui-monospace, monospace);
+  letter-spacing: var(--holo-tracking, 0.12em);
+  text-transform: uppercase;
+}
+@keyframes hf-pulse { 50% { box-shadow: 0 0 0 1px rgba(114, 198, 189, 0.6), 0 0 8px rgba(114, 198, 189, 0.25); } }
+
+.hf-roomview-bar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.hf-roomview-info {
+  display: grid;
+  gap: 3px;
+  padding: 10px 16px;
+  min-width: 200px;
+}
+.hf-roomview-info strong {
+  font: 700 13px/1.2 var(--holo-font-mono, ui-monospace, monospace);
+  letter-spacing: var(--holo-tracking, 0.12em);
+  text-transform: uppercase;
+}
+@keyframes hf-in { from { opacity: 0; } }
+
+/* ---------------------------------------------------------------- toasts */
+.hf-toasts {
+  position: absolute;
+  z-index: 30;
+  top: 84px;
+  left: 50%;
+  translate: -50% 0;
+  display: grid;
+  gap: 8px;
+  width: min(440px, calc(100vw - 32px));
+}
+.hf-toast {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  font-size: 13px;
+  animation: hf-in 0.4s ease both;
+}
+.hf-toast.tone-teal { box-shadow: inset 2px 0 0 var(--holo-teal, #72c6bd); }
+.hf-toast.tone-gold { box-shadow: inset 2px 0 0 var(--holo-gold, #f2c06b); }
+
+@media (prefers-reduced-motion: reduce) {
+  .hf-hub-ring,
+  .hf-mainframe,
+  .hf-holo,
+  .hf-roomview,
+  .hf-room.is-building .hf-block,
+  .hf-room.is-building .hf-block::after { animation: none; }
+}
