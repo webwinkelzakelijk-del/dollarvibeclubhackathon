@@ -210,7 +210,7 @@ export function mountAds(scene: THREE.Object3D, slots: AdAnchor[], opts: MountAd
       if (merged) {
         const m = new THREE.Mesh(merged, frameMat);
         m.name = "ad-frames";
-        m.castShadow = quality === "high";
+        m.castShadow = false; // screens, frames, cables and dome columns never shade the mall
         m.receiveShadow = true;
         group.add(m);
         statics.push(m);

@@ -3,6 +3,7 @@ import type { LiveRoom } from "@/lib/rooms";
 import { levelCount, terraceDome } from "@/lib/terraces";
 import { mountAds, type AdHit, type AdsHandle } from "@/features/terrace/ads";
 import { mountEntrance, type EntranceHandle } from "@/features/terrace/dome";
+import { getMallMaterials } from "@/features/terrace/materials/library";
 import { adAnchors } from "./terrace-props";
 import type { Quality } from "./life";
 
@@ -60,7 +61,16 @@ export function mountMallExtras(root: THREE.Object3D, rooms: LiveRoom[], o: Opts
     a.update(sponsors);
     return a;
   };
-  const makeEntrance = () => mountEntrance(root, terraceDome(list), { renderer: o.renderer, quality, daylight, reveal, requestRender: o.requestRender });
+  const makeEntrance = () => {
+    const e = mountEntrance(root, terraceDome(list), { renderer: o.renderer, quality, daylight, reveal, requestRender: o.requestRender });
+    // reveal 0 = inside view: the WHOLE entrance (portal, forecourt, bridge, trees) is hidden from the default
+    // camera and casts no shadow; the arrival flow shows it with setReveal(r > 0)
+    e.group.visible = reveal > 0.001;
+    return e;
+  };
+  // on-demand rendering: T-7's textures stream in after the first frames; draw once more when they land
+  const redrawWhenTexturesLoad = (q: Quality) => void getMallMaterials(null, { quality: q }).ready.then(() => !disposed && o.requestRender());
+  redrawWhenTexturesLoad(quality);
   let ads = makeAds();
   let entrance = makeEntrance();
 
@@ -124,10 +134,13 @@ export function mountMallExtras(root: THREE.Object3D, rooms: LiveRoom[], o: Opts
       quality = q;
       ads.setQuality(q);
       entrance.setQuality(q);
+      redrawWhenTexturesLoad(q);
     },
     setReveal(r) {
       reveal = r;
+      entrance.group.visible = r > 0.001;
       entrance.setReveal(r);
+      o.requestRender();
     },
     dispose() {
       disposed = true;

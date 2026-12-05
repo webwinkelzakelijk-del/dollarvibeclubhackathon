@@ -240,6 +240,9 @@ export async function createEngine(
     }
     applyDaylight();
     for (const cb of settingsCbs) cb({ quality, daylight });
+    // the city's own daylight path (run by the settings callback) resets scene.environmentIntensity:
+    // the mall rig owns it in mall layout, so re-apply the rig last
+    mallLight?.setDaylight(daylight);
     requestRender();
   };
 
