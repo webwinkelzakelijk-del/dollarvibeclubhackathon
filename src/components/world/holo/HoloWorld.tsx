@@ -151,7 +151,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
     setEntry("map");
   }, []);
   // the tile reveal plays when the visitor actually reaches the map. After the CRT boot the intro match-cuts onto
-  // the home view (C-1), so the map is revealed INSTANTLY at the cut and the how-to sits over the finished city;
+  // the home view (C-1), so the map is revealed from the home view at the cut and the how-to sits over the finished city;
   // ?boot=0 and share links (no boot) keep the animated reveal.
   const revealed = useRef(false);
   useEffect(() => {
@@ -159,7 +159,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
     const afterBoot = bootPlayed.current;
     if (entry !== "map" && !afterBoot) return;
     revealed.current = true;
-    void mapRef.current?.reveal(afterBoot ? { instant: true } : undefined);
+    void mapRef.current?.reveal(afterBoot ? { fromHome: true, ms: 500 } : undefined);
   }, [entry, ready]);
 
   /* ----------------------------------------- room view / profile ------------------------------------------ */

@@ -78,8 +78,9 @@ export type HoloMap = {
   camera3: CameraHooks;
   onCamera: (cb: (s: HoloCameraState) => void) => () => void;
   /** play the tile reveal (entry) and resolve when done; resolves immediately with reduced motion */
-  /** instant: show the finished home view at once (the CRT intro match-cuts onto it); still marks holo:revealed */
-  reveal: (opts?: { instant?: boolean }) => Promise<void>;
+  /** fromHome: the camera stays at the home view and the core tiles are complete at once (the CRT intro match-cuts
+   *  onto it), outer tiles finish over `ms` (C-2, default 500); still marks holo:revealed */
+  reveal: (opts?: { fromHome?: boolean; ms?: number }) => Promise<void>;
   /** zoom buttons in the HUD (+1 / -1 steps), and "recentre" */
   zoomBy?: (steps: number) => void;
   home?: () => void;
