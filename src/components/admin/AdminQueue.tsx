@@ -223,7 +223,7 @@ function QueueCard({
                     </span>
                   )}
                   {chosenUnit?.premium && (
-                    <span className="mr-1.5 inline-flex items-center border border-[#F2C06B]/70 bg-[#F2C06B]/15 px-2 py-0.5 text-[11px] font-semibold text-[#F2C06B]">
+                    <span className="hp-keep-gold mr-1.5 inline-flex items-center border border-[#F2C06B]/70 bg-[#F2C06B]/15 px-2 py-0.5 text-[11px] font-semibold text-[#F2C06B]">
                       {chosenUnit.premium === "sponsored" ? "Sponsored spot" : "★ Premium spot"}
                     </span>
                   )}
