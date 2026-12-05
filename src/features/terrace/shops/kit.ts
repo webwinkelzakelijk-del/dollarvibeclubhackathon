@@ -14,22 +14,25 @@ import { ArtAtlas, SignAtlas } from "./atlases";
 export class StorefrontKit {
   readonly uniforms: CityUniforms;
   readonly city: THREE.Material;
-  readonly glass: THREE.MeshStandardMaterial;
+  readonly glass: THREE.Material;
   readonly art: THREE.MeshBasicMaterial;
   readonly sign: THREE.Material;
   readonly spill: THREE.MeshBasicMaterial;
   readonly signs = new SignAtlas();
   readonly arts = new ArtAtlas();
   private ownCity: boolean;
+  private ownNight: boolean;
   /** called when an atlas changes (logo / room art loaded): request a render */
   onChange: () => void = () => {};
 
-  constructor(opts: { cityMaterial?: THREE.Material; uniforms?: CityUniforms } = {}) {
+  private ownGlass: boolean;
+  constructor(opts: { cityMaterial?: THREE.Material; uniforms?: CityUniforms; glass?: THREE.Material } = {}) {
+    this.ownNight = !opts.uniforms;
     this.uniforms = opts.uniforms ?? { uNight: { value: 1 }, uTime: { value: 0 }, uPulse: { value: 1 } };
     this.ownCity = !opts.cityMaterial;
     this.city = opts.cityMaterial ?? createCityMaterial(this.uniforms);
-    this.glass = new THREE.MeshStandardMaterial({ color: "#a9d8e6", roughness: 0.06, metalness: 0.1, transparent: true, opacity: 0.22, depthWrite: false, envMapIntensity: 1.4 });
-    this.glass.name = "storefront-glass";
+    this.ownGlass = !opts.glass;
+    this.glass = opts.glass ?? new THREE.MeshStandardMaterial({ color: "#cfe9f1", roughness: 0.05, metalness: 0.05, transparent: true, opacity: 0.14, depthWrite: false, envMapIntensity: 1.2, name: "storefront-glass" });
     this.art = new THREE.MeshBasicMaterial({ map: this.arts.texture, transparent: true, alphaTest: 0.45 });
     this.art.name = "storefront-art";
     this.sign = createAtlasMaterial(this.signs.texture, this.uniforms);
@@ -43,13 +46,14 @@ export class StorefrontKit {
 
   /** Interior art is unlit: slightly dimmer by day, full warm at night (lit shops). */
   setDaylight(d: number) {
+    if (this.ownNight) this.uniforms.uNight.value = 1 - d;
     this.art.color.setScalar(0.88 + 0.12 * (1 - d));
     this.spill.opacity = 0.25 + 0.45 * (1 - d);
   }
 
   dispose() {
     if (this.ownCity) this.city.dispose();
-    this.glass.dispose();
+    if (this.ownGlass) this.glass.dispose();
     this.art.dispose();
     this.sign.dispose();
     this.spill.dispose();

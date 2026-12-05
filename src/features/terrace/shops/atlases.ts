@@ -26,6 +26,7 @@ const SW = 2048;
 const FASCIA = { w: 512, h: 80 };
 const BLADE = { w: 80, h: 200 };
 const BADGE = { w: 256, h: 48 };
+const CORNER = { w: 160, h: 160 };
 
 type Alloc = { x: number; y: number; w: number; h: number };
 
@@ -47,14 +48,16 @@ class Shelf {
   }
 }
 
-export type SignSpec = { key: string; name: string; primary: string; accent: string; logo?: string | null };
+/** Fascia styles as in the reference: brand panel, dark navy panel, white panel, illuminated light-box. */
+export type SignStyle = "brand" | "navy" | "white" | "lightbox";
+export type SignSpec = { key: string; name: string; primary: string; accent: string; logo?: string | null; style?: SignStyle };
 
 export class SignAtlas {
   readonly canvas = document.createElement("canvas");
   readonly texture: THREE.CanvasTexture;
   private ctx: CanvasRenderingContext2D;
   private shelf = new Shelf(SW);
-  private slots = new Map<string, { fascia: Alloc; blade: Alloc }>();
+  private slots = new Map<string, { fascia: Alloc; blade: Alloc; corner: Alloc }>();
   private badges = new Map<string, Alloc>();
   private specs = new Map<string, SignSpec>();
   private logos = new Map<string, HTMLImageElement>();
@@ -83,10 +86,10 @@ export class SignAtlas {
   }
 
   /** Fascia + blade rects for a brand (drawn once per key; logo arrives async). */
-  sign(spec: SignSpec): { fascia: () => Rect; blade: () => Rect } {
+  sign(spec: SignSpec): { fascia: () => Rect; blade: () => Rect; corner: () => Rect } {
     let s = this.slots.get(spec.key);
     if (!s || JSON.stringify(this.specs.get(spec.key)) !== JSON.stringify(spec)) {
-      s ??= { fascia: this.shelf.alloc(FASCIA.w, FASCIA.h), blade: this.shelf.alloc(BLADE.w, BLADE.h) };
+      s ??= { fascia: this.shelf.alloc(FASCIA.w, FASCIA.h), blade: this.shelf.alloc(BLADE.w, BLADE.h), corner: this.shelf.alloc(CORNER.w, CORNER.h) };
       this.ensureHeight(this.shelf.height);
       this.slots.set(spec.key, s);
       this.specs.set(spec.key, spec);
@@ -103,7 +106,7 @@ export class SignAtlas {
     }
     const slot = s;
     // rects are functions: the canvas may grow (rows re-normalise) after more brands are added
-    return { fascia: () => this.rect(slot.fascia), blade: () => this.rect(slot.blade) };
+    return { fascia: () => this.rect(slot.fascia), blade: () => this.rect(slot.blade), corner: () => this.rect(slot.corner) };
   }
 
   /** Small badge ("SPONSORED", "PREMIUM SPOT · AVAILABLE"). */
@@ -137,46 +140,52 @@ export class SignAtlas {
     const logo = spec.logo ? this.logos.get(spec.logo) : undefined;
     const ink = luma(spec.primary) > 0.6 ? "#10151D" : "#FFFFFF";
 
-    // ---- fascia: brand panel, darker bottom lip, logo tile, bold name
+    // ---- fascia (style varies like the reference): panel, logo tile left, big bold name
     const f = s.fascia;
+    const style = spec.style ?? "brand";
+    const panel = style === "navy" ? "#141a24" : style === "white" ? "#f6f6f3" : style === "lightbox" ? mixHex(spec.primary, "#ffffff", 0.55) : spec.primary;
+    const fInk = style === "navy" ? "#ffffff" : style === "white" ? "#141a24" : style === "lightbox" ? mixHex(spec.primary, "#000000", 0.55) : ink;
     x.save();
     x.clearRect(f.x, f.y, f.w, f.h);
     const g = x.createLinearGradient(0, f.y, 0, f.y + f.h);
-    g.addColorStop(0, mixHex(spec.primary, "#ffffff", 0.12));
-    g.addColorStop(1, mixHex(spec.primary, "#000000", 0.18));
+    g.addColorStop(0, mixHex(panel, "#ffffff", 0.1));
+    g.addColorStop(1, mixHex(panel, "#000000", 0.12));
     x.fillStyle = g;
     x.fillRect(f.x, f.y, f.w, f.h);
-    x.fillStyle = mixHex(spec.primary, "#000000", 0.45);
-    x.fillRect(f.x, f.y + f.h - 5, f.w, 5);
-    x.fillStyle = spec.accent;
-    x.fillRect(f.x, f.y + f.h - 7, f.w, 2);
+    // frame line + brand accent stripe for the neutral styles
+    x.strokeStyle = style === "white" ? "#d4d6d8" : "rgba(255,255,255,0.18)";
+    x.lineWidth = 2;
+    x.strokeRect(f.x + 1, f.y + 1, f.w - 2, f.h - 2);
+    if (style === "navy" || style === "white") {
+      x.fillStyle = spec.primary;
+      x.fillRect(f.x, f.y + f.h - 6, f.w, 6);
+    }
     const pad = 10;
-    const tile = f.h - pad * 2 - 6;
-    x.fillStyle = luma(spec.primary) > 0.6 ? "#10151D" : "#FFFFFF";
-    roundRect(x, f.x + pad, f.y + pad - 2, tile, tile, 9);
+    const tile = f.h - pad * 2;
+    const tileBg = style === "brand" ? (luma(spec.primary) > 0.6 ? "#10151D" : "#FFFFFF") : spec.primary;
+    x.fillStyle = tileBg;
+    roundRect(x, f.x + pad, f.y + pad, tile, tile, 9);
     x.fill();
     if (logo) {
       x.save();
-      roundRect(x, f.x + pad + 3, f.y + pad + 1, tile - 6, tile - 6, 7);
+      roundRect(x, f.x + pad + 3, f.y + pad + 3, tile - 6, tile - 6, 7);
       x.clip();
-      x.drawImage(logo, f.x + pad + 3, f.y + pad + 1, tile - 6, tile - 6);
+      x.drawImage(logo, f.x + pad + 3, f.y + pad + 3, tile - 6, tile - 6);
       x.restore();
     } else {
-      x.fillStyle = spec.primary;
+      x.fillStyle = style === "brand" ? spec.primary : luma(spec.primary) > 0.6 ? "#10151D" : "#FFFFFF";
       x.textAlign = "center";
       x.textBaseline = "middle";
       x.font = `800 ${Math.round(tile * 0.62)}px ${FONT}`;
-      x.fillText((spec.name.match(/[A-Za-z0-9]/)?.[0] ?? "★").toUpperCase(), f.x + pad + tile / 2, f.y + pad - 2 + tile / 2 + 3);
+      x.fillText((spec.name.match(/[A-Za-z0-9]/)?.[0] ?? "★").toUpperCase(), f.x + pad + tile / 2, f.y + pad + tile / 2 + 3);
     }
-    x.fillStyle = ink;
+    x.fillStyle = fInk;
     x.textAlign = "left";
     x.textBaseline = "middle";
     const tx = f.x + pad + tile + 14;
     const maxW = f.w - (tx - f.x) - pad;
-    fitFont(x, spec.name, maxW, 46, "800");
-    x.shadowColor = "rgba(0,0,0,0.25)";
-    x.shadowOffsetY = 2;
-    x.fillText(spec.name, tx, f.y + (f.h - 6) / 2 + 2);
+    fitFont(x, spec.name, maxW, 50, "800");
+    x.fillText(spec.name, tx, f.y + f.h / 2 + 2);
     x.restore();
 
     // ---- blade: dark plate, logo disc, vertical name
@@ -206,6 +215,35 @@ export class SignAtlas {
     x.textBaseline = "middle";
     fitFont(x, spec.name, b.h - 84, 30, "800");
     x.fillText(spec.name, 0, 2);
+    x.restore();
+
+    // ---- corner sign box face: brand square, logo disc, name (camera-facing, reads straight)
+    const c = s.corner;
+    x.save();
+    x.clearRect(c.x, c.y, c.w, c.h);
+    const cg = x.createLinearGradient(0, c.y, 0, c.y + c.h);
+    cg.addColorStop(0, mixHex(spec.primary, "#ffffff", 0.1));
+    cg.addColorStop(1, mixHex(spec.primary, "#000000", 0.2));
+    x.fillStyle = cg;
+    roundRect(x, c.x + 2, c.y + 2, c.w - 4, c.h - 4, 18);
+    x.fill();
+    x.fillStyle = luma(spec.primary) > 0.6 ? "#10151D" : "#FFFFFF";
+    x.beginPath();
+    x.arc(c.x + c.w / 2, c.y + 58, 38, 0, Math.PI * 2);
+    x.fill();
+    if (logo) x.drawImage(logo, c.x + c.w / 2 - 28, c.y + 30, 56, 56);
+    else {
+      x.fillStyle = spec.primary;
+      x.textAlign = "center";
+      x.textBaseline = "middle";
+      x.font = `800 46px ${FONT}`;
+      x.fillText((spec.name.match(/[A-Za-z0-9]/)?.[0] ?? "★").toUpperCase(), c.x + c.w / 2, c.y + 60);
+    }
+    x.fillStyle = ink;
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    fitFont(x, spec.name, c.w - 18, 30, "800");
+    x.fillText(spec.name, c.x + c.w / 2, c.y + 126);
     x.restore();
     this.texture.needsUpdate = true;
   }

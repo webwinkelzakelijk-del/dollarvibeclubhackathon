@@ -16,6 +16,28 @@ const SCREEN = "#72C6BD";
 type B = (p: Parts, at: (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, c: string, pbr: PBR, e?: ReturnType<typeof emitOf>) => void, brand: string, accent: string) => void;
 
 const PROPS: Record<string, B> = {
+  clothesRack: (_p, at, brand, accent) => {
+    at(-0.11, 0, -0.004, -0.104, 0.15, 0.004, "#8a98a8", METAL);
+    at(0.104, 0, -0.004, 0.11, 0.15, 0.004, "#8a98a8", METAL);
+    at(-0.11, 0.145, -0.004, 0.11, 0.152, 0.004, "#8a98a8", METAL);
+    const cols = [brand, accent, WHITE, DARK, brand];
+    for (let i = 0; i < 5; i++) at(-0.09 + i * 0.04, 0.055, -0.022, -0.065 + i * 0.04, 0.145, 0.022, cols[i], MATTE);
+  },
+  displayTable: (_p, at, brand, accent) => {
+    at(-0.09, 0, -0.05, 0.09, 0.07, 0.05, WOOD, MATTE);
+    at(-0.07, 0.07, -0.03, -0.03, 0.095, 0.0, brand, SATIN);
+    at(-0.01, 0.07, -0.02, 0.03, 0.09, 0.02, accent, SATIN);
+    at(0.045, 0.07, -0.03, 0.075, 0.1, 0.0, WHITE, SATIN);
+  },
+  meetingTable: (_p, at, brand) => {
+    at(-0.11, 0.06, -0.05, 0.11, 0.067, 0.05, WHITE, MATTE);
+    at(-0.01, 0, -0.01, 0.01, 0.06, 0.01, DARK, METAL);
+    for (const [x, z] of [[-0.08, -0.08], [0, -0.08], [0.08, -0.08], [-0.08, 0.08], [0, 0.08], [0.08, 0.08]]) at(x - 0.02, 0, z - 0.02, x + 0.02, 0.04, z + 0.02, brand, MATTE);
+  },
+  wallShelf: (_p, at, brand, accent) => {
+    at(-0.12, 0, -0.02, 0.12, 0.2, 0.02, WHITE, MATTE);
+    for (let r = 0; r < 3; r++) for (let i = 0; i < 4; i++) at(-0.1 + i * 0.055, 0.02 + r * 0.06, 0.02, -0.065 + i * 0.055, 0.06 + r * 0.06, 0.03, (r + i) % 2 ? brand : accent, SATIN);
+  },
   counter: (_p, at, brand) => {
     at(-0.1, 0, -0.03, 0.1, 0.07, 0.03, brand, SATIN);
     at(-0.105, 0.07, -0.035, 0.105, 0.078, 0.035, WHITE, MATTE);

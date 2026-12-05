@@ -19,21 +19,21 @@ export function kindFor(category = "", style?: string | null): UnitKind {
 
 /** Signature props (ids from props.ts) + floor tone for the demo brands. */
 const SEED: Record<string, { kind: UnitKind; props: string[]; floor?: string }> = {
-  breezedeploy: { kind: "lab", props: ["rack", "rack", "deskScreens"] },
-  tommyyipxyz: { kind: "studio", props: ["camera", "softbox", "onair"], floor: "#2a2f3a" },
-  vital: { kind: "gym", props: ["treadmill", "treadmill", "weights"] },
+  breezedeploy: { kind: "lab", props: ["deskScreens", "rack", "deskScreens", "rack"] },
+  tommyyipxyz: { kind: "studio", props: ["camera", "softbox", "deskScreens", "onair"], floor: "#2a2f3a" },
+  vital: { kind: "gym", props: ["treadmill", "treadmill", "weights", "treadmill"], floor: "#5a1f24" },
   colateral: { kind: "studio", props: ["canvas", "deskScreens"], floor: "#3a3633" },
   novafront: { kind: "studio", props: ["easel", "plant"], floor: "#eeeaf8" },
-  "hey-quad": { kind: "office", props: ["reception", "plant"] },
+  "hey-quad": { kind: "office", props: ["reception", "meetingTable", "plant"] },
   dollarvibeclub: { kind: "lounge", props: ["sofa", "dj"], floor: "#2c2440" },
-  "b2g-pomodoro": { kind: "cafe", props: ["cafeTable", "counter"], floor: "#cfae86" },
-  yiplabs: { kind: "office", props: ["deskScreens", "plant"] },
-  vestige: { kind: "library", props: ["shelf", "shelf", "globe"], floor: "#8a6a4c" },
+  "b2g-pomodoro": { kind: "cafe", props: ["counter", "cafeTable", "cafeTable", "plant"], floor: "#cfae86" },
+  yiplabs: { kind: "office", props: ["deskScreens", "meetingTable", "plant"] },
+  vestige: { kind: "library", props: ["shelf", "displayTable", "shelf", "globe"], floor: "#8a6a4c" },
 };
 
 const KIND: Record<UnitKind, { props: string[]; floor: string }> = {
-  shop: { props: ["counter", "display"], floor: "#e9e4da" },
-  office: { props: ["deskScreens", "plant"], floor: "#d9dee4" },
+  shop: { props: ["clothesRack", "displayTable", "clothesRack", "counter"], floor: "#e9e4da" },
+  office: { props: ["deskScreens", "meetingTable", "plant"], floor: "#d9dee4" },
   studio: { props: ["camera", "softbox"], floor: "#2f343e" },
   lab: { props: ["rack", "deskScreens"], floor: "#262f3a" },
   gym: { props: ["treadmill", "weights"], floor: "#3a3f48" },
