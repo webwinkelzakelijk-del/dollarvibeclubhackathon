@@ -1,0 +1,767 @@
+{
+  "label": "round 2 (tiers, governor, ambient cap, T-2 batch)",
+  "base": "http://localhost:3145",
+  "view": "inside",
+  "at": "2026-12-05T20:22:21.937Z",
+  "results": [
+    {
+      "scenario": "desktop-high",
+      "fcp": 288,
+      "first3d": 643,
+      "detail": 10900,
+      "domContentLoaded": 204,
+      "load": 211,
+      "calls": 89,
+      "tris": 91820,
+      "fps": 143.7,
+      "p95": 7.8,
+      "cpuFrame": 2.78,
+      "idleFps": 46,
+      "longTaskMs": 15452,
+      "gpuMB": 150.2,
+      "geoMB": 14.2,
+      "texMB": 110.1,
+      "textures": 81,
+      "geometries": 309,
+      "programs": 152,
+      "meshes": 354,
+      "visibleMeshes": 70,
+      "batches": 0,
+      "dpr": 1,
+      "heapMB": 58,
+      "topGroups": [
+        [
+          "vt-city/tribe-center",
+          21
+        ],
+        [
+          "vt-city/terrace-mall",
+          19
+        ],
+        [
+          "vt-city/terrace-ads",
+          14
+        ],
+        [
+          "vt-city/light-pools",
+          1
+        ],
+        [
+          "vt-city/decals",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:MeshStandardMaterial",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-wallCladding",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-ceiling",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:storefront-spill",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:storefront-art",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-glass",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:storefront-sign",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:storefront-sign-anim",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-floorWood",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:storefront-kit-solid",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-steelPainted",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-metalBrushed",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:storefront-kit-glow",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-shutterRibbed",
+          1
+        ]
+      ],
+      "jsInitialKB": 173,
+      "jsLazyKB": 415,
+      "jsTotalKB": 588,
+      "texKB": 1378,
+      "glbKB": 1156,
+      "jsonKB": 16,
+      "wireKB": 3801,
+      "wallS": 25.5,
+      "errors": []
+    },
+    {
+      "scenario": "desktop-low",
+      "fcp": 188,
+      "first3d": 718,
+      "detail": 3715,
+      "domContentLoaded": 207,
+      "load": 207,
+      "calls": 68,
+      "tris": 43658,
+      "fps": 143.5,
+      "p95": 8.7,
+      "cpuFrame": 2.45,
+      "idleFps": 0,
+      "longTaskMs": 4583,
+      "gpuMB": 114.9,
+      "geoMB": 6.9,
+      "texMB": 98.1,
+      "textures": 51,
+      "geometries": 287,
+      "programs": 58,
+      "meshes": 333,
+      "visibleMeshes": 67,
+      "batches": 0,
+      "dpr": 1,
+      "heapMB": 33,
+      "topGroups": [
+        [
+          "vt-city/tribe-center",
+          21
+        ],
+        [
+          "vt-city/terrace-mall",
+          18
+        ],
+        [
+          "vt-city/terrace-ads",
+          14
+        ],
+        [
+          "vt-city/light-pools",
+          1
+        ],
+        [
+          "vt-city/decals",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:MeshStandardMaterial",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-wallCladding",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-ceiling",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:storefront-art",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-glass",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:storefront-sign",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-floorWood",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:storefront-kit-solid",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-steelPainted",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-metalBrushed",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:storefront-kit-glow",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-shutterRibbed",
+          1
+        ]
+      ],
+      "jsInitialKB": 173,
+      "jsLazyKB": 367,
+      "jsTotalKB": 540,
+      "texKB": 1378,
+      "glbKB": 1156,
+      "jsonKB": 16,
+      "wireKB": 3752,
+      "wallS": 14.5,
+      "errors": []
+    },
+    {
+      "scenario": "desktop-low-4x",
+      "fcp": 460,
+      "first3d": 1690,
+      "detail": 7412,
+      "domContentLoaded": 440,
+      "load": 906,
+      "calls": 68,
+      "tris": 43658,
+      "fps": 59.5,
+      "p95": 23.7,
+      "cpuFrame": 11.12,
+      "idleFps": 0,
+      "longTaskMs": 5266,
+      "gpuMB": 114.9,
+      "geoMB": 6.9,
+      "texMB": 98.1,
+      "textures": 51,
+      "geometries": 287,
+      "programs": 57,
+      "meshes": 333,
+      "visibleMeshes": 67,
+      "batches": 0,
+      "dpr": 1,
+      "heapMB": 53,
+      "topGroups": [
+        [
+          "vt-city/tribe-center",
+          21
+        ],
+        [
+          "vt-city/terrace-mall",
+          18
+        ],
+        [
+          "vt-city/terrace-ads",
+          14
+        ],
+        [
+          "vt-city/light-pools",
+          1
+        ],
+        [
+          "vt-city/decals",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:MeshStandardMaterial",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-wallCladding",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-ceiling",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:storefront-art",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-glass",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:storefront-sign",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-floorWood",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:storefront-kit-solid",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-steelPainted",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-metalBrushed",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:storefront-kit-glow",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-shutterRibbed",
+          1
+        ]
+      ],
+      "jsInitialKB": 173,
+      "jsLazyKB": 367,
+      "jsTotalKB": 540,
+      "texKB": 1378,
+      "glbKB": 1156,
+      "jsonKB": 16,
+      "wireKB": 3752,
+      "wallS": 19.6,
+      "errors": []
+    },
+    {
+      "scenario": "desktop-high-4x",
+      "fcp": 588,
+      "first3d": 2222,
+      "detail": 11254,
+      "domContentLoaded": 562,
+      "load": 998,
+      "calls": 89,
+      "tris": 91820,
+      "fps": 30.7,
+      "p95": 57.2,
+      "cpuFrame": 19.04,
+      "idleFps": 30.5,
+      "longTaskMs": 10948,
+      "gpuMB": 150.2,
+      "geoMB": 14.2,
+      "texMB": 110.1,
+      "textures": 81,
+      "geometries": 309,
+      "programs": 152,
+      "meshes": 354,
+      "visibleMeshes": 70,
+      "batches": 0,
+      "dpr": 1,
+      "heapMB": 47,
+      "topGroups": [
+        [
+          "vt-city/tribe-center",
+          21
+        ],
+        [
+          "vt-city/terrace-mall",
+          19
+        ],
+        [
+          "vt-city/terrace-ads",
+          14
+        ],
+        [
+          "vt-city/light-pools",
+          1
+        ],
+        [
+          "vt-city/decals",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:MeshStandardMaterial",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-wallCladding",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-ceiling",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:storefront-spill",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:storefront-art",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-glass",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:storefront-sign",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:storefront-sign-anim",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-floorWood",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:storefront-kit-solid",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-steelPainted",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-metalBrushed",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:storefront-kit-glow",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-shutterRibbed",
+          1
+        ]
+      ],
+      "jsInitialKB": 173,
+      "jsLazyKB": 415,
+      "jsTotalKB": 588,
+      "texKB": 1378,
+      "glbKB": 1156,
+      "jsonKB": 16,
+      "wireKB": 3801,
+      "wallS": 25,
+      "errors": []
+    },
+    {
+      "scenario": "phone-high",
+      "fcp": 288,
+      "first3d": 666,
+      "detail": 3125,
+      "domContentLoaded": 190,
+      "load": 253,
+      "calls": 85,
+      "tris": 91624,
+      "fps": 144,
+      "p95": 7.9,
+      "cpuFrame": 2.64,
+      "idleFps": 75.5,
+      "longTaskMs": 2357,
+      "gpuMB": 150.4,
+      "geoMB": 14.2,
+      "texMB": 110.1,
+      "textures": 77,
+      "geometries": 305,
+      "programs": 152,
+      "meshes": 354,
+      "visibleMeshes": 70,
+      "batches": 0,
+      "dpr": 2,
+      "heapMB": 51,
+      "topGroups": [
+        [
+          "vt-city/tribe-center",
+          21
+        ],
+        [
+          "vt-city/terrace-mall",
+          19
+        ],
+        [
+          "vt-city/terrace-ads",
+          14
+        ],
+        [
+          "vt-city/light-pools",
+          1
+        ],
+        [
+          "vt-city/decals",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:MeshStandardMaterial",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-wallCladding",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-ceiling",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:storefront-spill",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:storefront-art",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-glass",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:storefront-sign",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:storefront-sign-anim",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-floorWood",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:storefront-kit-solid",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-steelPainted",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-metalBrushed",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:storefront-kit-glow",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-shutterRibbed",
+          1
+        ]
+      ],
+      "jsInitialKB": 173,
+      "jsLazyKB": 415,
+      "jsTotalKB": 588,
+      "texKB": 1378,
+      "glbKB": 1156,
+      "jsonKB": 16,
+      "wireKB": 3801,
+      "wallS": 12.8,
+      "errors": []
+    },
+    {
+      "scenario": "phone-low",
+      "fcp": 220,
+      "first3d": 638,
+      "detail": 2478,
+      "domContentLoaded": 260,
+      "load": 261,
+      "calls": 64,
+      "tris": 43462,
+      "fps": 143.7,
+      "p95": 8.6,
+      "cpuFrame": 2.45,
+      "idleFps": 0,
+      "longTaskMs": 1582,
+      "gpuMB": 107.5,
+      "geoMB": 6.9,
+      "texMB": 98.1,
+      "textures": 47,
+      "geometries": 283,
+      "programs": 57,
+      "meshes": 333,
+      "visibleMeshes": 67,
+      "batches": 0,
+      "dpr": 1,
+      "heapMB": 48,
+      "topGroups": [
+        [
+          "vt-city/tribe-center",
+          21
+        ],
+        [
+          "vt-city/terrace-mall",
+          18
+        ],
+        [
+          "vt-city/terrace-ads",
+          14
+        ],
+        [
+          "vt-city/light-pools",
+          1
+        ],
+        [
+          "vt-city/decals",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:MeshStandardMaterial",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-wallCladding",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-ceiling",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:storefront-art",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-glass",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:storefront-sign",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-floorWood",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:storefront-kit-solid",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-steelPainted",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-metalBrushed",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:storefront-kit-glow",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-shutterRibbed",
+          1
+        ]
+      ],
+      "jsInitialKB": 173,
+      "jsLazyKB": 367,
+      "jsTotalKB": 540,
+      "texKB": 1378,
+      "glbKB": 1156,
+      "jsonKB": 16,
+      "wireKB": 3752,
+      "wallS": 12.2,
+      "errors": []
+    },
+    {
+      "scenario": "phone-low-4x",
+      "fcp": 348,
+      "first3d": 1773,
+      "detail": 5909,
+      "domContentLoaded": 259,
+      "load": 706,
+      "calls": 64,
+      "tris": 43462,
+      "fps": 80.4,
+      "p95": 21.5,
+      "cpuFrame": 9.27,
+      "idleFps": 0,
+      "longTaskMs": 4147,
+      "gpuMB": 107.5,
+      "geoMB": 6.9,
+      "texMB": 98.1,
+      "textures": 47,
+      "geometries": 283,
+      "programs": 57,
+      "meshes": 333,
+      "visibleMeshes": 67,
+      "batches": 0,
+      "dpr": 1,
+      "heapMB": 44,
+      "topGroups": [
+        [
+          "vt-city/tribe-center",
+          21
+        ],
+        [
+          "vt-city/terrace-mall",
+          18
+        ],
+        [
+          "vt-city/terrace-ads",
+          14
+        ],
+        [
+          "vt-city/light-pools",
+          1
+        ],
+        [
+          "vt-city/decals",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:MeshStandardMaterial",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-wallCladding",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-ceiling",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:storefront-art",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-glass",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:storefront-sign",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-floorWood",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:storefront-kit-solid",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-steelPainted",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-metalBrushed",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:storefront-kit-glow",
+          1
+        ],
+        [
+          "storefronts-batched/storefronts:mall-shutterRibbed",
+          1
+        ]
+      ],
+      "jsInitialKB": 173,
+      "jsLazyKB": 367,
+      "jsTotalKB": 540,
+      "texKB": 1378,
+      "glbKB": 1156,
+      "jsonKB": 16,
+      "wireKB": 3752,
+      "wallS": 18.5,
+      "errors": []
+    }
+  ]
+}
