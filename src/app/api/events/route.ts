@@ -1,34 +1,36 @@
-import { bus, type WorldEvent } from "@/lib/events";
-import { presenceCount, presenceJoin } from "@/lib/presence";
+import { bus, eventsSince, type WorldEvent } from "@/lib/events";
+import { getDb } from "@/db";
 
 export const dynamic = "force-dynamic";
 
-/** Server-Sent Events stream of live world events (room placed, votes, ...) + presence counts. */
+/**
+ * Server-Sent Events stream of live world events.
+ * Persisted events carry `id:` so the browser's EventSource resends Last-Event-ID on reconnect
+ * (after a cold start / redeploy) and we replay what it missed. Ephemeral events have no id.
+ * Clients can also pass ?since=<id>.
+ * (Lane C may add presence counting here — keep replay + ids intact.)
+ */
 export async function GET(req: Request) {
+  await getDb(); // ensure LISTEN is active on this instance
+  const url = new URL(req.url);
+  const lastId = Number(req.headers.get("last-event-id") ?? url.searchParams.get("since") ?? 0) || 0;
   const encoder = new TextEncoder();
   let cleanup = () => {};
+
   const stream = new ReadableStream({
-    start(controller) {
+    async start(controller) {
       const write = (s: string) => {
         try {
           controller.enqueue(encoder.encode(s));
-        } catch {
-          cleanup();
-        }
+        } catch {}
       };
-      const send = (evt: WorldEvent) => write(`event: world\ndata: ${JSON.stringify(evt)}\n\n`);
-      const sendPresence = (count: number) => write(`event: presence\ndata: ${JSON.stringify({ count })}\n\n`);
-      const ping = setInterval(() => write(`: ping\n\n`), 20000);
+      const send = (evt: WorldEvent) => write(`${evt.id ? `id: ${evt.id}\n` : ""}event: world\ndata: ${JSON.stringify(evt)}\n\n`);
+      write(`retry: 2000\n\n`);
       bus.on("event", send);
-      bus.on("presence", sendPresence);
-      write(`retry: 3000\n\n`);
-      const leave = presenceJoin();
-      sendPresence(presenceCount());
+      const ping = setInterval(() => write(`: ping\n\n`), 15000);
       cleanup = () => {
         clearInterval(ping);
         bus.off("event", send);
-        bus.off("presence", sendPresence);
-        leave();
       };
       req.signal.addEventListener("abort", () => {
         cleanup();
@@ -36,6 +38,7 @@ export async function GET(req: Request) {
           controller.close();
         } catch {}
       });
+      if (lastId > 0) for (const evt of await eventsSince(lastId)) send(evt);
     },
     cancel() {
       cleanup();
