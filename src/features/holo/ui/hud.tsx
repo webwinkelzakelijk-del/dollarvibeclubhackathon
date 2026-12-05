@@ -79,7 +79,7 @@ export type NavLink = { label: string; href: string };
 export const DEFAULT_NAV: NavLink[] = [
   { label: "District", href: "/" },
   { label: "Pricing", href: "/pricing" },
-  { label: "Connect", href: "/docs" },
+  { label: "Connect", href: "/docs/agents" },
   { label: "Dashboard", href: "/dashboard" },
 ];
 
