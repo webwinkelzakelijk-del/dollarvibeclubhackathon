@@ -141,6 +141,16 @@
   text-transform: uppercase;
   pointer-events: none;
 }
+@media (max-width: 640px) {
+  /* long brand names wrap instead of running off a phone screen */
+  .hw-hotspot.is-anchored span {
+    white-space: normal;
+    width: max-content;
+    max-width: calc(100vw - 24px);
+    text-align: center;
+    line-height: 1.35;
+  }
+}
 .hw-hotspot.is-anchored:hover span {
   background: rgba(12, 34, 80, 0.92);
 }

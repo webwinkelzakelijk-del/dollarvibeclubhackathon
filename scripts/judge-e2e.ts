@@ -32,8 +32,11 @@ const arg = (name: string, def?: string) => {
   return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith("--") ? argv[i + 1] : def;
 };
 const flag = (name: string) => argv.includes(`--${name}`);
-/** the world the judge journey (step 7) runs in: "holo" once it is the default world, else "2d" (classic) */
-const JUDGE_ENGINE = process.env.JUDGE_ENGINE ?? "2d";
+/**
+ * the world the judge journey (step 7) runs in. HOLO is the default world, so the default journey is "holo" (the
+ * holographic map, as a visitor without cookies gets it); JUDGE_ENGINE=2d / 3d runs the classic world (?world=classic).
+ */
+const JUDGE_ENGINE = process.env.JUDGE_ENGINE ?? "holo";
 const BASE = (arg("base") ?? process.env.JUDGE_BASE ?? "http://localhost:3000").replace(/\/+$/, "");
 const ADMIN_USER = arg("user") ?? process.env.JUDGE_USER ?? "judge1";
 const ADMIN_PASS = arg("password") ?? process.env.JUDGE_PASSWORD ?? "vibetribe-demo";

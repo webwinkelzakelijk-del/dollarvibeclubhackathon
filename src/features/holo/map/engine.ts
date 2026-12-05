@@ -352,6 +352,15 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
 
   // ---------- home framing: the brand cluster (+ Tribe Center) fills ~60% of the short screen side ----------
   const home = { x: 0, z: 0, dist: DEFAULT_DIST };
+  /** the district core (brands + Tribe Center) fills ~60% of the short screen side at home */
+  const HOME_FILL = 0.68; // cell box incl. plot margins: the visible blocks then span ~60%
+  /** typical block height (m) counted in the home box so the towers fit too */
+  const HOME_BLOCK_H = 24;
+  /** never frame home closer than the user near limit (the camera could not zoom back there otherwise) */
+  const HOME_MIN_DIST = Math.max(MIN_DIST, 260);
+  const homeCam = new THREE.PerspectiveCamera(34, 1, 1, 30000);
+  const homeState: CamState = { x: 0, z: 0, dist: DEFAULT_DIST, heading: 0 };
+  const homeV = new THREE.Vector3();
   const frameHome = () => {
     let x0 = -CELL;
     let x1 = CELL;
@@ -367,10 +376,39 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     }
     home.x = (x0 + x1) / 2;
     home.z = (z0 + z1) / 2;
-    const size = Math.max(x1 - x0, z1 - z0) + CELL * 2;
-    const visH = 2 * Math.tan(THREE.MathUtils.degToRad(17)); // visible height per unit distance (fov 34)
-    const short = Math.min(1, W / H);
-    home.dist = Math.min(2400, Math.max(720, size / (0.5 * visH * short)));
+    // Measured, not estimated: pose a scratch camera with the real auto-tilt (which follows distance) and
+    // binary-search the distance at which the core's projected box (footprint + typical block height) spans
+    // HOME_FILL of the short screen side, without overflowing either side. Works for 390 px portrait and desktop.
+    const fillAt = (dist: number) => {
+      homeState.x = home.x;
+      homeState.z = home.z;
+      homeState.dist = dist;
+      homeState.heading = 0;
+      cam.apply(homeCam, homeState);
+      let sx0 = Infinity, sx1 = -Infinity, sy0 = Infinity, sy1 = -Infinity;
+      for (const x of [x0, x1])
+        for (const z of [z0, z1])
+          for (const y of [0, HOME_BLOCK_H]) {
+            homeV.set(x, y, z).project(homeCam);
+            sx0 = Math.min(sx0, homeV.x);
+            sx1 = Math.max(sx1, homeV.x);
+            sy0 = Math.min(sy0, homeV.y);
+            sy1 = Math.max(sy1, homeV.y);
+          }
+      const pw = ((sx1 - sx0) / 2) * W; // css px
+      const ph = ((sy1 - sy0) / 2) * H;
+      return Math.max(Math.max(pw, ph) / Math.min(W, H) / HOME_FILL, pw / (W * 0.92), ph / (H * 0.8));
+    };
+    homeCam.aspect = W / Math.max(1, H);
+    homeCam.updateProjectionMatrix();
+    let lo = HOME_MIN_DIST;
+    let hi = 2400;
+    for (let i = 0; i < 22; i++) {
+      const mid = Math.sqrt(lo * hi); // log-space bisection (tilt is smooth in log-distance)
+      if (fillAt(mid) > 1) lo = mid;
+      else hi = mid;
+    }
+    home.dist = hi;
   };
 
   // ---------- soft collision: block instances in the lane layers (rebuilt at most every 250 ms) ----------

@@ -343,7 +343,20 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
         hot.style.transform = `translate3d(${m.x.toFixed(1)}px, ${m.y.toFixed(1)}px, 0)`;
         hot.style.width = `${m.width}px`;
         hot.style.height = `${m.height}px`;
-      } else hot.classList.remove("is-anchored");
+        // keep the "Meet the owner of NAME" chip inside the screen (390 px: the anchor sits right of centre)
+        const chip = hot.firstElementChild as HTMLElement | null;
+        if (chip) {
+          const half = chip.offsetWidth / 2;
+          const vw = window.innerWidth;
+          const cx = m.x + m.width / 2;
+          const shift = half * 2 + 24 > vw ? vw / 2 - cx : Math.min(vw - 12 - half, Math.max(12 + half, cx)) - cx;
+          chip.style.transform = `translateX(${shift.toFixed(1)}px)`;
+        }
+      } else {
+        hot.classList.remove("is-anchored");
+        const chip = hot.firstElementChild as HTMLElement | null;
+        if (chip) chip.style.transform = "";
+      }
     }
   }, []);
   useEffect(() => {

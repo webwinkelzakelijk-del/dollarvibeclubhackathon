@@ -126,7 +126,7 @@ export async function engine3dHint(searchParams?: Record<string, string | string
  * `vt_world` cookie) until it passes the judge e2e; then flip HOLO_DEFAULT (or NEXT_PUBLIC_DEFAULT_WORLD=holo).
  * `?world=classic` always opts out.
  */
-const HOLO_DEFAULT = process.env.NEXT_PUBLIC_DEFAULT_WORLD ? process.env.NEXT_PUBLIC_DEFAULT_WORLD === "holo" : false;
+const HOLO_DEFAULT = process.env.NEXT_PUBLIC_DEFAULT_WORLD ? process.env.NEXT_PUBLIC_DEFAULT_WORLD === "holo" : true;
 export async function holoWorld(searchParams?: Record<string, string | string[] | undefined>): Promise<boolean> {
   const q = searchParams?.world;
   if (q === "holo") return true;
