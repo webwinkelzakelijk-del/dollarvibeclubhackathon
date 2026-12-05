@@ -214,7 +214,9 @@ export function generateDistrict(opts: { seed?: number; lanes?: boolean; patchDe
   pushRuns(roads, bankR, 3, 3, (x, z) => !isSea(x - 20, z) && inMap(x, z));
 
   // ---------- core grid (room streets) ----------
-  const coreR = (a: number) => CORE_R + (fbm(Math.cos(a) * 1.3 + 5, Math.sin(a) * 1.3 + 5, 3, seed) - 0.5) * 90;
+  // rounded-square core (aligned with the grid) with a little noise
+  const se = (a: number, p: number) => 1 / Math.pow(Math.abs(Math.cos(a)) ** p + Math.abs(Math.sin(a)) ** p, 1 / p);
+  const coreR = (a: number) => CORE_R * 0.9 * se(a, 3.2) + (fbm(Math.cos(a) * 1.3 + 5, Math.sin(a) * 1.3 + 5, 3, seed) - 0.5) * 80;
   const inCore = (x: number, z: number) => Math.hypot(x, z) < coreR(Math.atan2(z, x));
   const inPlaza = (x: number, z: number) => Math.abs(x) < CELL - 0.5 && Math.abs(z) < CELL - 0.5;
   const K = Math.ceil((CORE_R + 60) / CELL);
@@ -232,30 +234,34 @@ export function generateDistrict(opts: { seed?: number; lanes?: boolean; patchDe
   }
 
   // ---------- ring boulevards ----------
-  const ring = (r0: number, amp: number, s: number, cls: RoadClass, from = 0, to = Math.PI * 2) => {
+  const ring = (r0: number, amp: number, s: number, cls: RoadClass, from = 0, to = Math.PI * 2, shape = 2) => {
     const pts: [number, number][] = [];
     const n = Math.ceil(((to - from) * r0) / 25);
     for (let i = 0; i <= n; i++) {
       const a = from + ((to - from) * i) / n;
-      const r = r0 + (fbm(Math.cos(a) * 1.7 + s, Math.sin(a) * 1.7 + s, 3, seed) - 0.5) * amp;
+      const r = r0 * se(a, shape) + (fbm(Math.cos(a) * 1.7 + s, Math.sin(a) * 1.7 + s, 3, seed) - 0.5) * amp;
       pts.push([Math.cos(a) * r, Math.sin(a) * r]);
     }
     pushRuns(roads, pts, cls, s, (x, z) => !isWater(x, z) && inMap(x, z));
   };
-  ring(CORE_R + 70, 70, 21, 0);
-  ring(1260, 260, 33, 0, -2.2, 2.6);
-  ring(1950, 380, 47, 1, -2.8, 2.9);
+  ring(CORE_R * 0.9 + 70, 60, 21, 0, 0, Math.PI * 2, 3.2);
+  ring(1260, 420, 33, 0, -2.2, 2.6);
+  ring(1950, 560, 47, 1, -2.8, 2.9);
 
   // ---------- radial arterials ----------
-  const radials = 9;
+  const radials = 8;
   for (let i = 0; i < radials; i++) {
-    let a = (i / radials) * Math.PI * 2 + (rnd() - 0.5) * 0.25;
+    let a = (i / radials) * Math.PI * 2 + (rnd() - 0.5) * 0.6;
     if (i === 0) a = 0;
-    let x = Math.cos(a) * (CORE_R + 70);
-    let z = Math.sin(a) * (CORE_R + 70);
+    const a0 = a;
+    const r0 = CORE_R * 0.9 * se(a, 3.2) + 70;
+    let x = Math.cos(a) * r0;
+    let z = Math.sin(a) * r0;
     const pts: [number, number][] = [[x, z]];
     for (let s = 0; s < 260; s++) {
-      a += (fbm(x * 0.0015 + i * 7, z * 0.0015, 2, seed) - 0.5) * 0.09;
+      if (inCore(x + Math.cos(a) * 15, z + Math.sin(a) * 15)) a = a0;
+      // bounded deviation from the base bearing: curvy but always heading outwards
+      a = a0 + (fbm(s * 0.035 + i * 7.3, i * 3.1, 3, seed) - 0.5) * 1.5;
       x += Math.cos(a) * 15;
       z += Math.sin(a) * 15;
       pts.push([x, z]);
@@ -264,6 +270,28 @@ export function generateDistrict(opts: { seed?: number; lanes?: boolean; patchDe
     pushRuns(roads, pts, 0, 100 + i, (px, pz) => !isSea(px, pz) && inMap(px, pz));
   }
   // main axes from the plaza through the core to the ring are already the k=0 streets (cls 0)
+
+  // wandering collector roads (smooth random walks) for an organic, hand-grown look
+  for (let i = 0, made = 0; made < 26 && i < 200; i++) {
+    let x = (rnd() * 2 - 1) * MAP_HALF;
+    let z = (rnd() * 2 - 1) * MAP_HALF;
+    if (isWater(x, z) || Math.hypot(x, z) < CORE_R + 140) continue;
+    let a = rnd() * Math.PI * 2;
+    let turn = 0;
+    const pts: [number, number][] = [[x, z]];
+    const len = 40 + Math.floor(rnd() * 70);
+    for (let s = 0; s < len; s++) {
+      turn = turn * 0.9 + (rnd() - 0.5) * 0.05;
+      a += turn;
+      x += Math.cos(a) * 16;
+      z += Math.sin(a) * 16;
+      if (!inMap(x, z) || isWater(x, z) || inCore(x, z)) break;
+      pts.push([x, z]);
+    }
+    if (pts.length < 12) continue;
+    made++;
+    pushRuns(roads, pts, made % 3 === 0 ? 1 : 2, 600 + i, () => true);
+  }
 
   // coastal expressway
   const hw: [number, number][] = [];

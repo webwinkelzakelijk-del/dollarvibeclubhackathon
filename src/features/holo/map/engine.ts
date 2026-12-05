@@ -209,7 +209,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
       uCol1: { value: new THREE.Color(HOLO_HEX.glow) },
       uCol2: { value: new THREE.Color(0x2a74e0) },
       uCol3: { value: new THREE.Color(HOLO_HEX.glow2) },
-      uClassGain: { value: new THREE.Vector4(1.0, 0.5, 0.22, 0.55) },
+      uClassGain: { value: new THREE.Vector4(1.0, 0.5, 0.22, 0.9) },
       uSweep: { value: cfg.sweep },
     },
     vertexShader: ROAD_VERT,
@@ -275,7 +275,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
   let miniBase: HTMLCanvasElement | null = null;
   let mini: HTMLCanvasElement | null = null;
   let miniCtx: CanvasRenderingContext2D | null = null;
-  const MINI = 256;
+  const MINI = 320;
   const toMini = (v: number) => ((v + MAP_HALF) / (2 * MAP_HALF)) * MINI;
   const fp = new THREE.Vector3();
   const corners = [0, 0, 1, 0, 1, 1, 0, 1];
@@ -303,9 +303,18 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     }
     c.closePath();
     c.stroke();
-    c.fillStyle = "#5FB6FF";
+    c.fillStyle = "rgba(95,182,255,0.10)";
+    c.fill();
+    // Tribe Center beacon
+    const g = c.createRadialGradient(MINI / 2, MINI / 2, 0, MINI / 2, MINI / 2, 14);
+    g.addColorStop(0, "rgba(220,230,255,0.9)");
+    g.addColorStop(0.25, "rgba(95,182,255,0.55)");
+    g.addColorStop(1, "rgba(47,139,255,0)");
+    c.fillStyle = g;
+    c.fillRect(MINI / 2 - 14, MINI / 2 - 14, 28, 28);
+    c.fillStyle = "#DCE6FF";
     c.beginPath();
-    c.arc(toMini(cam.cur.x), toMini(cam.cur.z), 2.5, 0, Math.PI * 2);
+    c.arc(toMini(cam.cur.x), toMini(cam.cur.z), 2.2, 0, Math.PI * 2);
     c.fill();
   };
   const minimap = () => {
@@ -336,6 +345,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
   let running = false;
   let dirty = true;
   let hostAnimating = false;
+  let animCount = 0;
   let revealing = false;
   let last = 0;
   let lastDraw = 0;
@@ -549,6 +559,14 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
       requestRender();
     }
   };
+  const onLost = (e: Event) => {
+    e.preventDefault();
+    cancelAnimationFrame(raf);
+    running = false;
+  };
+  const onRestored = () => requestRender();
+  canvas.addEventListener("webglcontextlost", onLost);
+  canvas.addEventListener("webglcontextrestored", onRestored);
   canvas.addEventListener("pointerdown", onDown);
   canvas.addEventListener("pointermove", onMove);
   canvas.addEventListener("pointerup", onUp);
@@ -617,8 +635,10 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     camera: () => cam.cam,
     layer,
     requestRender,
+    // counter semantics: every setAnimating(true) needs a matching setAnimating(false)
     setAnimating: (on) => {
-      hostAnimating = on;
+      animCount = Math.max(0, animCount + (on ? 1 : -1));
+      hostAnimating = animCount > 0;
       requestRender();
     },
     onFrame: (cb) => sub(frameCbs, cb),
@@ -629,12 +649,12 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     groundY: () => 0,
     camera3: {
       flyTo,
-      getState: () => ({ ...cam.cur }),
+      getState: () => ({ ...cam.cur, tilt: cam.tiltW > 0.5 ? cam.tilt01() : undefined }),
       setState: (s, o) => {
-        const st = s as Partial<CamState> | null;
+        const st = s as (Partial<CamState> & { tilt?: number }) | null;
         if (!st || typeof st.x !== "number" || typeof st.z !== "number") return Promise.resolve();
         if (typeof st.heading === "number") cam.goal.heading = st.heading;
-        return flyTo({ x: st.x, y: 0, z: st.z }, { distance: st.dist, ms: o?.ms ?? 900 });
+        return flyTo({ x: st.x, y: 0, z: st.z }, { distance: st.dist, tilt: st.tilt, ms: o?.ms ?? 900 });
       },
       setInputLocked: (l) => {
         cam.locked = l;
@@ -663,6 +683,8 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
       revealTween?.kill();
       cam.cancelFlight();
       gsap.killTweensOf(cam);
+      canvas.removeEventListener("webglcontextlost", onLost);
+      canvas.removeEventListener("webglcontextrestored", onRestored);
       canvas.removeEventListener("pointerdown", onDown);
       canvas.removeEventListener("pointermove", onMove);
       canvas.removeEventListener("pointerup", onUp);
