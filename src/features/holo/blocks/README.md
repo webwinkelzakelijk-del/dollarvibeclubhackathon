@@ -15,9 +15,10 @@ const blocks = mountBlocks(map.layer("blocks"), {
 * `blocks.mainframeAnchor()` → CSS px rect for the host's real DOM button (`aria-label="Meet the owner of NAME"`).
 * SSE `room.placed`: `blocks.update(rooms); const ms = blocks.construct(slug)` (scan-line build, returns duration). `room.voted`: `blocks.update(rooms)` animates floors (every 10 net votes = +1 floor).
 * Filters: `blocks.highlight(slugs | null)`. Sponsors (gold): `blocks.setSponsored(slugs)`. Tier: `blocks.setTier(t)`.
+* ROOM ART is a DOM `<img>` laid over the 3D hologram frame (natural colours, never bloomed): `blocks.roomPanel()` gives its CSS px rect + reveal; `BlocksOverlay` renders it, so the host should mount `BlocksOverlay` (with `mainframeButton={false}` when it renders its own button).
 * DOM: `<BlocksOverlay blocks hovered focused onBack onOpenProfile toasts />` (label chip, room-view HUD, "New neighbor moved in" toast) from `./BlocksOverlay`.
 
-Draw calls: 3 (blocks + hub + pillar = 1 InstancedMesh, light pools = 1 InstancedMesh, hub rings + beam = 1 merged mesh) + 1 panel while a room view is open. No per-frame allocations; motion on wall-clock time; ambient motion = the shared `uTime`.
+Draw calls: 4 (buildings incl. crowns, antennas and the hub = 1 InstancedMesh, light pools = 1 InstancedMesh, name holograms = 1 InstancedMesh, hub rings + beam = 1 merged mesh) + 1 hologram frame while a room view is open. Bodies are dark glass under the bloom threshold; only edges / antennas glow. No per-frame allocations; motion on wall-clock time; ambient motion = the shared `uTime`.
 
 Harness: `/dev/holo-blocks` (`?focus=<slug>`, `?build=1`). Screenshots: `docs/holo/blocks/`.
 Tooling: three.js r181 (InstancedMesh, ShaderMaterial, BufferGeometryUtils.mergeGeometries), GSAP (harness flyTo tween), H-1 WebAudio sounds (whoosh / open / close / toast). No glTF assets.

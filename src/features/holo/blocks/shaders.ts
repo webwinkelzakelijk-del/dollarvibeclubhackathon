@@ -103,25 +103,21 @@ void main() {
   if (kind > 1.5) { base = mix(uBlueHi, uIce, 0.35); hi = uIce; }                   // mainframe pillar / antenna
   if (kind > 2.5 && gold > 0.5) { base = uGoldHi; hi = mix(uGoldHi, uIce, 0.5); }
 
-  // inner body: deeper at the foot, lighter towards the roof (glass catching the sky)
-  float grad = 0.62 + 0.45 * clamp(y / max(h, 0.001), 0.0, 1.0);
-  vec3 col = mix(base, hi, 0.35) * grad;
-  col += hi * (fres * 0.6 + edgeGlow * 0.45 + floorLine * 0.5 + scan) + mix(hi, uIce, 0.45) * edge * 0.75;
-  col += hi * isTop * 0.35;
-  float alpha = 0.66 + fres * 0.22 + edge * 0.3 + isTop * 0.1 + floorLine * 0.15;
-
-  // vote growth flash: the newest floor lights up
+  // BODY = dark translucent glass that stays under the map's bloom threshold; LINES (edges, floor lines)
+  // carry the light, so bloom only ever catches crisp edges (uGain scales the lines only).
+  float g01 = clamp(y / max(h, 0.001), 0.0, 1.0);
+  vec3 body = base * (0.11 + 0.1 * g01) + hi * (fres * 0.13 + isTop * 0.07 + scan * 0.3);
+  if (kind > 0.5 && kind < 1.5) body *= 1.3;                      // hub: a touch lighter, still capped
+  vec3 lines = mix(hi, uIce, 0.3) * edge * 1.1 + hi * (edgeGlow * 0.16 + floorLine * 0.5);
   float topFloor = smoothstep(h - floorH * 1.05, h - floorH * 0.95, y);
-  col += hi * flash * (0.9 * topFloor + 0.35);
+  lines += hi * flash * (0.6 * topFloor * isSide + 0.12);            // vote growth: the newest floor lights up
+  vec3 col = body * (1.0 + hover * 0.9) + lines * uGain * (1.0 + hover * 0.35);
+  float alpha = 0.58 + fres * 0.2 + edge * 0.42 + isTop * 0.06 + floorLine * 0.15 + hover * 0.08;
 
-  // hover: brighter
-  col *= 1.0 + hover * 0.55;
-  alpha = min(1.0, alpha + hover * 0.12);
-
-  // pillar pulse
+  // mainframe pillar / antenna: small, pulsing, allowed to bloom
   if (kind > 1.5) {
-    float p = 0.75 + 0.25 * sin(uTime * 3.2);
-    col *= p * 1.25;
+    float p = 0.75 + 0.25 * sin(uTime * 3.2 + vMeta.w * 6.283);
+    col = hi * p * (0.9 + edge * 0.4) * uGain * 1.4;
     alpha = 0.65 + 0.3 * p;
   }
 
@@ -135,7 +131,7 @@ void main() {
       col = hi * (0.6 + 0.4 * sin(uTime * 22.0 + y * 3.0));
       alpha = ghost * (0.35 + 0.65 * build);
     }
-    col += uIce * scanBand * 1.6;
+    col += uIce * scanBand * 1.4 * uGain;
     alpha = min(1.0, alpha + scanBand * 0.6);
   }
 
@@ -146,7 +142,7 @@ void main() {
   col *= mix(1.0, 0.22, dim);
   alpha *= mix(1.0, 0.45, dim);
 
-  gl_FragColor = vec4(col * uGain, alpha);
+  gl_FragColor = vec4(col, alpha);
 }
 `;
 
@@ -175,7 +171,7 @@ void main() {
   if (r2 > 1.0) discard;
   float glow = exp(-r2 * 3.2) * (1.0 - smoothstep(0.6, 1.0, r2));
   float core = exp(-r2 * 14.0) * 0.7;
-  float a = uGain * (glow * 1.3 + core * 1.5) * vPool.x * (1.0 + vPool.z * 0.7) * mix(1.0, 0.3, vPool.w);
+  float a = uGain * (glow * 0.95 + core * 0.9) * vPool.x * (1.0 + vPool.z * 0.7) * mix(1.0, 0.3, vPool.w);
   vec3 col = mix(uBlue, uGold, vPool.y);
   gl_FragColor = vec4(col * a, a);
 }
@@ -246,50 +242,25 @@ void main() {
 `;
 
 export const PANEL_FRAG = /* glsl */ `
-uniform sampler2D uMap;
-uniform float uHasMap;
 uniform float uTime;
 uniform float uReveal;     // 0..1 (bottom-up materialise)
+uniform float uGain;
 uniform vec3 uBlue;
 uniform vec3 uIce;
-uniform vec3 uTeal;
-uniform vec4 uMf;         // mainframe box in uv (x0, y0, x1, y1), y up
-uniform float uMfHover;
-uniform float uGain;
 varying vec2 vUv;
+// The hologram FRAME: dark glass, a faint grid, HUD corner brackets and the materialise line. The room art is
+// drawn by the DOM (<img>, natural colours, no bloom) exactly over this quad (BlocksHandle.roomPanel()).
 void main() {
   if (vUv.y > uReveal) discard;
-  vec4 tex = uHasMap > 0.5 ? texture2D(uMap, vUv) : vec4(0.0);
-  // keep the art's own colours but push them into the hologram range
-  float lum = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
-  vec3 holo = mix(tex.rgb, uIce * lum + uBlue * 0.2, 0.12) * 1.12;
-  float scan = 0.94 + 0.06 * sin(vUv.y * 700.0 + uTime * 6.0);
-  float flick = 0.97 + 0.03 * sin(uTime * 31.0) * sin(uTime * 7.3);
-  // framed edge (HUD bracket feel)
   vec2 e = min(vUv, 1.0 - vUv);
-  float frame = 1.0 - smoothstep(0.0, 0.012, min(e.x, e.y));
-  float corner = step(min(e.x, e.y), 0.02) * step(max(e.x, e.y), 0.12);
-  float glowBg = 0.16 + 0.1 * (1.0 - length(vUv - 0.5) * 1.6);
-  vec3 col = mix(uBlue * glowBg, holo * scan * flick, tex.a) + uIce * (frame * 0.7 + corner);
-  float a = max(tex.a * 0.97, glowBg + frame * 0.6 + corner);
-  // MAINFRAME hotspot: the art's own mainframe box glows and a light column rises from it
-  vec2 c = vec2((uMf.x + uMf.z) * 0.5, (uMf.y + uMf.w) * 0.5);
-  vec2 hs = vec2(uMf.z - uMf.x, uMf.w - uMf.y) * 0.5;
-  vec2 q = abs(vUv - c) - hs;
-  float inBox = step(max(q.x, q.y), 0.0);
-  float ring = exp(-abs(max(q.x, q.y)) * 220.0);
-  float pulse = 0.65 + 0.35 * sin(uTime * 3.4);
-  float colX = 1.0 - smoothstep(hs.x * 0.55, hs.x * 1.05, abs(vUv.x - c.x));
-  float above = step(c.y, vUv.y) * (1.0 - smoothstep(0.0, 1.0 - c.y, vUv.y - c.y));
-  float stripes = 0.6 + 0.4 * sin((vUv.y - uTime * 0.12) * 140.0);
-  float beam = colX * above * stripes * (0.35 + 0.25 * uMfHover) * pulse;
-  vec3 mfCol = mix(uTeal, uIce, 0.35);
-  col += mfCol * (ring * (1.3 + uMfHover) * pulse + inBox * 0.22 * pulse + beam);
-  a = max(a, max(ring * 0.9, beam * 0.8));
-  // materialise line
+  float frame = 1.0 - smoothstep(0.0, 0.006, min(e.x, e.y));
+  float corner = step(min(e.x, e.y), 0.012) * step(max(e.x, e.y), 0.1);
+  vec2 gr = abs(fract(vUv * 16.0) - 0.5);
+  float grid = (1.0 - smoothstep(0.0, 0.04, 0.5 - max(gr.x, gr.y))) * 0.05;
+  vec3 col = uBlue * (0.05 + grid) + uIce * (frame * 0.35 + corner * 0.8) * uGain;
+  float a = 0.42 + frame * 0.4 + corner;
   float line = exp(-abs(vUv.y - uReveal) * 80.0) * step(uReveal, 0.999);
-  col += uIce * line * 2.0;
-  col *= mix(0.58, 1.0, step(0.99, uGain));
+  col += uIce * line * 1.4 * uGain;
   a = min(1.0, a + line);
   gl_FragColor = vec4(col, a);
 }
@@ -304,6 +275,7 @@ uniform float uW;
 uniform float uLift;
 uniform float uNear;
 uniform float uFar;
+uniform float uFocusDist;
 uniform float uTime;
 varying vec2 vUv;
 varying float vA;
@@ -315,7 +287,7 @@ void main() {
   float col = mod(aLab.x, 2.0);
   float row = floor(aLab.x / 2.0);
   vUv = vec2((col + uv.x) / 2.0, 1.0 - (row + 1.0 - uv.y) / uRows);
-  vA = smoothstep(uFar, uNear, d) * (1.0 - aLab.z) * step(0.0, aLab.x);
+  vA = smoothstep(uFar, uNear, d) * (1.0 - aLab.z) * (1.0 - smoothstep(uFocusDist * 1.08, uFocusDist * 1.55, d));
   gl_Position = projectionMatrix * c;
 }
 `;
@@ -332,6 +304,6 @@ void main() {
   float scan = 0.85 + 0.15 * sin(vUv.y * 900.0 - uTime * 4.0);
   float a = t.a * vA;
   if (a < 0.01) discard;
-  gl_FragColor = vec4(t.rgb * scan * uGain * 1.2, a);
+  gl_FragColor = vec4(t.rgb * scan * (0.55 + 0.4 * uGain), a);
 }
 `;

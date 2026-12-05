@@ -25,7 +25,7 @@ import {
   RING_FRAG,
   RING_VERT,
 } from "./shaders";
-import { BASE_H, CELL, HUB_FOOT, HUB_H, HUB_ID, blockHeight, clamp01, defaultCellToWorld, expoOut, floorBand, floorsFor, seedOf } from "./layout";
+import { CELL, HUB_FOOT, HUB_H, HUB_ID, blockHeight, clamp01, defaultCellToWorld, expoOut, floorBand, floorsFor, seedOf } from "./layout";
 
 export type * from "./types";
 export { floorsFor, blockHeight, CELL, HUB_ID } from "./layout";
@@ -81,7 +81,7 @@ type Block = {
 const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
 const frac = (x: number) => x - Math.floor(x);
 /** the map's bloom (medium+ tiers) roughly doubles perceived emission */
-const gainFor = (t: Tier) => (t >= 2 ? 0.44 : 1);
+const gainFor = (t: Tier) => (t >= 2 ? 0.72 : 1);
 
 export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): BlocksHandle {
   const cell = opts.cellSize ?? CELL;
@@ -138,7 +138,6 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     fragmentShader: LABEL_FRAG,
     transparent: true,
     depthWrite: false,
-    depthTest: false,
     uniforms: {
       uMap: { value: labelTex },
       uRows: { value: 1 },
@@ -146,6 +145,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       uLift: { value: LIFT * cell },
       uNear: { value: cell * 5 },
       uFar: { value: cell * 11 },
+      uFocusDist: { value: 1e6 },
       uTime: time,
       uGain: gain,
     },
@@ -318,7 +318,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     // name hologram above the roof (hidden while building and in a room view)
     const l = aLab.array as Float32Array;
     writeMatrix(labelMesh, i, b.base.x, b.base.y, b.base.z, 1, 1, 1);
-    l[o] = i; l[o + 1] = b.hover; l[o + 2] = focusedSlug ? 1 : Math.max(b.dim, 1 - topBuild); l[o + 3] = topOf(b) + (b.style & 2 ? ANTENNA_H * cell * 0.6 : 0) + cell * 0.14;
+    l[o] = i; l[o + 1] = b.hover; l[o + 2] = focusedSlug ? 1 : Math.max(b.dim, 1 - topBuild); l[o + 3] = topOf(b) + (b.style & 2 ? ANTENNA_H * cell * (b.gold ? 1.3 : 1) : 0) + cell * 0.16;
   }
 
   function clearSlot(i: number) {
@@ -568,7 +568,18 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
   }
 
   let unsubFrame: (() => void) | null = null;
-  if (opts.onFrame) unsubFrame = opts.onFrame((dt) => step(dt));
+  /** distance from the camera to the ground point it looks at (labels fade beyond it) */
+  const fwd = new THREE.Vector3();
+  function updateFocusDist() {
+    const cam = opts.camera();
+    cam.getWorldDirection(fwd);
+    labelMat.uniforms.uFocusDist.value = fwd.y < -0.02 ? Math.max(cell * 2, (cam.position.y - hubBase.y) / -fwd.y) : 1e6;
+  }
+  if (opts.onFrame)
+    unsubFrame = opts.onFrame((dt) => {
+      updateFocusDist();
+      step(dt);
+    });
 
   // fallback loop when the host gives us no frame hook (stops itself when idle)
   let raf = 0;
@@ -632,10 +643,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     if (focusedSlug && panel) {
       // inside a room view only the mainframe hotspot reacts (brighter column under the pointer)
       const on = mfHit() ? 1 : 0;
-      if (panel.mat.uniforms.uMfHover.value !== on) {
-        panel.mat.uniforms.uMfHover.value = on;
-        requestRender();
-      }
+      mfHover = on === 1;
     }
     return raycast(raycaster.ray)?.slug ?? null;
   }
@@ -694,7 +702,6 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
   /* ------------------------------------------------------------------ room view (hologram panel + mainframe) */
   let savedCam: unknown = null;
   let panel: { mesh: THREE.Mesh; mat: THREE.ShaderMaterial; t0: number; dir: 1 | -1; ms: number; slug: string } | null = null;
-  const textures = new Map<string, THREE.Texture>();
   const panelGeo = new THREE.PlaneGeometry(1, 1);
 
   function syncFocusUniform() {
@@ -713,38 +720,46 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     }
   }
 
-  /** Room art rasterised at 1024 px into a canvas texture: SVG art stays crisp at half the viewport. */
-  function textureFor(room: LiveRoom, onReady: () => void): THREE.Texture | null {
-    if (typeof document === "undefined") return null;
-    const key = room.versionId;
-    const cached = textures.get(key);
-    if (cached) return cached;
-    const cv = document.createElement("canvas");
-    cv.width = cv.height = 1024;
-    const tex = new THREE.CanvasTexture(cv);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 8;
-    textures.set(key, tex);
-    const urls = [room.artUrl, room.thumbUrl2x, room.thumbUrl].filter(Boolean);
-    const tryLoad = (k: number) => {
-      if (k >= urls.length) return;
-      const img = new Image();
-      img.decoding = "async";
-      img.onload = () => {
-        const g = cv.getContext("2d");
-        if (!g) return;
-        g.clearRect(0, 0, 1024, 1024);
-        g.imageSmoothingQuality = "high";
-        g.drawImage(img, 0, 0, 1024, 1024);
-        tex.needsUpdate = true;
-        tex.userData.ready = true;
-        onReady();
-      };
-      img.onerror = () => tryLoad(k + 1);
-      img.src = urls[k];
+  /** warm the browser cache during the fly-in so the DOM <img> shows the art the moment the frame opens */
+  const preloaded = new Set<string>();
+  function preloadArt(room: LiveRoom) {
+    if (typeof Image === "undefined" || !room.artUrl || preloaded.has(room.artUrl)) return;
+    preloaded.add(room.artUrl);
+    const img = new Image();
+    img.decoding = "async";
+    img.src = room.artUrl;
+  }
+  let mfHover = false;
+
+  /** CSS px rect of the open hologram (+ reveal 0..1 and what to draw in it) for the DOM art layer */
+  function roomPanel() {
+    if (!panel || !focusedSlug) return null;
+    const b = bySlug.get(panel.slug);
+    if (!b) return null;
+    let x0 = Infinity;
+    let y0 = Infinity;
+    let x1 = -Infinity;
+    let y1 = -Infinity;
+    for (let k = 0; k < 4; k++) {
+      v3b.set(k & 1 ? 0.5 : -0.5, k & 2 ? 0.5 : -0.5, 0);
+      panel.mesh.localToWorld(v3b);
+      const p = project(v3b.x, v3b.y, v3b.z);
+      if (!p) return null;
+      x0 = Math.min(x0, p.x);
+      y0 = Math.min(y0, p.y);
+      x1 = Math.max(x1, p.x);
+      y1 = Math.max(y1, p.y);
+    }
+    const mf = b.room.mainframe ?? { x: 330, y: 300, w: 80, h: 80 };
+    return {
+      rect: { x: x0, y: y0, width: x1 - x0, height: y1 - y0 },
+      reveal: panel.mat.uniforms.uReveal.value as number,
+      closing: panel.dir < 0,
+      artUrl: b.room.artUrl,
+      name: b.room.profile.name,
+      mainframe: { x: mf.x, y: mf.y, w: mf.w, h: mf.h },
+      mainframeHover: mfHover,
     };
-    tryLoad(0);
-    return tex;
   }
 
   function stepPanel(t: number): boolean {
@@ -848,27 +863,16 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       depthWrite: false,
       side: THREE.DoubleSide,
       uniforms: {
-        uMap: { value: null },
-        uHasMap: { value: 0 },
         uTime: time,
         uReveal: { value: 0 },
+        uGain: gain,
         uBlue: { value: COLORS.blue },
         uIce: { value: COLORS.ice },
-        uTeal: { value: new THREE.Color("#72C6BD") },
         uMf: { value: new THREE.Vector4(0.6, 0.2, 0.8, 0.4) },
-        uMfHover: { value: 0 },
-        uGain: gain,
       },
     });
     mat.depthTest = false;
-    const tex = textureFor(b.room, () => {
-      mat.uniforms.uHasMap.value = 1;
-      requestRender();
-    });
-    if (tex) {
-      mat.uniforms.uMap.value = tex;
-      if (tex.userData.ready) mat.uniforms.uHasMap.value = 1;
-    }
+    preloadArt(b.room);
     const center = { x: b.base.x, y: b.base.y + Math.max(b.h * 0.5, cell * 0.45), z: b.base.z };
     if (cam3) await cam3.flyTo(center, { distance: cell * 3.1, tilt: 0.7, ms: 1150 });
     if (focusedSlug !== slug) {
@@ -984,6 +988,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     click,
     labelAnchor,
     mainframeAnchor,
+    roomPanel,
     info,
     all: () => blocks.map((b) => info(b.slug)!),
     setSponsored(slugs) {
@@ -1031,8 +1036,6 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       ringMesh.geometry.dispose();
       ringMat.dispose();
       panel?.mat.dispose();
-      textures.forEach((t) => t.dispose());
-      textures.clear();
     },
   };
   handle.setTier(tier);
