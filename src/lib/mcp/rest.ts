@@ -1,8 +1,8 @@
 import "server-only";
-import { PNG } from "pngjs";
 import type { User } from "@/db/schema";
 import { errorResponse, HttpError } from "@/lib/auth";
 import { CORS_HEADERS, getOrigin } from "@/lib/oauth";
+import { PngRejected, validateTransparentPng } from "@/lib/png-validate";
 import { bearerUser, hasBearer, unauthorized } from "./http";
 
 /** Run a /api/v1 handler with the Bearer user (API key or OAuth token) and JSON errors. */
@@ -32,26 +32,17 @@ export async function readJson(req: Request): Promise<Record<string, unknown>> {
   throw new HttpError(400, "Body must be a JSON object, e.g. {\"profile\": {...}, \"mainframe\": {\"x\":..,\"y\":..,\"w\":..,\"h\":..}, \"svg\": \"<svg ...>\"}");
 }
 
-const MAX_PNG_BYTES = 4 * 1024 * 1024;
-
-/**
- * Minimal transparent-PNG check for the API route (512x512, RGBA, transparent corners).
- * Lane B's src/lib/png-validate.ts is the full validator for the upload form; swap it in when merged.
- */
+/** Decode + validate a base64 transparent PNG with the shared validator (same rules as the upload form). */
 export function decodeApiPng(b64: string): Buffer {
   const clean = b64.replace(/^data:image\/png;base64,/, "").replace(/\s+/g, "");
   const buf = Buffer.from(clean, "base64");
   if (buf.length === 0) throw new HttpError(400, "pngBase64 is empty or not base64.");
-  if (buf.length > MAX_PNG_BYTES) throw new HttpError(400, "PNG is larger than 4 MB.");
-  let png: PNG;
   try {
-    png = PNG.sync.read(buf);
-  } catch {
-    throw new HttpError(400, "pngBase64 is not a valid PNG file.");
+    validateTransparentPng(buf);
+  } catch (e) {
+    if (e instanceof PngRejected) throw new HttpError(400, `PNG rejected (${e.code}): ${e.message}`);
+    throw e;
   }
-  if (png.width !== 512 || png.height !== 512) throw new HttpError(400, `PNG must be exactly 512x512 px (got ${png.width}x${png.height}).`);
-  const a = (x: number, y: number) => png.data[(y * 512 + x) * 4 + 3];
-  if (a(0, 0) > 8 && a(511, 0) > 8 && a(0, 511) > 8 && a(511, 511) > 8) throw new HttpError(400, "PNG background must be transparent (RGBA with alpha 0 outside the room).");
   return buf;
 }
 

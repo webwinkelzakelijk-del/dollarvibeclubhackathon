@@ -69,3 +69,8 @@ The page never scrolls on the world map (fixed viewport, `touch-action: none` on
 - Run `npm run typecheck` and `npm run build` before reporting done.
 - Use a distinct dev port per lane (A 3101, B 3102, C 3103, D 3104, E 3105): `npx next dev -p 31xx`.
 - Never commit secrets. `.data/` is gitignored.
+
+## Performance budget (world page, first view)
+JS ≤ 300 KB raw · images ≤ 450 KB · CSS ≤ 60 KB · LCP ≤ 2.0 s · ≥ 55 fps while panning · no layout shift.
+Map uses `LiveRoom.thumbUrl` / `thumbUrl2x` (cached PNG thumbnails); `artUrl` (full animated SVG) only when zoomed in or inside a room. All art URLs are content-hashed and immutable.
+Plugins: every slot not needed for first paint is `next/dynamic` + `ssr:false`; data loads lazily; one shared ticker; no per-room timers; no backdrop-filter on animated/per-room elements.

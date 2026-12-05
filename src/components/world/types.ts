@@ -10,3 +10,14 @@ export type ToastTone = "gold" | "teal" | "plain";
 export type Toast = { id: number; text: string; tone?: ToastTone; durationMs?: number; action?: { label: string; slug?: string; href?: string } };
 
 export type VoteState = { vote: number; netVotes: number; tiles: number; signedIn: boolean };
+
+/** Optional Lane E world art in public/world/* (null = use the vector fallback). */
+export type WorldAssets = {
+  plazaNight: string | null;
+  plazaDay: string | null;
+  plinthNight: string | null;
+  plinthDay: string | null;
+  segmentNight: string | null;
+  segmentDay: string | null;
+  lot: string | null;
+};

@@ -1,31 +1,53 @@
 import { memo } from "react";
 import type { LiveRoom } from "./types";
 import { ART_SCALE, roomArtBox, SLAB_H, towerTiles, zIndexOf } from "./iso";
+import { brandOf } from "./daylight";
 
-/** One slab tile under a floor diamond: left face darker, right face mid tone, outline. */
-function SlabSegment({ index, total }: { index: number; total: number }) {
-  const top = 384 + index * SLAB_H;
-  const isBase = index === total - 1;
+/** Thickness (canvas px) of the base plinth under every room. Tower segments are SLAB_H each. */
+export const BASE_H = 40;
+
+/**
+ * Plinth body under a 512-canvas floor diamond. Colours come from CSS variables driven by daylight:
+ * night = dark glass with a thin light edge (concept 17), day = slate sides under a warm-white edge (concept 16).
+ * The edge picks up the brand colour on hover / selection.
+ */
+function PlinthSvg({ h }: { h: number }) {
   return (
-    <svg
-      className={`vt-slab${index > 0 ? " vt-slab-stack" : ""}`}
-      style={{ top, zIndex: total - index, ["--i" as string]: index }}
-      width={512}
-      height={128 + SLAB_H + 3}
-      viewBox={`0 0 512 ${128 + SLAB_H + 3}`}
-      aria-hidden
-    >
-      <polygon points={`1.5,0 256,128 256,${128 + SLAB_H} 1.5,${SLAB_H}`} fill={isBase ? "#0A0E14" : "#0D131B"} />
-      <polygon points={`256,128 510.5,0 510.5,${SLAB_H} 256,${128 + SLAB_H}`} fill={isBase ? "#1B2430" : "#202B39"} />
-      {index > 0 && <path d={`M14 ${SLAB_H * 0.5 + 6} L256 ${128 + SLAB_H * 0.5} L498 ${SLAB_H * 0.5 + 6}`} stroke="#F2C06B" strokeWidth={2} strokeDasharray="3 9" opacity={0.6} fill="none" />}
-      <path
-        d={`M1.5 0 L1.5 ${SLAB_H} L256 ${128 + SLAB_H} L510.5 ${SLAB_H} L510.5 0 M256 128 L256 ${128 + SLAB_H}`}
-        fill="none"
-        stroke="#F4F1E9"
-        strokeWidth={3}
-        strokeLinejoin="round"
-        strokeLinecap="round"
-      />
+    <>
+      <polygon className="vt-pl-l" points={`0,0 256,128 256,${128 + h} 0,${h}`} />
+      <polygon className="vt-pl-r" points={`256,128 512,0 512,${h} 256,${128 + h}`} />
+      <polygon className="vt-pl-sheen" points={`0,2 256,130 256,${128 + h * 0.42} 0,${h * 0.42}`} />
+      <path className="vt-pl-edge-b" d={`M0 ${h} L256 ${128 + h} L512 ${h}`} />
+      <path className="vt-pl-corner" d={`M256 128 L256 ${128 + h}`} />
+      <path className="vt-pl-edge" d="M0 0.5 L256 128.5 L512 0.5" />
+    </>
+  );
+}
+
+/** Plinth assets from Lane E (public/world/*.webp), feature-detected on the server; crossfaded by daylight. */
+export type SlabAssets = { baseNight: string | null; baseDay: string | null; segNight: string | null; segDay: string | null };
+
+function Slab({ index, total, assets }: { index: number; total: number; assets: SlabAssets }) {
+  const isBase = index === total - 1;
+  const top = 384 + index * SLAB_H;
+  const h = isBase ? BASE_H : SLAB_H;
+  const cls = `vt-slab${isBase ? " vt-slab-base" : " vt-slab-stack"}`;
+  const night = isBase ? assets.baseNight : assets.segNight;
+  const day = isBase ? assets.baseDay : assets.segDay;
+  if (night && day) {
+    // Lane E art: same 512-wide alignment as the room art, shifted down per tower segment.
+    return (
+      <div className={cls} style={{ top: index * SLAB_H, zIndex: total - index, width: 512, height: 512 + h }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className="vt-night-img" src={night} alt="" width={512} decoding="async" draggable={false} />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className="vt-day-img" src={day} alt="" width={512} decoding="async" draggable={false} />
+      </div>
+    );
+  }
+  return (
+    <svg className={cls} style={{ top, zIndex: total - index }} width={512} height={128 + h + 2} viewBox={`0 -1 512 ${128 + h + 3}`} aria-hidden>
+      <PlinthSvg h={h} />
     </svg>
   );
 }
@@ -40,14 +62,16 @@ export type RoomTileProps = {
   highlighted: boolean;
   eager: boolean;
   revealDelay: number;
+  assets: SlabAssets;
 };
 
 /**
  * A room on the map: slab/tower + art, positioned so the art's floor diamond sits exactly on its cell.
  * The whole tile is one absolutely-positioned box in the depth layer (z-index = painter's order).
  */
-export const RoomTile = memo(function RoomTile({ room, hovered, focused, dimmed, building, growing, highlighted, eager, revealDelay }: RoomTileProps) {
+export const RoomTile = memo(function RoomTile({ room, hovered, focused, dimmed, building, growing, highlighted, eager, revealDelay, assets }: RoomTileProps) {
   const box = roomArtBox(room.x, room.y);
+  const brand = brandOf(room.profile);
   const tiles = towerTiles(room.netVotes);
   const cls = ["vt-room", hovered && "is-hover", focused && "is-focused", dimmed && "is-dimmed", building && "is-building", growing && "is-growing", highlighted && "is-highlight"]
     .filter(Boolean)
@@ -64,16 +88,18 @@ export const RoomTile = memo(function RoomTile({ room, hovered, focused, dimmed,
         zIndex: zIndexOf(room.x, room.y),
         ["--raise" as string]: `${(tiles - 1) * SLAB_H}px`,
         ["--reveal" as string]: `${revealDelay}ms`,
+        ["--brand" as string]: brand,
       }}
     >
       <div className="vt-room-canvas" style={{ transform: `scale(${ART_SCALE})` }}>
       <div className="vt-room-shadow" />
+      <div className="vt-room-glow" />
       {building && <div className="vt-build-beam" />}
-      {building && <Construction />}
+      {building && <Construction name={room.profile.name} />}
       <div className="vt-room-lift">
         <div className="vt-room-tower">
           {Array.from({ length: tiles }, (_, i) => (
-            <SlabSegment key={i} index={i} total={tiles} />
+            <Slab key={i === tiles - 1 ? "base" : `seg${i}`} index={i} total={tiles} assets={assets} />
           ))}
           {/* Room art is untrusted member content: always an <img>, never inline SVG. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -95,41 +121,90 @@ export const RoomTile = memo(function RoomTile({ room, hovered, focused, dimmed,
   );
 });
 
-/** Construction sequence: dashed ghost lot -> scaffold draws in -> (slab drops, art fades up via CSS) -> sparkle. */
-function Construction() {
-  const poles = [
+/**
+ * Live construction (storyboard 09): glowing dashed lot pulses -> blueprint wireframe + scaffolding draw in
+ * -> light beam, slab drops with dust puffs (+ camera shake from the host) -> art rises with sparkles
+ * -> gold ribbon "New neighbor moved in!". ~3.5 s; all CSS/SVG.
+ */
+function Construction({ name }: { name: string }) {
+  const H = 250; // wireframe height (canvas px)
+  const corners: [number, number][] = [
     [0, 384],
     [256, 256],
     [512, 384],
     [256, 512],
   ];
+  const ring = (dy: number) => corners.map(([x, y]) => `${x},${y - dy}`).join(" ") + ` ${corners[0][0]},${corners[0][1] - dy}`;
+  const puffs: [number, number, number][] = [
+    [-10, 384 + BASE_H, -1],
+    [60, 430 + BASE_H, -1],
+    [150, 480 + BASE_H, -0.5],
+    [256, 512 + BASE_H, 0],
+    [362, 480 + BASE_H, 0.5],
+    [452, 430 + BASE_H, 1],
+    [522, 384 + BASE_H, 1],
+  ];
   return (
-    <svg className="vt-build" width={512} height={560} viewBox="0 0 512 560" aria-hidden>
-      <polygon className="vt-build-ghost" points="256,256 512,384 256,512 0,384" fill="rgba(242,192,107,0.06)" stroke="#F2C06B" strokeWidth={3} strokeDasharray="14 10" />
-      <g className="vt-build-scaffold" stroke="#F2C06B" strokeWidth={3} strokeLinecap="round" fill="none">
-        {poles.map(([x, y], i) => (
-          <line key={i} x1={x} y1={y} x2={x} y2={y - 230} pathLength={1} style={{ animationDelay: `${0.45 + i * 0.08}s` }} />
-        ))}
-        <polyline points="0,214 256,86 512,214 256,342 0,214" pathLength={1} style={{ animationDelay: "0.85s" }} />
-        <polyline points="0,300 256,172 512,300 256,428 0,300" pathLength={1} style={{ animationDelay: "0.95s" }} />
-        <line x1={0} y1={384} x2={256} y2={86} pathLength={1} style={{ animationDelay: "1.05s" }} />
-        <line x1={512} y1={384} x2={256} y2={86} pathLength={1} style={{ animationDelay: "1.1s" }} />
-      </g>
-      <ellipse className="vt-build-wave" cx={256} cy={384} rx={256} ry={128} />
-      <g className="vt-build-sparkle" transform="translate(256 330)">
-        {Array.from({ length: 14 }, (_, i) => {
-          const a = (i / 14) * Math.PI * 2;
-          const r = 150 + (i % 3) * 40;
-          return (
-            <path
-              key={i}
-              d="M0 -12 L3 -3 L12 0 L3 3 L0 12 L-3 3 L-12 0 L-3 -3 Z"
-              fill={i % 3 === 0 ? "#72C6BD" : "#F2C06B"}
-              style={{ ["--dx" as string]: `${Math.cos(a) * r}px`, ["--dy" as string]: `${Math.sin(a) * r * 0.6 - 60}px`, animationDelay: `${2.5 + (i % 5) * 0.05}s` }}
-            />
-          );
-        })}
-      </g>
-    </svg>
+    <>
+      <svg className="vt-build" width={512} height={640} viewBox="0 0 512 640" aria-hidden>
+        <defs>
+          <filter id="vtGlow" x="-20%" y="-20%" width="140%" height="140%">
+            <feGaussianBlur stdDeviation="5" result="b" />
+            <feMerge>
+              <feMergeNode in="b" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+        </defs>
+        <g className="vt-build-ghost">
+          <polygon points="256,256 512,384 256,512 0,384" fill="var(--brand)" fillOpacity={0.1} />
+          <polygon points="256,256 512,384 256,512 0,384" fill="none" stroke="var(--brand)" strokeWidth={4} strokeDasharray="22 14" filter="url(#vtGlow)" className="vt-build-ghost-dash" />
+        </g>
+        <g className="vt-build-blueprint" stroke="#72C6BD" strokeWidth={2.5} fill="none" strokeLinejoin="round" filter="url(#vtGlow)">
+          <polygon points="256,256 512,384 256,512 0,384" fill="rgba(114,198,189,0.10)" pathLength={1} style={{ animationDelay: "0.35s" }} />
+          {corners.map(([x, y], i) => (
+            <line key={i} x1={x} y1={y} x2={x} y2={y - H} pathLength={1} style={{ animationDelay: `${0.45 + i * 0.06}s` }} />
+          ))}
+          <polyline points={ring(H)} pathLength={1} style={{ animationDelay: "0.7s" }} />
+          <polyline points={ring(H / 2)} pathLength={1} strokeDasharray="1" opacity={0.6} style={{ animationDelay: "0.8s" }} />
+          <path d="M128 320 L128 200 L200 164 M384 320 L384 200 L312 164 M256 512 L256 300" pathLength={1} opacity={0.7} style={{ animationDelay: "0.9s" }} />
+        </g>
+        <g className="vt-build-scaffold" stroke="#F4F1E9" strokeOpacity={0.85} strokeWidth={3.5} strokeLinecap="round" fill="none">
+          {corners.map(([x, y], i) => (
+            <line key={i} x1={x + (i === 0 ? -8 : i === 2 ? 8 : 0)} y1={y + 6} x2={x + (i === 0 ? -8 : i === 2 ? 8 : 0)} y2={y - H - 14} pathLength={1} style={{ animationDelay: `${0.55 + i * 0.07}s` }} />
+          ))}
+          <polyline points={ring(H * 0.72).split(" ").slice(0, 3).join(" ")} pathLength={1} style={{ animationDelay: "0.95s" }} />
+          <line x1={-8} y1={384 - 60} x2={256} y2={256 - H * 0.72} pathLength={1} style={{ animationDelay: "1.05s" }} />
+          <line x1={520} y1={384 - 60} x2={256} y2={512 - H * 0.72} pathLength={1} style={{ animationDelay: "1.1s" }} />
+        </g>
+        <ellipse className="vt-build-wave" cx={256} cy={384 + BASE_H} rx={256} ry={128} stroke="var(--brand)" />
+        <g className="vt-build-dust">
+          {puffs.map(([x, y, dir], i) => (
+            <circle key={i} cx={x} cy={y} r={30 + (i % 3) * 10} fill="#F4F1E9" style={{ ["--dx" as string]: `${dir * 60}px`, animationDelay: `${1.95 + (i % 3) * 0.04}s` }} />
+          ))}
+        </g>
+        <g className="vt-build-sparkle" transform="translate(256 300)">
+          {Array.from({ length: 16 }, (_, i) => {
+            const a = (i / 16) * Math.PI * 2;
+            const r = 150 + (i % 3) * 50;
+            return (
+              <path
+                key={i}
+                d="M0 -14 L3.5 -3.5 L14 0 L3.5 3.5 L0 14 L-3.5 3.5 L-14 0 L-3.5 -3.5 Z"
+                fill={i % 3 === 0 ? "#72C6BD" : "#F2C06B"}
+                style={{ ["--dx" as string]: `${Math.round(Math.cos(a) * r)}px`, ["--dy" as string]: `${Math.round(Math.sin(a) * r * 0.6 - 60)}px`, animationDelay: `${2.45 + (i % 5) * 0.05}s` }}
+              />
+            );
+          })}
+        </g>
+      </svg>
+      <div className="vt-build-ribbon">
+        <i className="vt-build-ribbon-dot" />
+        <span>
+          <em>New neighbour moved in</em>
+          <b>{name}</b>
+        </span>
+      </div>
+    </>
   );
 }

@@ -254,6 +254,27 @@ html:has(.vt-world) body {
 .vt-floor-glow {
   animation: vt-breathe 5s ease-in-out infinite;
 }
+.vt-arch-glow {
+  animation: vt-portal 3.6s ease-in-out infinite;
+}
+.vt-ripple {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: vt-ripple 2.8s ease-out infinite;
+}
+.vt-spray {
+  animation: vt-flicker 1.4s ease-in-out infinite;
+}
+@keyframes vt-ripple {
+  from {
+    transform: scale(0.4);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.35);
+    opacity: 0;
+  }
+}
 
 /* ---------------------------------- rooms ---------------------------------- */
 .vt-room {
@@ -344,7 +365,7 @@ html:has(.vt-world) body {
   animation: vt-fade-in 0.8s ease both;
 }
 
-/* ---------------------------------- construction ---------------------------------- */
+/* ---------------------------------- construction (storyboard 09, ~3.5s) ---------------------------------- */
 .vt-build {
   position: absolute;
   left: 0;
@@ -354,35 +375,49 @@ html:has(.vt-world) body {
 }
 .vt-build-beam {
   position: absolute;
-  left: 176px;
-  top: -620px;
-  width: 160px;
-  height: 1004px;
-  background: linear-gradient(to bottom, rgba(242, 192, 107, 0), rgba(242, 192, 107, 0.22) 60%, rgba(255, 236, 190, 0.55));
-  filter: blur(6px);
-  border-radius: 80px;
+  left: 156px;
+  top: -700px;
+  width: 200px;
+  height: 1140px;
+  background:
+    linear-gradient(to right, transparent, rgba(255, 236, 190, 0.5) 50%, transparent),
+    linear-gradient(to bottom, rgba(242, 192, 107, 0), rgba(242, 192, 107, 0.35) 55%, rgba(255, 240, 205, 0.85));
+  background-blend-mode: screen;
+  filter: blur(8px);
+  border-radius: 100px;
   transform-origin: 50% 100%;
-  animation: vt-beam 2.6s ease-out 0.1s both;
+  animation: vt-beam 1.6s ease-out 1.15s both;
   pointer-events: none;
 }
 .vt-build-ghost {
-  animation: vt-ghost 4.6s ease both;
+  animation: vt-ghost 2.1s ease both;
 }
+.vt-build-ghost-dash {
+  animation: vt-march 1s linear infinite;
+}
+.vt-build-blueprint,
 .vt-build-scaffold {
-  animation: vt-fade-out 0.7s ease 2.75s forwards;
+  animation: vt-fade-out 0.6s ease 2.15s forwards;
 }
+.vt-build-blueprint > *,
 .vt-build-scaffold > * {
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
-  animation: vt-draw 0.55s ease-out both;
+  animation: vt-draw 0.5s ease-out both;
 }
 .vt-build-wave {
   fill: none;
   stroke: var(--vt-gold);
-  stroke-width: 4;
+  stroke-width: 5;
   transform-box: fill-box;
   transform-origin: center;
-  animation: vt-wave 1s ease-out 1.95s both;
+  animation: vt-wave 0.9s ease-out 1.98s both;
+}
+.vt-build-dust > * {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: vt-dust 0.95s ease-out both;
 }
 .vt-build-sparkle > * {
   transform-box: fill-box;
@@ -390,13 +425,80 @@ html:has(.vt-world) body {
   animation: vt-sparkle 1.1s cubic-bezier(0.2, 0.8, 0.3, 1) both;
 }
 .vt-room.is-building .vt-room-tower > .vt-slab {
-  animation: vt-slab-drop 0.62s cubic-bezier(0.35, 1.5, 0.55, 1) 1.35s both;
+  animation: vt-slab-drop 0.5s cubic-bezier(0.55, 0, 0.9, 0.5) 1.5s both;
 }
 .vt-room.is-building .vt-art {
-  animation: vt-art-rise 0.9s cubic-bezier(0.2, 0.9, 0.3, 1) 1.9s both;
+  animation: vt-art-rise 0.8s cubic-bezier(0.2, 1.3, 0.4, 1) 2.1s both;
 }
 .vt-room.is-building {
   z-index: 99999 !important;
+}
+.vt-build-ribbon {
+  position: absolute;
+  left: 256px;
+  top: 40px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 34px 18px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #f8d48a, #f2c06b 55%, #d9a24c);
+  color: #3a2410;
+  border: 3px solid #fff1cf;
+  box-shadow:
+    0 18px 40px rgba(0, 0, 0, 0.5),
+    0 0 40px rgba(242, 192, 107, 0.55);
+  white-space: nowrap;
+  transform-origin: 50% 100%;
+  animation: vt-ribbon 2s cubic-bezier(0.2, 1.5, 0.4, 1) 2.7s both;
+  pointer-events: none;
+}
+.vt-build-ribbon::before,
+.vt-build-ribbon::after {
+  content: "";
+  position: absolute;
+  top: 22px;
+  width: 40px;
+  height: 52px;
+  background: #c98d3c;
+  z-index: -1;
+}
+.vt-build-ribbon::before {
+  left: -26px;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 30% 50%);
+}
+.vt-build-ribbon::after {
+  right: -26px;
+  clip-path: polygon(0 0, 100% 0, 70% 50%, 100% 100%, 0 100%);
+}
+.vt-build-ribbon > span:nth-child(2) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.05;
+}
+.vt-build-ribbon b {
+  font-size: 40px;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+}
+.vt-build-ribbon i {
+  font-style: normal;
+  font-size: 24px;
+  font-weight: 700;
+  opacity: 0.8;
+  margin-top: 4px;
+}
+.vt-build-ribbon-star {
+  font-size: 36px;
+  color: #fff7df;
+  text-shadow: 0 0 10px rgba(255, 255, 255, 0.8);
+}
+.vt-viewport.is-shake .vt-stage {
+  animation: none;
+}
+.vt-viewport.is-shake {
+  animation: vt-shake 0.42s ease-out;
 }
 
 /* ---------------------------------- overlay ---------------------------------- */
@@ -1553,9 +1655,9 @@ html:has(.vt-world) body {
 @keyframes vt-slab-drop {
   from {
     opacity: 0;
-    transform: translateY(-260px);
+    transform: translateY(-420px);
   }
-  60% {
+  40% {
     opacity: 1;
   }
   to {
@@ -1563,36 +1665,88 @@ html:has(.vt-world) body {
     transform: none;
   }
 }
+@keyframes vt-dust {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.3);
+  }
+  20% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx, 0), -30px) scale(1.5);
+  }
+}
+@keyframes vt-ribbon {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 30px) scale(0.4) rotate(-4deg);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1.05) rotate(1deg);
+  }
+  30% {
+    transform: translate(-50%, 0) scale(1) rotate(0);
+  }
+  85% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -20px) scale(0.95);
+  }
+}
+@keyframes vt-shake {
+  0%,
+  100% {
+    transform: none;
+  }
+  15% {
+    transform: translate(-5px, 4px);
+  }
+  30% {
+    transform: translate(5px, -3px);
+  }
+  45% {
+    transform: translate(-4px, 2px);
+  }
+  60% {
+    transform: translate(3px, -1px);
+  }
+  80% {
+    transform: translate(-1px, 1px);
+  }
+}
 @keyframes vt-art-rise {
   from {
     opacity: 0;
-    transform: translateY(24px);
-    clip-path: inset(100% 0 0 0);
+    transform: translateY(30px) scale(0.6);
+    transform-origin: 50% 75%;
   }
   to {
     opacity: 1;
     transform: none;
-    clip-path: inset(0 0 0 0);
+    transform-origin: 50% 75%;
   }
 }
 @keyframes vt-ghost {
   0% {
     opacity: 0;
   }
-  8% {
+  15% {
     opacity: 1;
   }
-  20% {
-    opacity: 0.55;
+  35% {
+    opacity: 0.5;
   }
-  32% {
+  55% {
     opacity: 1;
   }
-  44% {
+  80% {
     opacity: 0.8;
-  }
-  60% {
-    opacity: 0;
   }
   100% {
     opacity: 0;
@@ -1630,18 +1784,18 @@ html:has(.vt-world) body {
 @keyframes vt-beam {
   0% {
     opacity: 0;
-    transform: scaleY(0.2);
+    transform: scaleX(0.2);
   }
   25% {
     opacity: 1;
-    transform: scaleY(1);
+    transform: scaleX(1);
   }
-  75% {
-    opacity: 0.8;
+  60% {
+    opacity: 0.9;
   }
   100% {
     opacity: 0;
-    transform: scaleY(1) scaleX(0.3);
+    transform: scaleX(0.15);
   }
 }
 @keyframes vt-mote {
@@ -1783,4 +1937,657 @@ html:has(.vt-world) body {
   .vt-build {
     display: none;
   }
+}
+
+/* ---------------------------------- concept 06/07: cream profile card ---------------------------------- */
+.vt-profile {
+  background:
+    radial-gradient(ellipse 60% 50% at 80% 0%, rgba(114, 198, 189, 0.1), transparent 70%),
+    radial-gradient(ellipse 50% 40% at 10% 10%, rgba(242, 192, 107, 0.1), transparent 70%),
+    rgba(12, 16, 23, 0.9);
+}
+.vt-profile-inner {
+  --vt-ink: #1b2029;
+  --vt-muted: #5b6370;
+  --vt-line: rgba(27, 32, 41, 0.12);
+  max-width: 1080px;
+  margin: 28px auto 64px;
+  padding: 40px 44px 48px;
+  border-radius: 28px;
+  background: linear-gradient(180deg, #fbf8f1, #f4f1e9 40%, #efe9dc);
+  color: var(--vt-ink);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  box-shadow:
+    0 40px 90px rgba(0, 0, 0, 0.55),
+    0 0 0 6px rgba(242, 192, 107, 0.12);
+  animation: vt-card-in 0.55s cubic-bezier(0.2, 1, 0.3, 1) 0.08s both;
+}
+.vt-profile-inner .vt-eyebrow {
+  color: #b07a22;
+}
+.vt-profile-inner .vt-chip {
+  color: #23756d;
+  border-color: rgba(35, 117, 109, 0.4);
+  background: rgba(114, 198, 189, 0.16);
+}
+.vt-profile-inner .vt-metric {
+  border-color: rgba(35, 117, 109, 0.3);
+  background: rgba(114, 198, 189, 0.14);
+}
+.vt-profile-inner .vt-metric strong {
+  color: #1d6d65;
+}
+.vt-profile-inner .vt-btn-gold {
+  background: linear-gradient(180deg, #f8d48a, #f2c06b 55%, #e2aa50);
+  box-shadow:
+    0 6px 0 #c98d3c,
+    0 12px 26px rgba(201, 141, 60, 0.35);
+}
+.vt-profile-inner .vt-btn-gold:hover {
+  transform: translateY(-1px);
+}
+.vt-profile-inner .vt-btn-gold:active {
+  transform: translateY(4px);
+  box-shadow:
+    0 2px 0 #c98d3c,
+    0 6px 14px rgba(201, 141, 60, 0.3);
+}
+.vt-profile-inner .vt-btn-outline {
+  border-color: rgba(27, 32, 41, 0.25);
+  background: #fff;
+  box-shadow: 0 3px 0 rgba(27, 32, 41, 0.12);
+}
+.vt-profile-inner .vt-btn-outline:hover {
+  border-color: rgba(27, 32, 41, 0.5);
+  background: #fff;
+}
+.vt-profile-inner .vt-vote-group {
+  background: #fff;
+  border-color: rgba(27, 32, 41, 0.18);
+  box-shadow: 0 3px 0 rgba(27, 32, 41, 0.12);
+}
+.vt-profile-inner .vt-vote:hover {
+  background: rgba(27, 32, 41, 0.05);
+}
+.vt-profile-inner .vt-vote.is-down.is-on {
+  background: #566675;
+  color: #fff;
+}
+.vt-profile-inner .vt-tower-stack i {
+  background: linear-gradient(180deg, #e9e0cd 0 30%, #8b9bac 30% 60%, #8d6642 60%);
+  border-color: rgba(27, 32, 41, 0.35);
+}
+.vt-profile-inner .vt-hero-art {
+  border-radius: 22px;
+  background: radial-gradient(ellipse at 50% 60%, #1c2633, #10151d 75%);
+  padding: 18px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+.vt-profile-inner .vt-facts > div {
+  background: #fff;
+}
+.vt-profile-inner .vt-facts dt {
+  color: #b07a22;
+}
+.vt-profile-inner .vt-facts a,
+.vt-profile-inner .vt-story a {
+  color: #1d6d65;
+}
+.vt-profile-inner .vt-work li > * {
+  background: #fff;
+}
+.vt-profile-inner .vt-work a:hover {
+  background: #fffaf0;
+}
+.vt-profile-inner .vt-work em {
+  color: #b07a22;
+}
+.vt-profile-inner .vt-updates li::before {
+  background: #f4f1e9;
+}
+.vt-profile-inner .vt-signin-prompt a {
+  color: #9a6514;
+}
+@keyframes vt-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* "Meet the owner": navy pill with gold rim + gold floor ring (concept 07) */
+.vt-hotspot-hint > span {
+  background: rgba(16, 21, 29, 0.94);
+  color: #f4f1e9;
+  border: 2px solid #f2c06b;
+  box-shadow:
+    0 0 18px rgba(242, 192, 107, 0.45),
+    0 8px 22px rgba(0, 0, 0, 0.45);
+  font-size: 14px;
+  padding: 7px 14px;
+}
+.vt-hotspot-ring {
+  border-color: #f2c06b;
+  box-shadow:
+    0 0 16px rgba(242, 192, 107, 0.6),
+    inset 0 0 12px rgba(242, 192, 107, 0.35);
+}
+.vt-hotspot-ring.is-2 {
+  border-color: #72c6bd;
+  box-shadow: 0 0 14px rgba(114, 198, 189, 0.55);
+}
+.vt-world.is-focus .vt-plaza {
+  opacity: 0.16;
+}
+
+@media (max-width: 640px) {
+  .vt-profile-inner {
+    margin: 12px 10px 40px;
+    padding: 22px 18px 32px;
+    border-radius: 22px;
+  }
+  .vt-profile-inner .vt-hero-art {
+    padding: 8px;
+    justify-self: center;
+  }
+  .vt-hero-name {
+    text-align: left;
+  }
+}
+.vt-profile {
+  background:
+    radial-gradient(ellipse 60% 50% at 80% 0%, rgba(114, 198, 189, 0.1), transparent 70%),
+    radial-gradient(ellipse 50% 40% at 10% 10%, rgba(242, 192, 107, 0.1), transparent 70%),
+    rgba(12, 16, 23, 0.965);
+}
+.vt-profile-bar {
+  background: rgba(12, 16, 23, 0.85);
+}
+@media (max-width: 640px) {
+  .vt-profile-inner .vt-hero-art {
+    width: min(240px, 70vw);
+  }
+  .vt-profile-inner .vt-metric {
+    display: block;
+  }
+}
+.vt-build-dust {
+  filter: blur(3px);
+}
+.vt-build-dust > * {
+  fill: #f4f1e9;
+  fill-opacity: 0.85;
+}
+.vt-build-ribbon b {
+  font-size: 50px;
+}
+.vt-build-ribbon i {
+  font-size: 28px;
+}
+
+/* =====================================================================================
+ * BUSINESS DISTRICT LOOK — daylight-driven palette (0 = night / concept 17, 1 = day / concept 16).
+ * The host sets --d on .vt-world; every colour below blends between the two scenes.
+ * ===================================================================================== */
+@property --d {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+.vt-world {
+  transition: --d 1.8s ease;
+  --night: calc(1 - var(--d));
+  --w-ground: color-mix(in oklab, #10151d, #e9e4da calc(var(--d) * 100%));
+  --w-ground-2: color-mix(in oklab, #0a0e14, #d8d0c2 calc(var(--d) * 100%));
+  --w-grid: color-mix(in oklab, #566675, #b9ae9c calc(var(--d) * 100%));
+  --pl-l: color-mix(in oklab, #1a2430, #a3adb8 calc(var(--d) * 100%));
+  --pl-r: color-mix(in oklab, #0e141c, #7b8794 calc(var(--d) * 100%));
+  --pl-sheen: color-mix(in srgb, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.22) calc(var(--d) * 100%));
+  --pl-edge: color-mix(in srgb, rgba(244, 241, 233, 0.8), #ffffff calc(var(--d) * 100%));
+  --pl-edge-b: color-mix(in srgb, rgba(244, 241, 233, 0.28), rgba(55, 64, 74, 0.35) calc(var(--d) * 100%));
+  --lot: color-mix(in srgb, rgba(244, 241, 233, 0.32), rgba(70, 80, 92, 0.4) calc(var(--d) * 100%));
+  --pz-floor: color-mix(in oklab, #1b232e, #efebe4 calc(var(--d) * 100%));
+  --pz-lines: color-mix(in srgb, rgba(244, 241, 233, 0.07), #ddd6ca calc(var(--d) * 100%));
+  --pz-tile: color-mix(in srgb, rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0.55) calc(var(--d) * 100%));
+  --pz-arch: color-mix(in srgb, rgba(190, 210, 232, 0.16), #f8f6f1 calc(var(--d) * 100%));
+  --pz-arch-l: color-mix(in srgb, rgba(205, 220, 240, 0.2), #fbfaf7 calc(var(--d) * 100%));
+  --pz-arch-r: color-mix(in srgb, rgba(120, 140, 168, 0.16), #dbd6cc calc(var(--d) * 100%));
+  --pz-arch-t: color-mix(in srgb, rgba(255, 255, 255, 0.3), #ffffff calc(var(--d) * 100%));
+  --pz-arch-edge: color-mix(in oklab, #ffe8c0, #cbc3b5 calc(var(--d) * 100%));
+  --pz-stroke: color-mix(in srgb, rgba(244, 241, 233, 0.3), rgba(80, 80, 80, 0.3) calc(var(--d) * 100%));
+  --pz-stone-l: color-mix(in oklab, #2a3441, #e6e0d5 calc(var(--d) * 100%));
+  --pz-stone-r: color-mix(in oklab, #1c2530, #cbc3b6 calc(var(--d) * 100%));
+  --pz-sign: color-mix(in srgb, rgba(16, 21, 29, 0.86), #ffffff calc(var(--d) * 100%));
+  --pz-sign-side: color-mix(in oklab, #070a0f, #cfc8bc calc(var(--d) * 100%));
+  --pz-sign-text: color-mix(in oklab, #f4f1e9, #10151d calc(var(--d) * 100%));
+  --pz-post: color-mix(in oklab, #3a4655, #8d9298 calc(var(--d) * 100%));
+  --hud-ink: color-mix(in oklab, #f4f1e9, #10151d calc(var(--d) * 100%));
+  --hud-gold: color-mix(in oklab, #f2c06b, #a26c18 calc(var(--d) * 100%));
+  background:
+    radial-gradient(ellipse 70% 55% at 50% 52%, color-mix(in srgb, rgba(114, 198, 189, 0.06), rgba(255, 255, 255, 0.35) calc(var(--d) * 100%)), transparent 70%),
+    radial-gradient(ellipse 140% 120% at 50% 40%, var(--w-ground) 0%, var(--w-ground) 50%, var(--w-ground-2) 100%);
+}
+.vt-world::after {
+  background: radial-gradient(ellipse 85% 80% at 50% 50%, transparent 55%, color-mix(in srgb, rgba(5, 8, 12, 0.55), rgba(120, 100, 70, 0.12) calc(var(--d) * 100%)) 100%);
+}
+.vt-grid {
+  opacity: calc(0.35 + var(--night) * 0.2);
+}
+.vt-grid path {
+  stroke: var(--w-grid);
+}
+
+/* plinths */
+.vt-pl-l {
+  fill: var(--pl-l);
+}
+.vt-pl-r {
+  fill: var(--pl-r);
+}
+.vt-pl-sheen {
+  fill: var(--pl-sheen);
+}
+.vt-pl-edge {
+  fill: none;
+  stroke: var(--pl-edge);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition:
+    stroke 0.3s ease,
+    filter 0.3s ease;
+}
+.vt-pl-edge-b,
+.vt-pl-corner {
+  fill: none;
+  stroke: var(--pl-edge-b);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.vt-pl-corner {
+  stroke: var(--pl-sheen);
+}
+.vt-night-img {
+  opacity: var(--night);
+}
+.vt-day-img {
+  opacity: var(--d);
+}
+.vt-slab > img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 512px;
+  height: auto;
+  max-width: none;
+}
+.vt-plaza-img.vt-night-img,
+.vt-plaza-img.vt-day-img {
+  transition: none;
+}
+
+/* the brand is the colour: soft brand light pooling under each pavilion at night, brand edge on hover */
+.vt-room-glow {
+  position: absolute;
+  left: -40px;
+  top: 300px;
+  width: 592px;
+  height: 300px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--brand) 42%, transparent), transparent);
+  opacity: calc(var(--night) * 0.55);
+  pointer-events: none;
+  transition: opacity 0.4s ease;
+}
+.vt-room.is-hover .vt-room-glow,
+.vt-room.is-focused .vt-room-glow,
+.vt-room.is-highlight .vt-room-glow {
+  opacity: calc(0.35 + var(--night) * 0.5);
+}
+.vt-room.is-hover .vt-pl-edge,
+.vt-room.is-focused .vt-pl-edge,
+.vt-room.is-highlight .vt-pl-edge {
+  stroke: var(--brand);
+  filter: drop-shadow(0 0 6px var(--brand));
+}
+.vt-room.is-highlight .vt-room-shadow {
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--brand) 45%, transparent), transparent);
+}
+
+/* calmer, premium motion */
+.vt-room-lift {
+  transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.vt-room.is-hover .vt-room-lift {
+  transform: translateY(-14px);
+}
+.vt-room-tower {
+  transition: transform 1.1s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.vt-slab-stack {
+  animation: vt-slab-rise 1s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.vt-world.is-intro .vt-room-canvas {
+  animation: vt-room-pop 0.9s cubic-bezier(0.22, 1, 0.36, 1) var(--reveal, 0ms) both;
+}
+.vt-room.is-growing .vt-room-lift {
+  animation: none;
+}
+.vt-room.is-growing .vt-pl-edge {
+  stroke: var(--brand);
+  filter: drop-shadow(0 0 10px var(--brand));
+}
+
+/* open lots */
+.vt-lot polygon {
+  stroke: var(--lot);
+  stroke-width: 2.5;
+}
+.vt-lot .vt-lot-plus {
+  stroke: var(--lot);
+}
+
+/* plaza */
+.pz-floor {
+  fill: var(--pz-floor);
+}
+.pz-lines {
+  stroke: var(--pz-lines);
+}
+.pz-tile {
+  fill: var(--pz-tile);
+}
+.pz-edge {
+  stroke: var(--pl-edge);
+}
+.pz-ring {
+  stroke: var(--pz-lines);
+}
+.pz-ring-light {
+  stroke: var(--pz-arch-edge);
+  opacity: 0.6;
+}
+.pz-arch {
+  fill: var(--pz-arch);
+}
+.pz-arch-l {
+  fill: var(--pz-arch-l);
+}
+.pz-arch-r {
+  fill: var(--pz-arch-r);
+}
+.pz-arch-t {
+  fill: var(--pz-arch-t);
+}
+.pz-arch-edge {
+  fill: none;
+  stroke: var(--pz-arch-edge);
+  filter: drop-shadow(0 0 calc(var(--night) * 6px) #ffdfa6);
+}
+.pz-stroke {
+  stroke: var(--pz-stroke);
+}
+.pz-stone-l {
+  fill: var(--pz-stone-l);
+}
+.pz-stone-r {
+  fill: var(--pz-stone-r);
+}
+.pz-sign {
+  fill: var(--pz-sign);
+  stroke: var(--pz-arch-edge);
+}
+.pz-sign-side {
+  fill: var(--pz-sign-side);
+}
+.pz-sign-text {
+  fill: var(--pz-sign-text);
+}
+.pz-post {
+  stroke: var(--pz-post);
+}
+.pz-lamp-head {
+  fill: color-mix(in oklab, #ffe7a8, #f4f1e9 calc(var(--d) * 100%));
+  stroke: var(--pz-post);
+}
+.pz-night {
+  opacity: var(--night);
+}
+.vt-arch-glow {
+  stroke: #ffe3ad;
+  opacity: calc(var(--night) * 0.3);
+  animation: none;
+}
+.vt-portal.pz-night,
+.vt-lamp.pz-night,
+.vt-lamp-pool.pz-night,
+.vt-floor-glow.pz-night,
+.vt-gem.pz-night {
+  animation: none;
+}
+.vt-lamp-pool {
+  fill-opacity: 0.18;
+}
+.vt-arch-sweep {
+  stroke-dasharray: 60 900;
+  animation: vt-sweep 6s ease-in-out infinite;
+}
+@keyframes vt-sweep {
+  from {
+    stroke-dashoffset: 60;
+  }
+  to {
+    stroke-dashoffset: -900;
+  }
+}
+.pz-tree {
+  filter: brightness(calc(0.55 + var(--d) * 0.45)) saturate(calc(0.6 + var(--d) * 0.4));
+}
+.vt-plaza-glow {
+  opacity: var(--night);
+  background: radial-gradient(closest-side, rgba(255, 226, 170, 0.14), rgba(114, 198, 189, 0.04) 60%, transparent);
+  animation: none;
+}
+.vt-mote {
+  display: var(--motes, block);
+}
+.vt-world.is-day .vt-mote {
+  display: none;
+}
+
+/* HUD reads on both scenes */
+.vt-title {
+  color: var(--hud-ink);
+  text-shadow: 0 2px 18px color-mix(in srgb, rgba(0, 0, 0, 0.6), rgba(255, 255, 255, 0.6) calc(var(--d) * 100%));
+}
+.vt-wordmark {
+  color: var(--hud-gold);
+  text-shadow: none;
+}
+.vt-daylight {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  border: 1px solid var(--vt-line);
+  background: var(--vt-glass);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: var(--vt-gold);
+  cursor: pointer;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  transition: background 0.2s;
+}
+.vt-daylight:hover {
+  background: rgba(16, 21, 29, 0.9);
+}
+
+/* name pills above every pavilion (hidden at far zoom except hovered) */
+.vt-pill {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+.vt-pill > span {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+  color: #f4f1e9;
+  background: rgba(16, 21, 29, 0.78);
+  border: 1px solid rgba(244, 241, 233, 0.16);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  transform: translateX(-50%) scale(var(--iz, 1));
+  transform-origin: 50% 100%;
+}
+.vt-pill i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--brand);
+  box-shadow: 0 0 8px var(--brand);
+}
+.vt-pill.is-on > span {
+  border-color: var(--brand);
+}
+.vt-pill.is-dimmed {
+  opacity: 0.2;
+}
+.vt-viewport[data-zoom="far"] .vt-pill {
+  opacity: 0;
+}
+.vt-label-box {
+  border-color: color-mix(in srgb, var(--brand, #f4f1e9) 70%, #f4f1e9);
+}
+.vt-label-box em {
+  color: var(--brand, var(--vt-gold));
+}
+.vt-label-dot {
+  background: var(--brand, var(--vt-gold));
+  box-shadow: 0 0 10px var(--brand, var(--vt-gold));
+}
+
+/* construction: elegant (brand-coloured lot, light scaffold, glass card) */
+.vt-build-ribbon {
+  left: 256px;
+  top: 30px;
+  gap: 16px;
+  padding: 18px 30px 20px 24px;
+  border-radius: 22px;
+  background: rgba(16, 21, 29, 0.9);
+  color: #f4f1e9;
+  border: 2px solid color-mix(in srgb, var(--brand) 70%, #f4f1e9);
+  box-shadow:
+    0 24px 50px rgba(0, 0, 0, 0.45),
+    0 0 40px color-mix(in srgb, var(--brand) 40%, transparent);
+  animation: vt-ribbon 2.1s cubic-bezier(0.22, 1, 0.36, 1) 2.6s both;
+}
+.vt-build-ribbon::before,
+.vt-build-ribbon::after {
+  display: none;
+}
+.vt-build-ribbon-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--brand);
+  box-shadow: 0 0 18px var(--brand);
+}
+.vt-build-ribbon > span {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.1;
+}
+.vt-build-ribbon em {
+  font-style: normal;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #f2c06b;
+}
+.vt-build-ribbon b {
+  font-size: 46px;
+  font-weight: 750;
+}
+.vt-build-beam {
+  background:
+    linear-gradient(to right, transparent, rgba(255, 246, 226, 0.45) 50%, transparent),
+    linear-gradient(to bottom, rgba(255, 246, 226, 0), color-mix(in srgb, var(--brand) 30%, transparent) 55%, rgba(255, 246, 226, 0.8));
+}
+.vt-room.is-building .vt-room-tower > .vt-slab {
+  animation: vt-slab-drop 0.6s cubic-bezier(0.5, 0, 0.75, 0.6) 1.45s both;
+}
+.vt-room.is-building .vt-art {
+  animation: vt-art-rise 0.9s cubic-bezier(0.22, 1, 0.36, 1) 2.05s both;
+}
+@keyframes vt-ribbon {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 18px) scale(0.92);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+  85% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -12px) scale(0.98);
+  }
+}
+@keyframes vt-shake {
+  0%,
+  100% {
+    transform: none;
+  }
+  25% {
+    transform: translate(-2px, 2px);
+  }
+  50% {
+    transform: translate(2px, -1px);
+  }
+  75% {
+    transform: translate(-1px, 1px);
+  }
+}
+
+/* profile card: brand accent */
+.vt-profile-inner {
+  border-top: 6px solid var(--brand, #f2c06b);
+}
+.vt-profile-inner .vt-eyebrow {
+  color: color-mix(in oklab, var(--brand, #b07a22) 75%, #1b2029);
+}
+.vt-profile-inner .vt-tabs button.is-on::after {
+  background: var(--brand, var(--vt-gold));
+}
+.vt-brand-logo {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  object-fit: contain;
+  background: #fff;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+  margin-bottom: 14px;
 }

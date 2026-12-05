@@ -27,9 +27,10 @@ import {
 } from "./iso";
 import { PlazaArt, PlazaSlab } from "./Plaza";
 import { ProfilePanel } from "./ProfilePanel";
-import { RoomTile } from "./RoomTile";
+import { BASE_H, RoomTile } from "./RoomTile";
 import { SlotBoundary } from "./SlotBoundary";
-import type { LiveRoom, Toast, ToastTone, Viewer } from "./types";
+import type { LiveRoom, Toast, ToastTone, Viewer, WorldAssets } from "./types";
+import { brandOf, daylightAt, daylightFromUrl } from "./daylight";
 
 export { useWorld } from "@/extensions/world-context";
 
@@ -80,12 +81,18 @@ type Props = {
   initialRooms: LiveRoom[];
   /** Deep link: open the world centred on this room with its profile already open. */
   initialSlug?: string | null;
-  /** /world/plaza.svg when Lane E's plaza art exists; otherwise the built-in arch is drawn. */
-  plazaUrl?: string | null;
+  /** Lane E world art in public/world/* (feature-detected on the server); vector fallbacks otherwise. */
+  assets?: WorldAssets;
   children?: ReactNode;
 };
 
-export function World({ initialRooms, initialSlug = null, plazaUrl = null, children }: Props) {
+const NO_ASSETS: WorldAssets = { plazaNight: null, plazaDay: null, plinthNight: null, plinthDay: null, segmentNight: null, segmentDay: null, lot: null };
+
+export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, children }: Props) {
+  const slabAssets = useMemo(
+    () => ({ baseNight: assets.plinthNight, baseDay: assets.plinthDay, segNight: assets.segmentNight, segDay: assets.segmentDay }),
+    [assets.plinthNight, assets.plinthDay, assets.segmentNight, assets.segmentDay],
+  );
   const camera = useMemo(() => new CameraController(), []);
   const viewportRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -107,6 +114,9 @@ export function World({ initialRooms, initialSlug = null, plazaUrl = null, child
   const [hint, setHint] = useState(true);
   const [ready, setReady] = useState(false);
   const [intro, setIntro] = useState(true);
+  const [daylightAuto, setDaylightAuto] = useState(0);
+  const [daylightOverride, setDaylightOverride] = useState<number | null>(null);
+  const daylight = daylightOverride ?? daylightAuto;
 
   const roomsRef = useRef(rooms);
   roomsRef.current = rooms;
@@ -134,7 +144,10 @@ export function World({ initialRooms, initialSlug = null, plazaUrl = null, child
     const small = camera.vw < 640;
     const top = small ? 112 : 96;
     const bottom = small ? 96 : 72;
-    const z = Math.min((camera.vw - 32) / b.w, (camera.vh - top - bottom) / b.h, 1.2);
+    const fitW = (camera.vw - 32) / b.w;
+    const fitH = (camera.vh - top - bottom) / b.h;
+    // portrait phones: let the city bleed a little past the sides instead of floating tiny in the middle
+    const z = Math.min(camera.vh > camera.vw * 1.3 ? fitW * 1.55 : fitW, fitH, 1.2);
     return { x: b.cx, y: b.cy - (top - bottom) / 2 / z, z };
   }, [camera]);
 
@@ -247,6 +260,32 @@ export function World({ initialRooms, initialSlug = null, plazaUrl = null, child
     if (h) highlight(h.split(",").map((s) => s.trim()).filter(Boolean));
   }, [highlight]);
 
+  // day/night from the viewer's clock (+ ?time=day|night|dusk / ?daylight=0..1 for demos)
+  useEffect(() => {
+    const tick = () => setDaylightAuto(daylightAt(new Date()));
+    tick();
+    const fromUrl = daylightFromUrl(window.location.search);
+    if (fromUrl != null) setDaylightOverride(fromUrl);
+    const t = window.setInterval(tick, 60_000);
+    return () => clearInterval(t);
+  }, []);
+
+  // zoom tier drives label density (CSS): far = hovered only, mid/near = all labels
+  useEffect(() => {
+    const vp = viewportRef.current;
+    if (!vp) return;
+    let tier = "";
+    const apply = (z: number) => {
+      const next = z < 0.62 ? "far" : z < 1.5 ? "mid" : "near";
+      if (next !== tier) {
+        tier = next;
+        vp.dataset.zoom = next;
+      }
+    };
+    apply(camera.getCamera().z);
+    return camera.onCameraChange((c) => apply(c.z));
+  }, [camera]);
+
   /* ---------------------------------------- hit testing ---------------------------------------- */
   const sortedForHit = useMemo(() => [...rooms].sort((a, b) => zIndexOf(b.x, b.y) - zIndexOf(a.x, a.y)), [rooms]);
   const lots = useMemo(() => openLots(rooms), [rooms]);
@@ -267,7 +306,7 @@ export function World({ initialRooms, initialSlug = null, plazaUrl = null, child
         const lx = (w.x - box.left) / ART_SCALE;
         const ly = (w.y - box.top) / ART_SCALE + towerRaise(r.netVotes);
         if (inPolygon(lx, ly, ROOM_HIT_POLY)) return { kind: "room", slug: r.slug };
-        const s = tiles * SLAB_H;
+        const s = (tiles - 1) * SLAB_H + BASE_H;
         if (
           inPolygon(lx, ly, [
             [0, 384],
@@ -564,6 +603,14 @@ export function World({ initialRooms, initialSlug = null, plazaUrl = null, child
       setBuilding((b) => ({ ...b, ...Object.fromEntries(added.map((r) => [r.slug, true as const])) }));
       roomsRef.current = fresh;
       setRooms(fresh);
+      window.setTimeout(() => {
+        const vp = viewportRef.current;
+        if (!vp || camera.reducedMotion) return;
+        vp.classList.remove("is-shake");
+        void vp.offsetWidth;
+        vp.classList.add("is-shake");
+        window.setTimeout(() => vp.classList.remove("is-shake"), 500);
+      }, 2000);
       toast(`New neighbour moved in: ${nr.profile.name}`, { tone: "teal", action: { label: "Visit", slug: nr.slug }, durationMs: 9000 });
       window.setTimeout(
         () =>
@@ -698,8 +745,10 @@ export function World({ initialRooms, initialSlug = null, plazaUrl = null, child
       },
       toast: (message, opts) => toast(message, { tone: TONES[opts?.tone ?? "info"] ?? "plain", durationMs: opts?.durationMs }),
       highlight,
+      daylight,
+      setDaylightOverride,
     }),
-    [rooms, bySlug, viewer, refresh, cameraApi, focused, profile, enterRoom, exitRoom, openProfile, closeProfile, toast, highlight],
+    [rooms, bySlug, viewer, refresh, cameraApi, focused, profile, enterRoom, exitRoom, openProfile, closeProfile, toast, highlight, daylight],
   );
 
   /* ---------------------------------------------- render ---------------------------------------------- */
@@ -739,12 +788,15 @@ export function World({ initialRooms, initialSlug = null, plazaUrl = null, child
 
   const labelAt = (r: LiveRoom) => {
     const box = roomArtBox(r.x, r.y);
-    return { x: box.left + box.width / 2, y: box.top + (150 - towerRaise(r.netVotes)) * ART_SCALE - 6 };
+    return { x: box.left + box.width / 2, y: box.top + (70 - towerRaise(r.netVotes)) * ART_SCALE };
   };
 
   return (
     <WorldContext.Provider value={api}>
-      <div className={`vt-world${focused ? " is-focus" : ""}${profile ? " has-profile" : ""}${intro ? " is-intro" : ""}${highlighted ? " has-highlight" : ""}`}>
+      <div
+        className={`vt-world${focused ? " is-focus" : ""}${profile ? " has-profile" : ""}${intro ? " is-intro" : ""}${highlighted ? " has-highlight" : ""}${daylight >= 0.5 ? " is-day" : " is-night"}`}
+        style={{ ["--d" as string]: daylight }}
+      >
         <div ref={viewportRef} className="vt-viewport" aria-label="World map. Drag to pan, scroll or pinch to zoom.">
           <div ref={stageRef} className={`vt-stage${ready ? " is-ready" : ""}`}>
             {/* ground: grid, plaza glow, open lots, plugin ground layers */}
@@ -754,6 +806,19 @@ export function World({ initialRooms, initialSlug = null, plazaUrl = null, child
               {lots.map((l) => {
                 const top = cellTop(l.x, l.y);
                 const isHover = hover?.kind === "lot" && hover.x === l.x && hover.y === l.y;
+                if (assets.lot)
+                  return (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      key={`${l.x},${l.y}`}
+                      className={`vt-lot vt-lot-img${isHover ? " is-hover" : ""}`}
+                      src={assets.lot}
+                      alt=""
+                      style={{ left: top.x - TILE_W / 2, top: top.y - TILE_H, width: TILE_W, height: TILE_W }}
+                      decoding="async"
+                      draggable={false}
+                    />
+                  );
                 return (
                   <svg
                     key={`${l.x},${l.y}`}
@@ -785,9 +850,13 @@ export function World({ initialRooms, initialSlug = null, plazaUrl = null, child
               >
                 <div className="vt-plaza-canvas" style={{ transform: `scale(${PLAZA_SCALE})` }}>
                   <PlazaSlab />
-                  {plazaUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img className="vt-plaza-img" src={plazaUrl} alt="Tribe Center plaza" width={1024} height={1024} decoding="async" draggable={false} />
+                  {assets.plazaNight && assets.plazaDay ? (
+                    <>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img className="vt-plaza-img vt-night-img" src={assets.plazaNight} alt="Tribe Center plaza" width={1024} height={1024} decoding="async" draggable={false} />
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img className="vt-plaza-img vt-day-img" src={assets.plazaDay} alt="" width={1024} height={1024} decoding="async" draggable={false} />
+                    </>
                   ) : (
                     <PlazaArt />
                   )}
@@ -807,6 +876,7 @@ export function World({ initialRooms, initialSlug = null, plazaUrl = null, child
                     highlighted={!!highlighted?.has(r.slug)}
                     eager={dist < 4}
                     revealDelay={Math.round(dist * 110)}
+                    assets={slabAssets}
                   />
                 );
               })}
@@ -857,13 +927,29 @@ export function World({ initialRooms, initialSlug = null, plazaUrl = null, child
                   style={{ left: m.x, top: m.y, ["--s" as string]: m.s, animationDuration: `${m.d}s`, animationDelay: `${m.delay}s` }}
                 />
               ))}
+              {!focused &&
+                rooms.map((r) =>
+                  hoverRoom?.id === r.id ? null : (
+                    <div
+                      key={r.id}
+                      className={`vt-pill${highlighted && !highlighted.has(r.slug) ? " is-dimmed" : ""}${highlighted?.has(r.slug) ? " is-on" : ""}`}
+                      style={{ left: labelAt(r).x, top: labelAt(r).y, ["--brand" as string]: brandOf(r.profile) } as React.CSSProperties}
+                    >
+                      <span>
+                        <i />
+                        {r.profile.name}
+                      </span>
+                    </div>
+                  ),
+                )}
               {hoverRoom && !profile && (
                 <HoverLabel
                   key={hoverRoom.slug}
                   at={labelAt(hoverRoom)}
                   title={hoverRoom.profile.name}
                   sub={hoverRoom.profile.category}
-                  cta={focused !== hoverRoom.slug ? "Enter" : undefined}
+                  cta={focused !== hoverRoom.slug ? "Visit" : undefined}
+                  brand={brandOf(hoverRoom.profile)}
                 />
               )}
               {hover?.kind === "plaza" && !profile && (
@@ -960,6 +1046,14 @@ export function World({ initialRooms, initialSlug = null, plazaUrl = null, child
 
         <div className="vt-dock vt-dock-bottom-right">
           {hudFor("bottom-right")}
+          <button
+            className="vt-daylight"
+            onClick={() => setDaylightOverride((o) => (o == null ? (daylightAuto >= 0.5 ? 0 : 1) : o >= 0.5 ? (daylightAuto >= 0.5 ? null : 0) : daylightAuto < 0.5 ? null : 1))}
+            aria-label={daylight >= 0.5 ? "Switch to night" : "Switch to day"}
+            title={`${daylightOverride == null ? "Following your local time" : "Manual"} · click for ${daylight >= 0.5 ? "night" : "day"}`}
+          >
+            {daylight >= 0.5 ? <MoonGlyph /> : <SunGlyph />}
+          </button>
           <div className="vt-zoom" role="group" aria-label="Zoom">
             <button aria-label="Zoom out" onClick={() => void camera.zoomTo(camera.getCamera().z / 1.5, { duration: 320 })}>
               −
@@ -1027,6 +1121,7 @@ export function World({ initialRooms, initialSlug = null, plazaUrl = null, child
             room={profileRoom}
             origin={profile?.origin ?? null}
             initialTab={profile?.tab}
+            signedIn={viewer === undefined ? undefined : !!viewer}
             onClose={closeProfile}
             onToast={(t) => toast(t)}
             onVoted={(slug, net) => applyNet((r) => r.slug === slug, net)}
@@ -1039,9 +1134,9 @@ export function World({ initialRooms, initialSlug = null, plazaUrl = null, child
 
 /* ---------------------------------------------- pieces ---------------------------------------------- */
 
-function HoverLabel({ at, title, sub, cta, gold }: { at: { x: number; y: number }; title: string; sub?: string; cta?: string; gold?: boolean }) {
+function HoverLabel({ at, title, sub, cta, gold, brand }: { at: { x: number; y: number }; title: string; sub?: string; cta?: string; gold?: boolean; brand?: string }) {
   return (
-    <div className={`vt-label${gold ? " is-gold" : ""}`} style={{ left: at.x, top: at.y }}>
+    <div className={`vt-label${gold ? " is-gold" : ""}`} style={{ left: at.x, top: at.y, ["--brand" as string]: brand ?? "#F2C06B" }}>
       <div className="vt-label-inner">
         <div className="vt-label-box">
           <strong>{title}</strong>
@@ -1108,6 +1203,21 @@ function GroundGrid({ bounds }: { bounds: ReturnType<typeof worldBounds> }) {
   );
 }
 
+function SunGlyph() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+      <circle cx="12" cy="12" r="4.2" />
+      <path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" />
+    </svg>
+  );
+}
+function MoonGlyph() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z" />
+    </svg>
+  );
+}
 function ArchGlyph() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
