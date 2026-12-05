@@ -5,6 +5,7 @@ import { cookies, headers } from "next/headers";
 import { listLiveRooms, type LiveRoom } from "@/lib/rooms";
 import type { DecorSheet, WorldAssets } from "./types";
 import { bootScript, daylightOf } from "./boot";
+import { DEFAULT_ENGINE } from "./engine3d/mode";
 
 /** Daylight on the district clock (Europe/Brussels): the server's best guess for which plaza variant to fetch first. */
 export function likelyDaylight(): number {
@@ -90,7 +91,8 @@ export async function engine3dHint(searchParams?: Record<string, string | string
   if (q === "3d") return true;
   if (q === "2d") return false;
   try {
-    return (await cookies()).get("vt_engine")?.value === "3d";
+    const c = (await cookies()).get("vt_engine")?.value;
+    return c ? c === "3d" : DEFAULT_ENGINE === "3d";
   } catch {
     return false;
   }

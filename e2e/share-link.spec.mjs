@@ -31,6 +31,16 @@ const profileDialog = (page) => page.locator('[role="dialog"][aria-label*="profi
 test("share link -> profile -> map -> room -> mainframe -> profile", async ({ page }, info) => {
   test.skip(!SLUG, "ROOM_SLUG not set");
   const shot = (n) => page.screenshot({ path: path.join(ART, `${info.project.name}-${n}.png`) });
+  const is3d = info.project.metadata?.engine === "3d";
+  if (is3d) {
+    // engine=3d: the choice is persisted the same way the ?engine=3d link does it
+    await page.addInitScript(() => {
+      try {
+        localStorage.setItem("vt_engine", "3d");
+        document.cookie = "vt_engine=3d; path=/";
+      } catch {}
+    });
+  }
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
@@ -61,7 +71,9 @@ test("share link -> profile -> map -> room -> mainframe -> profile", async ({ pa
   // 3. click the room on the map, then its mainframe hotspot
   const hotspot = page.locator(NAME ? `button[aria-label="Meet the owner of ${NAME.replace(/"/g, '\\"')}"]` : "button.vt-hotspot").first();
   {
-    const roomTile = page.locator(`.vt-room[data-slug="${SLUG}"]`).first();
+    // 2D: the room tile; 3D: the room's overlay box (same cell box, the building is drawn by WebGL under it)
+    if (is3d) await page.waitForFunction(() => document.querySelector(".vt-world.engine-3d-ready"), null, { timeout: 30_000 });
+    const roomTile = page.locator(is3d ? `.vt-tile-overlay[data-slug="${SLUG}"]` : `.vt-room[data-slug="${SLUG}"]`).first();
     const tile = (await roomTile.count()) ? roomTile : page.locator(`[data-slug="${SLUG}"]`).first();
     await expect(tile, "room tile rendered").toBeAttached();
     const vp = page.viewportSize();
