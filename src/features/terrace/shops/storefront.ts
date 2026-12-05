@@ -9,7 +9,7 @@ import { themeFor } from "./theme";
 import { cloneNode, flatMaterials, flatten, KIT_HG, KIT_HT, loadedPacks, loadPacks, moduleFor, type Packs } from "./glb";
 import { LAYOUTS } from "./layouts";
 import { boxUV } from "@/features/terrace/materials";
-import { animQuad, clockHook } from "./anim";
+import { animQuad } from "./anim";
 
 /**
  * T-2 — one storefront per brand, copied from Kevin's reference (21-kevin-terrace-mall.jpg):
@@ -449,25 +449,30 @@ function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null):
   let enterPlate: THREE.Mesh | null = null;
   const enterMat = new THREE.MeshBasicMaterial({ map: kit.signs.texture, transparent: true, opacity: 0.0, toneMapped: false, depthWrite: false });
   const doorMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(room ? primary : "#F4F1E9").multiplyScalar(0.6), toneMapped: false, transparent: true, opacity: 0.85 });
-  {
+  let doorGlow: THREE.Mesh | null = null;
+  if (room) {
     const zD = zF - rec + 0.012;
     const t = 0.012;
-    const bar = (x0b: number, y0b: number, x1b: number, y1b: number) => {
-      const g = new THREE.BoxGeometry(x1b - x0b, y1b - y0b, 0.006);
-      g.translate((x0b + x1b) / 2, (y0b + y1b) / 2, zD);
-      const m = new THREE.Mesh(g, doorMat);
-      m.userData.door = true;
-      door.add(m);
+    // the resting outline is part of the (batched) shell; the hover / pulse glow is one small overlay
+    // mesh drawn only while it is lit (no draw calls for doors at rest)
+    const bars: THREE.BufferGeometry[] = [];
+    const bar = (x0b: number, y0b: number, x1b: number, y1b: number, z0: number, z1: number) => {
+      p.box(x0b, y0b, z0, x1b, y1b, z1, primary, MATTE, emitOf(primary, KIND.led, 0.6));
+      const g = new THREE.BoxGeometry(x1b - x0b + 0.004, y1b - y0b + 0.004, z1 - z0 + 0.004);
+      g.translate((x0b + x1b) / 2, (y0b + y1b) / 2, (z0 + z1) / 2);
+      bars.push(g);
     };
-    bar(W / 2 - doorW / 2 - t, 0.02, W / 2 - doorW / 2, doorH);
-    bar(W / 2 + doorW / 2, 0.02, W / 2 + doorW / 2 + t, doorH);
-    bar(W / 2 - doorW / 2 - t, doorH, W / 2 + doorW / 2 + t, doorH + t);
-    // threshold light strip + ENTER plate above the door (both follow the hover / pulse state)
-    const strip = new THREE.BoxGeometry(doorW + 0.04, 0.006, 0.05);
-    strip.translate(W / 2, 0.003, zF + 0.03);
-    const sm = new THREE.Mesh(strip, doorMat);
-    sm.userData.door = true;
-    door.add(sm);
+    bar(W / 2 - doorW / 2 - t, 0.02, W / 2 - doorW / 2, doorH, zD - 0.003, zD + 0.003);
+    bar(W / 2 + doorW / 2, 0.02, W / 2 + doorW / 2 + t, doorH, zD - 0.003, zD + 0.003);
+    bar(W / 2 - doorW / 2 - t, doorH, W / 2 + doorW / 2 + t, doorH + t, zD - 0.003, zD + 0.003);
+    // threshold light strip
+    bar(W / 2 - doorW / 2 - 0.02, 0, W / 2 + doorW / 2 + 0.02, 0.006, zF + 0.005, zF + 0.055);
+    doorGlow = new THREE.Mesh(mergeGeometries(bars, false), doorMat);
+    for (const g of bars) g.dispose();
+    doorGlow.name = "door-glow";
+    doorGlow.visible = false;
+    doorGlow.userData.door = true;
+    door.add(doorGlow);
     if (room) {
       const r = kit.signs.badge("ENTER", "#10151D", "#F4F1E9");
       const pw = Math.min(doorW * 0.95, 0.26);
@@ -478,7 +483,8 @@ function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null):
       for (let i = 0; i < uv.count; i++) uv.setXY(i, rr[0] + uv.getX(i) * (rr[2] - rr[0]), rr[1] + uv.getY(i) * (rr[3] - rr[1]));
       pg.translate(W / 2, doorH * 0.62, zF + 0.035); // in front of the glazing, at eye height on the door
       enterPlate = new THREE.Mesh(pg, enterMat);
-      enterPlate.visible = false; // T-8: opacity 0 until hover; update() shows it (no draw call meanwhile)
+      enterPlate.name = "door-enter";
+      enterPlate.visible = false; // shown with the hover / pulse glow only
       enterPlate.userData.door = true;
       door.add(enterPlate);
     }
@@ -512,7 +518,7 @@ function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null):
   root.updateMatrixWorld(true);
   const toWorld = local.matrixWorld.clone();
   const texd = (g: THREE.BufferGeometry | null) => (g ? boxUV(g, { matrix: toWorld }) : null);
-  const shellMesh = add(p.build(), kit.city, "shell", local);
+  add(p.build(), kit.city, "shell", local);
   if (mall) {
     if (!pc.empty) add(texd(pc.build()), mall.wallCladding, "tex-cladding", local);
     if (!pf.empty) add(texd(pf.build()), mall.floorWood, "tex-floor", local);
@@ -536,10 +542,7 @@ function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null):
   add(merged(glass), mall ? mall.glass : kit.glass, "glass", local);
   add(merged(sign), kit.sign, "signs", local);
   const animMesh = add(merged(signAnim), kit.signAnim, "signs-animated", local);
-  if (animMesh) {
-    animMesh.onBeforeRender = clockHook(kit.signAnimUniforms);
-    kit.motion.start();
-  }
+  if (animMesh) kit.motion.start(); // the shared clock runs in kit.batch's per-frame hook
 
   /* ---- growth animation ---- */
   const slug = room?.slug;
@@ -556,16 +559,24 @@ function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null):
     // door outline: eases to full glow on hover; gentle pulse when asked (touch devices)
     const target = Math.max(doorTarget, pulse ? 0.5 + 0.5 * Math.sin((t ?? 0) * 3) : 0);
     if (Math.abs(doorHover - target) > 0.01 || pulse) {
-      doorHover += (target - doorHover) * Math.min(1, dt * 10);
+      doorHover += (target - doorHover) * (1 - Math.exp(-10 * dt)); // frame-rate independent
       doorMat.color.set(room ? primary : "#F4F1E9").multiplyScalar(0.6 + 1.4 * doorHover);
       enterMat.opacity = Math.min(1, doorHover * 1.2);
       if (enterPlate) enterPlate.visible = doorHover > 0.02;
+      if (doorGlow) doorGlow.visible = doorHover > 0.02;
       root.userData.animating = true;
-      if (!pulse && Math.abs(doorHover - target) <= 0.01) root.userData.animating = false;
+      if (!pulse && Math.abs(doorHover - target) <= 0.01) {
+        doorHover = target;
+        if (enterPlate) enterPlate.visible = doorHover > 0.02;
+        if (doorGlow) doorGlow.visible = doorHover > 0.02;
+        root.userData.animating = false;
+        kit.batch.active.delete(tick);
+      }
       if (growT >= 1) return;
     }
     if (growT >= 1) {
       root.userData.animating = false;
+      kit.batch.active.delete(tick);
       return;
     }
     growT = Math.min(1, growT + dt / 0.9);
@@ -576,15 +587,24 @@ function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null):
       signMesh.scale.set(pulse, pulse, 1);
     }
     root.userData.animating = growT < 1;
+    if (growT >= 1) kit.batch.touch(); // settled: merge into the mall batch
   };
   const tick = () => {
     const now = performance.now();
     if (now - lastNow < 1) return;
-    const dt = lastNow ? Math.min(0.1, (now - lastNow) / 1000) : 0;
+    const dt = lastNow ? Math.min(0.05, (now - lastNow) / 1000) : 0;
     lastNow = now;
     step(dt, now / 1000);
   };
-  if (shellMesh) shellMesh.onBeforeRender = tick;
+  // until the store is merged into the mall batch its own meshes draw; they report in (once per frame)
+  const own = (r: THREE.WebGLRenderer, sc: THREE.Object3D) => {
+    kit.batch.seen(local);
+    kit.batch.beforeRender(r, sc);
+    tick();
+  };
+  for (const m of meshes) m.onBeforeRender = own;
+  kit.batch.register(local, meshes, () => growT >= 1);
+  if (growT < 1) kit.batch.active.add(tick);
 
   const doorApi = {
     /** the door group (local frame); meshes with userData.door = true are the click target */
@@ -601,10 +621,14 @@ function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null):
     setHover(on: boolean) {
       doorTarget = on ? 1 : 0;
       root.userData.animating = true;
+      kit.batch.active.add(tick);
+      kit.onChange();
     },
     setPulse(on: boolean) {
       pulse = on;
       root.userData.animating = true;
+      kit.batch.active.add(tick);
+      kit.onChange();
     },
   };
   root.userData.door = doorApi;
@@ -620,6 +644,8 @@ function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null):
       kit.setDaylight(d);
     },
     dispose() {
+      kit.batch.unregister(local);
+      kit.batch.active.delete(tick);
       for (const m of meshes) if (!m.userData.kitShared) m.geometry.dispose();
       door.traverse((o) => (o as THREE.Mesh).isMesh && (o as THREE.Mesh).geometry.dispose());
       doorMat.dispose();

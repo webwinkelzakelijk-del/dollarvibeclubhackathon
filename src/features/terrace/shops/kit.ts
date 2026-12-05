@@ -3,7 +3,8 @@ import { createAtlasMaterial, createCityMaterial, type CityUniforms } from "@/fe
 import { ArtAtlas, SignAtlas } from "./atlases";
 import { setInteriorNight } from "./glb";
 import { applyDetail } from "./detail";
-import { createSignAnimMaterial, SignMotion, type SignAnimUniforms } from "./anim";
+import { clockHook, createSignAnimMaterial, SignMotion, type SignAnimUniforms } from "./anim";
+import { StoreBatcher } from "./batch";
 import { getMallMaterials, type MallMaterials } from "@/features/terrace/materials";
 
 /**
@@ -41,6 +42,8 @@ export class StorefrontKit {
   onChange: () => void = () => {};
   /** frames for the animated boards, only inside their motion windows (started by the first animated sign) */
   readonly motion = new SignMotion(() => this.onChange());
+  /** every store merged per material across the whole mall (one draw call per material) */
+  readonly batch = new StoreBatcher(() => this.onChange());
 
   private ownGlass: boolean;
   constructor(opts: { cityMaterial?: THREE.Material; uniforms?: CityUniforms; glass?: THREE.Material } = {}) {
@@ -60,6 +63,7 @@ export class StorefrontKit {
     const sa = createSignAnimMaterial(this.signs.texture);
     this.signAnim = sa.material;
     this.signAnimUniforms = sa.uniforms;
+    this.batch.addHook(clockHook(sa.uniforms));
     this.signs.onChange = () => this.onChange();
     this.arts.onChange = () => this.onChange();
     this.setDaylight(1 - this.uniforms.uNight.value);
@@ -81,6 +85,7 @@ export class StorefrontKit {
     this.sign.dispose();
     this.spill.dispose();
     this.motion.stop();
+    this.batch.dispose();
     this.signAnim.dispose();
     this.signs.dispose();
     this.arts.dispose();

@@ -234,7 +234,7 @@ export function mountTerracePreview(host: HTMLElement, rooms: LiveRoom[]) {
       return { anchor: a.toArray().map((v) => +v.toFixed(3)), normal: o.door.normal().toArray(), box: s.box, facing: s.facing, y: s.position.y };
     },
     stats() {
-      return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, units: outs.size };
+      return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, units: outs.size, batch: kit.batch.stats() };
     },
     dispose() {
       renderer.setAnimationLoop(null);
