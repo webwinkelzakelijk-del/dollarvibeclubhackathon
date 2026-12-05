@@ -70,6 +70,8 @@ export type CityHandle = {
   bounds?: () => { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } } | null;
   /** terrace mall: the storefront slot of a room (store view camera) */
   slotOf?: (slug: string) => { position: { x: number; y: number; z: number }; facing: "+z" | "+x"; width: number } | null;
+  /** terrace mall: the store's door (T-2) */
+  doorOf?: (slug: string) => { object: THREE.Object3D; anchor: () => THREE.Vector3; normal: () => THREE.Vector3; setHover: (on: boolean) => void; setPulse: (on: boolean) => void } | null;
   /** World-space box the DEFAULT camera fits (e.g. the plaza + nearest two levels); omit to fit bounds(). */
   frame?: () => { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } } | null;
   /** "mall" = the terrace mall layout (src/lib/terraces.ts): the shell derives anchorOf / bounds from the contract */
@@ -101,6 +103,10 @@ export type EngineApi = {
   frame?: CityHandle["frame"];
   /** terrace mall store view (see Engine.storeView / pushIn) */
   storeView?: (slug: string | null, ms?: number) => Promise<boolean>;
+  /** store view: hover test on the store's door (glow + ENTER plate); true while the pointer is on it */
+  doorHover?: (ndcX: number, ndcY: number) => boolean;
+  /** store view: gentle pulse on the door (touch devices) */
+  doorPulse?: (on: boolean) => void;
   pushIn?: (slug: string, ms?: number) => Promise<void>;
   /** the dome's entrance (terrace mall): arrival flow */
   entrance?: EntranceApi;

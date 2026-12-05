@@ -64,6 +64,9 @@ export type CityOptions = { daylight?: number; quality?: Quality; lights?: boole
   /** slugs with a sponsored storefront (Lane G sponsor slots); default: the demo-labelled ones */
   sponsored?: string[] };
 
+/** structural type of T-2's StorefrontDoor (src/features/terrace/shops/storefront.ts) */
+export type StoreDoor = { object: THREE.Object3D; anchor: () => THREE.Vector3; normal: () => THREE.Vector3; setHover: (on: boolean) => void; setPulse: (on: boolean) => void };
+
 export type CityHandle = {
   /** "mall" when the terrace mall layout is active */
   layout?: "mall" | "streets";
@@ -86,6 +89,8 @@ export type CityHandle = {
   /** play the live construction for a room's storefront; returns its duration in ms */
   construct?: (slug: string) => number;
   slotOf?: (slug: string) => TerraceSlot | null;
+  /** T-2's storefront door (store view: hover glow, ENTER plate, touch pulse, push-in target) */
+  doorOf?: (slug: string) => StoreDoor | null;
   update: (rooms: LiveRoom[]) => void;
   pick: (ndcX: number, ndcY: number) => string | null;
   buildingTopY: (slug: string) => number;
@@ -737,6 +742,7 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
       rebuildStorefronts();
     },
     slotOf: (slug) => storefrontOf(slug)?.slot ?? null,
+    doorOf: (slug) => (storefrontOf(slug)?.out as (StorefrontOutput & { door?: StoreDoor }) | undefined)?.door ?? null,
     update(list) {
       const cellsChanged = list.length !== rooms.length || list.some((r, i) => rooms[i]?.x !== r.x || rooms[i]?.y !== r.y);
       rooms = list;

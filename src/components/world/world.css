@@ -3333,3 +3333,18 @@ html.vt-early3d .vt-canvas3d:not(.vt-canvas3d-early) {
     box-shadow: 0 0 0 8px rgba(242, 192, 107, 0.18);
   }
 }
+
+/* the hand-over from the door to the interior: a quick warm dip instead of flying the lens through props */
+.vt-store-dip {
+  position: absolute;
+  inset: 0;
+  z-index: 35;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 55%, #3a2a1a 0%, #140f0b 100%);
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+.vt-store-dip.is-on {
+  opacity: 0.92;
+  transition: opacity 0.38s ease 0.12s;
+}

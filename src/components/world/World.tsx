@@ -346,6 +346,9 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
   const returnCam = useRef<CamState | null>(null);
   /** terrace mall STORE VIEW: the 3D camera flew to this store's front (DOM camera untouched = the overview to return to) */
   const [storeView, setStoreView] = useState<string | null>(null);
+  /** Enter was pressed: the buttons step aside, a warm dip covers the hand-over to the interior */
+  const [storeDip, setStoreDip] = useState(false);
+  const touchUi = () => typeof window !== "undefined" && !!window.matchMedia?.("(hover: none)").matches;
   const storeViewRef = useRef<string | null>(null);
   const setStore = (slug: string | null) => {
     storeViewRef.current = slug;
@@ -447,7 +450,10 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
     if (sv && eng?.storeView) {
       // inside -> store view: the overview camera is restored underneath, the 3D camera stands at the store front
       camera.set(back);
-      if (await eng.storeView(sv, 0)) return;
+      if (await eng.storeView(sv, 0)) {
+        eng.doorPulse?.(touchUi());
+        return;
+      }
       setStore(null);
     }
     await camera.flyTo(back, { duration: 800 });
@@ -462,15 +468,19 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
     setStore(slug);
     const ok = await eng.storeView(slug, 900);
     if (!ok && storeViewRef.current === slug) setStore(null);
+    if (ok && storeViewRef.current === slug) eng.doorPulse?.(touchUi());
     return ok;
   }, []);
   /** store view -> inside: push in through the door, then the interior (room art + mainframe) opens */
   const enterStore = useCallback(
     async (slug: string) => {
       const eng = engineApiRef.current;
-      await eng?.pushIn?.(slug, 480);
+      // a short push up to the door (0.5 s), a warm dip, and the interior opens behind it
+      setStoreDip(true);
+      await eng?.pushIn?.(slug, 500);
       await enterRoom(slug, { animate: false });
       await eng?.storeView?.(null, 0);
+      requestAnimationFrame(() => setStoreDip(false));
     },
     [enterRoom],
   );
@@ -992,6 +1002,11 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
     const move = (e: PointerEvent) => {
       const p = rel(e);
       if (!pointers.has(e.pointerId)) {
+        if (e.pointerType === "mouse" && storeViewRef.current && !focusedRef.current) {
+          const hit = engineApiRef.current?.doorHover?.((p.x / camera.vw) * 2 - 1, -((p.y / camera.vh) * 2 - 1)) ?? false;
+          vp.style.cursor = hit ? "pointer" : "";
+          return;
+        }
         if (e.pointerType === "mouse" && !profileRef.current) {
           cancelAnimationFrame(hoverRaf);
           hoverRaf = requestAnimationFrame(() => setHoverIfChanged(hitTest(p.x, p.y)));
@@ -1699,7 +1714,8 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
           )}
         </div>
 
-        {storeView && !focused && (
+        {storeView && <div className={`vt-store-dip${storeDip ? " is-on" : ""}`} aria-hidden="true" />}
+        {storeView && !focused && !storeDip && (
           <div className="vt-store-ui" role="group" aria-label={`${bySlug.get(storeView)?.profile.name ?? storeView} store front`}>
             <button type="button" className="vt-store-back" onClick={() => void backToMall()}>
               ‹ Back to mall

@@ -247,6 +247,8 @@ function apiOf(e: Engine): EngineApi {
     frame: e.hasAnchors() ? e.frame : undefined,
     storeView: e.hasAnchors() ? e.storeView : undefined,
     pushIn: e.hasAnchors() ? e.pushIn : undefined,
+    doorHover: e.hasAnchors() ? e.doorHover : undefined,
+    doorPulse: e.hasAnchors() ? e.doorPulse : undefined,
     entrance: e.entrance() ?? undefined,
     version: Date.now(),
   };

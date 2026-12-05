@@ -40,6 +40,10 @@ export type Engine = {
   pushIn: (slug: string, ms?: number) => Promise<void>;
   /** slug of the store the cinematic camera is on (null = ortho overview) */
   cinematic: () => string | null;
+  /** store view: hover test on the store's door (T-2's glow / ENTER plate) */
+  doorHover: (ndcX: number, ndcY: number) => boolean;
+  /** store view: touch pulse on the store's door */
+  doorPulse: (on: boolean) => void;
   /** the dome's entrance (terrace mall only), null until its chunk has loaded */
   entrance: () => EntranceApi | null;
   /** subscribe to "the detailed city replaced the massing" (also for engines started before hydration) */
@@ -321,7 +325,7 @@ export async function createEngine(
   };
 
   /* ------------------------------ cinematic camera ------------------------------ */
-  type Pose = { pos: THREE.Vector3; target: THREE.Vector3; fov: number };
+  type Pose = { pos: THREE.Vector3; target: THREE.Vector3; fov: number; near?: number };
   /** the ortho overview as a (nearly parallel) long-lens perspective pose: the hand-over is seamless */
   const orthoPose = (): Pose => {
     const fov = 6;
@@ -330,13 +334,15 @@ export async function createEngine(
     return { pos: orthoTarget.clone().addScaledVector(dir, dist), target: orthoTarget.clone(), fov };
   };
   let cineSlug: string | null = null;
+  const doorRay = new THREE.Raycaster();
+  let doorHovered = false;
   let curPose: Pose | null = null;
   let cine: { from: Pose; to: Pose | null; t0: number; ms: number; done: () => void } | null = null;
   const applyPose = (p: Pose) => {
     persp.fov = p.fov;
     persp.aspect = w / h;
     const d = p.pos.distanceTo(p.target);
-    persp.near = Math.max(0.03, d * 0.01);
+    persp.near = Math.max(p.near ?? 0.03, d * 0.01);
     persp.far = d + 300;
     persp.position.copy(p.pos);
     persp.lookAt(p.target);
@@ -358,7 +364,8 @@ export async function createEngine(
     const dist = hh / Math.tan((Math.PI / 360) * fov);
     const dir = a.pos.clone().sub(a.target).normalize().lerp(b.pos.clone().sub(b.target).normalize(), e).normalize();
     const target = a.target.clone().lerp(b.target, e);
-    return { pos: target.clone().addScaledVector(dir, dist), target, fov };
+    const near = a.near || b.near ? (a.near ?? 0.03) + ((b.near ?? 0.03) - (a.near ?? 0.03)) * e : undefined;
+    return { pos: target.clone().addScaledVector(dir, dist), target, fov, near };
   };
   const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
   function stepCinematic() {
@@ -400,9 +407,16 @@ export async function createEngine(
     const side = s.facing === "+z" ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1); // toward the camera side
     const base = new THREE.Vector3(s.position.x, s.position.y, s.position.z);
     if (door) {
-      // through the door: just inside the glass line, looking at the back wall
-      const target = base.clone().addScaledVector(n, -1.0).add(new THREE.Vector3(0, 0.45, 0));
-      return { pos: base.clone().addScaledVector(n, 0.05).add(new THREE.Vector3(0, 0.5, 0)), target, fov: 62 };
+      // up to the door: stop just outside it (T-2's door anchor + normal when present), looking in; the
+      // interior then cross-fades in, so the lens never travels through the props
+      // the door's world bounds centre (robust to how the door group is offset) + the store's facing
+      const d = city.doorOf?.(slug);
+      const db = d ? new THREE.Box3().setFromObject(d.object) : null;
+      const a = db && !db.isEmpty() ? db.getCenter(new THREE.Vector3()) : base.clone();
+      // onto the glass line (keep only the position along the wall), door height
+      a.addScaledVector(n, -a.clone().sub(base).dot(n));
+      a.y = base.y + 0.5;
+      return { pos: a.clone().addScaledVector(n, 0.6), target: a.clone().addScaledVector(n, -1.2), fov: 50, near: 0.3 };
     }
     const yaw = (28 * Math.PI) / 180;
     const el = (16 * Math.PI) / 180;
@@ -621,6 +635,12 @@ export async function createEngine(
       }
     },
     async storeView(slug, ms = 900) {
+      if (cineSlug && cineSlug !== slug) {
+        const d = city.doorOf?.(cineSlug);
+        d?.setHover(false);
+        d?.setPulse(false);
+        doorHovered = false;
+      }
       if (!slug) {
         cineSlug = null;
         await fly(null, ms);
@@ -638,6 +658,23 @@ export async function createEngine(
       if (p) await fly(p, ms);
     },
     cinematic: () => cineSlug,
+    doorHover(nx, ny) {
+      const d = cineSlug ? city.doorOf?.(cineSlug) : null;
+      if (!d || activeCam !== persp) return false;
+      doorRay.setFromCamera(new THREE.Vector2(nx, ny), persp);
+      const hit = doorRay.intersectObject(d.object, true).length > 0;
+      if (hit !== doorHovered) {
+        doorHovered = hit;
+        d.setHover(hit);
+        requestRender();
+      }
+      return hit;
+    },
+    doorPulse(on) {
+      const d = cineSlug ? city.doorOf?.(cineSlug) : null;
+      d?.setPulse(on);
+      requestRender();
+    },
     setQuality(q) {
       if (q === quality) return;
       quality = q;
