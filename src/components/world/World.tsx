@@ -390,8 +390,8 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
     const tick = () => setDaylightAuto(daylightAt(new Date()));
     tick();
     const fromUrl = daylightFromUrl(window.location.search);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- URL override, client-only
     if (fromUrl != null) setDaylightOverride(fromUrl);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- clock is client-only
     setClockReady(true);
     const t = window.setInterval(tick, 60_000);
     return () => clearInterval(t);
