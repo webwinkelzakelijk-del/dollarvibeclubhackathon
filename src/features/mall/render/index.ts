@@ -23,7 +23,16 @@ export type MallContext = {
   setAnimating?: (on: boolean) => void;
   onFrame?: (cb: (dt: number, t: number) => void) => () => void;
 };
-export type MallOptions = { daylight?: number; quality?: Quality; sponsored?: string[]; level?: number | null };
+export type MallOptions = {
+  daylight?: number;
+  quality?: Quality;
+  sponsored?: string[];
+  level?: number | null;
+  /** host-owned scene (engine=mall shell); default: an own scene */
+  scene?: THREE.Scene;
+  /** add the mall's own key/fill/hemi lights (default true; the host shell has its own) */
+  lights?: boolean;
+};
 
 export type MallHandle = {
   update: (rooms: LiveRoom[]) => void;
@@ -44,6 +53,12 @@ export type MallHandle = {
   setCamera: (camX: number, camY: number, zoom: number, lookY?: number) => void;
   resize: (cssW: number, cssH: number, dpr?: number) => { cssWidth: number; cssHeight: number; lowW: number; lowH: number; scale: number };
   render: () => void;
+  /** render an external scene/camera through the hi-bit pipeline (host shell: renderer already low-res) */
+  renderWith: (scene: THREE.Scene, camera: THREE.Camera, size: { width: number; height: number; scale: number }) => void;
+  /** world-space bounds of the mall */
+  bounds: () => { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } };
+  /** the unit object of a room (for construction animation) */
+  unitObject: (slug: string) => THREE.Object3D | null;
   readonly scene: THREE.Scene;
   readonly camera: THREE.OrthographicCamera;
   dispose: () => void;
@@ -60,7 +75,8 @@ export async function mountMall(ctx: MallContext, rooms: LiveRoom[], opts: MallO
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = false;
 
-  const scene = new THREE.Scene();
+  const scene = opts.scene ?? new THREE.Scene();
+  const ownScene = !opts.scene;
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 240);
   const hibit = new HiBit(renderer);
   const kit = new MallKit();
@@ -72,7 +88,7 @@ export async function mountMall(ctx: MallContext, rooms: LiveRoom[], opts: MallO
   key.position.set(-10, 14, 2);
   const fill = new THREE.DirectionalLight("#9fb6ff", 0.5);
   fill.position.set(6, 6, 10);
-  scene.add(hemi, key, fill);
+  if (opts.lights !== false) scene.add(hemi, key, fill);
 
   const root = new THREE.Group();
   scene.add(root);
@@ -194,7 +210,7 @@ export async function mountMall(ctx: MallContext, rooms: LiveRoom[], opts: MallO
     key.intensity = 0.7 + 1.8 * daylight;
     key.color.set(daylight > 0.5 ? "#fff4e2" : "#9fb6ff");
     fill.intensity = 0.45 + 0.25 * daylight;
-    scene.background = new THREE.Color(daylight > 0.5 ? "#A5ACAF" : "#10151D").lerp(new THREE.Color("#10151D"), night * 0.6);
+    if (ownScene) scene.background = new THREE.Color(daylight > 0.5 ? "#A5ACAF" : "#10151D").lerp(new THREE.Color("#10151D"), night * 0.6);
     kit.setNight(night);
     hibit.setDaylight(daylight);
   }
@@ -295,7 +311,18 @@ export async function mountMall(ctx: MallContext, rooms: LiveRoom[], opts: MallO
     render() {
       hibit.render(scene, camera);
     },
+    renderWith(sc, cam, size) {
+      hibit.setTargetSize(size.width, size.height, size.scale);
+      hibit.render(sc, cam);
+    },
+    bounds() {
+      const b = mallBounds(rooms.map((r) => ({ x: r.x, y: r.y })));
+      return { min: { x: b.x0, y: 0, z: b.z0 }, max: { x: b.x1 + 1, y: (b.maxFloor + 1) * MALL.floorHeight, z: b.z1 + 1 } };
+    },
+    unitObject: (slug) => (bySlug.get(slug)?.out.object as THREE.Object3D | undefined) ?? null,
     dispose() {
+      scene.remove(root);
+      if (opts.lights !== false) scene.remove(hemi, key, fill);
       for (const u of units.values()) u.out.dispose();
       for (const g of shell.values()) g.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
       kit.dispose();

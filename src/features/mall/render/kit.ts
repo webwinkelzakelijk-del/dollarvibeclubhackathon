@@ -35,6 +35,8 @@ const P = {
   plant: "#3DBA63",
   plantDark: "#174F2C",
 } as const;
+/** MALL-2 (shops) material names -> MallKit palette materials */
+const ALIAS: Record<string, string> = { slab: "slate", trim: "offwhite", light: "lamp", screen: "tealGlow", plant: "plant" };
 export type MatName = keyof typeof P | "glass" | "goldGlow" | "tealGlow" | "lamp" | "ghost";
 
 /** 4 light bands (core shadow, shadow, mid, highlight) — the cel/toon shading pass. */
@@ -61,6 +63,7 @@ export class MallKit implements UnitKit {
   onChange: () => void = () => {};
 
   material(name: string): THREE.Material {
+    name = ALIAS[name] ?? name;
     let m = this.mats.get(name);
     if (m) return m;
     if (name === "glass") m = new THREE.MeshToonMaterial({ color: "#AAE0D9", transparent: true, opacity: 0.4, gradientMap: this.bands, depthWrite: false });

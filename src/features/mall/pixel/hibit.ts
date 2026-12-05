@@ -144,6 +144,16 @@ export class HiBit {
     return { lowW: this.lowW, lowH: this.lowH, cssWidth: (this.lowW * kk) / dpr, cssHeight: (this.lowH * kk) / dpr, scale: kk };
   }
 
+  /** Host-owned canvas: just size the low-res target (the renderer is already lowW×lowH). */
+  setTargetSize(w: number, h: number, scale = 1) {
+    if (w === this.lowW && h === this.lowH) return;
+    this.lowW = w;
+    this.lowH = h;
+    this.scale = scale;
+    this.target.setSize(w, h);
+    this.mat.uniforms.uTexel.value.set(1 / w, 1 / h);
+  }
+
   /** Render the scene through the pipeline to the canvas. */
   render(scene: THREE.Scene, camera: THREE.Camera) {
     const r = this.renderer;
