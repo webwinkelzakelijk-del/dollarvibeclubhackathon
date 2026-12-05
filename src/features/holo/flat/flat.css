@@ -36,8 +36,8 @@
 
 /* ---------------------------------------------------------------- rooms */
 .hf-room {
-  --c: 47, 139, 255;
-  --hi: 95, 182, 255;
+  --c: 114, 198, 189;
+  --hi: 159, 216, 209;
   --sz: calc(var(--cell) * 0.56);
   position: absolute;
   left: 0;
@@ -236,7 +236,7 @@
 }
 .hf-roomview > * { pointer-events: auto; }
 .hf-holo {
-  --hc: 95, 182, 255;
+  --hc: 114, 198, 189;
   position: relative;
   width: min(54dvh, 88vw, 620px);
   aspect-ratio: 1;
