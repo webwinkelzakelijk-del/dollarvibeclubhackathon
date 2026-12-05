@@ -15,11 +15,12 @@ import { DecalAtlas } from "@/features/city3d/atlas";
 import { buildBuilding, buildDecals } from "@/features/city3d/building";
 import { createAtlasMaterial, createCityMaterial, type CityUniforms } from "@/features/city3d/materials";
 import { emitOf, KIND, Parts } from "@/features/city3d/parts";
-import { loadKit } from "@/features/city3d/kit";
-import { kitClone } from "@/features/city3d/kitprops";
-import { codeAsset, kitAssets, type Anchor, type KitManifest } from "../library";
+import { codeAsset, kitAssets, type Anchor, type AssetDef, type KitManifest } from "../library";
+import { cloneTinted, libraryProto } from "./packs";
 import { buildAsset, disposeShared, disposeTree, placeholder, tickTree } from "./objects";
-import { buildScreen, type Dims } from "./screens";
+import { buildScreen } from "./screens";
+import { G, placementTransform, surfaceToPlacement, type PlotDims } from "./transform";
+export { placementTransform, type PlotDims } from "./transform";
 
 /**
  * Lane N — the Space Editor's live 3D preview: the brand's plot + building (Lane K's procedural
@@ -47,48 +48,8 @@ export type SceneEvents = {
 };
 export type SurfaceHit = { anchor: Anchor; x: number; z: number; y: number };
 
-const G = 0.025; // sidewalk top (ground level for plot placements)
 const H = KIT.blockSize / 2;
-const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 const SNAP = 0.025;
-
-/* ------------------------------- transforms ------------------------------- */
-
-export type PlotDims = Dims & { plot: number };
-
-/** Placement -> cell-local transform (shared contract with Lane K's world renderer). */
-export function placementTransform(p: Pick<Placement, "anchor" | "x" | "y" | "z" | "rotY">, d: PlotDims): { pos: THREE.Vector3; rotY: number } {
-  const r = THREE.MathUtils.degToRad(p.rotY ?? 0);
-  const y = p.y ?? 0;
-  switch (p.anchor) {
-    case "roof": {
-      const hr = d.H * 0.9;
-      return { pos: new THREE.Vector3(d.cx + (p.x - 0.5) * 2 * hr, G + d.top + y, d.cz + (p.z - 0.5) * 2 * hr), rotY: r };
-    }
-    case "facade-left":
-      return { pos: new THREE.Vector3(d.cx + (p.x - 0.5) * 2 * d.H, G + y, d.cz + d.H + 0.004), rotY: r };
-    case "facade-right":
-      return { pos: new THREE.Vector3(d.cx + d.H + 0.004, G + y, d.cz + (0.5 - p.x) * 2 * d.H), rotY: Math.PI / 2 + r };
-    default:
-      return { pos: new THREE.Vector3(p.x * d.plot, G + y, p.z * d.plot), rotY: r };
-  }
-}
-
-/** World point on an anchor's surface -> placement fields. */
-function surfaceToPlacement(anchor: Anchor, pt: THREE.Vector3, d: PlotDims): { x: number; z: number; y?: number } {
-  switch (anchor) {
-    case "roof": {
-      const hr = d.H * 0.9;
-      return { x: clamp01((pt.x - d.cx) / (2 * hr) + 0.5), z: clamp01((pt.z - d.cz) / (2 * hr) + 0.5) };
-    }
-    case "facade-left":
-      return { x: clamp01((pt.x - d.cx) / (2 * d.H) + 0.5), z: 0.5, y: Math.min(3, Math.max(0, pt.y - G)) };
-    case "facade-right":
-      return { x: clamp01(0.5 - (pt.z - d.cz) / (2 * d.H)), z: 0.5, y: Math.min(3, Math.max(0, pt.y - G)) };
-    default:
-      return { x: clamp01(pt.x / d.plot), z: clamp01(pt.z / d.plot) };
-  }
-}
 
 /* ---------------------------------- sky ---------------------------------- */
 
@@ -287,9 +248,8 @@ export function mountSpaceScene(host: HTMLElement, ev: SceneEvents) {
   let lastFxKey = "";
   let lastEnvKey = "";
   const objs = new Map<string, { key: string; obj: THREE.Object3D }>();
-  let kitManifest: KitManifest | null = null;
-  let kit: Awaited<ReturnType<typeof loadKit>> = null;
-  let kitRequested = false;
+  let libDefs = new Map<string, AssetDef>();
+  const libReady = new Map<string, THREE.Object3D>();
   const customCache = new Map<string, Promise<THREE.Object3D | null>>();
   const customReady = new Map<string, THREE.Object3D>();
   let disposed = false;
@@ -395,30 +355,22 @@ export function mountSpaceScene(host: HTMLElement, ev: SceneEvents) {
       if (id) requestCustom(id);
       return { obj: placeholder([0.25, 0.25, 0.25], "#F2C06B"), ready: false };
     }
-    // kit prop
-    if (!kitRequested) {
-      kitRequested = true;
-      void loadKit().then((k) => {
-        kit = k;
-        if (!disposed) {
-          objs.forEach((o) => (o.key = "")); // force rebuild of placeholders
-          sync();
-        }
+    // Lane E library asset (kit.glb prop or a lazy library pack)
+    const def = libDefs.get(pl.asset);
+    const proto = libReady.get(pl.asset);
+    if (proto) return { obj: cloneTinted(proto, pl.tint ?? brand.primary, brand.accent), ready: true };
+    if (def && !libReady.has(pl.asset)) {
+      void libraryProto(def).then((pr) => {
+        if (!pr || disposed) return;
+        libReady.set(pl.asset, pr);
+        objs.forEach((o, key) => {
+          if (o.key.startsWith(pl.asset + "|")) objs.set(key, { ...o, key: "" });
+        });
+        sync();
       });
     }
-    if (kit) {
-      const def = kitAssets(kitManifest).find((a) => a.id === pl.asset);
-      const node = kitClone(kit, def?.node ?? pl.asset, 0, 0, 0);
-      if (node) {
-        // kit props are authored for the city; centre their foot at the origin
-        const holder = new THREE.Group();
-        holder.add(node);
-        return { obj: holder, ready: true };
-      }
-    }
-    return { obj: placeholder(codeAsset(pl.asset)?.size ?? [0.1, 0.1, 0.1]), ready: false };
+    return { obj: placeholder(def?.size ?? [0.1, 0.1, 0.1]), ready: false };
   }
-
   function requestCustom(id: string) {
     if (customCache.has(id)) return;
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -794,7 +746,9 @@ export function mountSpaceScene(host: HTMLElement, ev: SceneEvents) {
   void fetch("/city3d/manifest.json", { cache: "force-cache" })
     .then((r) => (r.ok ? (r.json() as Promise<KitManifest>) : null))
     .then((m) => {
-      kitManifest = m;
+      libDefs = new Map(kitAssets(m).map((a) => [a.id, a]));
+      objs.forEach((o) => (o.key = ""));
+      sync();
     })
     .catch(() => {});
 

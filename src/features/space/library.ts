@@ -32,11 +32,13 @@ export type AssetDef = {
   source?: "code" | "kit" | "custom";
   /** Kit node name (source "kit"). */
   node?: string;
+  /** Lane E library pack file (public/city3d/<pack>) holding the node; absent = kit.glb. */
+  pack?: string;
   /** Optional thumbnail image URL (listed by the manifest). */
   thumb?: string;
 };
 
-export const CATEGORIES = ["Signage", "Event", "Retail", "Nature", "Furniture", "Tech", "Lighting", "Art", "Kit", "Custom"] as const;
+export const CATEGORIES = ["Signage", "Event", "Retail", "Nature", "Furniture", "Tech", "Lighting", "Art", "Street", "Civic", "Vehicles", "People", "Water", "Kit", "Custom"] as const;
 export type AssetCategory = (typeof CATEGORIES)[number];
 
 const A = (id: string, label: string, category: AssetCategory, anchor: Anchor, size: [number, number, number], extra: Partial<AssetDef> = {}): AssetDef => ({
@@ -115,11 +117,27 @@ export const codeAsset = (id: string) => CODE_BY_ID.get(id);
 
 /* ------------------------------ Lane E's manifest ------------------------------ */
 
+export type LibraryEntry = { category?: string; pack?: string; tris?: number; size?: [number, number, number]; origin?: string; source?: string };
 export type KitManifest = {
   file?: string;
   nodes?: Record<string, { kind?: string; tris?: number }>;
-  library?: { id: string; node?: string; label?: string; category?: string; thumb?: string; anchor?: Anchor; size?: [number, number, number] }[];
+  /** Lane E's growing library: lazy packs + per-asset metadata (sizes in cells). */
+  library?: { packs?: Record<string, { file: string; bytes?: number; nodes?: string[] }>; assets?: Record<string, LibraryEntry> } | unknown;
 };
+
+/** Lane E library category -> editor category (buildings / building styles are not placeable props). */
+const LIB_CATEGORY: Record<string, AssetCategory | null> = {
+  nature: "Nature",
+  street: "Street",
+  civic: "Civic",
+  plaza: "Art",
+  vehicles: "Vehicles",
+  people: "People",
+  water: "Water",
+  buildings: null,
+  styles: null,
+};
+const PREFIX_CATEGORY: Record<string, AssetCategory> = { tech: "Tech", sculpture: "Art", flyer: "Vehicles", car: "Vehicles", boat: "Water", tree: "Nature", plant: "Nature", person: "People", people: "People" };
 
 const KIT_HIDE = new Set(["prop__maglev_head", "prop__maglev_car"]);
 const KIT_SIZE: Record<string, [number, number, number]> = {
@@ -132,41 +150,41 @@ const KIT_SIZE: Record<string, [number, number, number]> = {
 };
 
 function prettyNode(node: string): string {
-  const s = node.replace(/^prop__/, "").replace(/__/g, " ").replace(/_/g, " ");
+  const s = node.replace(/^prop__/, "").replace(/^(character|statue|tree|plant|boat|craft|building|light|detail)_/, "").replace(/__/g, " ").replace(/_/g, " ");
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 const isCategory = (c: string | undefined): c is AssetCategory => !!c && (CATEGORIES as readonly string[]).includes(c);
 
-/** Library entries contributed by Lane E's manifest (props + explicit `library`). */
+/** Library entries contributed by Lane E's manifest (kit props + the lazy library packs). Never throws. */
 export function kitAssets(manifest: KitManifest | null | undefined): AssetDef[] {
-  if (!manifest) return [];
+  if (!manifest || typeof manifest !== "object") return [];
   const out = new Map<string, AssetDef>();
-  for (const [node, info] of Object.entries(manifest.nodes ?? {})) {
+  const nodes = manifest.nodes && typeof manifest.nodes === "object" ? manifest.nodes : {};
+  for (const [node, info] of Object.entries(nodes)) {
     if (info?.kind !== "prop" || KIT_HIDE.has(node)) continue;
     const flying = /flyer|drone|hoverboat/.test(node);
-    out.set(node, {
-      id: node,
-      node,
-      label: prettyNode(node),
-      category: "Kit",
-      anchor: flying ? "roof" : "plot",
-      size: KIT_SIZE[node] ?? [0.12, 0.08, 0.12],
-      source: "kit",
-      tint: false,
-    });
+    out.set(node, { id: node, node, label: prettyNode(node), category: "Kit", anchor: flying ? "roof" : "plot", size: KIT_SIZE[node] ?? [0.12, 0.08, 0.12], source: "kit", tint: false });
   }
-  for (const e of manifest.library ?? []) {
-    if (!e || typeof e.id !== "string" || !/^[a-z0-9_.\-]{1,80}$/i.test(e.id)) continue;
-    out.set(e.id, {
-      id: e.id,
-      node: e.node ?? e.id,
-      label: e.label ?? prettyNode(e.id),
-      category: isCategory(e.category) ? e.category : "Kit",
-      anchor: e.anchor ?? "plot",
-      size: e.size ?? KIT_SIZE[e.node ?? e.id] ?? [0.12, 0.12, 0.12],
+  const lib = manifest.library as { assets?: unknown } | undefined;
+  const assets = lib && typeof lib === "object" && lib.assets && typeof lib.assets === "object" && !Array.isArray(lib.assets) ? (lib.assets as Record<string, LibraryEntry>) : {};
+  for (const [id, e] of Object.entries(assets)) {
+    if (!/^[a-z0-9_.\-]{1,80}$/i.test(id) || !e || typeof e !== "object") continue;
+    const prefix = id.split("__")[0];
+    const mapped = e.category && e.category in LIB_CATEGORY ? LIB_CATEGORY[e.category] : undefined;
+    if (mapped === null || prefix === "maglev_track" || prefix === "maglev") continue;
+    const category = PREFIX_CATEGORY[prefix] ?? mapped ?? (isCategory(e.category) ? e.category : "Kit");
+    const size = Array.isArray(e.size) && e.size.length === 3 && e.size.every((v) => typeof v === "number") ? (e.size as [number, number, number]) : ([0.12, 0.12, 0.12] as [number, number, number]);
+    const flying = prefix === "flyer";
+    out.set(id, {
+      id,
+      node: id,
+      pack: typeof e.pack === "string" && /^[a-z0-9_.\-]+\.glb$/i.test(e.pack) ? e.pack : undefined,
+      label: prettyNode(id.split("__").slice(1).join("__") || id),
+      category,
+      anchor: flying ? "roof" : "plot",
+      size,
       source: "kit",
-      thumb: typeof e.thumb === "string" && /^\/[a-z0-9_./\-]+$/i.test(e.thumb) ? e.thumb : undefined,
       tint: false,
     });
   }
