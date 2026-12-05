@@ -251,7 +251,7 @@ function windowPatterns(id: string, style: BuildingStyle, fh: number, st: Colour
   const [x0, y0, wd, h] = g[style];
   const cell = style === "glass-tower" ? `${w(x0, y0, wd, h, st.win, ` opacity=".75"`)}<path d="M${r1(ww - 0.3)} 0v${fh}" stroke="#ffffff" stroke-opacity=".35" stroke-width=".6"/>` : w(x0, y0, wd, h, st.win);
   const litOn = style === "glass-tower" ? [0, 2, 3, 4] : style === "studio" ? [0, 1, 4] : style === "landmark" ? [0, 2, 4] : [0, 1, 3, 5];
-  const litCell = [0, 1, 2, 3, 4, 5].map((i) => (litOn.includes(i) ? w((i % 3) * ww + x0, Math.floor(i / 3) * fh + y0, wd, h, st.lit, ` opacity=".78"`) : "")).join("");
+  const litCell = [0, 1, 2, 3, 4, 5].map((i) => (litOn.includes(i) ? w((i % 3) * ww + x0, Math.floor(i / 3) * fh + y0, wd, h, st.lit, ` opacity=".62"`) : "")).join("");
   return [
     `<pattern id="${id}-wl" ${tile(lf, ww, fh)}>${cell}</pattern>`,
     `<pattern id="${id}-wr" ${tile(rf, ww, fh)}>${cell}</pattern>`,
