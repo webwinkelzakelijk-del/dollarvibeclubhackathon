@@ -78,7 +78,7 @@ function TourCard() {
     if (!room) return;
     setHighlight(world, "tour", [room.slug]);
     const lift = Math.min(window.innerHeight * 0.2, 180);
-    flyTo(world, room, { lift });
+    flyTo(world, room, { lift, zoom: Math.max(world.camera.get().zoom || 1, 1.05) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [room?.slug]);
 

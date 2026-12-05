@@ -49,6 +49,7 @@ const css = String.raw`
 .vtd-search { flex: 1; min-width: 0; position: relative; }
 .vtd-input { width: 100%; height: 42px; border-radius: 999px; border: 1px solid rgba(244,241,233,.28); background: var(--vtd-glass); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); color: var(--vtd-ink); font: inherit; font-size: 14.5px; padding: 0 14px 0 40px; box-shadow: 0 6px 20px rgba(4,8,20,.45); }
 .vtd-input:focus { border-color: rgba(242,192,107,.7); outline: none; }
+.vtd-input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
 .vtd-input::placeholder { color: rgba(244,241,233,.55); }
 .vtd-search svg { position: absolute; z-index: 1; left: 14px; top: 50%; translate: 0 -50%; pointer-events: none; opacity: .8; }
 .vtd-panel { background: var(--vtd-glass); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); border: 1px solid var(--vtd-glass-b); border-radius: 20px; box-shadow: 0 14px 40px rgba(4,8,20,.55), inset 0 1px 0 rgba(255,255,255,.05); max-height: min(58vh, 520px); overflow: auto; overscroll-behavior: contain; animation: vtd-drop .22s cubic-bezier(.2,.9,.3,1.15) both; -webkit-overflow-scrolling: touch; }
