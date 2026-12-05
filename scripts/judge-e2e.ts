@@ -611,7 +611,8 @@ async function browserSteps() {
   const report = path.join(ARTIFACTS, "playwright-report.json");
   rmSync(report, { force: true }); // never read a previous run's results
   const t0 = Date.now();
-  const res = spawnSync(npx, ["--prefix", e2e, "playwright", "test", "-c", path.join(e2e, "playwright.config.mjs")], {
+  // Only the judge's share-link journey; other lanes' specs (e.g. connect) are run separately.
+  const res = spawnSync(npx, ["--prefix", e2e, "playwright", "test", "share-link.spec.mjs", "-c", path.join(e2e, "playwright.config.mjs")], {
     cwd: e2e,
     env: { ...process.env, BASE_URL: BASE, ROOM_SLUG: S.shareSlug!, ROOM_NAME: S.shareName ?? "", PW_JSON_OUT: report },
     encoding: "utf8",
