@@ -5,6 +5,7 @@
  */
 import type { LiveRoom } from "@/lib/rooms";
 import { KIT } from "@/lib/city3d";
+import { cellToTerrace, levelCount, levelBackZ, levelFrontZ, levelSpan, levelY, storefrontHeight, terraceTier } from "@/lib/terraces";
 import type * as THREE from "three";
 import type { CityHandle, Scene3D } from "./types";
 
@@ -17,7 +18,9 @@ export function heightOf(r: LiveRoom): number {
   return KIT.groundFloorHeight + Math.max(0, floors - 1) * KIT.floorHeight + 0.06;
 }
 
-export function mountCity(ctx: Scene3D, initial: LiveRoom[]): CityHandle {
+export function mountCity(ctx: Scene3D, initial: LiveRoom[], opts: { layout?: "grid" | "mall" } = {}): CityHandle {
+  // terrace stub (host testing until the real terrace mall lands): boxes on the terraces.ts storefront positions
+  const terrace = opts.layout === "mall";
   const { THREE, scene } = ctx;
   const root = new THREE.Group();
   root.name = "placeholder-city";
@@ -70,6 +73,27 @@ export function mountCity(ctx: Scene3D, initial: LiveRoom[]): CityHandle {
   const leds = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), ledMat, max);
   root.add(bodies, leds);
 
+  // terrace platforms: one slab per built level (stub)
+  const slabs = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0xe9e6df, roughness: 0.8 }), 16);
+  slabs.count = 0;
+  slabs.receiveShadow = true;
+  if (terrace) root.add(slabs);
+  const buildSlabs = (list: LiveRoom[]) => {
+    if (!terrace) return;
+    const L = Math.min(16, levelCount(list));
+    for (let l = 0; l < L; l++) {
+      const sp = levelSpan(l);
+      const z0 = levelBackZ(l);
+      const z1 = levelFrontZ(l);
+      const y = levelY(l);
+      // each slab reaches down to the ground so the stack reads as terraces
+      m.compose(new THREE.Vector3((sp.x0 + sp.x1) / 2, (y - 0.02) / 2, (z0 + z1) / 2), q, new THREE.Vector3(sp.x1 - sp.x0, Math.max(0.04, y + 0.02), z1 - z0));
+      slabs.setMatrixAt(l, m);
+    }
+    slabs.count = L;
+    slabs.instanceMatrix.needsUpdate = true;
+    slabs.computeBoundingSphere();
+  };
   let rooms: LiveRoom[] = [];
   let focused: string | null = null;
   let hovered: string | null = null;
@@ -81,16 +105,22 @@ export function mountCity(ctx: Scene3D, initial: LiveRoom[]): CityHandle {
     const n = Math.min(rooms.length, max);
     for (let i = 0; i < n; i++) {
       const r = rooms[i];
-      const h = heightOf(r);
+      const slot = terrace ? cellToTerrace(r.x, r.y) : null;
+      const h = slot ? storefrontHeight(terraceTier(r.netVotes)) : heightOf(r);
       const hidden = r.slug === focused;
       const lift = r.slug === hovered ? 0.04 : 0;
       const s = hidden ? 0.0001 : KIT.blockSize;
-      m.compose(new THREE.Vector3(r.x + 0.5, h / 2 + lift, r.y + 0.5), q, new THREE.Vector3(s, hidden ? 0.0001 : h, s));
+      const cx = slot ? (slot.box.x0 + slot.box.x1) / 2 : r.x + 0.5;
+      const cz = slot ? (slot.box.z0 + slot.box.z1) / 2 : r.y + 0.5;
+      const by = slot ? slot.position.y : 0;
+      const sx = slot ? (hidden ? 0.0001 : slot.box.x1 - slot.box.x0 - 0.04) : s;
+      const sz = slot ? (hidden ? 0.0001 : slot.box.z1 - slot.box.z0) : s;
+      m.compose(new THREE.Vector3(cx, by + h / 2 + lift, cz), q, new THREE.Vector3(sx, hidden ? 0.0001 : h, sz));
       bodies.setMatrixAt(i, m);
       const brand = r.profile.brand?.primary ?? "#F2C06B";
       col.set(brand).lerp(new THREE.Color(0xf4f1e9), 0.35);
       bodies.setColorAt(i, col);
-      m.compose(new THREE.Vector3(r.x + 0.5, h + lift + 0.006, r.y + 0.5), q, new THREE.Vector3(hidden ? 0.0001 : KIT.blockSize + 0.02, hidden ? 0.0001 : 0.012, hidden ? 0.0001 : KIT.blockSize + 0.02));
+      m.compose(new THREE.Vector3(cx, by + h + lift + 0.006, cz), q, new THREE.Vector3(hidden ? 0.0001 : sx + 0.02, hidden ? 0.0001 : 0.012, hidden ? 0.0001 : sz + 0.02));
       leds.setMatrixAt(i, m);
       leds.setColorAt(i, col.set(brand));
     }
@@ -112,11 +142,17 @@ export function mountCity(ctx: Scene3D, initial: LiveRoom[]): CityHandle {
   const ndc = new THREE.Vector2();
 
   rooms = initial;
+  buildSlabs(rooms);
+  if (terrace) {
+    plaza.visible = false;
+    arch.position.set(1, levelY(0) + 0.06, 1);
+  }
   layout();
 
   return {
     update(next) {
       rooms = next;
+      buildSlabs(next);
       layout();
     },
     pick(x, y) {
@@ -125,6 +161,7 @@ export function mountCity(ctx: Scene3D, initial: LiveRoom[]): CityHandle {
       const hit = raycaster.intersectObject(bodies, false)[0];
       return hit?.instanceId != null ? (rooms[hit.instanceId]?.slug ?? null) : null;
     },
+    layout: terrace ? "mall" : "grid",
     buildingTopY(slug) {
       const r = rooms.find((x) => x.slug === slug);
       return r ? heightOf(r) : 0.3;

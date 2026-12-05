@@ -9,6 +9,7 @@
 import * as THREE from "three";
 import { orthoForDomCamera, worldToStagePx } from "@/lib/city3d";
 import type { LiveRoom } from "@/lib/rooms";
+import { cellToTerrace, storefrontTopY, terraceBounds, terraceTier } from "@/lib/terraces";
 import type { CityHandle, CityModule, Quality, Scene3D } from "./types";
 
 export type EngineStats = { frames: number; lastFrameMs: number; totalMs: number; firstFrameAt: number; detailAt: number; drawCalls: number; triangles: number };
@@ -25,6 +26,9 @@ export type Engine = {
   pick: (ndcX: number, ndcY: number) => string | null;
   buildingTopY: (slug: string) => number;
   isDetailed: () => boolean;
+  anchorOf: NonNullable<CityHandle["anchorOf"]>;
+  bounds: NonNullable<CityHandle["bounds"]>;
+  hasAnchors: () => boolean;
   construct: (slug: string) => Promise<number | null>;
   renderNow: () => void;
   stats: EngineStats;
@@ -252,13 +256,25 @@ export async function createEngine(
   };
 
   /* ------------------------------ city (progressive) ------------------------------ */
+  // city layout: "mall" = the terrace mall (src/lib/terraces.ts); ?layout=grid|mall overrides the module default
+  const wantLayout: "grid" | "mall" | undefined = (() => {
+    if (typeof window === "undefined") return undefined;
+    const q = new URLSearchParams(window.location.search).get("layout");
+    try {
+      if (q === "mall" || q === "grid") localStorage.setItem("vt_layout", q);
+      const v = q ?? localStorage.getItem("vt_layout");
+      return v === "mall" || v === "grid" ? v : undefined;
+    } catch {
+      return q === "mall" || q === "grid" ? q : undefined;
+    }
+  })();
   // 1) instant massing from data (instanced boxes, ~4 draw calls) -> first meaningful frame right away
   // 2) the detailed city module (kit.glb, packs, textures) streams in after first paint and replaces it
   let rooms = init.rooms;
   let focused: string | null = null;
   let hovered: string | null = null;
   const ph = await import("./placeholder");
-  let city: CityHandle = ph.mountCity(ctx, rooms);
+  let city: CityHandle = ph.mountCity(ctx, rooms, { layout: wantLayout });
   let detailed = false;
   let disposed = false;
   requestRender();
@@ -267,7 +283,12 @@ export async function createEngine(
     try {
       const mod = await init.loadCity();
       if (disposed) return;
-      const next = await mod.mountCity(ctx, rooms, { focused, daylight, quality });
+      const next = await mod.mountCity(ctx, rooms, { focused, daylight, quality, layout: wantLayout });
+      // ?layout=mall: until the detailed city supports the terrace layout, keep the terrace stub
+      if (wantLayout === "mall" && next.layout !== "mall") {
+        next.dispose();
+        return;
+      }
       if (disposed) return next.dispose();
       next.update(rooms);
       // The city module lights its own scene (sun with a fitted shadow camera + hemisphere + PMREM environment).
@@ -398,6 +419,9 @@ export async function createEngine(
       highlight(slug);
     },
     pick: (x, y) => city.pick(x, y) ?? null,
+    anchorOf: (slug) => (city.anchorOf ? city.anchorOf(slug) : city.layout === "mall" ? terraceAnchor(rooms, slug) : null),
+    bounds: () => (city.bounds ? city.bounds() : city.layout === "mall" ? terraceBounds(rooms) : null),
+    hasAnchors: () => typeof city.anchorOf === "function" || city.layout === "mall",
     buildingTopY: (slug) => city.buildingTopY(slug) ?? 0.3,
     isDetailed: () => detailed,
     async construct(slug) {
@@ -422,5 +446,17 @@ export async function createEngine(
       frameCbs.clear();
       settingsCbs.clear();
     },
+  };
+}
+
+/** Terrace mall (src/lib/terraces.ts): name pill just above the fascia, floor = centre of the unit box. */
+function terraceAnchor(rooms: LiveRoom[], slug: string) {
+  const r = rooms.find((x) => x.slug === slug);
+  if (!r) return null;
+  const slot = cellToTerrace(r.x, r.y);
+  const b = slot.box;
+  return {
+    sign: { x: slot.position.x, y: storefrontTopY(slot, terraceTier(r.netVotes)) + 0.05, z: slot.position.z },
+    floor: { x: (b.x0 + b.x1) / 2, y: slot.position.y, z: (b.z0 + b.z1) / 2 },
   };
 }

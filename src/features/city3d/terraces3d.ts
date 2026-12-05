@@ -22,7 +22,7 @@ const SATIN: PBR = [0.45, 0.2];
 const METAL: PBR = [0.35, 0.7];
 const CHARCOAL = "#262a31";
 const SLAB_EDGE = "#1b1e24";
-const WALK = "#4b5058"; // dark grey walkways like the reference
+const WALK = "#7a838e"; // light grey walkways (reference)
 const TEAL = "#72c6bd";
 const GOLD = "#f2c06b";
 
@@ -55,7 +55,7 @@ export function buildTerraces(rooms: Pick<LiveRoom, "x" | "y">[], L: Layout, cit
 
   // ---- island base + promenade with a teal light edge
   p.box(water.x0, -0.7, water.z0, water.x1 + 1, -0.22, water.z1 + 1, "#4a4036", MATTE);
-  p.box(land.x0, -0.16, land.z0, land.x1 + 1, 0, land.z1 + 1, "#3a3f47", MATTE);
+  p.box(land.x0, -0.16, land.z0, land.x1 + 1, 0, land.z1 + 1, "#646d78", MATTE);
   const e = 0.012;
   for (const [a, b, c, d] of [
     [land.x0, land.z1 + 1 - e, land.x1 + 1, land.z1 + 1 + e],
@@ -78,16 +78,32 @@ export function buildTerraces(rooms: Pick<LiveRoom, "x" | "y">[], L: Layout, cit
       const alongX = a[1] === b[1];
       const [x0, z0, x1, z1] = alongX ? [a[0], a[1], b[0], a[1] + 0.02] : [a[0], a[1], a[0] + 0.02, b[1]];
       p.box(x0, y - TERRACE.slab * 0.6, z0, x1, y - TERRACE.slab * 0.45, z1, TEAL, SATIN, emitOf(TEAL, KIND.led, 1.2));
-      glass.box(x0, y, z0, x1, y + 0.16, z1, "#cfe7ee", [0.05, 0.1]);
-      p.box(x0, y + 0.16, z0 - 0.004, x1, y + 0.175, z1 + 0.004, "#3a3f47", METAL);
+      railing(p, glass, a[0], a[1], b[0], b[1], y, 0.18);
     }
     // back-wall facade band (dark wall plane behind the storefront recesses, to the next level floor)
     const X = levelX(Lv),
       Z = levelZ(Lv);
     p.box(X, y, Z - 0.04, F, y + H, Z, CHARCOAL, MATTE);
     p.box(X - 0.04, y, Z, X, y + H, F, CHARCOAL, MATTE);
-    // corner pier + end-bay piers (full facade depth)
-    p.box(X, y, Z, X + D, y + H, Z + D, CHARCOAL, MATTE);
+    // corner: glass lift core (dark frame, lit shaft, lift car) instead of a solid pier
+    {
+      const f = 0.06;
+      for (const [px, pz] of [
+        [X + D - f, Z + D - f],
+        [X + D - f, Z],
+        [X, Z + D - f],
+      ])
+        p.box(px, y, pz, px + f, y + H, pz + f, SLAB_EDGE, METAL);
+      p.box(X, y + H - 0.12, Z, X + D, y + H, Z + D, SLAB_EDGE, METAL);
+      p.box(X + 0.05, y, Z + 0.05, X + D - 0.05, y + 0.012, Z + D - 0.05, "#e9e6df", MATTE);
+      p.box(X + 0.18, y + 0.06, Z + 0.18, X + D - 0.18, y + H - 0.25, Z + 0.24, "#cfd6dc", SATIN, emitOf("#eaf6ff", KIND.window, 0.6));
+      p.box(X + 0.18, y + 0.06, Z + 0.18, X + 0.24, y + H - 0.25, Z + D - 0.18, "#cfd6dc", SATIN, emitOf("#eaf6ff", KIND.window, 0.6));
+      const ly = y + 0.05 + ((Lv * 0.37) % 1) * (H - 0.9);
+      p.box(X + 0.35, ly, Z + 0.35, X + D - 0.3, ly + 0.55, Z + D - 0.3, "#3a4352", METAL);
+      p.box(X + 0.4, ly + 0.05, Z + D - 0.301, X + D - 0.35, ly + 0.5, Z + D - 0.295, "#fff3d2", SATIN, warm);
+      glass.box(X + D - 0.02, y + 0.02, Z, X + D, y + H - 0.12, Z + D, "#cfe7ee", [0.05, 0.1]);
+      glass.box(X, y + 0.02, Z + D - 0.02, X + D, y + H - 0.12, Z + D, "#cfe7ee", [0.05, 0.1]);
+    }
     // end bays: dark metal staircases up to the next level, against the back walls
     if (Lv < levels - 1) {
       stairsAlong(p, "x", F - TERRACE.endBay + 0.1, F - 0.25, Z + 0.32, y, y + H);
@@ -106,7 +122,8 @@ export function buildTerraces(rooms: Pick<LiveRoom, "x" | "y">[], L: Layout, cit
   plaza(p, glass, warm);
   const kitPlaza = kit ? kitClone(kit, "plaza__center", TERRACE.plazaCentre.x, 0.0, TERRACE.plazaCentre.z) : null;
   if (kitPlaza) {
-    kitPlaza.scale.setScalar(1.6);
+    kitPlaza.scale.setScalar(1.25);
+    kitPlaza.position.y = 0.1;
     group.add(kitPlaza);
   } else archFallback(p);
 
@@ -166,120 +183,204 @@ export function buildTerraces(rooms: Pick<LiveRoom, "x" | "y">[], L: Layout, cit
 /* ------------------------------------------------------------------ zones */
 type Z = { x0: number; z0: number; x1: number; z1: number; kind: string };
 
-/** Activity zones per level: level 0 around the plaza; upper levels along each arm's open floor. */
+/** ~6 unique, densely dressed zones: level 0 arcade + gym around the plaza, one zone per arm above. */
 function zonesFor(p: Parts, glass: Parts, Lv: number, y: number, warm: ReturnType<typeof emitOf>) {
   const F = TERRACE.front;
   const D = TERRACE.unitDepth;
   const out: Z[] = [];
-  const kinds = ["court", "gym", "arcade", "lounge", "cafe", "turf"];
   if (Lv === 0) {
-    // tile the open ground floor around the plaza with zones (walkway gaps of 0.3), like the reference
-    const lo = levelX(0) + D + 0.35;
-    const loZ = levelZ(0) + D + 0.35;
-    const hi = F - 0.35;
-    const g = 0.3;
-    const fill = (x0: number, z0: number, x1: number, z1: number, n: number, k0: number) => {
-      const alongX = x1 - x0 >= z1 - z0;
-      const len = (alongX ? x1 - x0 : z1 - z0) - g * (n - 1);
-      for (let i = 0; i < n; i++) {
-        const s = (alongX ? x0 : z0) + i * (len / n + g);
-        const e = s + len / n;
-        out.push(alongX ? { x0: s, z0, x1: e, z1, kind: kinds[(k0 + i) % kinds.length] } : { x0, z0: s, x1, z1: e, kind: kinds[(k0 + i) % kinds.length] });
-      }
-    };
-    fill(lo, loZ, PLAZA.x1, PLAZA.z0 - g, 3, 0); // behind the plaza
-    fill(lo, PLAZA.z0, PLAZA.x0 - g, hi, 3, 2); // left of the plaza
-    fill(PLAZA.x1 + g, loZ, hi, PLAZA.z1, 3, 4); // right of the plaza
-    fill(PLAZA.x0, PLAZA.z1 + g, hi, hi, 3, 1); // in front of the plaza
+    const lo = levelX(0) + D + 0.3;
+    const loZ = levelZ(0) + D + 0.3;
+    out.push({ x0: PLAZA.x0, z0: loZ, x1: F - 0.3, z1: PLAZA.z0 - 0.25, kind: "arcade" });
+    out.push({ x0: lo, z0: PLAZA.z0, x1: PLAZA.x0 - 0.25, z1: F - 0.3, kind: "gym" });
   } else {
-    // arm A (along X): open floor between the storefront line (Z + D) and the front edge (Zp)
-    const Zs = levelZ(Lv) + D + 0.35;
+    const perLevel: [string, string][] = [
+      ["court", "cafe"],
+      ["lounge", "turf"],
+      ["gym", "arcade"],
+      ["cafe", "court"],
+    ];
+    const [ka, kb] = perLevel[(Lv - 1) % perLevel.length];
+    const Zs = levelZ(Lv) + D + 0.3;
     const Zp = levelZ(Lv - 1) - 0.3;
-    const Xs = levelX(Lv) + D + 0.35;
+    const Xs = levelX(Lv) + D + 0.3;
     const Xp = levelX(Lv - 1) - 0.3;
-    const segs = (u0: number, u1: number) => {
-      const n = Math.max(1, Math.round((u1 - u0) / 3.2));
-      const w = (u1 - u0) / n;
-      return Array.from({ length: n }, (_, i) => [u0 + i * w + 0.2, u0 + (i + 1) * w - 0.2] as const);
-    };
-    if (Zp - Zs > 0.5) segs(Xs, F - TERRACE.endBay).forEach(([a, b], i) => out.push({ x0: a, z0: Zs, x1: b, z1: Zp, kind: kinds[(Lv * 2 + i) % kinds.length] }));
-    if (Xp - Xs > 0.5) segs(Zp + 0.6, F - TERRACE.endBay).forEach(([a, b], i) => out.push({ x0: Xs, z0: a, x1: Xp, z1: b, kind: kinds[(Lv * 2 + i + 3) % kinds.length] }));
+    const endA = F - TERRACE.endBay - 0.2;
+    if (Zp - Zs > 0.6) out.push({ x0: Math.max(Xs, levelX(Lv - 1) + 0.3), z0: Zs, x1: endA, z1: Zp, kind: ka });
+    if (Xp - Xs > 0.6) out.push({ x0: Xs, z0: Math.max(Zs, levelZ(Lv - 1) + 0.3), x1: Xp, z1: endA, kind: kb });
   }
   for (const z of out) zone(p, glass, z, y, warm);
 }
 
-const FLOOR: Record<string, string> = { court: "#2a5bd7", turf: "#2e8b3e", gym: "#5e1a25", arcade: "#b3262d", lounge: "#a87a4d", cafe: "#e9e6df" };
+const FLOOR: Record<string, string> = { court: "#2a5bd7", turf: "#2e8b3e", gym: "#5e1a25", arcade: "#b3262d", lounge: "#8a5a3c", cafe: "#b48a63" };
+const DARK = "#1b1e24";
+
+/** Low glass railing on dark posts along a segment (x0,z0)-(x1,z1) at floor height y. */
+function railing(p: Parts, glass: Parts, x0: number, z0: number, x1: number, z1: number, y: number, h = 0.14) {
+  const len = Math.hypot(x1 - x0, z1 - z0);
+  const n = Math.max(1, Math.round(len / 0.45));
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    const x = x0 + (x1 - x0) * t;
+    const z = z0 + (z1 - z0) * t;
+    p.box(x - 0.012, y, z - 0.012, x + 0.012, y + h + 0.015, z + 0.012, DARK, METAL);
+  }
+  const alongX = Math.abs(x1 - x0) >= Math.abs(z1 - z0);
+  glass.box(Math.min(x0, x1), y + 0.02, Math.min(z0, z1) - (alongX ? 0.004 : 0), Math.max(x0, x1) + (alongX ? 0 : 0.004), y + h, Math.max(z0, z1) + (alongX ? 0.004 : 0), "#cfe7ee", [0.05, 0.1]);
+  p.box(Math.min(x0, x1) - 0.006, y + h, Math.min(z0, z1) - 0.006, Math.max(x0, x1) + 0.006, y + h + 0.014, Math.max(z0, z1) + 0.006, DARK, METAL);
+}
 
 function zone(p: Parts, glass: Parts, z: Z, y: number, warm: ReturnType<typeof emitOf>) {
   const { x0, x1, z0, z1, kind } = z;
-  if (x1 - x0 < 0.4 || z1 - z0 < 0.4) return;
-  const top = y + 0.02;
+  if (x1 - x0 < 0.5 || z1 - z0 < 0.5) return;
+  const top = y + 0.022;
   p.box(x0, y + 0.012, z0, x1, top, z1, FLOOR[kind] ?? "#cccccc", [0.75, 0]);
-  // low glass fence on the sides away from the camera only (never in front of a storefront)
-  glass.box(x0, top, z0, x1, top + 0.1, z0 + 0.012, "#cfe7ee", [0.05, 0.1]);
-  glass.box(x0, top, z0, x0 + 0.012, top + 0.1, z1, "#cfe7ee", [0.05, 0.1]);
+  // glass railings on dark posts on the two far sides (never between the camera and a storefront)
+  railing(p, glass, x0, z0, x1, z0, top);
+  railing(p, glass, x0, z0, x0, z1, top);
   const cx = (x0 + x1) / 2;
   const cz = (z0 + z1) / 2;
+  const alongX = x1 - x0 >= z1 - z0;
   const line = (a: number, b: number, c: number, d: number) => p.box(a, top, b, c, top + 0.003, d, "#ffffff", MATTE);
   switch (kind) {
     case "court":
     case "turf": {
-      const m = 0.12;
-      line(x0 + m, z0 + m, x1 - m, z0 + m + 0.015);
-      line(x0 + m, z1 - m - 0.015, x1 - m, z1 - m);
-      line(x0 + m, z0 + m, x0 + m + 0.015, z1 - m);
-      line(x1 - m - 0.015, z0 + m, x1 - m, z1 - m);
-      if (x1 - x0 > z1 - z0) {
-        line(cx - 0.008, z0 + m, cx + 0.008, z1 - m);
-        p.box(cx - 0.006, top, z0 + m, cx + 0.006, top + 0.11, z1 - m, "#e9ecef", SATIN); // net
+      const m = 0.14;
+      line(x0 + m, z0 + m, x1 - m, z0 + m + 0.018);
+      line(x0 + m, z1 - m - 0.018, x1 - m, z1 - m);
+      line(x0 + m, z0 + m, x0 + m + 0.018, z1 - m);
+      line(x1 - m - 0.018, z0 + m, x1 - m, z1 - m);
+      if (alongX) line(cx - 0.009, z0 + m, cx + 0.009, z1 - m);
+      else line(x0 + m, cz - 0.009, x1 - m, cz + 0.009);
+      // net with posts
+      if (alongX) {
+        p.box(cx - 0.008, top, z0 + m, cx + 0.008, top + 0.16, z1 - m, "#e9ecef", SATIN);
+        for (const zz of [z0 + m, z1 - m]) p.box(cx - 0.02, top, zz - 0.02, cx + 0.02, top + 0.2, zz + 0.02, DARK, METAL);
       } else {
-        line(x0 + m, cz - 0.008, x1 - m, cz + 0.008);
-        p.box(x0 + m, top, cz - 0.006, x1 - m, top + 0.11, cz + 0.006, "#e9ecef", SATIN);
+        p.box(x0 + m, top, cz - 0.008, x1 - m, top + 0.16, cz + 0.008, "#e9ecef", SATIN);
+        for (const xx of [x0 + m, x1 - m]) p.box(xx - 0.02, top, cz - 0.02, xx + 0.02, top + 0.2, cz + 0.02, DARK, METAL);
       }
       if (kind === "court") {
-        // hoops at both ends
-        for (const hx of [x0 + 0.2, x1 - 0.2]) {
-          p.box(hx - 0.012, top, cz - 0.012, hx + 0.012, top + 0.4, cz + 0.012, "#1d2229", METAL);
-          p.box(hx - 0.01, top + 0.34, cz - 0.1, hx + 0.01, top + 0.46, cz + 0.1, "#f4f5f6", SATIN);
+        // hoops at both ends (backboards)
+        const ends = alongX ? [[x0 + 0.12, cz], [x1 - 0.12, cz]] : [[cx, z0 + 0.12], [cx, z1 - 0.12]];
+        for (const [hx, hz] of ends) {
+          p.box(hx - 0.02, top, hz - 0.02, hx + 0.02, top + 0.62, hz + 0.02, DARK, METAL);
+          if (alongX) p.box(hx - 0.012, top + 0.5, hz - 0.15, hx + 0.012, top + 0.7, hz + 0.15, "#f4f5f6", SATIN);
+          else p.box(hx - 0.15, top + 0.5, hz - 0.012, hx + 0.15, top + 0.7, hz + 0.012, "#f4f5f6", SATIN);
+          p.box(hx - 0.05, top + 0.52, hz - 0.05, hx + 0.05, top + 0.53, hz + 0.05, "#f2852a", SATIN);
+        }
+      } else {
+        // goals at both ends
+        const ends = alongX ? [[x0 + 0.1, cz], [x1 - 0.1, cz]] : [[cx, z0 + 0.1], [cx, z1 - 0.1]];
+        for (const [gx, gz] of ends) {
+          if (alongX) {
+            p.box(gx - 0.012, top, gz - 0.25, gx + 0.012, top + 0.22, gz - 0.22, "#f4f5f6", SATIN);
+            p.box(gx - 0.012, top, gz + 0.22, gx + 0.012, top + 0.22, gz + 0.25, "#f4f5f6", SATIN);
+            p.box(gx - 0.012, top + 0.2, gz - 0.25, gx + 0.012, top + 0.23, gz + 0.25, "#f4f5f6", SATIN);
+          } else {
+            p.box(gx - 0.25, top, gz - 0.012, gx - 0.22, top + 0.22, gz + 0.012, "#f4f5f6", SATIN);
+            p.box(gx + 0.22, top, gz - 0.012, gx + 0.25, top + 0.22, gz + 0.012, "#f4f5f6", SATIN);
+            p.box(gx - 0.25, top + 0.2, gz - 0.012, gx + 0.25, top + 0.23, gz + 0.012, "#f4f5f6", SATIN);
+          }
         }
       }
       break;
     }
     case "gym": {
-      for (let x = x0 + 0.3; x < x1 - 0.15; x += 0.55)
-        for (let zz = z0 + 0.35; zz < z1 - 0.2; zz += 0.7) {
-          p.box(x - 0.08, top, zz - 0.14, x + 0.08, top + 0.06, zz + 0.14, "#1a1d23", SATIN);
-          p.box(x - 0.06, top + 0.06, zz - 0.14, x + 0.06, top + 0.24, zz - 0.11, "#8a939e", METAL);
-          p.box(x - 0.07, top + 0.22, zz - 0.16, x + 0.07, top + 0.24, zz - 0.09, "#1a1d23", SATIN);
-        }
+      // racks along the far edge + rows of machines (treadmills / benches) on dark red
+      const n = Math.floor(((alongX ? x1 - x0 : z1 - z0) - 0.2) / 0.32);
+      for (let i = 0; i < n; i++) {
+        const u = (alongX ? x0 : z0) + 0.2 + i * 0.32;
+        // treadmill: deck + console
+        const [ax, az] = alongX ? [u, z0 + 0.35] : [x0 + 0.35, u];
+        p.box(ax - 0.07, top, az - 0.13, ax + 0.07, top + 0.05, az + 0.13, DARK, SATIN);
+        if (alongX) p.box(ax - 0.06, top + 0.05, az - 0.15, ax + 0.06, top + 0.25, az - 0.12, "#8a939e", METAL);
+        else p.box(ax - 0.15, top + 0.05, az - 0.06, ax - 0.12, top + 0.25, az + 0.06, "#8a939e", METAL);
+        // bench + barbell row
+        const [bx, bz] = alongX ? [u, z1 - 0.35] : [x1 - 0.35, u];
+        p.box(bx - 0.05, top, bz - 0.1, bx + 0.05, top + 0.07, bz + 0.1, "#2b2f36", SATIN);
+        if (alongX) p.box(bx - 0.13, top + 0.16, bz - 0.005, bx + 0.13, top + 0.17, bz + 0.005, "#c9ced4", METAL);
+        else p.box(bx - 0.005, top + 0.16, bz - 0.13, bx + 0.005, top + 0.17, bz + 0.13, "#c9ced4", METAL);
+      }
+      // dumbbell rack + mirror strip on the far side
+      if (alongX) p.box(x0 + 0.1, top, z0 + 0.04, x1 - 0.1, top + 0.18, z0 + 0.1, "#2b2f36", METAL);
+      else p.box(x0 + 0.04, top, z0 + 0.1, x0 + 0.1, top + 0.18, z1 - 0.1, "#2b2f36", METAL);
       break;
     }
     case "arcade": {
-      for (let x = x0 + 0.2; x < x1 - 0.1; x += 0.3) {
-        const col = ["#2f6fd6", "#c23b3b", "#f2c06b", "#7c5cff"][Math.round(x * 3.3) & 3];
-        p.box(x - 0.1, top, z0 + 0.08, x + 0.1, top + 0.36, z0 + 0.26, "#15171c", SATIN);
-        p.box(x - 0.085, top + 0.18, z0 + 0.262, x + 0.085, top + 0.31, z0 + 0.268, col, SATIN, emitOf(col, KIND.led, 1.2));
+      // a line of cabinets along the far edge (lit screens) + vending machines at one end + air-hockey tables
+      const L0 = alongX ? x0 + 0.15 : z0 + 0.15;
+      const L1 = alongX ? x1 - 0.6 : z1 - 0.6;
+      const cols = ["#2a5bd7", "#b3262d", "#f2c06b", "#7c5cff", "#3dba63"];
+      let i = 0;
+      for (let u = L0; u < L1; u += 0.24, i++) {
+        const col = cols[i % cols.length];
+        if (alongX) {
+          p.box(u, top, z0 + 0.06, u + 0.2, top + 0.42, z0 + 0.24, col, SATIN);
+          p.box(u + 0.02, top + 0.22, z0 + 0.241, u + 0.18, top + 0.36, z0 + 0.246, "#ffffff", SATIN, emitOf(col, KIND.led, 1.4));
+        } else {
+          p.box(x0 + 0.06, top, u, x0 + 0.24, top + 0.42, u + 0.2, col, SATIN);
+          p.box(x0 + 0.241, top + 0.22, u + 0.02, x0 + 0.246, top + 0.36, u + 0.18, "#ffffff", SATIN, emitOf(col, KIND.led, 1.4));
+        }
       }
-      for (let zz = z0 + 0.5; zz < z1 - 0.2; zz += 0.34) p.box(x0 + 0.08, top, zz - 0.11, x0 + 0.26, top + 0.42, zz + 0.11, "#e9ecef", SATIN, emitOf("#ffffff", KIND.window, 0.4)); // vending
+      // vending machines (dark bodies, lit fronts)
+      for (let k = 0; k < 2; k++) {
+        const u = L1 + 0.05 + k * 0.26;
+        if (alongX) {
+          p.box(u, top, z0 + 0.06, u + 0.22, top + 0.5, z0 + 0.26, "#262a31", SATIN);
+          p.box(u + 0.02, top + 0.06, z0 + 0.261, u + 0.2, top + 0.46, z0 + 0.266, "#ffe8c2", SATIN, emitOf("#ffe8c2", KIND.window, 1.2));
+        } else {
+          p.box(x0 + 0.06, top, u, x0 + 0.26, top + 0.5, u + 0.22, "#262a31", SATIN);
+          p.box(x0 + 0.261, top + 0.06, u + 0.02, x0 + 0.266, top + 0.46, u + 0.2, "#ffe8c2", SATIN, emitOf("#ffe8c2", KIND.window, 1.2));
+        }
+      }
+      // air hockey / pinball tables in the middle
+      for (let u = (alongX ? x0 : z0) + 0.4; u < (alongX ? x1 : z1) - 0.3; u += 0.6) {
+        const [tx, tz] = alongX ? [u, cz + 0.12] : [cx + 0.12, u];
+        p.box(tx - 0.16, top, tz - 0.09, tx + 0.16, top + 0.16, tz + 0.09, "#1d2229", SATIN);
+        p.box(tx - 0.15, top + 0.16, tz - 0.08, tx + 0.15, top + 0.165, tz + 0.08, "#72c6bd", SATIN, emitOf("#72c6bd", KIND.led, 0.8));
+      }
       break;
     }
     case "lounge": {
-      for (let x = x0 + 0.35; x < x1 - 0.2; x += 0.75) {
-        p.box(x - 0.22, top, cz - 0.08, x + 0.22, top + 0.08, cz + 0.08, "#3a4352", MATTE);
-        p.box(x - 0.22, top + 0.08, cz - 0.08, x + 0.22, top + 0.16, cz - 0.05, "#3a4352", MATTE);
-        p.box(x - 0.08, top, cz + 0.16, x + 0.08, top + 0.05, cz + 0.26, "#f4f5f6", SATIN);
+      // rugs with sofa pairs + coffee tables + plants
+      for (let u = (alongX ? x0 : z0) + 0.5; u < (alongX ? x1 : z1) - 0.3; u += 1.0) {
+        const [rx, rz] = alongX ? [u, cz] : [cx, u];
+        p.box(rx - 0.34, top, rz - 0.3, rx + 0.34, top + 0.006, rz + 0.3, "#e9e3d6", MATTE);
+        for (const s of [-1, 1]) {
+          const [sx, sz] = alongX ? [rx, rz + s * 0.22] : [rx + s * 0.22, rz];
+          if (alongX) {
+            p.box(sx - 0.26, top, sz - 0.07, sx + 0.26, top + 0.09, sz + 0.07, "#3a4352", MATTE);
+            p.box(sx - 0.26, top + 0.09, sz + s * 0.05 - 0.02, sx + 0.26, top + 0.18, sz + s * 0.05 + 0.02, "#3a4352", MATTE);
+          } else {
+            p.box(sx - 0.07, top, sz - 0.26, sx + 0.07, top + 0.09, sz + 0.26, "#3a4352", MATTE);
+            p.box(sx + s * 0.05 - 0.02, top + 0.09, sz - 0.26, sx + s * 0.05 + 0.02, top + 0.18, sz + 0.26, "#3a4352", MATTE);
+          }
+        }
+        p.box(rx - 0.1, top, rz - 0.07, rx + 0.1, top + 0.06, rz + 0.07, "#f4f5f6", SATIN);
+        p.geo(new THREE.CylinderGeometry(0.06, 0.05, 0.08, 10), T(rx + (alongX ? 0.38 : 0), top + 0.04, rz + (alongX ? 0 : 0.38)), "#f4f5f6", MATTE);
+        p.geo(new THREE.IcosahedronGeometry(0.1, 1), T(rx + (alongX ? 0.38 : 0), top + 0.18, rz + (alongX ? 0 : 0.38)), "#5fae58", [0.8, 0]);
       }
       break;
     }
     case "cafe": {
-      for (let x = x0 + 0.3; x < x1 - 0.1; x += 0.65)
-        for (let zz = z0 + 0.3; zz < z1 - 0.15; zz += 0.65) {
-          p.geo(new THREE.CylinderGeometry(0.08, 0.08, 0.012, 14), T(x, top + 0.09, zz), "#1d2229", SATIN);
-          p.geo(new THREE.CylinderGeometry(0.01, 0.01, 0.09, 6), T(x, top + 0.045, zz), "#9aa3ad", METAL);
-          p.geo(new THREE.CylinderGeometry(0.035, 0.035, 0.05, 10), T(x + 0.11, top + 0.025, zz), "#c23b3b", MATTE);
-          p.geo(new THREE.CylinderGeometry(0.035, 0.035, 0.05, 10), T(x - 0.11, top + 0.025, zz), "#c23b3b", MATTE);
+      // counter along the far edge + tables with chairs
+      if (alongX) p.box(x0 + 0.15, top, z0 + 0.08, x0 + 1.1, top + 0.2, z0 + 0.28, "#262a31", SATIN);
+      else p.box(x0 + 0.08, top, z0 + 0.15, x0 + 0.28, top + 0.2, z0 + 1.1, "#262a31", SATIN);
+      p.box(x0 + 0.17, top + 0.2, z0 + 0.1, x0 + 0.3, top + 0.24, z0 + 0.3, "#fff3d2", SATIN, warm);
+      for (let a = (alongX ? x0 : z0) + 1.35; a < (alongX ? x1 : z1) - 0.2; a += 0.75)
+        for (let b = (alongX ? z0 : x0) + 0.4; b < (alongX ? z1 : x1) - 0.2; b += 0.7) {
+          const [tx, tz] = alongX ? [a, b] : [b, a];
+          p.geo(new THREE.CylinderGeometry(0.09, 0.09, 0.012, 14), T(tx, top + 0.11, tz), "#f4f5f6", SATIN);
+          p.geo(new THREE.CylinderGeometry(0.012, 0.012, 0.11, 6), T(tx, top + 0.055, tz), "#2b2f36", METAL);
+          for (const [dx, dz] of [
+            [0.14, 0],
+            [-0.14, 0],
+          ]) {
+            p.box(tx + dx - 0.04, top, tz + dz - 0.04, tx + dx + 0.04, top + 0.07, tz + dz + 0.04, "#b3262d", MATTE);
+            p.box(tx + dx + Math.sign(dx) * 0.03 - 0.01, top + 0.07, tz - 0.04, tx + dx + Math.sign(dx) * 0.03 + 0.01, top + 0.14, tz + 0.04, "#b3262d", MATTE);
+          }
         }
-      p.box(x0 + 0.05, top, z0 + 0.05, x0 + 0.1, top + 0.22, z0 + 0.1, "#fff3d2", SATIN, warm);
       break;
     }
   }
@@ -289,34 +390,43 @@ function zone(p: Parts, glass: Parts, z: Z, y: number, warm: ReturnType<typeof e
 function plaza(p: Parts, glass: Parts, warm: ReturnType<typeof emitOf>) {
   const { x0, x1, z0, z1 } = PLAZA;
   const c = TERRACE.plazaCentre;
-  p.box(x0, 0.012, z0, x1, 0.026, z1, "#d9dcdf", [0.25, 0.1]);
-  const g = emitOf(GOLD, KIND.edge, 0.9);
-  p.box(x0, 0.026, z0, x1, 0.03, z0 + 0.04, GOLD, SATIN, g);
-  p.box(x0, 0.026, z1 - 0.04, x1, 0.03, z1, GOLD, SATIN, g);
-  p.box(x0, 0.026, z0, x0 + 0.04, 0.03, z1, GOLD, SATIN, g);
-  p.box(x1 - 0.04, 0.026, z0, x1, 0.03, z1, GOLD, SATIN, g);
-  // event stage + LED wall at the back corner of the plaza, facing the camera diagonal
-  // stage on the left side of the plaza (faces +X), so it never hides the arch
-  const sx = x0 + 0.45;
-  const sz = z0 + 1.7;
-  p.box(sx - 0.4, 0.026, sz - 1.1, sx + 0.4, 0.14, sz + 1.1, "#2b313a", SATIN);
-  p.box(sx + 0.38, 0.14, sz - 1.1, sx + 0.4, 0.15, sz + 1.1, GOLD, SATIN, emitOf(GOLD, KIND.led, 1.6));
-  p.box(sx - 0.42, 0.14, sz - 1.0, sx - 0.34, 0.95, sz + 1.0, "#10151d", SATIN);
-  p.box(sx - 0.339, 0.2, sz - 0.92, sx - 0.333, 0.9, sz + 0.92, "#1a3a4a", [0.2, 0.1], emitOf(TEAL, KIND.led, 0.9));
-  // seating islands + planters
-  for (const [cx, cz] of [
-    [x1 - 0.7, c.z],
-    [c.x, z1 - 0.7],
-    [x1 - 0.8, z1 - 0.8],
+  // raised, light-floored dais with a gold edge
+  p.box(x0, 0.012, z0, x1, 0.1, z1, "#b4bac2", [0.25, 0.1]);
+  const g = emitOf(GOLD, KIND.edge, 1.0);
+  p.box(x0, 0.1, z1 - 0.05, x1, 0.104, z1, GOLD, SATIN, g);
+  p.box(x1 - 0.05, 0.1, z0, x1, 0.104, z1, GOLD, SATIN, g);
+  p.box(x0, 0.1, z0, x1, 0.104, z0 + 0.05, GOLD, SATIN, g);
+  p.box(x0, 0.1, z0, x0 + 0.05, 0.104, z1, GOLD, SATIN, g);
+  // event stage at the back corner, LED wall turned to face the camera
+  const sc = { x: x0 + 0.75, z: z0 + 0.75 };
+  const stage = new THREE.BoxGeometry(1.7, 0.12, 0.7);
+  stage.rotateY(Math.PI / 4);
+  p.geo(stage, T(sc.x, 0.16, sc.z), "#2b313a", SATIN);
+  const wall = new THREE.BoxGeometry(1.7, 1.25, 0.07);
+  wall.rotateY(Math.PI / 4);
+  p.geo(wall, T(sc.x - 0.2, 0.84, sc.z - 0.2), "#10151d", SATIN);
+  const scr = new THREE.PlaneGeometry(1.56, 0.86);
+  scr.rotateY(Math.PI / 4);
+  p.geo(scr, T(sc.x - 0.16, 1.0, sc.z - 0.16), "#123040", [0.2, 0.1], emitOf("#2f7f8a", KIND.led, 0.4));
+  // planters + seating around the dais
+  for (const [px, pz] of [
+    [x1 - 0.35, z0 + 0.35],
+    [x0 + 0.35, z1 - 0.35],
+    [x1 - 0.35, z1 - 0.35],
   ]) {
-    p.box(cx - 0.32, 0.026, cz - 0.09, cx + 0.32, 0.09, cz + 0.09, "#b48a63", MATTE);
-    p.geo(new THREE.CylinderGeometry(0.11, 0.1, 0.12, 14), T(cx, 0.09, cz + 0.26), "#f4f5f6", MATTE);
-    p.geo(new THREE.IcosahedronGeometry(0.14, 1), T(cx, 0.26, cz + 0.26), "#5fae58", [0.8, 0]);
+    p.geo(new THREE.CylinderGeometry(0.16, 0.14, 0.16, 16), T(px, 0.18, pz), "#f4f5f6", MATTE);
+    p.geo(new THREE.IcosahedronGeometry(0.2, 1), T(px, 0.42, pz), "#5fae58", [0.8, 0]);
   }
-  // warm uplights around the plaza edge
-  for (let t = 0.4; t < x1 - x0; t += 0.9) {
-    p.box(x0 + t - 0.03, 0.026, z1 - 0.1, x0 + t + 0.03, 0.06, z1 - 0.05, "#fff3d2", SATIN, warm);
-    p.box(x1 - 0.1, 0.026, z0 + t - 0.03, x1 - 0.05, 0.06, z0 + t + 0.03, "#fff3d2", SATIN, warm);
+  for (const [bx, bz, along] of [
+    [c.x, z1 - 0.35, true],
+    [x1 - 0.35, c.z, false],
+  ] as const) {
+    if (along) p.box(bx - 0.4, 0.1, bz - 0.08, bx + 0.4, 0.17, bz + 0.08, "#b48a63", MATTE);
+    else p.box(bx - 0.08, 0.1, bz - 0.4, bx + 0.08, 0.17, bz + 0.4, "#b48a63", MATTE);
+  }
+  for (let t = 0.3; t < x1 - x0; t += 0.6) {
+    p.box(x0 + t - 0.025, 0.1, z1 - 0.12, x0 + t + 0.025, 0.14, z1 - 0.08, "#fff3d2", SATIN, warm);
+    p.box(x1 - 0.12, 0.1, z0 + t - 0.025, x1 - 0.08, 0.14, z0 + t + 0.025, "#fff3d2", SATIN, warm);
   }
   void glass;
 }

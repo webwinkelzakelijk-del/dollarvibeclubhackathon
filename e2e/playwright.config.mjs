@@ -23,7 +23,7 @@ export default defineConfig({
   },
   // ENGINES=2d,3d (default "2d"): which world engines to test. 3D projects open every page with ?engine=3d.
   projects: (process.env.ENGINES ?? "2d").split(",").flatMap((engine) => {
-    const tag = engine === "3d" ? "-3d" : "";
+    const tag = engine === "2d" ? "" : `-${engine}`;
     const metadata = { engine };
     return [
       { name: `desktop-1440x900${tag}`, metadata, use: { viewport: { width: 1440, height: 900 } } },

@@ -40,18 +40,18 @@ export const TERRACE = {
   tierHeight: 0.08,
   maxTier: 5,
   fasciaHeight: 0.3,
-  /** floor-to-floor height between levels (the back walls are this tall) */
-  levelHeight: 1.35,
-  slab: 0.14,
+  /** floor-to-floor height between levels: shop row + a THICK dark slab band above it */
+  levelHeight: 2.0,
+  slab: 0.7,
   /** level 0's back walls and the shared front extent (toward the camera) */
-  x0: -5,
-  z0: -5,
-  front: 10.4,
+  x0: -3,
+  z0: -3,
+  front: 6.4,
   /** end bay at the far end of every row (staircase) */
-  endBay: 2.3,
+  endBay: 2.2,
   /** plaza (Tribe Center) centre + half size on level 0 */
-  plazaCentre: { x: 2.9, z: 2.9 },
-  plazaHalf: 3.1,
+  plazaCentre: { x: 2.85, z: 2.85 },
+  plazaHalf: 2.25,
   /** (compat) the plaza sits on the ground plate */
   plazaLevels: 1,
 } as const;
@@ -62,9 +62,9 @@ const ANCHOR_W = 2.6;
 
 /** arm depth of level L (≥1) along X and along Z: storefront row + open floor with zones (irregular) */
 export function armDepth(L: number): { x: number; z: number } {
-  const v = [0, 3.4, 3.0, 3.6, 3.2, 3.4, 3.0];
-  const w = [0, 3.0, 3.6, 3.2, 3.6, 3.0, 3.4];
-  return { x: v[L % v.length] || 3.2, z: w[L % w.length] || 3.2 };
+  const v = [0, 2.8, 2.6, 2.9, 2.7, 2.8, 2.6];
+  const w = [0, 2.6, 2.9, 2.7, 2.9, 2.6, 2.8];
+  return { x: v[L % v.length] || 2.8, z: w[L % w.length] || 2.8 };
 }
 /** back wall X of level L (wall B) */
 export function levelX(L: number): number {
@@ -149,7 +149,10 @@ export type TerraceSlot = {
   box: { x0: number; z0: number; x1: number; z1: number };
 };
 
-type RowUnit = { wing: Wing; u0: number; u1: number; width: number };
+type RowUnit = { wing: Wing; u0: number; u1: number; width: number; amenity?: AmenityKind };
+/** Amenity showrooms (open fronts) that keep upper levels alive before brands fill them. */
+export type AmenityKind = "car-showroom" | "clinic" | "bridal" | "fashion" | "gym-studio";
+const AMENITIES: AmenityKind[] = ["car-showroom", "clinic", "bridal", "fashion", "gym-studio"];
 
 /** Storefronts along the two back walls of level L (wall A along X, wall B along Z). */
 function levelRows(L: number): RowUnit[] {
@@ -174,6 +177,18 @@ function levelRows(L: number): RowUnit[] {
     }
     return out;
   });
+  // levels ≥ 1: the outermost unit of one wall (alternating) is an amenity showroom; level ≥ 2: both walls
+  if (L >= 1) {
+    let k = 0;
+    const walls = L >= 2 ? [0, 1] : [L % 2];
+    for (const wi of walls) {
+      const list = perWall[wi];
+      list.forEach((u, i) => {
+        const outer = i === list.length - 1 && list.length > 1;
+        if (outer || (L >= 2 && i % 3 === 2)) u.amenity = AMENITIES[(L * 2 + k++) % AMENITIES.length];
+      });
+    }
+  }
   // interleave A0, B0, A1, B1, ... (corner outward)
   const out: RowUnit[] = [];
   for (let k = 0; k < Math.max(perWall[0].length, perWall[1].length); k++) {
@@ -189,9 +204,13 @@ function rows(L: number): RowUnit[] {
   return r;
 }
 
-/** storefronts on level L */
+/** brand storefronts on level L (amenity showrooms excluded) */
 export function levelCapacity(L: number): number {
-  return rows(L).length;
+  return rows(L).filter((r) => !r.amenity).length;
+}
+/** brand rows (amenities excluded) */
+function brandRows(L: number): RowUnit[] {
+  return rows(L).filter((r) => !r.amenity);
 }
 /** first global order on level L */
 export function levelStart(L: number): number {
@@ -239,7 +258,7 @@ export function orderToCell(n: number): [number, number] | null {
 
 /** Slot for (level, index). */
 export function slotAt(level: number, index: number, cell: [number, number] = [NaN, NaN], ord = levelStart(level) + index): TerraceSlot {
-  const list = rows(level);
+  const list = brandRows(level);
   const u = list[index] ?? list[list.length - 1];
   const y = levelY(level);
   const D = TERRACE.unitDepth;
@@ -274,6 +293,35 @@ export function cellToTerrace(x: number, y: number): TerraceSlot {
 /** Mark a slot as sponsored (Lane G sponsor slots / Flagship): honest SPONSORED badge. */
 export function withSponsor(slot: TerraceSlot, sponsored: boolean): TerraceSlot {
   return sponsored ? { ...slot, premium: "sponsored" } : slot;
+}
+
+/** Amenity showroom slots of level L (rendered by the structure, never assigned to a brand). */
+export function amenitySlots(L: number): { slot: TerraceSlot; kind: AmenityKind }[] {
+  return rows(L)
+    .filter((r) => r.amenity)
+    .map((r) => {
+      const X = levelX(L),
+        Z = levelZ(L),
+        D = TERRACE.unitDepth,
+        y = levelY(L);
+      const A = r.wing === "A";
+      const slot: TerraceSlot = {
+        cell: [NaN, NaN],
+        order: -1,
+        level: L,
+        index: -1,
+        wing: r.wing,
+        kind: "shop",
+        premium: null,
+        anchor: false,
+        plotTier: "standard",
+        position: A ? { x: (r.u0 + r.u1) / 2, y, z: Z + D } : { x: X + D, y, z: (r.u0 + r.u1) / 2 },
+        facing: A ? "+z" : "+x",
+        width: r.width,
+        box: A ? { x0: r.u0, x1: r.u1, z0: Z, z1: Z + D } : { x0: X, x1: X + D, z0: r.u0, z1: r.u1 },
+      };
+      return { slot, kind: r.amenity! };
+    });
 }
 
 /* ------------------------------------------------------------------ votes */
