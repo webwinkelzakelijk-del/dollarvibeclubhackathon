@@ -15,12 +15,14 @@ export const DEFAULT_DIST = 2000;
 /** nearest the USER can zoom (wheel / pinch / keys); authored flights (room view) may go to FLY_MIN */
 export const MIN_DIST = 190;
 export const FLY_MIN = 50;
-export const MAX_DIST = 4300;
+export const MAX_DIST = 6400; // C-2: far enough to see the whole floating slab
 const PHI_CLOSE = THREE.MathUtils.degToRad(54);
+/** C-2: far zoom keeps a 3/4 view of the slab (was top-down) */
+const PHI_FAR = THREE.MathUtils.degToRad(34);
 const NEAR_TILT = Math.log(260);
 const FAR_TILT = Math.log(1500);
 const BOUND = MAP_HALF * 0.78;
-const FOV = 34;
+export const FOV = 34;
 
 export type CamState = { x: number; z: number; dist: number; heading: number };
 
@@ -68,7 +70,7 @@ export class HoloCamera {
 
   /** polar angle from vertical for a distance (auto tilt), radians */
   autoPolar(dist: number) {
-    return PHI_CLOSE * (1 - sstep(NEAR_TILT, FAR_TILT, Math.log(dist)));
+    return PHI_CLOSE - (PHI_CLOSE - PHI_FAR) * sstep(NEAR_TILT, FAR_TILT, Math.log(dist));
   }
   polar(s: CamState) {
     const a = this.autoPolar(s.dist);

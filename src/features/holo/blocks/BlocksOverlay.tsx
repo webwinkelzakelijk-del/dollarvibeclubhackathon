@@ -9,6 +9,7 @@ import { holoTag } from "@/features/holo/tokens";
 import { holoSound } from "@/features/holo/ui/sound";
 import type { BlocksHandle } from "./types";
 import { HUB_ID } from "./layout";
+import { CityOverlay } from "./CityOverlay";
 
 type Ext = BlocksHandle;
 
@@ -24,6 +25,8 @@ type Props = {
   onToastClick?: (slug: string) => void;
   /** render the mainframe DOM button here (the world host renders its own; the dev harness sets this) */
   mainframeButton?: boolean;
+  /** C-2: the owner card's "Open room" (the host's enterRoom); default: blocks.focus(slug) */
+  onOpenRoom?: (slug: string) => void;
   /** H-1's Tooltip, when available: renders the chip contents (name + category) */
   Tooltip?: (p: { title: string; sub: string; gold?: boolean }) => ReactNode;
 };
@@ -38,7 +41,7 @@ const chipStyle: CSSProperties = {
   transition: "opacity .25s",
 };
 
-export function BlocksOverlay({ blocks, hovered, focused, onBack, onOpenProfile, toasts = [], onToastClick, Tooltip, mainframeButton = false }: Props) {
+export function BlocksOverlay({ blocks, hovered, focused, onBack, onOpenProfile, onOpenRoom, toasts = [], onToastClick, Tooltip, mainframeButton = false }: Props) {
   const chip = useRef<HTMLDivElement>(null);
   const mf = useRef<HTMLButtonElement>(null);
   const art = useRef<HTMLDivElement>(null);
@@ -98,8 +101,10 @@ export function BlocksOverlay({ blocks, hovered, focused, onBack, onOpenProfile,
 
   return (
     <>
-      {hoverInfo && !focused && (
-        <div ref={chip} style={{ ...chipStyle, opacity: 0 }} data-testid="holo-block-label">
+      {/* C-2: owner hover card, ring cursor, brand search, vignette (the old name chip only for the hub) */}
+      <CityOverlay blocks={blocks} hovered={hovered} focused={focused} onOpenRoom={onOpenRoom} />
+      {hoverInfo && hoverInfo.slug === HUB_ID && !focused && (
+        <div ref={chip} style={{ ...chipStyle, opacity: 0 }} data-testid="holo-hub-label">
           {Tooltip ? (
             Tooltip({ title: hoverInfo.name, sub: hoverInfo.category, gold: hoverInfo.gold })
           ) : (
