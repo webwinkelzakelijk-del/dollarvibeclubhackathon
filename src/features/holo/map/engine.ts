@@ -209,7 +209,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
       uCol1: { value: new THREE.Color(HOLO_HEX.glow) },
       uCol2: { value: new THREE.Color(0x2a74e0) },
       uCol3: { value: new THREE.Color(HOLO_HEX.glow2) },
-      uClassGain: { value: new THREE.Vector4(1.0, 0.5, 0.22, 0.55) },
+      uClassGain: { value: new THREE.Vector4(1.0, 0.5, 0.22, 0.9) },
       uSweep: { value: cfg.sweep },
     },
     vertexShader: ROAD_VERT,
