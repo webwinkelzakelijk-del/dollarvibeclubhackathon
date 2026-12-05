@@ -153,8 +153,8 @@ type Props = {
   initialRooms: LiveRoom[];
   /** Deep link: open the world centred on this room with its profile already open. */
   initialSlug?: string | null;
-  /** Server-side engine hint (cookie / ?engine=3d): render no 2D art so 3D mode never downloads it. */
-  engine3dHint?: boolean;
+  /** Server-side engine hint (cookie / ?engine=): start in this engine; WebGL engines render no 2D art. */
+  engineHint?: EngineMode;
   /** Server's guess of the viewer's daylight (district clock), so the right plaza starts downloading with the HTML. */
   likelyDaylight?: number;
   /** Deep link `?tab=<id>`: profile tab to open (host or plugin tab id). */
@@ -178,7 +178,8 @@ const NO_ASSETS: WorldAssets = {
   decor: null,
 };
 
-export function World({ initialRooms, initialSlug = null, initialTab = null, assets = NO_ASSETS, likelyDaylight = 0, engine3dHint = false, children }: Props) {
+export function World({ initialRooms, initialSlug = null, initialTab = null, assets = NO_ASSETS, likelyDaylight = 0, engineHint = "2d", children }: Props) {
+  const engine3dHint = engineHint !== "2d";
   const slabAssets = useMemo(
     () => ({ baseNight: assets.plinthNight, baseDay: assets.plinthDay, segNight: assets.segmentNight, segDay: assets.segmentDay }),
     [assets.plinthNight, assets.plinthDay, assets.segmentNight, assets.segmentDay],
@@ -234,11 +235,12 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
   /** Plugins load after first paint (own lazy chunk) so they never delay the world's LCP. */
   const [EXTENSIONS, setExtensions] = useState<WorldExtension[]>([]);
   /* ------------------------------ engine (2D DOM map / 3D three.js) ------------------------------ */
-  const [engineMode, setEngineMode] = useState<EngineMode>(engine3dHint ? "3d" : "2d");
+  const [engineMode, setEngineMode] = useState<EngineMode>(engineHint);
   if (engine3dHint) preload3d();
   const [engineApi, setEngineApi] = useState<EngineApi | null>(null);
   const engineApiRef = useRef<EngineApi | null>(null);
-  const is3d = engineMode === "3d";
+  const is3d = engineMode !== "2d"; // any WebGL engine (3d city or mall)
+  const isMall = engineMode === "mall";
   /** CITY MODE: an extension draws each brand's building instead of plinth + room art. */
   const Exterior = useMemo(() => (EXTENSIONS.find((e) => e.RoomExterior)?.RoomExterior ?? null) as ExteriorComponent | null, [EXTENSIONS]);
   const cityMode = !!Exterior;
@@ -492,8 +494,8 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
     [onEngineFail],
   );
   const toggleEngine = useCallback(() => {
-    const next: EngineMode = engineMode === "3d" ? "2d" : "3d";
-    if (next === "3d" && !hasWebGL2()) {
+    const next: EngineMode = engineMode !== "2d" ? "2d" : "3d";
+    if (next !== "2d" && !hasWebGL2()) {
       toast("3D view needs WebGL2 on this device.", { tone: "plain" });
       return;
     }
@@ -512,7 +514,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
   const [twoDGoneRaw, setTwoDGone] = useState(false);
   // 3D first visits never render (= never download) 2D art: the placeholder is a CSS gradient + 3D massing.
   // 2D art appears only if the engine policy actually falls back to 2D.
-  const twoDGone = twoDGoneRaw || (engine3dHint && engineMode === "3d");
+  const twoDGone = twoDGoneRaw || (engine3dHint && engineMode !== "2d");
   useEffect(() => {
     if (!engineApi) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- follows the engine
@@ -1143,7 +1145,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
         id="vt-world"
         ref={worldRef}
         suppressHydrationWarning
-        className={`vt-world${focused ? " is-focus" : ""}${profile ? " has-profile" : ""}${highlighted ? " has-highlight" : ""}${railCollapsed ? " rail-collapsed" : ""}${is3d ? " engine-3d" : ""}${engineApi ? " engine-3d-ready" : ""}${twoDGone ? " engine-3d-only" : ""}`}
+        className={`vt-world${focused ? " is-focus" : ""}${profile ? " has-profile" : ""}${highlighted ? " has-highlight" : ""}${railCollapsed ? " rail-collapsed" : ""}${is3d ? " engine-3d" : ""}${isMall ? " engine-mall" : ""}${engineApi ? " engine-3d-ready" : ""}${twoDGone ? " engine-3d-only" : ""}`}
       >
         <div ref={viewportRef} className="vt-viewport" aria-label="World map. Drag to pan, scroll or pinch to zoom.">
           {is3d && (
@@ -1159,7 +1161,8 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
                   onApi={onEngineApi}
                   onFail={onEngineFail}
                   probe={!engineExplicit}
-                  early={getEarly()}
+                  early={isMall ? null : getEarly()}
+                  variant={isMall ? "mall" : "city"}
                   onProbe={onProbe}
                 />
               </Suspense>
@@ -1482,11 +1485,11 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
           <button
             className="vt-daylight vt-engine-btn"
             onClick={toggleEngine}
-            aria-pressed={engineMode === "3d"}
-            aria-label={engineMode === "3d" ? "Switch to the 2D map" : "Try the 3D city"}
-            title={engineMode === "3d" ? "Switch to the 2D map" : "Try the 3D city"}
+            aria-pressed={engineMode !== "2d"}
+            aria-label={engineMode !== "2d" ? "Switch to the 2D map" : "Try the 3D city"}
+            title={engineMode !== "2d" ? "Switch to the 2D map" : "Try the 3D city"}
           >
-            <span>{engineMode === "3d" ? "2D" : "3D"}</span>
+            <span>{engineMode !== "2d" ? "2D" : "3D"}</span>
           </button>
           <div className={`vt-quality${qualityOpen ? " is-open" : ""}`}>
             <button className="vt-daylight vt-quality-btn" onClick={() => setQualityOpen((o) => !o)} aria-expanded={qualityOpen} aria-label={`Render quality: ${qualityPref}`} title={`Quality: ${qualityPref === "auto" ? `Auto (${quality})` : qualityPref}`}>

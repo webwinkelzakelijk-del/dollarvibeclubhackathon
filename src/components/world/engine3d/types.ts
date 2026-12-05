@@ -73,3 +73,54 @@ export type EngineApi = {
   /** bumps when buildings (heights) change, so labels can re-layout */
   version: number;
 };
+
+/* ===================================== MALL (engine=mall) ===================================== */
+
+export type Vec3 = { x: number; y: number; z: number };
+
+/** Mall camera + projection (from src/lib/mall.ts, MALL-1). Same signatures as src/lib/city3d.ts. */
+export type MallCamera = {
+  /** 3D world point -> DOM stage px (overlays: pills, plugin tile overlays, billboard) */
+  worldToStagePx: (x: number, y: number, z: number) => { x: number; y: number };
+  /** DOM camera (stage px at the viewport centre + zoom) -> orthographic frustum, position and look-at */
+  orthoForDomCamera: (
+    camX: number,
+    camY: number,
+    zoom: number,
+    w: number,
+    h: number,
+  ) => { left: number; right: number; top: number; bottom: number; position: Vec3; target: Vec3; near: number; far: number };
+};
+
+export type MallLevel = { id: string; label: string };
+
+/**
+ * What MALL-1/MALL-2's `mountMall()` returns. Everything beyond CityHandle is optional so a minimal
+ * mall works, but anchors + camera are what make the DOM overlays line up.
+ */
+export type MallHandle = CityHandle & {
+  /** a room's unit: `sign` = where its name pill sits, `floor` = centre of the unit floor (front edge side) */
+  anchorOf?: (slug: string) => { sign: Vec3; floor: Vec3 } | null;
+  /** the mall's camera/projection (pitch ~35°); default: a generic yaw-45 / pitch-35 ortho */
+  camera?: MallCamera;
+  /** world-space bounds of the whole mall (for fit-to-screen and pan limits) */
+  bounds?: () => { min: Vec3; max: Vec3 };
+  /** floors you can float through (G, 1, 2, 3, Tower) */
+  levels?: () => MallLevel[];
+  /** focus a level: floors above fade to ghosts; null = whole mall */
+  setLevel?: (id: string | null) => void;
+  /** level of a room's unit */
+  levelOf?: (slug: string) => string | null;
+  /** world point the camera centres on for a level */
+  levelFocus?: (id: string) => Vec3 | null;
+  /** brand colours to add to the hi-bit palette (default: rooms' brand.primary) */
+  paletteExtra?: () => string[];
+  /** the mall's palette (src/features/mall/pixel/palette.ts); default: the brief-derived fallback in hibit.ts */
+  palette?: string[];
+  /** false = the mall renders its own pixel pipeline (the shell then just renders scene -> canvas at low res) */
+  hibit?: boolean;
+};
+
+export type MallModule = {
+  mountMall: (ctx: Scene3D, rooms: LiveRoom[], opts?: CityOptions) => MallHandle | Promise<MallHandle>;
+};

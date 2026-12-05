@@ -5,7 +5,7 @@ import { cookies, headers } from "next/headers";
 import { listLiveRooms, type LiveRoom } from "@/lib/rooms";
 import type { DecorSheet, WorldAssets } from "./types";
 import { bootScript, daylightOf } from "./boot";
-import { DEFAULT_ENGINE } from "./engine3d/mode";
+import { DEFAULT_ENGINE, type EngineMode } from "./engine3d/mode";
 
 /** Daylight on the district clock (Europe/Brussels): the server's best guess for which plaza variant to fetch first. */
 export function likelyDaylight(): number {
@@ -94,15 +94,19 @@ export async function siteOrigin(): Promise<URL> {
   }
 }
 
-/** engine=3d hint for server rendering (cookie set by the client switch, or ?engine=3d): skip 2D art downloads. */
-export async function engine3dHint(searchParams?: Record<string, string | string[] | undefined>): Promise<boolean> {
+/** Engine hint for server rendering (cookie set by the client policy, or ?engine=): which engine to start in. */
+export async function engineHint(searchParams?: Record<string, string | string[] | undefined>): Promise<EngineMode> {
   const q = searchParams?.engine;
-  if (q === "3d") return true;
-  if (q === "2d") return false;
+  if (q === "3d" || q === "2d" || q === "mall") return q;
   try {
     const c = (await cookies()).get("vt_engine")?.value;
-    return c ? c === "3d" : DEFAULT_ENGINE === "3d";
+    return c === "3d" || c === "2d" || c === "mall" ? c : DEFAULT_ENGINE;
   } catch {
-    return false;
+    return "2d";
   }
+}
+
+/** @deprecated: true when the page starts in a WebGL engine (skip 2D art). */
+export async function engine3dHint(searchParams?: Record<string, string | string[] | undefined>): Promise<boolean> {
+  return (await engineHint(searchParams)) !== "2d";
 }
