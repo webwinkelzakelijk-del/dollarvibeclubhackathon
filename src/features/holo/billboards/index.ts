@@ -671,6 +671,7 @@ export function mountBillboards(layerRoot: THREE.Object3D, opts: BillboardsOptio
     (window as unknown as { __vtBillboards?: unknown }).__vtBillboards = {
       slots: () => slots,
       stats: () => ({ instances: slots.length, cards: cardCount, reflection: !!refl && refl.mesh.visible, mirror: screensMir.visible, tier }),
+      pickAt: (x: number, y: number) => pick(x, y),
       look: (i: number, distance = 120) => {
         const s = slots[i];
         if (!s || !map.camera3) return Promise.resolve();
