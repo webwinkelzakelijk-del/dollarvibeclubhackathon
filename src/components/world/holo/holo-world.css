@@ -83,7 +83,7 @@
   max-height: min(240px, 32dvh);
   aspect-ratio: 1;
   object-fit: contain;
-  background: radial-gradient(circle at 50% 60%, rgba(114, 198, 189, 0.16), transparent 70%);
+  background: radial-gradient(circle at 50% 60%, rgba(47, 139, 255, 0.22), transparent 70%);
   border: 1px solid var(--holo-line);
 }
 .hw-room-actions {
@@ -134,7 +134,7 @@
   white-space: nowrap;
   padding: 7px 10px;
   color: var(--holo-ice);
-  background: rgba(16, 21, 29, 0.86);
+  background: rgba(4, 12, 32, 0.82);
   border: 1px solid var(--holo-glow-2);
   font: 600 11px/1 var(--holo-font-mono);
   letter-spacing: var(--holo-tracking);
@@ -152,7 +152,7 @@
   }
 }
 .hw-hotspot.is-anchored:hover span {
-  background: rgba(26, 32, 41, 0.94);
+  background: rgba(12, 34, 80, 0.92);
 }
 .hw-hotspot.is-anchored:focus-visible {
   outline: 1px solid var(--holo-glow-2);
@@ -226,7 +226,7 @@
   padding: 24px;
 }
 .hw-howto {
-  background: rgba(12, 16, 23, 0.82);
+  background: rgba(2, 8, 20, 0.82);
   backdrop-filter: blur(6px);
 }
 .hw-boot-logo {
@@ -319,7 +319,7 @@
   color: var(--holo-ice);
 }
 .hw-hud-list button:hover {
-  background: rgba(114, 198, 189, 0.12);
+  background: rgba(95, 182, 255, 0.12);
 }
 .hw-hud-scale {
   position: absolute;

@@ -298,7 +298,7 @@ export default function Harness() {
           </div>
         </div>
         {/* stand-in for the host's day/night grade */}
-        <div className="pointer-events-none fixed inset-0" style={{ background: "#222a35", mixBlendMode: "multiply", opacity: (1 - daylight) * 0.45, transition: "opacity .6s" }} />
+        <div className="pointer-events-none fixed inset-0" style={{ background: "#1b2a5c", mixBlendMode: "multiply", opacity: (1 - daylight) * 0.45, transition: "opacity .6s" }} />
         <div className="pointer-events-none fixed inset-0">{EXTENSIONS.map((x) => (x.ScreenOverlay ? <x.ScreenOverlay key={x.id} /> : null))}</div>
         <div className="pointer-events-none fixed left-3 top-3 rounded-xl border border-[#F4F1E9]/15 bg-[#121a2c]/85 px-3 py-2 text-xs">
           <b className="text-[#F2C06B]">Lane F dev harness</b> · {viewer ? `signed in as ${viewer.displayName}` : "guest"}

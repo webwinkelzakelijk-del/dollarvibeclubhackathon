@@ -21,8 +21,8 @@ export default async function AdminPage() {
         <main className="mx-auto max-w-md px-4 py-24 text-center">
           <p className="hp-label text-[#F08A7E]">403</p>
           <h1 className="mt-2 text-2xl font-semibold">Admins only</h1>
-          <p className="mt-2 text-sm text-[#F4F1E9]/60">The approval queue is for Vibe Tribe admins.</p>
-          <Link href="/dashboard" className="mt-6 inline-block font-semibold text-[#9FD8D1] hover:underline">
+          <p className="mt-2 text-sm text-[#DCE6FF]/60">The approval queue is for Vibe Tribe admins.</p>
+          <Link href="/dashboard" className="mt-6 inline-block font-semibold text-[#5FB6FF] hover:underline">
             Back to your dashboard →
           </Link>
         </main>

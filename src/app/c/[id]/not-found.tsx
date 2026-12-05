@@ -2,9 +2,9 @@ import Link from "next/link";
 
 export default function NotFound() {
   return (
-    <main className="grid min-h-dvh place-items-center bg-[#10151d] px-6 text-center text-[#F4F1E9]">
+    <main className="grid min-h-dvh place-items-center bg-[#020814] px-6 text-center text-[#DCE6FF]">
       <div>
-        <p className="text-xs font-bold tracking-[0.2em] text-[#9FD8D1] uppercase">Vibe Tribe</p>
+        <p className="text-xs font-bold tracking-[0.2em] text-[#5FB6FF] uppercase">Vibe Tribe</p>
         <h1 className="mt-3 text-3xl font-bold">This collection doesn&apos;t exist (anymore)</h1>
         <Link href="/" className="mt-6 inline-block font-semibold text-[#72C6BD] hover:underline">
           Explore the map instead →

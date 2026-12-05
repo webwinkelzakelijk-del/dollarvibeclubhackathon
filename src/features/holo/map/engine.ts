@@ -16,14 +16,10 @@ import type { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js
 import { createKineticPass } from "./kinetic";
 import type { LiveRoom } from "@/lib/rooms";
 import type { HoloCameraState, HoloMap, HoloMapOptions, P3, Tier } from "@/components/world/holo/contract";
-import { CITY_HEX, CITY_CSS } from "./palette";
-import { createCity } from "./city";
-import { createTraffic } from "./traffic";
-import { createSlab } from "./slab";
+import { HOLO_HEX } from "../tokens";
 import { CELL, CORE_R, MAP_HALF, generateDistrict, type District } from "./district";
 import { bakeData, bakeMinimap } from "./bake";
 import { HoloCamera, DEFAULT_DIST, MAX_DIST, MIN_DIST, type CamState } from "./camera";
-import { fitHome } from "./home";
 import { ROAD_FRAG, ROAD_VERT, TERRAIN_FRAG, TERRAIN_VERT, TILE, createSharedUniforms, type SharedUniforms, HOLO_COMMON } from "./shaders";
 
 type TierCfg = { dpr: number; bloom: boolean; ambientFps: number; lanes: boolean; dataRes: number; msaa: boolean; sweep: number };
@@ -35,9 +31,7 @@ const TIER_CFG: TierCfg[] = [
   { dpr: 2, bloom: true, ambientFps: 60, lanes: true, dataRes: 768, msaa: true, sweep: 1 },
 ];
 
-export type HoloMapExtra = Omit<HoloMap, "reveal"> & {
-  /** entry tile reveal; { fromHome: true } keeps the camera at home and only brings the tiles up (~0.5 s) */
-  reveal: (o?: { instant?: boolean; fromHome?: boolean; ms?: number }) => Promise<void>;
+export type HoloMapExtra = HoloMap & {
   /** RGB kinetic transition pulse (tiers 2+, not with reduced motion): strength 0..1, seconds, radial (+ in / - out) */
   kineticPulse: (strength?: number, duration?: number, radial?: number) => void;
   /** shared map uniforms + GLSL (reveal, vignette, fog) for lane shaders */
@@ -168,11 +162,11 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
   let cfg = TIER_CFG[tier];
   const reduced = opts.reducedMotion;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: cfg.msaa && !cfg.bloom, powerPreference: "high-performance", alpha: false });
-  renderer.setClearColor(CITY_HEX.void, 1);
+  renderer.setClearColor(HOLO_HEX.bg, 1);
   renderer.info.autoReset = false;
   canvas.style.touchAction = "none";
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(CITY_HEX.void);
+  scene.background = new THREE.Color(HOLO_HEX.bg);
   const shared = createSharedUniforms();
   const cam = new HoloCamera();
 
@@ -192,10 +186,10 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
       uData: { value: dataTex },
       uMapHalf: { value: MAP_HALF },
       uTexel: { value: 1 / N },
-      uDeep: { value: new THREE.Color(CITY_HEX.shadows) },
-      uLand: { value: new THREE.Color(CITY_HEX.ground) },
-      uGlow: { value: new THREE.Color(CITY_HEX.active) },
-      uWater: { value: new THREE.Color(CITY_HEX.water) },
+      uDeep: { value: new THREE.Color(0x030d22) },
+      uLand: { value: new THREE.Color(0x0a2048) },
+      uGlow: { value: new THREE.Color(HOLO_HEX.glow) },
+      uWater: { value: new THREE.Color(0x01050f) },
       uContours: { value: 26 },
       uDetail: { value: 0 },
       uCell: { value: CELL },
@@ -215,12 +209,11 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
       ...shared,
       uHalo: { value: 2.6 },
       uWidthScale: { value: 1 },
-      // C-2: roads are quiet teal lines (the traffic carries the light), coast / banks a faint Outline
-      uCol0: { value: new THREE.Color(CITY_HEX.active) },
-      uCol1: { value: new THREE.Color(CITY_HEX.active).multiplyScalar(0.8) },
-      uCol2: { value: new THREE.Color(CITY_HEX.shadows) },
-      uCol3: { value: new THREE.Color(CITY_HEX.outline).multiplyScalar(0.55) },
-      uClassGain: { value: new THREE.Vector4(0.3, 0.17, 0.11, 0.3) },
+      uCol0: { value: new THREE.Color(0x7cc4ff) },
+      uCol1: { value: new THREE.Color(HOLO_HEX.glow) },
+      uCol2: { value: new THREE.Color(0x2a74e0) },
+      uCol3: { value: new THREE.Color(HOLO_HEX.glow2) },
+      uClassGain: { value: new THREE.Vector4(1.0, 0.5, 0.15, 0.9) },
       uSweep: { value: cfg.sweep },
     },
     vertexShader: ROAD_VERT,
@@ -234,32 +227,6 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
   roads.frustumCulled = false;
   roads.renderOrder = 1;
   scene.add(roads);
-
-  // ---------- C-2: floating slab, filler city, traffic ----------
-  const slab = createSlab(shared as unknown as Record<string, THREE.IUniform>);
-  scene.add(slab.mesh);
-  // the filler city + traffic are generated just after the first frame (two short tasks, never on the critical path)
-  let city: ReturnType<typeof createCity> | null = null;
-  let traffic: ReturnType<typeof createTraffic> | null = null;
-  let disposed = false;
-  const idle = (cb: () => void) => {
-    const ric = (window as unknown as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
-    if (ric) ric(cb, { timeout: 250 });
-    else setTimeout(cb, 30);
-  };
-  idle(() => {
-    if (disposed) return;
-    city = createCity(district, shared as unknown as Record<string, THREE.IUniform>, tier);
-    city.setRooms(rooms);
-    scene.add(city.mesh);
-    requestRender();
-    idle(() => {
-      if (disposed) return;
-      traffic = createTraffic(district, shared as unknown as Record<string, THREE.IUniform>, tier);
-      scene.add(traffic.mesh);
-      requestRender();
-    });
-  });
 
   // ---------- lane layers ----------
   const layers = new Map<string, THREE.Group>();
@@ -341,10 +308,10 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     c.drawImage(miniBase, 0, 0);
     for (const r of rooms) {
       const on = !filter || filter.has(r.slug);
-      c.fillStyle = on ? CITY_CSS.signs : "rgba(86,102,117,0.6)";
+      c.fillStyle = on ? "#9fd2ff" : "rgba(110,127,166,0.5)";
       c.fillRect(toMini((r.x - 0.5) * CELL) - 1, toMini((r.y - 0.5) * CELL) - 1, 2.2, 2.2);
     }
-    c.strokeStyle = "rgba(244,241,233,0.9)";
+    c.strokeStyle = "rgba(220,230,255,0.9)";
     c.lineWidth = 1;
     c.beginPath();
     for (let i = 0; i < 4; i++) {
@@ -358,16 +325,16 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     }
     c.closePath();
     c.stroke();
-    c.fillStyle = "rgba(114,198,189,0.10)";
+    c.fillStyle = "rgba(95,182,255,0.10)";
     c.fill();
     // Tribe Center beacon
     const g = c.createRadialGradient(MINI / 2, MINI / 2, 0, MINI / 2, MINI / 2, 14);
-    g.addColorStop(0, "rgba(244,241,233,0.9)");
-    g.addColorStop(0.25, "rgba(114,198,189,0.55)");
-    g.addColorStop(1, "rgba(114,198,189,0)");
+    g.addColorStop(0, "rgba(220,230,255,0.9)");
+    g.addColorStop(0.25, "rgba(95,182,255,0.55)");
+    g.addColorStop(1, "rgba(47,139,255,0)");
     c.fillStyle = g;
     c.fillRect(MINI / 2 - 14, MINI / 2 - 14, 28, 28);
-    c.fillStyle = CITY_CSS.outline;
+    c.fillStyle = "#DCE6FF";
     c.beginPath();
     c.arc(toMini(cam.cur.x), toMini(cam.cur.z), 2.2, 0, Math.PI * 2);
     c.fill();
@@ -385,8 +352,63 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
 
   // ---------- home framing: the brand cluster (+ Tribe Center) fills ~60% of the short screen side ----------
   const home = { x: 0, z: 0, dist: DEFAULT_DIST };
+  /** the district core (brands + Tribe Center) fills ~60% of the short screen side at home */
+  const HOME_FILL = 0.68; // cell box incl. plot margins: the visible blocks then span ~60%
+  /** typical block height (m) counted in the home box so the towers fit too */
+  const HOME_BLOCK_H = 24;
+  /** never frame home closer than the user near limit (the camera could not zoom back there otherwise) */
+  const HOME_MIN_DIST = Math.max(MIN_DIST, 260);
+  const homeCam = new THREE.PerspectiveCamera(34, 1, 1, 30000);
+  const homeState: CamState = { x: 0, z: 0, dist: DEFAULT_DIST, heading: 0 };
+  const homeV = new THREE.Vector3();
   const frameHome = () => {
-    fitHome(rooms, W, H, cam, home);
+    let x0 = -CELL;
+    let x1 = CELL;
+    let z0 = -CELL;
+    let z1 = CELL;
+    for (const r of rooms) {
+      const cx = (r.x - 0.5) * CELL;
+      const cz = (r.y - 0.5) * CELL;
+      x0 = Math.min(x0, cx - CELL / 2);
+      x1 = Math.max(x1, cx + CELL / 2);
+      z0 = Math.min(z0, cz - CELL / 2);
+      z1 = Math.max(z1, cz + CELL / 2);
+    }
+    home.x = (x0 + x1) / 2;
+    home.z = (z0 + z1) / 2;
+    // Measured, not estimated: pose a scratch camera with the real auto-tilt (which follows distance) and
+    // binary-search the distance at which the core's projected box (footprint + typical block height) spans
+    // HOME_FILL of the short screen side, without overflowing either side. Works for 390 px portrait and desktop.
+    const fillAt = (dist: number) => {
+      homeState.x = home.x;
+      homeState.z = home.z;
+      homeState.dist = dist;
+      homeState.heading = 0;
+      cam.apply(homeCam, homeState);
+      let sx0 = Infinity, sx1 = -Infinity, sy0 = Infinity, sy1 = -Infinity;
+      for (const x of [x0, x1])
+        for (const z of [z0, z1])
+          for (const y of [0, HOME_BLOCK_H]) {
+            homeV.set(x, y, z).project(homeCam);
+            sx0 = Math.min(sx0, homeV.x);
+            sx1 = Math.max(sx1, homeV.x);
+            sy0 = Math.min(sy0, homeV.y);
+            sy1 = Math.max(sy1, homeV.y);
+          }
+      const pw = ((sx1 - sx0) / 2) * W; // css px
+      const ph = ((sy1 - sy0) / 2) * H;
+      return Math.max(Math.max(pw, ph) / Math.min(W, H) / HOME_FILL, pw / (W * 0.92), ph / (H * 0.8));
+    };
+    homeCam.aspect = W / Math.max(1, H);
+    homeCam.updateProjectionMatrix();
+    let lo = HOME_MIN_DIST;
+    let hi = 2400;
+    for (let i = 0; i < 22; i++) {
+      const mid = Math.sqrt(lo * hi); // log-space bisection (tilt is smooth in log-distance)
+      if (fillAt(mid) > 1) lo = mid;
+      else hi = mid;
+    }
+    home.dist = hi;
   };
 
   // ---------- soft collision: block instances in the lane layers (rebuilt at most every 250 ms) ----------
@@ -528,12 +550,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
     last = now;
     const keyMove = applyKeys(dt);
-    // cursor light: eased strength, radius grows with distance; off in a room view / while flying
-    const curTo = cam.locked || cam.flying ? 0 : hoverCur.to;
-    const curMoving = Math.abs(curTo - hoverCur.on) > 0.002;
-    hoverCur.on = curMoving ? hoverCur.on + (curTo - hoverCur.on) * (1 - Math.exp(-6 * dt)) : curTo;
-    shared.uCursor.value.set(hoverCur.x, hoverCur.z, Math.max(30, cam.cur.dist * 0.16), hoverCur.on);
-    const moving = cam.update(dt) || keyMove || curMoving;
+    const moving = cam.update(dt) || keyMove;
     const t = (now - t0) / 1000;
     for (let i = 0; i < frameCbs.length; i++) frameCbs[i](dt, t);
     // ---- kinetic: screen-space camera velocity -> strength + direction (smoothed, clamped dt) ----
@@ -605,7 +622,6 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     }
     roadMat.uniforms.uWidthScale.value = 0.38 + 0.62 * sstep(Math.log(200), Math.log(1400), Math.log(cam.cur.dist));
     terrainMat.uniforms.uDetail.value = 1 - sstep(Math.log(450), Math.log(1500), Math.log(cam.cur.dist));
-    city?.setDetail(1 - sstep(Math.log(900), Math.log(2600), Math.log(cam.cur.dist)));
     shared.uFogNear.value = cam.cur.dist * 1.1;
     shared.uFogFar.value = cam.cur.dist * 3.2 + 800;
     renderer.info.reset();
@@ -679,28 +695,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     }
     requestRender();
   };
-  // C-2 hover parallax + cursor light (mouse only, not with reduced motion)
-  const hoverCur = { x: 0, z: 0, on: 0, to: 0 };
-  const onHover = (e: PointerEvent) => {
-    if (e.pointerType !== "mouse" || reduced) return;
-    const p = rel(e);
-    cam.par.on = true;
-    cam.par.tx = Math.max(-1, Math.min(1, (p.x / W) * 2 - 1));
-    cam.par.ty = Math.max(-1, Math.min(1, (p.y / H) * 2 - 1));
-    if (cam.groundAt(p.x, p.y, cam.cur, tmpP)) {
-      hoverCur.x = tmpP.x;
-      hoverCur.z = tmpP.z;
-      hoverCur.to = pointers.size ? 0 : 1;
-    } else hoverCur.to = 0;
-    requestRender();
-  };
-  const onHoverLeave = () => {
-    cam.par.tx = cam.par.ty = 0;
-    hoverCur.to = 0;
-    requestRender();
-  };
   const onMove = (e: PointerEvent) => {
-    onHover(e);
     if (!pointers.has(e.pointerId)) return;
     const p = rel(e);
     pointers.set(e.pointerId, p);
@@ -775,7 +770,6 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
   canvas.addEventListener("pointermove", onMove);
   canvas.addEventListener("pointerup", onUp);
   canvas.addEventListener("pointercancel", onUp);
-  canvas.addEventListener("pointerleave", onHoverLeave);
   canvas.addEventListener("wheel", onWheel, { passive: false });
   window.addEventListener("keydown", onKey);
   window.addEventListener("keyup", onKey);
@@ -807,25 +801,8 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     return cam.flyTo(target.x, target.z, o.distance, o.tilt, ms).finally(requestRender);
   };
   let revealTween: gsap.core.Timeline | null = null;
-  /** entry tile assembly. instant (= fromHome): keep the camera at home and only bring the tiles up (CRT match-cut, ~0.5 s) */
-  const reveal = (o: { instant?: boolean; fromHome?: boolean; ms?: number } = {}) => {
+  const reveal = () => {
     revealTween?.kill();
-    if ((o.instant || o.fromHome) && !reduced) {
-      revealing = true;
-      requestRender();
-      shared.uReveal.value = Math.max(shared.uReveal.value, 0.55);
-      return new Promise<void>((resolve) => {
-        revealTween = gsap.timeline({
-          onComplete: () => {
-            performance.mark("holo:revealed");
-            revealing = false;
-            revealTween = null;
-            requestRender();
-            resolve();
-          },
-        }).to(shared.uReveal, { value: 1, duration: (o.ms ?? 500) / 1000, ease: "power2.out" }, 0);
-      });
-    }
     if (reduced) {
       performance.mark("holo:revealed");
       shared.uReveal.value = 1;
@@ -865,8 +842,6 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     tier = t;
     cfg = TIER_CFG[t];
     roadMat.uniforms.uSweep.value = cfg.sweep;
-    city?.setTier(t);
-    traffic?.setTier(t);
     setupPost();
     setSize(W, H);
   };
@@ -936,7 +911,6 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
       canvas.removeEventListener("pointermove", onMove);
       canvas.removeEventListener("pointerup", onUp);
       canvas.removeEventListener("pointercancel", onUp);
-      canvas.removeEventListener("pointerleave", onHoverLeave);
       canvas.removeEventListener("wheel", onWheel);
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keyup", onKey);
@@ -948,10 +922,6 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
       roads.geometry.dispose();
       roadMat.dispose();
       dataTex.dispose();
-      slab.dispose();
-      disposed = true;
-      city?.dispose();
-      traffic?.dispose();
       composer?.dispose();
       renderer.dispose();
     },
@@ -972,8 +942,6 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     },
     setRooms: (r) => {
       rooms = r;
-      city?.setRooms(r);
-      requestRender();
       frameHome();
       drawMinimap();
     },

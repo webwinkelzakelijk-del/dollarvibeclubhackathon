@@ -56,31 +56,3 @@ export function seedOf(slug: string): number {
 /** Expo-out easing (GSAP's expo.out shape) and a clamp. */
 export const expoOut = (t: number) => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
 export const clamp01 = (t: number) => (t < 0 ? 0 : t > 1 ? 1 : t);
-
-/** C-2: default sponsored (gold / premium) slugs until Lane G data loads */
-export const DEFAULT_SPONSORED = ["breezedeploy", "tommyyipxyz"];
-/** setback crown height, fraction of a cell */
-export const CROWN_H = 0.2;
-const fracOf = (x: number) => x - Math.floor(x);
-
-/** C-2: a brand building's footprint + silhouette (pure; the blocks layer uses exactly this) */
-export function buildingStyle(slug: string, gold: boolean, cell: number): { w: number; d: number; crown: boolean } {
-  const s = seedOf(slug);
-  return { w: cell * (0.58 + 0.18 * fracOf(s * 7.31)), d: cell * (0.58 + 0.18 * fracOf(s * 13.7)), crown: gold || fracOf(s * 9.13) < 0.5 };
-}
-
-/**
- * C-2: the world box (metres, y up from the ground) of a brand building at the map's cell size (40 m) as drawn:
- * x/z centre, w/d footprint, h body incl. vote floors, top = h + crown (the rooftop sign stands on top).
- */
-export function buildingBox(room: { slug: string; x: number; y: number; netVotes: number }, cell = 40, sponsored: readonly string[] = DEFAULT_SPONSORED) {
-  const st = buildingStyle(room.slug, sponsored.includes(room.slug), cell);
-  const h = blockHeight(floorsFor(room.netVotes), cell);
-  return { x: (room.x - 0.5) * cell, z: (room.y - 0.5) * cell, w: st.w, d: st.d, h, top: h + (st.crown ? CROWN_H * cell : 0) };
-}
-
-/** C-2: the Tribe Center hub box (metres) at the map's cell size; top includes its crown tier */
-export function hubBox(cell = 40) {
-  const h = HUB_H * cell;
-  return { x: 0, z: 0, w: HUB_FOOT * cell, d: HUB_FOOT * cell, h, top: h * 1.35 };
-}

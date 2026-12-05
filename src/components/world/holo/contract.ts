@@ -78,9 +78,7 @@ export type HoloMap = {
   camera3: CameraHooks;
   onCamera: (cb: (s: HoloCameraState) => void) => () => void;
   /** play the tile reveal (entry) and resolve when done; resolves immediately with reduced motion */
-  /** fromHome: the camera stays at the home view and the core tiles are complete at once (the CRT intro match-cuts
-   *  onto it), outer tiles finish over `ms` (C-2, default 500); still marks holo:revealed */
-  reveal: (opts?: { fromHome?: boolean; ms?: number }) => Promise<void>;
+  reveal: () => Promise<void>;
   /** zoom buttons in the HUD (+1 / -1 steps), and "recentre" */
   zoomBy?: (steps: number) => void;
   home?: () => void;
@@ -112,8 +110,7 @@ export type HudProps = {
 };
 
 /** H-1: `<HoloBoot onDone short />` and `<HoloHowTo onEnter />`, both full-screen over the map. */
-/** rooms: the live blocks, so the CRT intro can plot the real city and match-cut onto the 3D home view (C-1) */
-export type BootProps = { short: boolean; progress: number; onDone: () => void; rooms?: LiveRoom[] };
+export type BootProps = { short: boolean; progress: number; onDone: () => void };
 export type HowToProps = { onEnter: () => void };
 
 /** H-3: the part of BlocksHandle (src/features/holo/blocks/types.ts) the host uses. H-3's handle must satisfy it. */
@@ -124,8 +121,7 @@ export type HostBlocks = {
   pick: (ndcX: number, ndcY: number) => string | null;
   construct: (slugOrRoom: string | LiveRoom) => number;
   grow: (slug: string, floors: number) => void;
-  /** C-3 room transition (src/features/holo/room): instant = share link, open directly inside the room */
-  focus: (slug: string | null, opts?: { instant?: boolean }) => Promise<void>;
+  focus: (slug: string | null) => Promise<void>;
   readonly focused: string | null;
   click: (ndcX: number, ndcY: number) => boolean;
   labelAnchor: (slug: string) => { x: number; y: number } | null;

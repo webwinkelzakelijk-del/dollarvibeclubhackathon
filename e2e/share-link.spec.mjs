@@ -116,34 +116,6 @@ test("share link -> profile -> map -> room -> mainframe -> profile", async ({ pa
       await page.mouse.up();
       await page.waitForTimeout(500);
     }
-    // 3D city: buildings in front (and their sign plates) can hide this room's floor, so a visitor clicks the part of
-    // the building they can SEE. Scan the room's box for points where the canvas is on top (no HUD) and the map's own
-    // pick (window.__vt3d.pick, the same pick a click uses) names this room; try those first. The click below must
-    // still enter the room and show its mainframe, exactly as before.
-    if (holo) {
-      const box = await tile.boundingBox();
-      const seen = box
-        ? await page.evaluate(
-            ({ b, slug, w, h }) => {
-              const pick = window.__vt3d?.pick;
-              if (!pick) return [];
-              const out = [];
-              for (let j = 1; j < 12; j++)
-                for (let i = 1; i < 8; i++) {
-                  const x = b.x + (i / 8) * b.width;
-                  const y = b.y + (j / 12) * b.height;
-                  if (x < 8 || y < 8 || x > w - 8 || y > h - 8) continue;
-                  if (!document.elementFromPoint(x, y)?.matches?.("canvas")) continue;
-                  if (pick(x, y) === slug) out.push([((x - b.x) / b.width) * 512, ((y - b.y) / b.height) * 512]);
-                }
-              // most central visible points first
-              return out.sort((p, q) => Math.hypot(p[0] - 256, p[1] - 300) - Math.hypot(q[0] - 256, q[1] - 300)).slice(0, 4);
-            },
-            { b: box, slug: SLUG, w: vp.width, h: vp.height },
-          )
-        : [];
-      points.unshift(...seen);
-    }
     let entered = false;
     for (const [cx, cy] of points) {
       const box = await tile.boundingBox();

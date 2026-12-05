@@ -29,7 +29,7 @@ export function PlanCards({ current, action, className }: { current?: PlanId | n
               <span className="hp-tag">{String(i + 1).padStart(3, "0")}</span>
               <span className="flex gap-1.5">
                 {p.recommended && (
-                  <span className="hp-mono inline-flex items-center gap-1.5 border border-[#9FD8D1]/60 bg-[#72C6BD]/15 px-2 py-[3px] text-[10px] uppercase tracking-[0.12em] text-[#9FD8D1]">
+                  <span className="hp-mono inline-flex items-center gap-1.5 border border-[#5FB6FF]/60 bg-[#2F8BFF]/15 px-2 py-[3px] text-[10px] uppercase tracking-[0.12em] text-[#8CCBFF]">
                     <span className="hp-sq !h-[5px] !w-[5px]" aria-hidden />
                     Recommended
                   </span>
@@ -42,17 +42,17 @@ export function PlanCards({ current, action, className }: { current?: PlanId | n
                 )}
               </span>
             </div>
-            <h3 className="mt-3 text-[13px] font-semibold uppercase tracking-[0.16em] text-[#F4F1E9]/85">{p.name}</h3>
+            <h3 className="mt-3 text-[13px] font-semibold uppercase tracking-[0.16em] text-[#DCE6FF]/85">{p.name}</h3>
             <p className="mt-2 flex items-baseline gap-1.5">
               <span className={cx("text-5xl font-bold tracking-tight", premium ? "text-[#F2C06B]" : "hp-glow-text")}>{p.price}</span>
-              <span className="hp-mono text-[11px] uppercase tracking-[0.12em] text-[#8593A1]">{p.cadence}</span>
+              <span className="hp-mono text-[11px] uppercase tracking-[0.12em] text-[#6E7FA6]">{p.cadence}</span>
             </p>
-            <p className="mt-1 text-sm text-[#F4F1E9]/60">{p.blurb}</p>
+            <p className="mt-1 text-sm text-[#DCE6FF]/60">{p.blurb}</p>
             <div className="hp-rule mt-5" aria-hidden />
-            <ul className="mt-5 flex-1 space-y-2.5 text-[13.5px] text-[#F4F1E9]/85">
+            <ul className="mt-5 flex-1 space-y-2.5 text-[13.5px] text-[#DCE6FF]/85">
               {p.features.map((f) => (
                 <li key={f} className="flex items-start gap-2.5">
-                  <span className={cx("hp-sq mt-[6px]", premium ? "text-[#F2C06B]" : p.recommended ? "text-[#9FD8D1]" : "text-[#72C6BD]")} aria-hidden />
+                  <span className={cx("hp-sq mt-[6px]", premium ? "text-[#F2C06B]" : p.recommended ? "text-[#5FB6FF]" : "text-[#72C6BD]")} aria-hidden />
                   {f}
                 </li>
               ))}

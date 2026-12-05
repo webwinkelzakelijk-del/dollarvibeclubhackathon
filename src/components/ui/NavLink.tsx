@@ -14,7 +14,7 @@ export function NavLink({ href, children, short, className }: { href: string; ch
       className={cx(
         "relative px-1.5 py-1.5 transition-colors sm:px-2.5",
         className,
-        active ? "text-[#F4F1E9] [text-shadow:0_0_10px_rgba(114,198,189,0.8)] after:absolute after:inset-x-2 after:-bottom-[13px] after:h-px after:bg-[#9FD8D1] after:shadow-[0_0_8px_#72C6BD]" : "text-[#F4F1E9]/60 hover:text-[#F4F1E9]",
+        active ? "text-[#DCE6FF] [text-shadow:0_0_10px_rgba(47,139,255,0.8)] after:absolute after:inset-x-2 after:-bottom-[13px] after:h-px after:bg-[#5FB6FF] after:shadow-[0_0_8px_#2F8BFF]" : "text-[#DCE6FF]/60 hover:text-[#DCE6FF]",
       )}
     >
       {short ? (

@@ -15,14 +15,12 @@ export const DEFAULT_DIST = 2000;
 /** nearest the USER can zoom (wheel / pinch / keys); authored flights (room view) may go to FLY_MIN */
 export const MIN_DIST = 190;
 export const FLY_MIN = 50;
-export const MAX_DIST = 6400; // C-2: far enough to see the whole floating slab
+export const MAX_DIST = 4300;
 const PHI_CLOSE = THREE.MathUtils.degToRad(54);
-/** C-2: far zoom keeps a 3/4 view of the slab (was top-down) */
-const PHI_FAR = THREE.MathUtils.degToRad(34);
 const NEAR_TILT = Math.log(260);
 const FAR_TILT = Math.log(1500);
 const BOUND = MAP_HALF * 0.78;
-export const FOV = 34;
+const FOV = 34;
 
 export type CamState = { x: number; z: number; dist: number; heading: number };
 
@@ -44,9 +42,6 @@ export class HoloCamera {
   vz = 0;
   flying = false;
   locked = false;
-  /** C-2 hover parallax: pointer target (-1..1, set by the engine), eased offset, enabled flag */
-  readonly par = { tx: 0, ty: 0, x: 0, y: 0, on: false };
-  private readonly parState: CamState = { x: 0, z: 0, dist: 0, heading: 0 };
   private flight: gsap.core.Tween | null = null;
   private w = 1;
   private h = 1;
@@ -73,7 +68,7 @@ export class HoloCamera {
 
   /** polar angle from vertical for a distance (auto tilt), radians */
   autoPolar(dist: number) {
-    return PHI_CLOSE - (PHI_CLOSE - PHI_FAR) * sstep(NEAR_TILT, FAR_TILT, Math.log(dist));
+    return PHI_CLOSE * (1 - sstep(NEAR_TILT, FAR_TILT, Math.log(dist)));
   }
   polar(s: CamState) {
     const a = this.autoPolar(s.dist);
@@ -83,10 +78,9 @@ export class HoloCamera {
     return this.polar(this.cur) / PHI_CLOSE;
   }
 
-  private pitchOff = 0;
   /** pose a camera for a state */
   apply(cam: THREE.PerspectiveCamera, s: CamState) {
-    const phi = Math.max(0, this.polar(s) + this.pitchOff);
+    const phi = this.polar(s);
     const hd = THREE.MathUtils.degToRad(s.heading);
     const sp = Math.sin(phi);
     // heading 0: camera south of target looking north (-Z); screen-up = north
@@ -356,30 +350,9 @@ export class HoloCamera {
     if (!this.flying && !this.locked && moving && this.resolveCollision(this.cur)) {
       if (this.goal.dist < this.cur.dist) this.goal.dist = this.cur.dist;
     }
-    // C-2 hover parallax: the camera floats around its target after the pointer (+-4 deg yaw, +-2.5 deg pitch,
-    // a tiny lateral drift); full at home / far zoom, ~15 % up close, 0 while dragging / flying / in a room view
-    const p = this.par;
-    const amp = !p.on || this.dragging || this.flying || this.locked ? 0 : 0.15 + 0.85 * sstep(Math.log(170), Math.log(420), Math.log(this.cur.dist));
-    const kp = 1 - Math.exp(-(amp > 0 ? 3.2 : 6) * dt);
-    const px = p.x + (p.tx * amp - p.x) * kp;
-    const py = p.y + (p.ty * amp - p.y) * kp;
-    const parMoving = Math.abs(px - p.x) + Math.abs(py - p.y) > 1e-4;
-    p.x = Math.abs(px) < 1e-4 && amp === 0 ? 0 : px;
-    p.y = Math.abs(py) < 1e-4 && amp === 0 ? 0 : py;
-    if (p.x !== 0 || p.y !== 0) {
-      const ps = this.parState;
-      const hd = THREE.MathUtils.degToRad(this.cur.heading);
-      const drift = this.cur.dist * 0.006 * p.x;
-      ps.x = this.cur.x + Math.cos(hd) * drift;
-      ps.z = this.cur.z - Math.sin(hd) * drift;
-      ps.dist = this.cur.dist;
-      ps.heading = this.cur.heading - 4 * p.x;
-      this.pitchOff = THREE.MathUtils.degToRad(2.5) * p.y;
-      this.apply(this.cam, ps);
-      this.pitchOff = 0;
-    } else this.apply(this.cam, this.cur);
+    this.apply(this.cam, this.cur);
     this.target.set(this.cur.x, 0, this.cur.z);
-    return moving || parMoving || gsap.isTweening(this);
+    return moving || gsap.isTweening(this);
   }
 
   /** world metres per css px at the screen centre */

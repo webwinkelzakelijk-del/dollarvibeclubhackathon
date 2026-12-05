@@ -291,7 +291,7 @@ export default function Harness() {
       {/* toasts */}
       <div style={{ position: "fixed", top: 70, left: "50%", transform: "translateX(-50%)", zIndex: 60, display: "grid", gap: 6, pointerEvents: "none" }}>
         {toasts.map((t) => (
-          <div key={t.id} style={{ padding: "8px 16px", borderRadius: 999, background: "rgba(22,28,37,.92)", border: `1px solid ${t.tone === "success" ? "#72C6BD" : "#F2C06B"}`, color: "#F4F1E9", fontSize: 14 }}>
+          <div key={t.id} style={{ padding: "8px 16px", borderRadius: 999, background: "rgba(18,26,48,.92)", border: `1px solid ${t.tone === "success" ? "#72C6BD" : "#F2C06B"}`, color: "#F4F1E9", fontSize: 14 }}>
             {t.msg}
           </div>
         ))}
@@ -302,7 +302,7 @@ export default function Harness() {
 
 const GAP = 0.76;
 
-const btn: CSSProperties = { padding: "10px 16px", borderRadius: 999, border: "1px solid rgba(244,241,233,.3)", background: "rgba(22,28,37,.85)", color: "#F4F1E9", fontWeight: 650, cursor: "pointer" };
+const btn: CSSProperties = { padding: "10px 16px", borderRadius: 999, border: "1px solid rgba(244,241,233,.3)", background: "rgba(18,26,48,.85)", color: "#F4F1E9", fontWeight: 650, cursor: "pointer" };
 
 function Slab({ w, h }: { w: number; h: number }) {
   const d = 34;

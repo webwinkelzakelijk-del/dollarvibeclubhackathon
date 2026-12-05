@@ -90,11 +90,11 @@ export function ConsoleNav({
               aria-current={active ? "page" : undefined}
               className={cx(
                 "flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] transition-colors",
-                active ? "border-[#9FD8D1]/50 bg-[#9FD8D1]/10 font-semibold text-[#F4F1E9]" : "border-white/10 text-[#F4F1E9]/65",
+                active ? "border-[#5FB6FF]/50 bg-[#5FB6FF]/10 font-semibold text-[#DCE6FF]" : "border-white/10 text-[#DCE6FF]/65",
               )}
             >
               {it.label}
-              {"badge" in it && !!it.badge && <span className="rounded-full bg-gradient-to-b from-[#72c6bd] to-[#4f9e96] px-1.5 text-[10px] font-bold text-[#10151D]">{it.badge}</span>}
+              {"badge" in it && !!it.badge && <span className="rounded-full bg-gradient-to-b from-[#4aa0ff] to-[#1f6fe0] px-1.5 text-[10px] font-bold text-white">{it.badge}</span>}
             </Link>
           );
         })}
@@ -104,7 +104,7 @@ export function ConsoleNav({
 
   return (
     <nav aria-label="Owner console" className="flex h-full flex-col gap-1 px-3 py-5">
-      <p className="flex items-center gap-2 px-3 pb-2 hp-label text-[#F4F1E9]/40">
+      <p className="flex items-center gap-2 px-3 pb-2 hp-label text-[#DCE6FF]/40">
         <LogoMark className="!h-5 !w-5 opacity-80" />
         Owner console
       </p>
@@ -117,12 +117,12 @@ export function ConsoleNav({
               aria-current={active && !it.children ? "page" : undefined}
               className={cx(
                 "group flex items-center gap-3 rounded-[3px] px-3 py-2 text-[14px] transition-colors",
-                active ? "bg-white/[0.07] font-semibold text-[#F4F1E9] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]" : "text-[#F4F1E9]/65 hover:bg-white/[0.04] hover:text-[#F4F1E9]",
+                active ? "bg-white/[0.07] font-semibold text-[#DCE6FF] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]" : "text-[#DCE6FF]/65 hover:bg-white/[0.04] hover:text-[#DCE6FF]",
               )}
             >
-              <span className={active ? "text-[#9FD8D1]" : "text-[#F4F1E9]/50 group-hover:text-[#F4F1E9]/80"}>{it.icon}</span>
+              <span className={active ? "text-[#5FB6FF]" : "text-[#DCE6FF]/50 group-hover:text-[#DCE6FF]/80"}>{it.icon}</span>
               {it.label}
-              {!!it.badge && <span className="ml-auto rounded-full bg-gradient-to-b from-[#72c6bd] to-[#4f9e96] px-1.5 py-px text-[10.5px] font-bold text-[#10151D]">{it.badge}</span>}
+              {!!it.badge && <span className="ml-auto rounded-full bg-gradient-to-b from-[#4aa0ff] to-[#1f6fe0] px-1.5 py-px text-[10.5px] font-bold text-white">{it.badge}</span>}
             </Link>
             {it.children && (active || under("/dashboard/build")) && (
               <div className="ml-[22px] mt-0.5 flex flex-col border-l border-white/10 pl-3">
@@ -130,7 +130,7 @@ export function ConsoleNav({
                   <Link
                     key={c.href}
                     href={c.href}
-                    className={cx("rounded-[2px] px-2.5 py-1.5 text-[13px] transition-colors", buildChild(c.href) ? "text-[#F4F1E9]" : "text-[#F4F1E9]/50 hover:text-[#F4F1E9]")}
+                    className={cx("rounded-[2px] px-2.5 py-1.5 text-[13px] transition-colors", buildChild(c.href) ? "text-[#DCE6FF]" : "text-[#DCE6FF]/50 hover:text-[#DCE6FF]")}
                   >
                     {c.label}
                   </Link>
@@ -149,9 +149,9 @@ export function ConsoleNav({
           </Link>
         )}
         <Link href="/dashboard/plan" className="block rounded-[3px] border border-white/10 bg-white/[0.03] px-3 py-3 hover:border-white/20">
-          <p className="text-[11px] hp-mono uppercase tracking-[0.12em] text-[#F4F1E9]/45">Plan</p>
+          <p className="text-[11px] hp-mono uppercase tracking-[0.12em] text-[#DCE6FF]/45">Plan</p>
           <p className="mt-0.5 text-sm font-semibold capitalize">{plan ?? "No plan yet"}</p>
-          {plan !== "pro" && plan !== "flagship" && <p className="mt-1 text-[12px] font-semibold text-[#9FD8D1]">Upgrade to Pro →</p>}
+          {plan !== "pro" && plan !== "flagship" && <p className="mt-1 text-[12px] font-semibold text-[#5FB6FF]">Upgrade to Pro →</p>}
         </Link>
       </div>
     </nav>

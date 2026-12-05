@@ -15,7 +15,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
       title="Open your storefront"
       subtitle={
         <>
-          Create an account, pay the <span className="text-[#9FD8D1]">$10 listing fee</span> (simulated), connect your agent and build.
+          Create an account, pay the <span className="text-[#5FB6FF]">$10 listing fee</span> (simulated), connect your agent and build.
         </>
       }
     >

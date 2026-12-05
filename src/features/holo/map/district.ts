@@ -24,8 +24,6 @@ export type District = {
   /** returns true when (x, z) is under water */
   isWater: (x: number, z: number) => boolean;
   coastX: (z: number) => number;
-  /** inside the dense room-grid core (rounded square around the Tribe Center) */
-  inCore: (x: number, z: number) => boolean;
 };
 
 export function cellCenter(x: number, y: number): { x: number; z: number } {
@@ -208,8 +206,7 @@ export function generateDistrict(opts: { seed?: number; lanes?: boolean; patchDe
   const isWater = (x: number, z: number) => isSea(x, z) || isRiver(x, z);
 
   const roads: Road[] = [];
-  // C-2: everything stays on the floating slab (its rim is MAP_HALF)
-  const inMap = (x: number, z: number) => Math.abs(x) < MAP_HALF - 24 && Math.abs(z) < MAP_HALF - 24;
+  const inMap = (x: number, z: number) => Math.abs(x) < E && Math.abs(z) < E;
 
   // coast + river banks (glow lines)
   pushRuns(roads, densify(coast, 30), 3, 1, (x, z) => inMap(x, z));
@@ -360,5 +357,5 @@ export function generateDistrict(opts: { seed?: number; lanes?: boolean; patchDe
     }
   });
 
-  return { roads, sea: new Float32Array(sea), river: new Float32Array(river), isWater, coastX, inCore };
+  return { roads, sea: new Float32Array(sea), river: new Float32Array(river), isWater, coastX };
 }

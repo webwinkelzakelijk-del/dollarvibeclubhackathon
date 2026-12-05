@@ -8,9 +8,9 @@ import { Field, input, Section, TagInput } from "./ui";
 
 const OPTIONS: { v: AvailabilityStatus; label: string; hint: string; dot: string }[] = [
   { v: "available", label: "Available", hint: "Open for new work", dot: "#72C6BD" },
-  { v: "booked", label: "Booked until…", hint: "Busy until a date", dot: "#9FD8D1" },
-  { v: "hiring", label: "Hiring", hint: "You're looking for people", dot: "#9FD8D1" },
-  { v: "closed", label: "Not taking work", hint: "Hides the pill", dot: "#8593A1" },
+  { v: "booked", label: "Booked until…", hint: "Busy until a date", dot: "#5FB6FF" },
+  { v: "hiring", label: "Hiring", hint: "You're looking for people", dot: "#9DB4FF" },
+  { v: "closed", label: "Not taking work", hint: "Hides the pill", dot: "#6E7FA6" },
 ];
 
 export function AvailabilitySection({ ctx }: { ctx: Ctx }) {
@@ -63,13 +63,13 @@ export function AvailabilitySection({ ctx }: { ctx: Ctx }) {
               role="radio"
               aria-checked={f.status === o.v}
               onClick={() => setF({ ...f, status: o.v })}
-              className={`rounded-[3px] border p-3 text-left transition-colors ${f.status === o.v ? "border-[#9FD8D1]/70 bg-[#9FD8D1]/[0.06]" : "border-white/10 hover:border-white/25"}`}
+              className={`rounded-[3px] border p-3 text-left transition-colors ${f.status === o.v ? "border-[#5FB6FF]/70 bg-[#5FB6FF]/[0.06]" : "border-white/10 hover:border-white/25"}`}
             >
               <span className="flex items-center gap-2 text-sm font-semibold">
                 <span className="h-2.5 w-2.5 rounded-full" style={{ background: o.dot }} />
                 {o.label}
               </span>
-              <span className="mt-0.5 block text-xs text-[#F4F1E9]/50">{o.hint}</span>
+              <span className="mt-0.5 block text-xs text-[#DCE6FF]/50">{o.hint}</span>
             </button>
           ))}
         </div>
@@ -102,9 +102,9 @@ export function AvailabilitySection({ ctx }: { ctx: Ctx }) {
             </Button>
           )}
           {f.status !== "closed" && (
-            <span className="inline-flex items-center gap-2 text-xs text-[#F4F1E9]/50">
+            <span className="inline-flex items-center gap-2 text-xs text-[#DCE6FF]/50">
               On the map:
-              <span className="inline-flex h-[22px] items-center gap-1.5 rounded-full border border-white/25 bg-[#10151d] px-2.5 text-[11px] font-semibold text-[#F4F1E9]">
+              <span className="inline-flex h-[22px] items-center gap-1.5 rounded-full border border-white/25 bg-[#020814] px-2.5 text-[11px] font-semibold text-[#DCE6FF]">
                 <span className="h-[7px] w-[7px] rounded-full" style={{ background: opt.dot }} />
                 {availabilityShort(f.status, f.bookedUntil || null)}
               </span>

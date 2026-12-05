@@ -477,7 +477,7 @@ export function Compass({
             );
           })}
         </g>
-        <rect x="51" y="51" width="38" height="38" transform="rotate(45 70 70)" fill="rgba(16,21,29,0.85)" stroke="var(--holo-line-strong)" />
+        <rect x="51" y="51" width="38" height="38" transform="rotate(45 70 70)" fill="rgba(14,24,48,0.85)" stroke="var(--holo-line-strong)" />
         <text ref={big} x="70" y="66" textAnchor="middle" dominantBaseline="central" className="holo-compass-big">
           N
         </text>

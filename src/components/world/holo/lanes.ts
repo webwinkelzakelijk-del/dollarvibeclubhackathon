@@ -16,9 +16,3 @@ export async function loadBlocks(): Promise<(root: import("three").Group, o: Hos
 
 /** which pieces are still stand-ins (shown in the debug line, ?debug=1) */
 export const STANDINS = { map: false, blocks: false, boot: false, howto: false, hud: false };
-
-/** C-3: the room transition wraps the blocks handle (focus = fly -> open the building -> dive into the room) */
-export async function loadRoom() {
-  const m = await import("@/features/holo/room");
-  return m.withRoom;
-}

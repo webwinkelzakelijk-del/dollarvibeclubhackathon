@@ -24,12 +24,8 @@ import {
   POOL_VERT,
   RING_FRAG,
   RING_VERT,
-  SIGN_FRAG,
-  SIGN_VERT,
 } from "./shaders";
-import { drawSignAtlas, signGrid } from "./signs";
-import { createDistricts, districtsOf } from "./districts";
-import { CELL, CROWN_H, DEFAULT_SPONSORED, HUB_FOOT, HUB_H, HUB_ID, blockHeight, buildingStyle, clamp01, defaultCellToWorld, expoOut, floorBand, floorsFor, seedOf } from "./layout";
+import { CELL, HUB_FOOT, HUB_H, HUB_ID, blockHeight, clamp01, defaultCellToWorld, expoOut, floorBand, floorsFor, seedOf } from "./layout";
 
 export type * from "./types";
 export { floorsFor, blockHeight, CELL, HUB_ID } from "./layout";
@@ -38,23 +34,22 @@ const SLOT_HUB = 0;
 const SLOT_PILLAR = 1;
 const FIRST = 2;
 
+/** Default sponsored (gold) slugs — same demo sponsors the terrace city uses until Lane G data loads. */
+const DEFAULT_SPONSORED = ["breezedeploy", "tommyyipxyz"];
 
 export const BUILD_MS = 2600;
 export const GROW_MS = 1300;
 const LIFT = 0.12; // hover lift, fraction of a cell
+const CROWN_H = 0.2; // setback crown height, fraction of a cell
 const ANTENNA_H = 0.42;
 
-/** the brief palette (p.8): Canvas #10151D, Outline #F4F1E9, Signs #F2C06B, Active #72C6BD, Shadows #566675 */
 const COLORS = {
-  shadow: new THREE.Color("#566675"),
-  outline: new THREE.Color("#F4F1E9"),
-  gold: new THREE.Color("#F2C06B"),
-  active: new THREE.Color("#72C6BD"),
-  activeHi: new THREE.Color("#9FD8D1"),
+  blue: new THREE.Color("#2F8BFF"),
+  blueHi: new THREE.Color("#5FB6FF"),
+  ice: new THREE.Color("#DCE6FF"),
+  gold: new THREE.Color("#E3A447"),
+  goldHi: new THREE.Color("#F2C06B"),
 };
-/** zoom LOD in metres-per-CSS-px x 1000 at the focus: rooftop signs below SIGN_NEAR, all names up to MID_FAR, premium only beyond */
-const SIGN_NEAR = 500;
-const MID_FAR = 580;
 
 /** silhouette: 0 plain, 1 setback crown, 2 antenna, 3 crown + antenna (sponsors always 3) */
 type Style = 0 | 1 | 2 | 3;
@@ -80,10 +75,6 @@ type Block = {
   dim: number;
   dimTo: number;
   gold: number;
-  /** order among the premium (gold) blocks: far-zoom labels alternate sides */
-  goldIdx: number;
-  /** brand primary colour (accent stripe), null = none */
-  brand: THREE.Color | null;
   seed: number;
 };
 
@@ -121,12 +112,11 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       uFocus: { value: -1 },
       uCap: { value: 1 },
       uDetail: { value: tier >= 2 ? 1 : 0 },
-      uBody: { value: COLORS.shadow },
-      uOutline: { value: COLORS.outline },
+      uBlue: { value: COLORS.blue },
+      uBlueHi: { value: COLORS.blueHi },
       uGold: { value: COLORS.gold },
-      uActive: { value: COLORS.active },
-      uCutIdx: { value: -1 },
-      uCutY: { value: 1e6 },
+      uGoldHi: { value: COLORS.goldHi },
+      uIce: { value: COLORS.ice },
     },
   });
   const poolMat = new THREE.ShaderMaterial({
@@ -135,7 +125,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
-    uniforms: { uTime: time, uGain: gain, uBlue: { value: COLORS.active }, uGold: { value: COLORS.gold } },
+    uniforms: { uTime: time, uGain: gain, uBlue: { value: COLORS.blue }, uGold: { value: COLORS.goldHi } },
   });
   const labelCanvas = typeof document !== "undefined" ? document.createElement("canvas") : null;
   const labelTex = labelCanvas ? new THREE.CanvasTexture(labelCanvas) : null;
@@ -151,42 +141,15 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     uniforms: {
       uMap: { value: labelTex },
       uRows: { value: 1 },
-      uPx: { value: 150 },
-      uViewportH: { value: 900 },
-      uSignNear: { value: SIGN_NEAR },
-      uMidFar: { value: MID_FAR },
+      uW: { value: cell * 1.05 },
       uLift: { value: LIFT * cell },
+      uNear: { value: cell * 5 },
+      uFar: { value: cell * 11 },
       uFocusDist: { value: 1e6 },
       uTime: time,
       uGain: gain,
     },
   });
-  // rooftop signs: logo + brand name in Signs gold on a dark plate (one atlas, one instanced mesh)
-  const signCanvas = typeof document !== "undefined" ? document.createElement("canvas") : null;
-  const signTex = signCanvas ? new THREE.CanvasTexture(signCanvas) : null;
-  if (signTex) {
-    signTex.colorSpace = THREE.SRGBColorSpace;
-    signTex.anisotropy = 8;
-  }
-  const signMat = new THREE.ShaderMaterial({
-    vertexShader: SIGN_VERT,
-    fragmentShader: SIGN_FRAG,
-    transparent: true,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    uniforms: {
-      uMap: { value: signTex },
-      uRows: { value: 1 },
-      uCols: { value: 2 },
-      uSignNear: labelMat.uniforms.uSignNear,
-      uFocusDist: labelMat.uniforms.uFocusDist,
-      uLift: { value: LIFT * cell },
-      uGain: gain,
-    },
-  });
-
-  const districts = createDistricts(labelMat.uniforms.uFocusDist);
-  root.add(districts.mesh);
 
   /* ------------------------------------------------------------------ instanced meshes */
   const boxGeo = new THREE.BoxGeometry(1, 1, 1);
@@ -194,26 +157,21 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
   const poolGeo = new THREE.PlaneGeometry(1, 1);
   poolGeo.rotateX(-Math.PI / 2);
   const labelGeo = new THREE.PlaneGeometry(1, 1);
-  const signGeo = new THREE.PlaneGeometry(1, 1);
 
   // capacity = buildings; the part mesh holds 3 * cap instances (body i, crown i + cap, antenna i + 2cap)
   let cap = 0;
   let partMesh: THREE.InstancedMesh | null = null;
   let poolMesh: THREE.InstancedMesh | null = null;
   let labelMesh: THREE.InstancedMesh | null = null;
-  let signMesh: THREE.InstancedMesh | null = null;
   let aState!: THREE.InstancedBufferAttribute;
-  let aBrand!: THREE.InstancedBufferAttribute;
-  let aLab2!: THREE.InstancedBufferAttribute;
-  let aSign!: THREE.InstancedBufferAttribute;
   let aMeta!: THREE.InstancedBufferAttribute;
   let aPool!: THREE.InstancedBufferAttribute;
   let aLab!: THREE.InstancedBufferAttribute;
 
   function alloc(n: number) {
-    if (partMesh && poolMesh && labelMesh && signMesh) {
-      root.remove(partMesh, poolMesh, labelMesh, signMesh);
-      for (const m of [partMesh, poolMesh, labelMesh, signMesh]) {
+    if (partMesh && poolMesh && labelMesh) {
+      root.remove(partMesh, poolMesh, labelMesh);
+      for (const m of [partMesh, poolMesh, labelMesh]) {
         m.geometry.dispose();
         m.dispose();
       }
@@ -237,11 +195,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     partMesh = mk(boxGeo, blockMat, cap * 3, "holo-blocks:buildings", 2);
     poolMesh = mk(poolGeo, poolMat, cap, "holo-blocks:pools", 1);
     labelMesh = mk(labelGeo, labelMat, cap, "holo-blocks:labels", 5);
-    signMesh = mk(signGeo, signMat, cap, "holo-blocks:signs", 4);
     aState = attr(cap * 3);
-    aBrand = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3 * 3), 3);
-    aLab2 = attr(cap);
-    aSign = attr(cap);
     aMeta = attr(cap * 3);
     aPool = attr(cap);
     aLab = attr(cap);
@@ -249,12 +203,8 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     partMesh.geometry.setAttribute("aMeta", aMeta);
     poolMesh.geometry.setAttribute("aPool", aPool);
     labelMesh.geometry.setAttribute("aLab", aLab);
-    labelMesh.geometry.setAttribute("aLab2", aLab2);
-    partMesh.geometry.setAttribute("aBrand", aBrand);
-    signMesh.geometry.setAttribute("aSign", aSign);
     labelMesh.visible = !!labelTex;
-    signMesh.visible = !!signTex;
-    root.add(poolMesh, partMesh, signMesh, labelMesh);
+    root.add(poolMesh, partMesh, labelMesh);
   }
 
   /* ------------------------------------------------------------------ hub rings + beam (one mesh) */
@@ -274,7 +224,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     depthWrite: false,
     side: THREE.DoubleSide,
     blending: THREE.AdditiveBlending,
-    uniforms: { uTime: time, uGain: gain, uBlueHi: { value: COLORS.active }, uIce: { value: COLORS.outline }, uBeamH: { value: beamH }, uGlow: { value: 0.75 }, uNearHub: { value: 1 } },
+    uniforms: { uTime: time, uGain: gain, uBlueHi: { value: COLORS.blueHi }, uIce: { value: COLORS.ice }, uBeamH: { value: beamH }, uGlow: { value: 1 }, uNearHub: { value: 1 } },
   });
   const ringMesh = (() => {
     const parts: THREE.BufferGeometry[] = [];
@@ -317,9 +267,6 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
   let hubHoverTo = 0;
   let highlightSet: Set<string> | null = null;
   let focusedSlug: string | null = null;
-  /** C-3 room cut */
-  let cutSlug: string | null = null;
-  let cutAmt = 0;
 
   function writeMatrix(mesh: THREE.InstancedMesh, i: number, x: number, y: number, z: number, sx: number, sy: number, sz: number) {
     const e = mesh.instanceMatrix.array as Float32Array;
@@ -341,18 +288,9 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     return b.h + (b.style & 1 ? crownH() : 0);
   }
 
-  function writeBrand(i: number, c: THREE.Color | null) {
-    const a = aBrand.array as Float32Array;
-    for (const k of [i, i + cap, i + 2 * cap]) {
-      a[k * 3] = c ? c.r : 0;
-      a[k * 3 + 1] = c ? c.g : 0;
-      a[k * 3 + 2] = c ? c.b : 0;
-    }
-  }
   function writeBlock(b: Block) {
-    if (!partMesh || !poolMesh || !labelMesh || !signMesh) return;
+    if (!partMesh || !poolMesh || !labelMesh) return;
     const i = b.idx;
-    writeBrand(i, b.brand);
     const bodyBuild = clamp01(b.build / 0.82);
     const topBuild = clamp01((b.build - 0.82) / 0.18);
     writeMatrix(partMesh, i, b.base.x, b.base.y, b.base.z, b.w, Math.max(0.001, b.h), b.d);
@@ -380,36 +318,19 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     // name hologram above the roof (hidden while building and in a room view)
     const l = aLab.array as Float32Array;
     writeMatrix(labelMesh, i, b.base.x, b.base.y, b.base.z, 1, 1, 1);
-    const cutHide = cutSlug === b.slug && cutAmt > 0 ? 1 : 0;
-    l[o] = i; l[o + 1] = b.hover; l[o + 2] = focusedSlug || cutHide ? 1 : Math.max(b.dim, 1 - topBuild); l[o + 3] = topOf(b) + signH(b) + cell * 0.08;
-    const l2 = aLab2.array as Float32Array;
-    l2[o] = b.gold; l2[o + 1] = b.goldIdx; l2[o + 2] = 0; l2[o + 3] = 0;
-    // rooftop sign: on the roof (crown included), as wide as the building
-    writeMatrix(signMesh, i, b.base.x, b.base.y + b.hover * LIFT * cell, b.base.z, 1, 1, 1);
-    const sg = aSign.array as Float32Array;
-    sg[o] = i; sg[o + 1] = signW(b); sg[o + 2] = topOf(b) + cell * 0.03; sg[o + 3] = cutHide || focusedSlug === b.slug ? 0 : topBuild * (1 - b.dim * 0.7);
+    l[o] = i; l[o + 1] = b.hover; l[o + 2] = focusedSlug ? 1 : Math.max(b.dim, 1 - topBuild); l[o + 3] = topOf(b) + (b.style & 2 ? ANTENNA_H * cell * (b.gold ? 1.3 : 1) : 0) + cell * 0.16;
   }
-  const signW = (b: Block) => Math.max(b.w, b.d) * 1.2;
-  const signH = (b: Block) => signW(b) * 0.25 + cell * 0.03;
 
   function clearSlot(i: number) {
     if (!partMesh || !poolMesh || !labelMesh) return;
     for (const k of [i, i + cap, i + 2 * cap]) writeMatrix(partMesh, k, 0, -1e4, 0, 0, 0, 0);
     writeMatrix(poolMesh, i, 0, -1e4, 0, 0, 0, 0);
     (aLab.array as Float32Array)[i * 4 + 2] = 1;
-    if (signMesh) writeMatrix(signMesh, i, 0, -1e4, 0, 0, 0, 0);
-    if (aSign) (aSign.array as Float32Array)[i * 4 + 3] = 0;
   }
 
   function writeHub() {
-    if (!partMesh || !poolMesh || !labelMesh || !signMesh) return;
+    if (!partMesh || !poolMesh || !labelMesh) return;
     const w = HUB_FOOT * cell;
-    writeBrand(SLOT_HUB, null);
-    writeBrand(SLOT_PILLAR, null);
-    writeMatrix(signMesh, SLOT_HUB, 0, -1e4, 0, 0, 0, 0);
-    writeMatrix(signMesh, SLOT_PILLAR, 0, -1e4, 0, 0, 0, 0);
-    (aSign.array as Float32Array)[SLOT_HUB * 4 + 3] = 0;
-    (aSign.array as Float32Array)[SLOT_PILLAR * 4 + 3] = 0;
     const dim = focusedSlug ? 1 : 0;
     writeMatrix(partMesh, SLOT_HUB, hubBase.x, hubBase.y, hubBase.z, w, hubH, w);
     writePart(SLOT_HUB, hubHover, 1, 0, dim, hubH / 2, 1, 0, 0.37);
@@ -439,18 +360,13 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
   }
 
   function flush() {
-    if (!partMesh || !poolMesh || !labelMesh || !signMesh) return;
+    if (!partMesh || !poolMesh || !labelMesh) return;
     partMesh.count = cap * 3;
     poolMesh.count = count;
     labelMesh.count = count;
-    signMesh.count = count;
     partMesh.instanceMatrix.needsUpdate = true;
     poolMesh.instanceMatrix.needsUpdate = true;
     labelMesh.instanceMatrix.needsUpdate = true;
-    signMesh.instanceMatrix.needsUpdate = true;
-    aBrand.needsUpdate = true;
-    aLab2.needsUpdate = true;
-    aSign.needsUpdate = true;
     aState.needsUpdate = true;
     aMeta.needsUpdate = true;
     aPool.needsUpdate = true;
@@ -496,12 +412,10 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       const spaced = name.split("").join(" ");
       while (g.measureText(spaced).width > LW - 90 && size > 16) g.font = `700 ${(size -= 2)}px ${fam}`;
       const tw = g.measureText(spaced).width;
-      const col = b.gold ? "#F2C06B" : "#F4F1E9";
-      // dark Canvas halo so names read over the city (no coloured glow)
-      g.shadowColor = "rgba(7,9,13,0.95)";
-      g.shadowBlur = 10;
+      const col = b.gold ? "#F2C06B" : "#DCE6FF";
+      g.shadowColor = b.gold ? "rgba(242,192,107,0.9)" : "rgba(95,182,255,0.95)";
+      g.shadowBlur = 12;
       g.fillStyle = col;
-      g.fillText(spaced, x + 9, y + 1);
       g.fillText(spaced, x + 9, y + 1);
       // square bullet + bracket ticks
       g.fillRect(x - tw / 2 - 16, y - 5, 10, 10);
@@ -515,15 +429,11 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
 
   /* ------------------------------------------------------------------ rooms in / out */
   function styleFor(slug: string, gold: number): { style: Style; w: number; d: number } {
-    // C-2: no antennas any more (the rooftop sign takes the roof); a setback crown on about half the blocks
-    const st = buildingStyle(slug, gold > 0.5, cell);
-    return { style: (st.crown ? 1 : 0) as Style, w: st.w, d: st.d };
+    const s = seedOf(slug);
+    const style = (gold ? 3 : Math.floor(frac(s * 9.13) * 4)) as Style;
+    return { style, w: cell * (0.58 + 0.18 * frac(s * 7.31)), d: cell * (0.58 + 0.18 * frac(s * 13.7)) };
   }
 
-  function brandColor(room: LiveRoom): THREE.Color | null {
-    const hex = room.profile.brand?.primary;
-    return hex && /^#[0-9a-f]{6}$/i.test(hex) ? new THREE.Color(hex) : null;
-  }
   function makeBlock(room: LiveRoom, idx: number): Block {
     const c = cellToWorld(room.x, room.y);
     const base = { x: c.x, y: groundY(c.x, c.z), z: c.z };
@@ -532,7 +442,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     const gold = sponsored.has(room.slug) ? 1 : 0;
     return {
       slug: room.slug, room, idx, base, ...styleFor(room.slug, gold), floors, h, hFrom: h, hTo: h, growT0: -1,
-      build: 1, buildT0: -1, hover: 0, hoverTo: 0, flash: 0, dim: 0, dimTo: 0, gold, goldIdx: 0, brand: brandColor(room), seed: seedOf(room.slug),
+      build: 1, buildT0: -1, hover: 0, hoverTo: 0, flash: 0, dim: 0, dimTo: 0, gold, seed: seedOf(room.slug),
     };
   }
 
@@ -547,7 +457,6 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
           b.base = { x: c.x, y: groundY(c.x, c.z), z: c.z };
         }
         b.room = room;
-        b.brand = brandColor(room);
         const f = floorsFor(room.netVotes);
         if (f !== b.floors) grow(room.slug, f);
         continue;
@@ -572,10 +481,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     }
     if (focusedSlug && !bySlug.has(focusedSlug)) void focus(null);
     applyDim(true);
-    indexGold();
     drawLabels();
-    drawSigns();
-    districts.update(districtsOf(blocks.map((b) => b.room), cell));
     writeAll();
     syncFocusUniform();
     requestRender();
@@ -669,11 +575,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     if (++tuneT % 30 === 1) tuneForViewport(); // cheap; catches rotation / resize
     const cam = opts.camera();
     cam.getWorldDirection(fwd);
-    const fd = fwd.y < -0.02 ? Math.max(cell * 2, (cam.position.y - hubBase.y) / -fwd.y) : 1e6;
-    // LOD by on-screen scale (metres per CSS px at the focus, x1000) so phones and desktops switch at the same look
-    const vh = labelMat.uniforms.uViewportH.value as number;
-    const fov = (cam as THREE.PerspectiveCamera).isPerspectiveCamera ? (cam as THREE.PerspectiveCamera).fov : 34;
-    labelMat.uniforms.uFocusDist.value = ((fd * 2 * Math.tan(THREE.MathUtils.degToRad(fov) / 2)) / Math.max(1, vh)) * 1000;
+    labelMat.uniforms.uFocusDist.value = fwd.y < -0.02 ? Math.max(cell * 2, (cam.position.y - hubBase.y) / -fwd.y) : 1e6;
     // hub rings + beam fade out as the camera closes in on the hub (no additive blow-out up close)
     const dh = Math.hypot(cam.position.x - hubBase.x, Math.max(0, cam.position.y - hubBase.y - hubH), cam.position.z - hubBase.z);
     const t = Math.min(1, Math.max(0, (dh - cell * 1.5) / (cell * 5)));
@@ -708,8 +610,9 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
   function tuneForViewport() {
     const vw = opts.viewport?.().width ?? (typeof window !== "undefined" ? window.innerWidth : 1440);
     const phone = vw < 640;
-    labelMat.uniforms.uPx.value = phone ? 150 : 180;
-    labelMat.uniforms.uViewportH.value = opts.viewport?.().height ?? (typeof window !== "undefined" ? window.innerHeight : 900);
+    labelMat.uniforms.uNear.value = cell * (phone ? 3.2 : 5);
+    labelMat.uniforms.uFar.value = cell * (phone ? 6.5 : 11);
+    labelMat.uniforms.uW.value = cell * (phone ? 1.2 : 1.05);
   }
 
   /* ------------------------------------------------------------------ picking */
@@ -981,8 +884,8 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
         uTime: time,
         uReveal: { value: 0 },
         uGain: gain,
-        uBlue: { value: COLORS.active },
-        uIce: { value: COLORS.outline },
+        uBlue: { value: COLORS.blue },
+        uIce: { value: COLORS.ice },
         uMf: { value: new THREE.Vector4(0.6, 0.2, 0.8, 0.4) },
       },
     });
@@ -1070,7 +973,6 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       return {
         slug, name: "Tribe Center", category: "Vibe Tribe hub", floors: 1, netVotes: 0, gold: false,
         base: { ...hubBase }, top: { x: hubBase.x, y: hubBase.y + hubH * 1.35 + hubHover * LIFT * cell, z: hubBase.z },
-        w: HUB_FOOT * cell, d: HUB_FOOT * cell, h: hubH,
       };
     }
     const b = bySlug.get(slug);
@@ -1078,90 +980,12 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     return {
       slug, name: b.room.profile.name, category: b.room.profile.category, floors: b.floors, netVotes: b.room.netVotes,
       gold: b.gold > 0.5, base: { ...b.base }, top: { x: b.base.x, y: b.base.y + topOf(b) + b.hover * LIFT * cell, z: b.base.z },
-      w: b.w, d: b.d, h: b.h,
     };
-  }
-
-  /** CSS px screen box of a building (8 corners projected), or null when any corner is behind the camera */
-  function screenBox(slug: string): { x: number; y: number; width: number; height: number } | null {
-    const i = info(slug);
-    if (!i) return null;
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    for (let k = 0; k < 8; k++) {
-      const p = project(i.base.x + (k & 1 ? 0.5 : -0.5) * i.w, k & 4 ? i.top.y : i.base.y, i.base.z + (k & 2 ? 0.5 : -0.5) * i.d);
-      if (!p) return null;
-      x0 = Math.min(x0, p.x);
-      y0 = Math.min(y0, p.y);
-      x1 = Math.max(x1, p.x);
-      y1 = Math.max(y1, p.y);
-    }
-    return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
   }
 
   function labelAnchor(slug: string) {
     const i = info(slug);
     return i ? project(i.top.x, i.top.y, i.top.z) : null;
-  }
-
-  /* ------------------------------------------------------------------ C-2: premium order, rooftop signs, framing */
-  function indexGold() {
-    let k = 0;
-    for (const b of [...blocks].sort((a, c) => a.base.x - c.base.x || a.base.z - c.base.z)) b.goldIdx = b.gold ? k++ : 0;
-  }
-  let signKey = "";
-  const logos = new Map<string, HTMLImageElement | null>();
-  function drawSigns() {
-    if (!signCanvas || !signTex) return;
-    const key = cap + "|" + blocks.map((b) => `${b.idx}:${b.room.profile.name}:${b.gold}:${logos.get(b.slug) ? 1 : 0}`).join(",");
-    if (key === signKey) return;
-    signKey = key;
-    const grid = signGrid(cap);
-    signMat.uniforms.uRows.value = grid.rows;
-    signMat.uniforms.uCols.value = grid.cols;
-    drawSignAtlas(
-      signCanvas,
-      grid,
-      blocks.map((b) => ({ slot: b.idx, name: b.room.profile.building?.signText || b.room.profile.name, gold: b.gold > 0.5, logo: logos.get(b.slug) ?? null, brand: b.room.profile.brand?.primary ?? null })),
-    );
-    signTex.needsUpdate = true;
-    // logos load async (data URIs): redraw once they are decoded
-    for (const b of blocks) {
-      const src = b.room.profile.brand?.logo;
-      if (!src || logos.has(b.slug) || typeof Image === "undefined") continue;
-      logos.set(b.slug, null);
-      const img = new Image();
-      img.onload = () => {
-        logos.set(b.slug, img);
-        drawSigns();
-        requestRender();
-      };
-      img.src = src;
-    }
-  }
-  function frameSlugs(slugs: string[]) {
-    const cam3 = opts.camera3;
-    if (!cam3) return;
-    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
-    for (const s of slugs) {
-      const b = bySlug.get(s);
-      if (!b) continue;
-      x0 = Math.min(x0, b.base.x);
-      x1 = Math.max(x1, b.base.x);
-      z0 = Math.min(z0, b.base.z);
-      z1 = Math.max(z1, b.base.z);
-    }
-    if (!isFinite(x0)) return;
-    // a whole category: include its district plate so the flight lands on the neighbourhood
-    const key = [...slugs].sort().join(",");
-    const dist = districts.list.find((d) => [...d.slugs].sort().join(",") === key);
-    if (dist) {
-      x0 = Math.min(x0, dist.x);
-      x1 = Math.max(x1, dist.x);
-      z0 = Math.min(z0, dist.z);
-      z1 = Math.max(z1, dist.z);
-    }
-    const span = Math.max(x1 - x0, z1 - z0);
-    void cam3.flyTo({ x: (x0 + x1) / 2, y: 0, z: (z0 + z1) / 2 }, { distance: Math.max(cell * 8, span * 2.6 + cell * 5), ms: 1100 });
   }
 
   /* ------------------------------------------------------------------ init */
@@ -1182,8 +1006,6 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     },
     click,
     labelAnchor,
-    screenBox,
-    room: (slug) => bySlug.get(slug)?.room ?? null,
     mainframeAnchor,
     roomPanel,
     info,
@@ -1206,34 +1028,9 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       requestRender();
     },
     highlight(slugs) {
-      const before = highlightSet ? [...highlightSet].sort().join(",") : "";
       highlightSet = slugs ? new Set(slugs) : null;
       applyDim();
       kick();
-      // C-2: a district / filter narrows the map -> fly to frame what stays lit
-      const after = highlightSet ? [...highlightSet].sort().join(",") : "";
-      if (after && after !== before && !focusedSlug) frameSlugs([...highlightSet!]);
-    },
-    setRoomCut(slug, cut) {
-      const prev = cutSlug;
-      cutSlug = slug;
-      cutAmt = slug ? clamp01(cut) : 0;
-      const b = slug ? bySlug.get(slug) : null;
-      blockMat.uniforms.uCutIdx.value = b && cutAmt > 0 ? b.idx : -1;
-      if (b) {
-        const total = topOf(b) + b.hover * LIFT * cell;
-        blockMat.uniforms.uCutY.value = cutAmt >= 1 ? b.base.y - 1 : b.base.y + (1 - cutAmt) * total;
-        writeBlock(b);
-      } else blockMat.uniforms.uCutY.value = 1e6;
-      const pb = prev && prev !== slug ? bySlug.get(prev) : null;
-      if (pb) writeBlock(pb);
-      flush();
-      requestRender();
-    },
-    flyToBrand(slug) {
-      const b = bySlug.get(slug);
-      if (!b || !opts.camera3) return Promise.resolve();
-      return opts.camera3.flyTo({ x: b.base.x, y: b.base.y, z: b.base.z }, { distance: cell * 9, ms: 1200 });
     },
     step,
     dispose() {
@@ -1250,12 +1047,6 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       boxGeo.dispose();
       poolGeo.dispose();
       labelGeo.dispose();
-      signGeo.dispose();
-      districts.dispose();
-      signMat.dispose();
-      signTex?.dispose();
-      signMesh?.geometry.dispose();
-      signMesh?.dispose();
       panelGeo.dispose();
       blockMat.dispose();
       poolMat.dispose();

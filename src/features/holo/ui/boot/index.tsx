@@ -1,11 +1,10 @@
 "use client";
 /**
- * VIBE TRIBE boot screen: a CRT monitor in the brief palette that powers on, PLOTS the real district
- * (C-2's road network + the live room blocks, projected through the 3D map's home camera) while the
- * host's REAL loading progress fills the bar, then waits for Enter / click and pushes through the
- * glass: the plotted 2D map grows into place and match-cuts into the 3D city behind it.
+ * VIBE TRIBE boot screen: a CRT monitor that powers on, shows a BIOS-style boot screen with a
+ * segmented progress bar driven by the host's REAL loading progress, then waits for
+ * Enter / click and powers off into the how-to cards.
  *
- *   <HoloBoot short={returning} progress={0..1} rooms={rooms} onDone={() => setStage("howto")} />
+ *   <HoloBoot short={returning} progress={0..1} onDone={() => setStage("howto")} />
  *
  * short: no power-on and no prompt; the bar fills fast and it exits on its own (~0.8 s).
  * Rendering: three.js full-screen CRT shader over a low-res 2D canvas; plain CSS fallback on
@@ -13,7 +12,6 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { BootProps } from "@/components/world/holo/contract";
-import type { LiveRoom } from "@/lib/rooms";
 import { BootContent, BAR_BLOCKS, loadBootFonts, type BootContentState } from "./content";
 import type { Crt } from "./crt";
 import { holoGsap } from "../motion";
@@ -22,15 +20,12 @@ import { SoundToggle } from "../hud";
 import { prefersReducedMotion } from "../../tokens";
 
 const LOG = [
-  { at: 0.04, text: "VT-OS 2.0 SIGNAL LOCK ...... OK" },
-  { at: 0.16, text: "TRACING ARTERIALS .......... OK" },
-  { at: 0.34, text: "PLOTTING STREETS + COAST ... OK" },
-  { at: 0.55, text: "RAISING BRAND BLOCKS ....... OK" },
-  { at: 0.74, text: "CONNECTING TRIBE CENTER .... OK" },
-  { at: 0.9, text: "DISTRICT ON AIR ............ OK" },
+  { at: 0.06, text: "Vibe Tribe BIOS v1.0 .... 640K OK" },
+  { at: 0.2, text: "Mounting district map ........... OK" },
+  { at: 0.42, text: "Loading brand rooms ............. OK" },
+  { at: 0.66, text: "Connecting to Tribe Center ...... OK" },
+  { at: 0.88, text: "Calibrating holo grid ........... OK" },
 ];
-/** the exit zoom: the map is plotted at 1/MATCH_ZOOM and grows exactly onto the 3D home view */
-const MATCH_ZOOM = 1.6;
 
 type Rect = { x: number; y: number; w: number; h: number };
 
@@ -74,26 +69,18 @@ function screenRect(vw: number, vh: number, aspect: number): Rect {
   return { x: (vw - w) / 2, y: (vh - h) / 2, w, h };
 }
 
-type Props = BootProps & { rooms?: LiveRoom[] };
-
-export function HoloBoot({ short, progress, onDone, rooms }: Props) {
+export function HoloBoot({ short, progress, onDone }: BootProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const glRef = useRef<HTMLCanvasElement>(null);
   const fallbackRef = useRef<HTMLDivElement>(null);
   const progressRef = useRef(progress);
   const onDoneRef = useRef(onDone);
-  const roomsRef = useRef<LiveRoom[]>(rooms ?? []);
-  const replotRef = useRef<() => void>(() => {});
   // `short` may flip after mount (the host learns "returning visitor" in an effect): read it live
   const shortRef = useRef(short);
   const goShortRef = useRef<() => void>(() => {});
   useLayoutEffect(() => {
     progressRef.current = progress;
     onDoneRef.current = onDone;
-    if (rooms && rooms !== roomsRef.current && rooms.length !== roomsRef.current.length) {
-      roomsRef.current = rooms;
-      replotRef.current();
-    } else if (rooms) roomsRef.current = rooms;
     if (short && !shortRef.current) goShortRef.current();
     shortRef.current = short;
   });
@@ -117,8 +104,7 @@ export function HoloBoot({ short, progress, onDone, rooms }: Props) {
 
     const st = { on: short || reduce ? 1 : 0, off: 0, shown: 0, powered: short || reduce, exiting: false, done: false };
     let pendingPowerOn = 0;
-    const state: BootContentState = { progress: 0, log: [], prompt: false, promptOn: true, touch, textAlpha: 1 };
-    let rect: Rect = { x: 0, y: 0, w: 1, h: 1 };
+    const state: BootContentState = { progress: 0, log: [], prompt: false, promptOn: true, touch };
     let logIdx = 0;
     let typing = 0; // chars typed of the current last line
     let lastBlocks = 0;
@@ -132,44 +118,11 @@ export function HoloBoot({ short, progress, onDone, rooms }: Props) {
       vw = window.innerWidth;
       vh = window.innerHeight;
       const r = screenRect(vw, vh, W / H);
-      const moved = Math.abs(r.w - rect.w) > 0.5 || Math.abs(r.h - rect.h) > 0.5;
-      rect = r;
       if (crt) crt.layout(vw, vh, r);
-      if (moved) schedulePlot();
       Object.assign(fb.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` });
       dirty = true;
     };
-    // ---------- the plotted district (built once per viewport, after power-on, off the critical path)
-    let plotTimer = 0;
-    let plotGen = 0;
-    function schedulePlot() {
-      if (!crt || disposed) return;
-      window.clearTimeout(plotTimer);
-      plotTimer = window.setTimeout(() => {
-        const gen = ++plotGen;
-        const vwN = vw;
-        const vhN = vh;
-        const r = rect;
-        import("./plot")
-          .then(async ({ homeProjector, buildPlot }) => {
-            const list = roomsRef.current;
-            const project = await homeProjector(list, vwN, vhN);
-            if (disposed || gen !== plotGen) return null;
-            const scale = Math.min(2.5, Math.max(1, (r.w * Math.min(window.devicePixelRatio || 1, 1.5)) / W));
-            return buildPlot(list, { vw: vwN, vh: vhN, W, H, rectW: r.w, zoom: MATCH_ZOOM, scale }, project);
-          })
-          .then((cv) => {
-            if (!cv || disposed || gen !== plotGen || !crt) return;
-            crt.setPlot(cv);
-            dirty = true;
-          })
-          .catch(() => {});
-      }, 60);
-    }
-    replotRef.current = schedulePlot;
-
     if (useFallback) {
-      content.solid = true;
       content.canvas.className = "holo-boot-fb-canvas";
       fb.prepend(content.canvas);
       fb.style.display = "block";
@@ -182,16 +135,13 @@ export function HoloBoot({ short, progress, onDone, rooms }: Props) {
           if (disposed) return;
           crt = createCrt(glRef.current!, content.canvas, { dprCap: 1.5 });
           if (!crt) {
-            content.solid = true;
             content.canvas.className = "holo-boot-fb-canvas";
             fb.prepend(content.canvas);
             fb.style.display = "block";
             return;
           }
           crt.set({ on: st.on, motion: reduce ? 0 : 1 });
-          crt.setAir(content.airRect);
           layout();
-          schedulePlot();
           glRef.current!.style.visibility = "visible";
         });
 
@@ -219,13 +169,11 @@ export function HoloBoot({ short, progress, onDone, rooms }: Props) {
       });
     };
 
-    // ---------- exit: the camera pushes through the CRT glass; the plotted map grows into place and
-    // match-cuts into the 3D city behind (the host reveals it at home as soon as onDone fires)
+    // ---------- exit: the camera pushes through the CRT glass into the HOLO navy (1.2 s)
     const exit = () => {
       if (st.exiting) return;
       st.exiting = true;
       setReady(false);
-      state.prompt = false;
       holoSound.play("whoosh", { gain: 0.8 });
       const done = () => {
         if (st.done) return;
@@ -236,22 +184,22 @@ export function HoloBoot({ short, progress, onDone, rooms }: Props) {
         g.to(root, { autoAlpha: 0, duration: 0.25, ease: "power1.out", onComplete: done });
         return;
       }
-      const z = { zoom: 1, flat: 0, txt: 1 };
-      crt?.set({ plotT: 1.05, blockT: 1.05 });
+      const z = { zoom: 1, flat: 0, tint: 0, grid: 0 };
       const push = () => {
-        crt?.set({ zoom: z.zoom, flat: z.flat });
-        state.textAlpha = z.txt;
-        if (!crt) fb.style.transform = `scale(${z.zoom})`;
+        crt?.set(z);
+        if (!crt) {
+          fb.style.transform = `scale(${z.zoom})`;
+          fb.style.filter = `hue-rotate(${z.tint * 18}deg) brightness(${1 - z.tint * 0.85})`;
+        }
         dirty = true;
       };
       const k = shortRef.current ? 0.6 : 1; // returning visitors: same move, faster
-      g.timeline({ onUpdate: push })
-        .to(z, { txt: 0, duration: 0.3 * k, ease: "power1.out" }, 0)
-        .to(z, { zoom: MATCH_ZOOM, duration: 1.1 * k, ease: "power2.inOut" }, 0.05 * k)
-        .to(z, { flat: 1, duration: 0.8 * k, ease: "power2.inOut" }, 0.1 * k)
-        // the cut: the drawing now sits exactly on the home view; the host unmounts the tube and reveals
-        // the real city there (map.reveal({ fromHome: true })), so the lines simply become the city
-        .call(done, [], 1.17 * k);
+      g.timeline({ onUpdate: push, onComplete: done })
+        .to(z, { zoom: 7, duration: 1.15 * k, ease: "power3.in" }, 0)
+        .to(z, { flat: 1, duration: 0.6 * k, ease: "power2.inOut" }, 0.15 * k)
+        .to(z, { tint: 1, duration: 0.6 * k, ease: "power2.inOut" }, 0.42 * k)
+        .to(z, { grid: 1, duration: 0.4 * k, ease: "power1.out" }, 0.7 * k)
+        .to(root, { autoAlpha: 0, duration: 0.3 * k, ease: "power1.out" }, 0.9 * k);
     };
     // switched to short after mount: skip the power-on, and leave on our own at 100%
     goShortRef.current = () => {
@@ -308,7 +256,6 @@ export function HoloBoot({ short, progress, onDone, rooms }: Props) {
             if (n !== shownLine.length) state.log = [...state.log.slice(0, -1), full.slice(0, n)];
           }
         }
-        crt?.set({ plotT: Math.min(1.05, st.shown * 1.1), blockT: st.shown });
         const blocks = Math.round(st.shown * BAR_BLOCKS);
         if (blocks !== lastBlocks) {
           lastBlocks = blocks;
@@ -359,7 +306,6 @@ export function HoloBoot({ short, progress, onDone, rooms }: Props) {
       disposed = true;
       cancelAnimationFrame(raf);
       window.clearTimeout(pendingPowerOn);
-      window.clearTimeout(plotTimer);
       g.killTweensOf(st);
       window.removeEventListener("resize", layout);
       window.removeEventListener("keydown", onKey);

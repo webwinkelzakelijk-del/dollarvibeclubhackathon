@@ -19,20 +19,20 @@ const ICONS: Record<string, ReactNode> = {
 };
 
 function Delta({ now, prev }: { now: number; prev: number }) {
-  if (!prev && !now) return <span className="text-[#F4F1E9]/40">—</span>;
+  if (!prev && !now) return <span className="text-[#DCE6FF]/40">—</span>;
   if (!prev) return <span className="text-[#72C6BD]">new</span>;
   const pct = Math.round(((now - prev) / prev) * 100);
   return (
     <span className={pct >= 0 ? "text-[#72C6BD]" : "text-[#F08A7E]"}>
-      {pct >= 0 ? "↑" : "↓"} {Math.abs(pct)}% <span className="text-[#F4F1E9]/40">vs last week</span>
+      {pct >= 0 ? "↑" : "↓"} {Math.abs(pct)}% <span className="text-[#DCE6FF]/40">vs last week</span>
     </span>
   );
 }
 
 function Kpi({ icon, label, value, children, className }: { icon: string; label: string; value: number | string; children?: ReactNode; className?: string }) {
   return (
-    <div className={cx("vt-ink rounded-[3px] bg-[#171D26] p-4 sm:p-5", className)}>
-      <div className="flex items-center gap-2 text-[13px] text-[#F4F1E9]/70">
+    <div className={cx("vt-ink rounded-[3px] bg-[#0A1733] p-4 sm:p-5", className)}>
+      <div className="flex items-center gap-2 text-[13px] text-[#DCE6FF]/70">
         <span className="grid h-8 w-8 place-items-center rounded-[2px] bg-[#72C6BD]/10 text-[#72C6BD]">
           <svg viewBox="0 0 22 22" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             {ICONS[icon]}
@@ -82,9 +82,9 @@ export function AnalyticsView({ initial, rooms, locked, origin }: { initial: Ana
     <div className="mx-auto max-w-6xl px-4 pb-24 pt-8 sm:px-6 sm:pt-10">
       <header className="vt-fade-up mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="hp-label text-[#9FD8D1]">Analytics</p>
+          <p className="hp-label text-[#5FB6FF]">Analytics</p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">{data.room.name}</h1>
-          <p className="mt-1 text-sm text-[#F4F1E9]/60">How visitors find and use your storefront. No personal data is collected.</p>
+          <p className="mt-1 text-sm text-[#DCE6FF]/60">How visitors find and use your storefront. No personal data is collected.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {rooms.length > 1 && (
@@ -92,7 +92,7 @@ export function AnalyticsView({ initial, rooms, locked, origin }: { initial: Ana
               aria-label="Room"
               value={data.room.slug}
               onChange={(e) => load(data.days as 7 | 30, e.target.value)}
-              className="h-10 max-w-[220px] rounded-[3px] border border-white/10 bg-[#171D26] px-3 text-sm focus:border-[#72C6BD] focus:outline-none"
+              className="h-10 max-w-[220px] rounded-[3px] border border-white/10 bg-[#0A1733] px-3 text-sm focus:border-[#72C6BD] focus:outline-none"
             >
               {rooms.map((r) => (
                 <option key={r.slug} value={r.slug}>
@@ -102,14 +102,14 @@ export function AnalyticsView({ initial, rooms, locked, origin }: { initial: Ana
               ))}
             </select>
           )}
-          <div className="flex rounded-[3px] border border-white/10 bg-[#171D26] p-1" role="tablist" aria-label="Range">
+          <div className="flex rounded-[3px] border border-white/10 bg-[#0A1733] p-1" role="tablist" aria-label="Range">
             {([7, 30] as const).map((d) => (
               <button
                 key={d}
                 role="tab"
                 aria-selected={data.days === d}
                 onClick={() => load(d)}
-                className={cx("rounded-[2px] px-3 py-1.5 text-xs font-semibold", data.days === d ? "bg-white/10 text-[#F4F1E9]" : "text-[#F4F1E9]/55 hover:text-[#F4F1E9]")}
+                className={cx("rounded-[2px] px-3 py-1.5 text-xs font-semibold", data.days === d ? "bg-white/10 text-[#DCE6FF]" : "text-[#DCE6FF]/55 hover:text-[#DCE6FF]")}
               >
                 {d} days
               </button>
@@ -119,7 +119,7 @@ export function AnalyticsView({ initial, rooms, locked, origin }: { initial: Ana
       </header>
 
       {data.demo && (
-        <div className="mb-6 flex flex-col gap-2 rounded-[3px] border border-dashed border-[#9FD8D1]/55 bg-[#9FD8D1]/[0.07] px-4 py-3 text-[13px] text-[#9FD8D1] sm:flex-row sm:items-center sm:justify-between">
+        <div className="mb-6 flex flex-col gap-2 rounded-[3px] border border-dashed border-[#5FB6FF]/55 bg-[#5FB6FF]/[0.07] px-4 py-3 text-[13px] text-[#5FB6FF] sm:flex-row sm:items-center sm:justify-between">
           <span>
             <b>Demo data.</b> Sample numbers for a showcase storefront — never mixed into real members&apos; analytics.
           </span>
@@ -145,55 +145,55 @@ export function AnalyticsView({ initial, rooms, locked, origin }: { initial: Ana
           <Delta now={t.leads} prev={t.leadsPrev} />
         </Kpi>
         <Kpi icon="rsvps" label="Launch RSVPs" value={t.rsvps ?? "—"} className="col-span-2 lg:col-span-1">
-          <span className="text-[#F4F1E9]/40">all launches</span>
+          <span className="text-[#DCE6FF]/40">all launches</span>
         </Kpi>
       </div>
 
       <div className="relative mt-4">
         <div className={cx("grid items-start gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]", gated && "pointer-events-none select-none blur-[3px]")} aria-hidden={gated || undefined}>
-          <section className="vt-ink min-w-0 rounded-[3px] bg-[#171D26] p-4 sm:p-5">
+          <section className="vt-ink min-w-0 rounded-[3px] bg-[#0A1733] p-4 sm:p-5">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="font-semibold">Daily activity</h2>
-              <span className="text-[12px] text-[#F4F1E9]/45">last {data.days} days</span>
+              <span className="text-[12px] text-[#DCE6FF]/45">last {data.days} days</span>
             </div>
             <LineChart data={data.series} />
           </section>
           <div className="flex min-w-0 flex-col gap-4">
-            <section className="vt-ink rounded-[3px] bg-[#171D26] p-4 sm:p-5">
+            <section className="vt-ink rounded-[3px] bg-[#0A1733] p-4 sm:p-5">
               <h2 className="mb-3 font-semibold">Visitor journey</h2>
               <ul className="space-y-2.5">
                 {data.funnel.map((f, i) => (
                   <li key={f.kind}>
                     <div className="flex justify-between text-[12.5px]">
-                      <span className="text-[#F4F1E9]/75">{FUNNEL_LABEL[f.kind]}</span>
-                      <span className="tabular-nums text-[#F4F1E9]">
+                      <span className="text-[#DCE6FF]/75">{FUNNEL_LABEL[f.kind]}</span>
+                      <span className="tabular-nums text-[#DCE6FF]">
                         {f.count.toLocaleString()}
-                        {i > 0 && data.funnel[0].count > 0 && <span className="ml-1.5 text-[#F4F1E9]/40">{Math.round((f.count / data.funnel[0].count) * 100)}%</span>}
+                        {i > 0 && data.funnel[0].count > 0 && <span className="ml-1.5 text-[#DCE6FF]/40">{Math.round((f.count / data.funnel[0].count) * 100)}%</span>}
                       </span>
                     </div>
                     <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
-                      <div className="h-full rounded-full bg-gradient-to-r from-[#72C6BD] to-[#9FD8D1] transition-[width] duration-700" style={{ width: `${(f.count / fmax) * 100}%` }} />
+                      <div className="h-full rounded-full bg-gradient-to-r from-[#72C6BD] to-[#5FB6FF] transition-[width] duration-700" style={{ width: `${(f.count / fmax) * 100}%` }} />
                     </div>
                   </li>
                 ))}
               </ul>
             </section>
-            <section className="vt-ink rounded-[3px] bg-[#171D26] p-4 sm:p-5">
+            <section className="vt-ink rounded-[3px] bg-[#0A1733] p-4 sm:p-5">
               <h2 className="mb-3 font-semibold">Top referrers</h2>
               {data.referrers.length ? (
                 <ul className="space-y-2">
                   {data.referrers.map((r) => (
                     <li key={r.ref} className="flex items-center gap-3 text-[13px]">
-                      <span className="w-20 shrink-0 truncate font-mono text-[#F4F1E9]/80">{r.ref}</span>
+                      <span className="w-20 shrink-0 truncate font-mono text-[#DCE6FF]/80">{r.ref}</span>
                       <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.06]">
-                        <span className="block h-full rounded-full bg-[#9FD8D1]" style={{ width: `${(r.count / rmax) * 100}%` }} />
+                        <span className="block h-full rounded-full bg-[#A9B7FF]" style={{ width: `${(r.count / rmax) * 100}%` }} />
                       </span>
                       <span className="w-10 text-right tabular-nums">{r.count}</span>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="text-[13px] text-[#F4F1E9]/50">No tagged visits yet. Add <code className="font-mono">?ref=</code> to links you share.</p>
+                <p className="text-[13px] text-[#DCE6FF]/50">No tagged visits yet. Add <code className="font-mono">?ref=</code> to links you share.</p>
               )}
               <CopyField
                 className="mt-4 max-w-full overflow-hidden"
@@ -206,9 +206,9 @@ export function AnalyticsView({ initial, rooms, locked, origin }: { initial: Ana
         </div>
         {gated && (
           <div className="absolute inset-0 grid place-items-center p-4">
-            <div className="vt-ink-strong max-w-sm rounded-[3px] bg-[#171D26] p-6 text-center">
+            <div className="vt-ink-strong max-w-sm rounded-[3px] bg-[#0A1733] p-6 text-center">
               <p className="text-lg font-semibold">Full analytics are part of Pro</p>
-              <p className="mt-1 text-sm text-[#F4F1E9]/60">See daily trends, the visitor journey and where your visitors come from.</p>
+              <p className="mt-1 text-sm text-[#DCE6FF]/60">See daily trends, the visitor journey and where your visitors come from.</p>
               <ButtonLink href="/dashboard/plan?plan=pro" className="mt-4">
                 Upgrade to Pro
               </ButtonLink>

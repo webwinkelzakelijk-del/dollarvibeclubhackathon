@@ -37,7 +37,7 @@ export function CopyButton({ value, className, label = "Copy", onCopy }: { value
       }}
       className={cx(
         "shrink-0 rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors",
-        done ? "border-[#72C6BD] bg-[#72C6BD]/15 text-[#72C6BD]" : "border-[#F4F1E9]/25 text-[#F4F1E9]/85 hover:border-[#F4F1E9]/60 hover:text-[#F4F1E9]",
+        done ? "border-[#72C6BD] bg-[#72C6BD]/15 text-[#72C6BD]" : "border-[#DCE6FF]/25 text-[#DCE6FF]/85 hover:border-[#DCE6FF]/60 hover:text-[#DCE6FF]",
         className,
       )}
       aria-label={done ? "Copied" : `${label} to clipboard`}
@@ -65,11 +65,11 @@ export function CopyField({
 }) {
   return (
     <div className={cx("min-w-0", className)}>
-      {label && <p className="mb-1.5 text-xs font-medium text-[#F4F1E9]/60">{label}</p>}
-      <div className="flex min-w-0 items-start gap-2 rounded-[2px] border border-[#F4F1E9]/15 bg-[#0C1017] py-2 pl-3 pr-2">
+      {label && <p className="mb-1.5 text-xs font-medium text-[#DCE6FF]/60">{label}</p>}
+      <div className="flex min-w-0 items-start gap-2 rounded-[2px] border border-[#DCE6FF]/15 bg-[#030B1C] py-2 pl-3 pr-2">
         <code
           className={cx(
-            "min-w-0 flex-1 font-mono text-[12.5px] leading-6 text-[#F4F1E9]",
+            "min-w-0 flex-1 font-mono text-[12.5px] leading-6 text-[#DCE6FF]",
             multiline ? "whitespace-pre-wrap break-all" : "overflow-x-auto whitespace-nowrap [scrollbar-width:none]",
           )}
         >

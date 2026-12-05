@@ -14,9 +14,7 @@
 export const BLOCK_VERT = /* glsl */ `
 attribute vec4 aState;
 attribute vec4 aMeta;
-attribute vec3 aBrand;     // brand primary colour (accent stripe)
 uniform float uTime;
-uniform float uCutIdx;     // C-3 room cut: instance index (-1 none)
 uniform float uLift;
 uniform float uFocus;      // instance index of the room in room view (-1 = none)
 uniform float uCap;
@@ -27,9 +25,6 @@ varying vec3 vViewDir;
 varying vec4 vState;
 varying vec4 vMeta;
 varying float vFocus;
-varying float vCut;
-varying float vWorldY;
-varying vec3 vBrand;
 void main() {
   vec3 size = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
   vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
@@ -43,22 +38,19 @@ void main() {
   vState = aState;
   vMeta = aMeta;
   vFocus = float(abs(mod(float(gl_InstanceID), uCap) - uFocus) < 0.5);
-  vCut = float(abs(mod(float(gl_InstanceID), uCap) - uCutIdx) < 0.5);
-  vWorldY = wp.y;
-  vBrand = aBrand;
   gl_Position = projectionMatrix * viewMatrix * wp;
 }
 `;
 
 export const BLOCK_FRAG = /* glsl */ `
 uniform float uTime;
-uniform vec3 uBody;        // Shadows (glass body)
-uniform vec3 uOutline;     // Outline cream (edges)
-uniform vec3 uGold;        // Signs gold (premium edges)
-uniform vec3 uActive;      // Active teal (hover, cut line)
+uniform vec3 uBlue;
+uniform vec3 uBlueHi;
+uniform vec3 uGold;
+uniform vec3 uGoldHi;
+uniform vec3 uIce;
 uniform float uDetail;     // 0 low tier (no scan bands), 1 full
 uniform float uGain;
-uniform float uCutY;       // C-3 room cut: world y above which the cut building is gone
 varying vec3 vLocal;
 varying vec3 vSize;
 varying vec3 vNormalW;
@@ -66,9 +58,6 @@ varying vec3 vViewDir;
 varying vec4 vState;
 varying vec4 vMeta;
 varying float vFocus;
-varying float vCut;
-varying float vWorldY;
-varying vec3 vBrand;
 
 void main() {
   float hover = vState.x;
@@ -81,23 +70,15 @@ void main() {
   float h = vSize.y;
   float y = vLocal.y;
 
-  // C-3 room cut: the top of the entered building is sliced away; a teal line on the cut
-  float cutLine = 0.0;
-  if (vCut > 0.5) {
-    if (vWorldY > uCutY) discard;
-    float fwc = fwidth(vWorldY) * 1.6 + 1e-4;
-    cutLine = 1.0 - smoothstep(0.0, fwc, uCutY - vWorldY);
-  }
-
   // distance to the box's nearest EDGE: on a face one axis distance is ~0, the edge distance is the middle one
   vec3 d = vec3(vSize.x * 0.5 - abs(vLocal.x), min(y, h - y), vSize.z * 0.5 - abs(vLocal.z));
   float mn = min(d.x, min(d.y, d.z));
   float mx = max(d.x, max(d.y, d.z));
   float mid = d.x + d.y + d.z - mn - mx;
-  float ew = 0.016 * min(vSize.x, vSize.z);
+  float ew = 0.02 * min(vSize.x, vSize.z);
   float aa = fwidth(mid) * 1.2 + 1e-4;
   float edge = 1.0 - smoothstep(ew - aa, ew + aa, mid);
-  float edgeGlow = exp(-mid / (ew * 5.0)) * 0.5;
+  float edgeGlow = exp(-mid / (ew * 6.0)) * 0.6;
 
   vec3 n = normalize(vNormalW);
   vec3 v = normalize(vViewDir);
@@ -111,42 +92,33 @@ void main() {
   float fla = fwidth(y) * 1.5 + 1e-4;
   float floorLine = isSide * (1.0 - smoothstep(0.0, fla + ew * 0.35, fl)) * step(0.5 * floorH, y) * step(y, h - 0.5 * floorH);
 
-  // fine facade grid (windows) + a slow scan band climbing the block
-  float u = abs(n.x) > 0.5 ? vLocal.z : vLocal.x;
-  vec2 g = vec2(u / 2.2, y / 2.8);
-  vec2 gfw = fwidth(g);
-  vec2 gg = abs(fract(g) - 0.5) / max(gfw, vec2(1e-4));
-  float grid = isSide * (1.0 - min(min(gg.x, gg.y), 1.0)) * (1.0 - smoothstep(0.2, 0.5, max(gfw.x, gfw.y)));
-  float band = pow(0.5 + 0.5 * sin((y / max(h, 0.001)) * 6.283 - uTime * 1.2 + vMeta.w * 6.283), 16.0);
-  float scan = uDetail * band * 0.16;
+  // scanlines: fine static raster + a slow bright band climbing the block
+  float raster = 0.5 + 0.5 * sin(y * 38.0 / max(floorH, 0.5));
+  float band = pow(0.5 + 0.5 * sin((y / max(h, 0.001)) * 6.283 * 1.0 - uTime * 1.6 + vMeta.w * 6.283), 14.0);
+  float scan = uDetail * (raster * 0.06 + band * 0.22);
 
-  vec3 edgeCol = mix(uOutline, uGold, gold);
-  if (kind > 0.5 && kind < 1.5) edgeCol = mix(uOutline, uActive, 0.35);        // Tribe Center hub
-  if (kind > 2.5) edgeCol = mix(uOutline, uGold, gold);                         // antenna
+  vec3 base = mix(uBlue, uGold, gold);
+  vec3 hi = mix(uBlueHi, uGoldHi, gold);
+  if (kind > 0.5 && kind < 1.5) { base = mix(uBlue, uBlueHi, 0.6); hi = mix(uBlueHi, uIce, 0.6); }      // hub: brighter, whiter
+  if (kind > 1.5) { base = mix(uBlueHi, uIce, 0.35); hi = uIce; }                   // mainframe pillar / antenna
+  if (kind > 2.5 && gold > 0.5) { base = uGoldHi; hi = mix(uGoldHi, uIce, 0.5); }
 
-  // BODY = dark translucent Shadows glass under the bloom threshold; LINES (edges) carry the light.
+  // BODY = dark translucent glass that stays under the map's bloom threshold; LINES (edges, floor lines)
+  // carry the light, so bloom only ever catches crisp edges (uGain scales the lines only).
   float g01 = clamp(y / max(h, 0.001), 0.0, 1.0);
-  vec3 body = uBody * (0.2 + 0.12 * g01 + isTop * 0.1) + edgeCol * (fres * 0.07 + scan * 0.25 + grid * 0.07) + uGold * gold * 0.035;
-  if (kind > 0.5 && kind < 1.5) body = uBody * (0.24 + 0.1 * g01) + uActive * (0.05 + fres * 0.08);
-  vec3 lines = edgeCol * edge * 0.95 + edgeCol * (edgeGlow * 0.12 + floorLine * 0.32);
+  vec3 body = base * (0.11 + 0.1 * g01) + hi * (fres * 0.13 + isTop * 0.07 + scan * 0.3);
+  if (kind > 0.5 && kind < 1.5) body *= 1.3;                      // hub: a touch lighter, still capped
+  vec3 lines = mix(hi, uIce, 0.3) * edge * 1.1 + hi * (edgeGlow * 0.16 + floorLine * 0.5);
   float topFloor = smoothstep(h - floorH * 1.05, h - floorH * 0.95, y);
-  lines += edgeCol * flash * (0.6 * topFloor * isSide + 0.12);       // vote growth: the newest floor lights up
-  if (kind > 0.5 && kind < 1.5) lines *= 0.6;
-  // hover = Active teal
-  lines = mix(lines, uActive * (edge * 1.1 + edgeGlow * 0.2 + floorLine * 0.35), hover * 0.75);
-  body += uActive * hover * (0.05 + fres * 0.1);
-  // thin brand-colour accent stripe just under the roof line (room bodies only)
-  float sy = h - min(2.2, h * 0.08);
-  float sw = 0.45;
-  float stripe = isSide * step(kind, 0.5) * (1.0 - smoothstep(sw - fla, sw + fla, abs(y - sy))) * step(0.01, dot(vBrand, vec3(1.0)));
-  vec3 col = body + lines * uGain;
-  col = mix(col, vBrand * (0.75 + 0.25 * uGain), stripe * 0.95);
-  float alpha = 0.62 + fres * 0.18 + edge * 0.38 + isTop * 0.06 + floorLine * 0.12 + hover * 0.06 + stripe * 0.3;
+  lines += hi * flash * (0.6 * topFloor * isSide + 0.12);            // vote growth: the newest floor lights up
+  if (kind > 0.5 && kind < 1.5) lines *= 0.62;                     // hub: capped so it never saturates to a white blob
+  vec3 col = body * (1.0 + hover * 0.9) + lines * uGain * (1.0 + hover * 0.35);
+  float alpha = 0.58 + fres * 0.2 + edge * 0.42 + isTop * 0.06 + floorLine * 0.15 + hover * 0.08;
 
-  // mainframe pillar / antenna: small, pulsing
+  // mainframe pillar / antenna: small, pulsing, allowed to bloom
   if (kind > 1.5) {
     float p = 0.75 + 0.25 * sin(uTime * 3.2 + vMeta.w * 6.283);
-    col = edgeCol * p * (0.8 + edge * 0.4) * uGain;
+    col = hi * p * (0.9 + edge * 0.4) * uGain * 1.4;
     alpha = 0.65 + 0.3 * p;
   }
 
@@ -157,18 +129,15 @@ void main() {
     if (y > cut) {
       float ghost = edge * 0.35 + floorLine * 0.12;
       if (ghost < 0.02) discard;
-      col = uActive * (0.6 + 0.4 * sin(uTime * 22.0 + y * 3.0));
+      col = hi * (0.6 + 0.4 * sin(uTime * 22.0 + y * 3.0));
       alpha = ghost * (0.35 + 0.65 * build);
     }
-    col += uActive * scanBand * 1.2 * uGain;
+    col += uIce * scanBand * 1.4 * uGain;
     alpha = min(1.0, alpha + scanBand * 0.6);
   }
 
-  // room view: the entered block turns into a faint shell so the room reads through it
-  if (vFocus > 0.5) { if (edge < 0.05 && cutLine < 0.05) discard; alpha = edge * 0.35; col = edgeCol * edge; }
-
-  col = mix(col, uActive * 1.1, cutLine);
-  alpha = max(alpha, cutLine);
+  // room view: the entered block turns into a faint shell so the hologram panel reads through it
+  if (vFocus > 0.5) { if (edge < 0.05) discard; alpha = edge * 0.35; col = hi * edge; }
 
   // filters / search: everything else dims
   col *= mix(1.0, 0.22, dim);
@@ -299,40 +268,30 @@ void main() {
 }
 `;
 
-/* Brand names: instanced billboards reading one canvas atlas (2 columns x rows of 512x64 labels), constant size
- * on screen. aLab: x atlas slot · y hover lift 0..1 · z dim/hidden 0..1 · w height above the ground (world).
- * aLab2: x premium 0/1 · y premium index. Zoom LOD (uFocusDist = camera -> ground focus distance):
- *   far  (> uMidFar): premium only, a gold dot + name beside the building
- *   mid  (uSignNear .. uMidFar): every brand name above its building
- *   close (< uSignNear): names hand over to the rooftop signs */
+/* Brand name holograms: instanced billboards reading one canvas atlas (2 columns x rows of 512x64 labels).
+ * aLab: x atlas slot · y hover lift 0..1 · z dim 0..1 · w height above the ground (world). Fade in at close zoom. */
 export const LABEL_VERT = /* glsl */ `
 attribute vec4 aLab;
-attribute vec4 aLab2;
 uniform float uRows;
+uniform float uW;
 uniform float uLift;
-uniform float uPx;
-uniform float uViewportH;
-uniform float uSignNear;
-uniform float uMidFar;
+uniform float uNear;
+uniform float uFar;
 uniform float uFocusDist;
 uniform float uTime;
 varying vec2 vUv;
 varying float vA;
 void main() {
   vec4 c = viewMatrix * modelMatrix * vec4(instanceMatrix[3].xyz + vec3(0.0, aLab.w + aLab.y * uLift, 0.0), 1.0);
-  float wpp = -c.z * 2.0 / (projectionMatrix[1][1] * uViewportH);
-  float prem = aLab2.x;
-  float mid = smoothstep(uSignNear * 0.92, uSignNear * 1.05, uFocusDist) * (1.0 - smoothstep(uMidFar * 0.95, uMidFar * 1.08, uFocusDist));
-  float far = smoothstep(uMidFar * 0.95, uMidFar * 1.08, uFocusDist);
-  float w = uPx * wpp * mix(1.0, 0.92, far);
-  float side = mod(aLab2.y, 2.0) < 0.5 ? 1.0 : -1.0;
+  float d = -c.z;
+  // world size far away, capped on screen up close (a label never balloons over the view)
+  float w = min(uW, d * 0.22);
   c.xy += position.xy * vec2(w, w / 8.0);
-  c.x += side * (w * 0.5 - 6.0 * wpp) * far * prem;
-  c.y += w / 16.0 + 4.0 * wpp;
+  c.y += sin(uTime * 1.1 + aLab.x) * w * 0.01;
   float col = mod(aLab.x, 2.0);
   float row = floor(aLab.x / 2.0);
   vUv = vec2((col + uv.x) / 2.0, 1.0 - (row + 1.0 - uv.y) / uRows);
-  vA = max(mid, far * prem) * (1.0 - aLab.z) * step(0.0, -c.z);
+  vA = smoothstep(uFar, uNear, d) * (1.0 - aLab.z) * (1.0 - smoothstep(uFocusDist * 1.08, uFocusDist * 1.55, d)) * smoothstep(uNear * 0.12, uNear * 0.3, d);
   gl_Position = projectionMatrix * c;
 }
 `;
@@ -346,50 +305,9 @@ varying float vA;
 void main() {
   if (vA < 0.01) discard;
   vec4 t = texture2D(uMap, vUv);
+  float scan = 0.85 + 0.15 * sin(vUv.y * 900.0 - uTime * 4.0);
   float a = t.a * vA;
   if (a < 0.01) discard;
-  gl_FragColor = vec4(t.rgb * (0.8 + 0.2 * uGain), a);
-}
-`;
-
-/* Rooftop SIGNS: one instanced quad per brand, standing on the roof and turning (yaw only) to face the camera.
- * Atlas: dark Canvas plate, gold frame, logo + brand name in Signs gold (cols x rows slots, 4:1).
- * aSign: x atlas slot · y width (world) · z base height (world) · w visibility 0..1 (0 = hidden / cut). */
-export const SIGN_VERT = /* glsl */ `
-attribute vec4 aSign;
-uniform float uRows;
-uniform float uCols;
-uniform float uSignNear;
-uniform float uFocusDist;
-uniform float uLift;
-varying vec2 vUv;
-varying float vA;
-void main() {
-  vec3 base = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz + vec3(0.0, aSign.z, 0.0);
-  vec2 f = cameraPosition.xz - base.xz;
-  float fl = length(f);
-  f = fl > 1e-3 ? f / fl : vec2(0.0, 1.0);
-  vec3 right = vec3(f.y, 0.0, -f.x);
-  float w = aSign.y;
-  vec3 p = base + right * position.x * w + vec3(0.0, (position.y + 0.5) * w * 0.25, 0.0);
-  float col = mod(aSign.x, uCols);
-  float row = floor(aSign.x / uCols);
-  vUv = vec2((col + uv.x) / uCols, 1.0 - (row + 1.0 - uv.y) / uRows);
-  vA = aSign.w * (1.0 - smoothstep(uSignNear * 0.95, uSignNear * 1.08, uFocusDist));
-  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
-}
-`;
-
-export const SIGN_FRAG = /* glsl */ `
-uniform sampler2D uMap;
-uniform float uGain;
-varying vec2 vUv;
-varying float vA;
-void main() {
-  if (vA < 0.01) discard;
-  vec4 t = texture2D(uMap, vUv);
-  float a = t.a * vA;
-  if (a < 0.02) discard;
-  gl_FragColor = vec4(t.rgb * (0.78 + 0.22 * uGain), a);
+  gl_FragColor = vec4(t.rgb * scan * (0.55 + 0.4 * uGain), a);
 }
 `;

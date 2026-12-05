@@ -4,14 +4,14 @@
    Tokens: H-1 publishes them in src/styles/holo.css; these :where(:root) fallbacks have zero
    specificity, so H-1's :root values always win. Font vars come from the root layout. */
 :where(:root) {
-  --holo-bg: #10151d;
-  --holo-deep: #0c1017;
-  --holo-panel: rgba(16, 21, 29, 0.72);
-  --holo-line: rgba(244, 241, 233, 0.18);
-  --holo-glow: #72c6bd;
-  --holo-glow-2: #9fd8d1;
-  --holo-ice: #f4f1e9;
-  --holo-dim: #8593a1;
+  --holo-bg: #020814;
+  --holo-deep: #04112a;
+  --holo-panel: rgba(14, 24, 48, 0.72);
+  --holo-line: rgba(120, 170, 255, 0.18);
+  --holo-glow: #2f8bff;
+  --holo-glow-2: #5fb6ff;
+  --holo-ice: #dce6ff;
+  --holo-dim: #6e7fa6;
   --holo-gold: #f2c06b;
   --holo-teal: #72c6bd;
   --holo-chamfer: 14px;
@@ -19,9 +19,9 @@
 :root {
   --hp-display: var(--holo-font-sans, var(--font-holo-sans)), "Inter Tight", system-ui, sans-serif;
   --hp-mono: var(--holo-font-mono, var(--font-holo-mono)), "JetBrains Mono", ui-monospace, monospace;
-  --hp-line-strong: rgba(244, 241, 233, 0.32);
-  --hp-fill: #10151d;
-  --hp-fill-2: #171d26;
+  --hp-line-strong: rgba(120, 170, 255, 0.32);
+  --hp-fill: #071330;
+  --hp-fill-2: #0a1a3d;
 }
 
 .vt-page {
@@ -29,10 +29,10 @@
   min-height: 100dvh;
   background-color: var(--holo-bg);
   background-image:
-    radial-gradient(ellipse 70% 45% at 50% -8%, rgba(114, 198, 189, 0.22), transparent 62%),
-    radial-gradient(ellipse 40% 35% at 100% 30%, rgba(114, 198, 189, 0.07), transparent 60%),
-    linear-gradient(rgba(244, 241, 233, 0.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(244, 241, 233, 0.045) 1px, transparent 1px);
+    radial-gradient(ellipse 70% 45% at 50% -8%, rgba(47, 139, 255, 0.22), transparent 62%),
+    radial-gradient(ellipse 40% 35% at 100% 30%, rgba(95, 182, 255, 0.07), transparent 60%),
+    linear-gradient(rgba(120, 170, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(120, 170, 255, 0.045) 1px, transparent 1px);
   background-size: auto, auto, 48px 48px, 48px 48px;
   background-position: 0 0, 0 0, -1px -1px, -1px -1px;
   background-attachment: fixed;
@@ -77,14 +77,14 @@
   z-index: -1;
   clip-path: inherit;
   background:
-    linear-gradient(180deg, rgba(114, 198, 189, 0.06), transparent 38%),
+    linear-gradient(180deg, rgba(95, 182, 255, 0.06), transparent 38%),
     var(--hp-fill);
   pointer-events: none;
 }
 .vt-ink-strong::before {
   background:
-    radial-gradient(ellipse 90% 60% at 0% 0%, rgba(114, 198, 189, 0.14), transparent 60%),
-    linear-gradient(180deg, rgba(114, 198, 189, 0.07), transparent 40%),
+    radial-gradient(ellipse 90% 60% at 0% 0%, rgba(47, 139, 255, 0.14), transparent 60%),
+    linear-gradient(180deg, rgba(95, 182, 255, 0.07), transparent 40%),
     var(--hp-fill-2);
 }
 .vt-ink::after,
@@ -111,7 +111,7 @@
 .hp-gold.hp-panel { background: rgba(242, 192, 107, 0.5) !important; }
 .hp-glow.vt-ink,
 .hp-glow.vt-ink-strong,
-.hp-glow.hp-panel { background: rgba(114, 198, 189, 0.6) !important; }
+.hp-glow.hp-panel { background: rgba(95, 182, 255, 0.6) !important; }
 /* a panel with nothing cut (scroll containers, wide tables) */
 .hp-flat.vt-ink,
 .hp-flat.vt-ink-strong { clip-path: none; }
@@ -148,7 +148,7 @@
   height: 1px;
   background: linear-gradient(90deg, var(--holo-glow-2), var(--holo-line) 30%, transparent);
 }
-.hp-glow-text { text-shadow: 0 0 18px rgba(114, 198, 189, 0.55); }
+.hp-glow-text { text-shadow: 0 0 18px rgba(47, 139, 255, 0.55); }
 
 }
 
@@ -180,9 +180,9 @@
 .hp-btn:hover { background: var(--holo-glow-2) !important; }
 .hp-btn:hover::before { background: color-mix(in srgb, var(--fill) 82%, var(--holo-glow)); }
 .hp-btn:active { transform: translateY(1px); }
-.hp-btn--primary { --fill: linear-gradient(180deg, #72c6bd, #4f9e96); background: #9fd8d1 !important; color: #10151d !important; text-shadow: none; filter: drop-shadow(0 0 12px rgba(114, 198, 189, 0.45)); }
-.hp-btn--primary:hover { filter: drop-shadow(0 0 18px rgba(114, 198, 189, 0.75)); background: #f4f1e9 !important; }
-.hp-btn--primary:hover::before { background: linear-gradient(180deg, #72c6bd, #72c6bd); }
+.hp-btn--primary { --fill: linear-gradient(180deg, #3d97ff, #1f6fe0); background: #8cc8ff !important; color: #fff !important; text-shadow: 0 0 10px rgba(255, 255, 255, 0.35); filter: drop-shadow(0 0 12px rgba(47, 139, 255, 0.45)); }
+.hp-btn--primary:hover { filter: drop-shadow(0 0 18px rgba(47, 139, 255, 0.75)); background: #dce6ff !important; }
+.hp-btn--primary:hover::before { background: linear-gradient(180deg, #55a6ff, #2f8bff); }
 .hp-btn--teal { --fill: rgba(114, 198, 189, 0.16); background: rgba(114, 198, 189, 0.7) !important; color: #b9f0e9 !important; }
 .hp-btn--teal:hover { background: #72c6bd !important; }
 .hp-btn--teal:hover::before { background: rgba(114, 198, 189, 0.28); }
@@ -203,9 +203,9 @@
 .vt-page input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):focus,
 .vt-page textarea:focus,
 .vt-page select:focus {
-  box-shadow: 0 0 0 1px var(--holo-glow), 0 0 14px rgba(114, 198, 189, 0.35);
+  box-shadow: 0 0 0 1px var(--holo-glow), 0 0 14px rgba(47, 139, 255, 0.35);
 }
-.vt-page ::selection { background: rgba(114, 198, 189, 0.45); color: #fff; }
+.vt-page ::selection { background: rgba(47, 139, 255, 0.45); color: #fff; }
 
 /* HUD frame corners for page heroes */
 .hp-frame { position: relative; }
@@ -239,11 +239,11 @@
 }
 .hp-table td { padding: 12px; border-bottom: 1px solid var(--holo-line); vertical-align: middle; }
 .hp-table tbody tr { transition: background-color 0.2s; }
-.hp-table tbody tr:hover { background: rgba(114, 198, 189, 0.06); }
+.hp-table tbody tr:hover { background: rgba(47, 139, 255, 0.06); }
 
 /* scan line sweep used on hero panels */
 @keyframes hp-scan { from { transform: translateY(-100%); } to { transform: translateY(400%); } }
-.hp-scan { position: absolute; inset: 0 0 auto 0; height: 25%; background: linear-gradient(180deg, transparent, rgba(114, 198, 189, 0.08), transparent); animation: hp-scan 5s linear infinite; pointer-events: none; }
+.hp-scan { position: absolute; inset: 0 0 auto 0; height: 25%; background: linear-gradient(180deg, transparent, rgba(95, 182, 255, 0.08), transparent); animation: hp-scan 5s linear infinite; pointer-events: none; }
 @keyframes hp-pulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
 .hp-pulse { animation: hp-pulse 2.2s ease-in-out infinite; }
 
@@ -375,31 +375,31 @@ html.lenis, html.lenis body { height: auto; }
    showcase) still use the pre-HOLO gold Tailwind arbitraries. Remap them here instead of forking those files.
    Gold stays only where a page opts in with .hp-keep-gold (sponsors / premium). */
 :where(.vt-console-body, .vt-page) :not(.hp-keep-gold, .hp-keep-gold *)[class*="bg-[#F2C06B]"]:not([class*="bg-[#F2C06B]/"]) {
-  background: linear-gradient(180deg, #72c6bd, #4f9e96) !important;
-  color: #10151d !important;
-  border-color: #9fd8d1 !important;
+  background: linear-gradient(180deg, #4aa0ff, #1f6fe0) !important;
+  color: #fff !important;
+  border-color: #8cc8ff !important;
   border-radius: 0 !important;
-  box-shadow: 0 0 16px -4px rgba(114, 198, 189, 0.7) !important;
+  box-shadow: 0 0 16px -4px rgba(47, 139, 255, 0.7) !important;
 }
 :where(.vt-console-body, .vt-page) :not(.hp-keep-gold, .hp-keep-gold *)[class*="bg-[#F2C06B]/"] {
-  background-color: rgba(114, 198, 189, 0.12) !important;
+  background-color: rgba(47, 139, 255, 0.12) !important;
 }
-:where(.vt-console-body, .vt-page) :not(.hp-keep-gold, .hp-keep-gold *)[class*="text-[#F2C06B]"] { color: #9fd8d1 !important; }
-:where(.vt-console-body, .vt-page) :not(.hp-keep-gold, .hp-keep-gold *)[class*="border-[#F2C06B]"] { border-color: rgba(114, 198, 189, 0.55) !important; }
+:where(.vt-console-body, .vt-page) :not(.hp-keep-gold, .hp-keep-gold *)[class*="text-[#F2C06B]"] { color: #5fb6ff !important; }
+:where(.vt-console-body, .vt-page) :not(.hp-keep-gold, .hp-keep-gold *)[class*="border-[#F2C06B]"] { border-color: rgba(95, 182, 255, 0.55) !important; }
 :where(.vt-console-body, .vt-page) :not(.hp-keep-gold, .hp-keep-gold *)[class*="from-[#F"][class*="to-[#E"] {
-  background: linear-gradient(180deg, #72c6bd, #4f9e96) !important;
-  color: #10151d !important;
+  background: linear-gradient(180deg, #4aa0ff, #1f6fe0) !important;
+  color: #fff !important;
   border-radius: 0 !important;
 }
 :where(.vt-console-body) :is(button, a)[class*="rounded-full"]:not([aria-hidden]) { border-radius: 0; }
 
 /* Space editor (features/space, var-driven): HOLO palette + mono HUD labels, no fork of its CSS */
 .vt-console-body .vts-ed {
-  --ink: #f4f1e9;
-  --mute: rgba(244, 241, 233, 0.62);
-  --line: rgba(244, 241, 233, 0.18);
-  --glass: rgba(16, 21, 29, 0.72);
-  --gold: #9fd8d1;
+  --ink: #dce6ff;
+  --mute: rgba(220, 230, 255, 0.62);
+  --line: rgba(120, 170, 255, 0.18);
+  --glass: rgba(14, 24, 48, 0.72);
+  --gold: #5fb6ff;
   font-family: var(--hp-display);
 }
 .vt-console-body .vts-ed .vts-eyebrow {
@@ -410,41 +410,41 @@ html.lenis, html.lenis body { height: auto; }
 
 /* HOLO skin for Lane J community widgets (poll manager etc.) when they sit on a HOLO page: wrap in .hp-vtc */
 .hp-vtc {
-  --vtc-ink: #10151d;
-  --vtc-ink-2: #171d26;
-  --vtc-ink-3: #222a35;
-  --vtc-line: #f4f1e9;
-  --vtc-sign: #9fd8d1;
+  --vtc-ink: #071330;
+  --vtc-ink-2: #0a1a3d;
+  --vtc-ink-3: #10234d;
+  --vtc-line: #dce6ff;
+  --vtc-sign: #5fb6ff;
   --vtc-screen: #72c6bd;
 }
 .hp-vtc .vtc-panel {
-  background: linear-gradient(180deg, rgba(114, 198, 189, 0.06), transparent 38%), #10151d;
-  border: 1px solid rgba(244, 241, 233, 0.32);
+  background: linear-gradient(180deg, rgba(95, 182, 255, 0.06), transparent 38%), #071330;
+  border: 1px solid rgba(120, 170, 255, 0.32);
   border-radius: 0;
   box-shadow: none;
 }
 .hp-vtc .vtc-btn,
-.hp-vtc .vtc-chip { border-radius: 0; font-family: var(--hp-mono); text-transform: uppercase; letter-spacing: 0.1em; font-size: 12px; border-color: rgba(244, 241, 233, 0.4); }
-.hp-vtc .vtc-btn--sign { background: linear-gradient(180deg, #72c6bd, #4f9e96); color: #10151d; box-shadow: 0 0 14px rgba(114, 198, 189, 0.45); }
-.hp-vtc .vtc-btn--sign:hover { background: linear-gradient(180deg, #72c6bd, #72c6bd); box-shadow: 0 0 20px rgba(114, 198, 189, 0.7); }
+.hp-vtc .vtc-chip { border-radius: 0; font-family: var(--hp-mono); text-transform: uppercase; letter-spacing: 0.1em; font-size: 12px; border-color: rgba(120, 170, 255, 0.4); }
+.hp-vtc .vtc-btn--sign { background: linear-gradient(180deg, #3d97ff, #1f6fe0); color: #fff; box-shadow: 0 0 14px rgba(47, 139, 255, 0.45); }
+.hp-vtc .vtc-btn--sign:hover { background: linear-gradient(180deg, #55a6ff, #2f8bff); box-shadow: 0 0 20px rgba(47, 139, 255, 0.7); }
 .hp-vtc .vtc-chip[aria-pressed="true"] { color: #fff; }
-.hp-vtc .vtc-input { border-radius: 0; border-color: rgba(244, 241, 233, 0.32); }
-.hp-vtc .vtc-input:focus { border-color: #9fd8d1; box-shadow: 0 0 0 1px #72c6bd, 0 0 14px rgba(114, 198, 189, 0.35); }
-.hp-vtc .vtc-link { color: #9fd8d1; text-decoration-color: rgba(114, 198, 189, 0.45); }
+.hp-vtc .vtc-input { border-radius: 0; border-color: rgba(120, 170, 255, 0.32); }
+.hp-vtc .vtc-input:focus { border-color: #5fb6ff; box-shadow: 0 0 0 1px #2f8bff, 0 0 14px rgba(47, 139, 255, 0.35); }
+.hp-vtc .vtc-link { color: #8ccbff; text-decoration-color: rgba(95, 182, 255, 0.45); }
 .hp-vtc .vtc-h { font-family: var(--hp-display); }
 
 /* HOLO skin for Lane M connect (inbox / people panels) on HOLO pages: wrap in .hp-vtm.
    Blue replaces gold, square hairline shapes, chamfered page card; avatars stay round. */
 .hp-vtm .vtm-root {
-  --vtm-ink: #f4f1e9;
-  --vtm-muted: rgba(244, 241, 233, 0.62);
-  --vtm-faint: rgba(244, 241, 233, 0.38);
-  --vtm-line: rgba(244, 241, 233, 0.16);
-  --vtm-line-2: rgba(244, 241, 233, 0.32);
-  --vtm-bg: #10151d;
-  --vtm-bg-2: #171d26;
-  --vtm-bg-3: #222a35;
-  --vtm-gold: #9fd8d1;
+  --vtm-ink: #dce6ff;
+  --vtm-muted: rgba(220, 230, 255, 0.62);
+  --vtm-faint: rgba(220, 230, 255, 0.38);
+  --vtm-line: rgba(120, 170, 255, 0.16);
+  --vtm-line-2: rgba(120, 170, 255, 0.32);
+  --vtm-bg: #071330;
+  --vtm-bg-2: #0a1a3d;
+  --vtm-bg-3: #10234d;
+  --vtm-gold: #5fb6ff;
   font-family: var(--hp-display);
 }
 .hp-vtm .vtm-page { background: transparent; min-height: 0; }
@@ -458,7 +458,7 @@ html.lenis, html.lenis body { height: auto; }
   box-shadow: none;
   position: relative;
   isolation: isolate;
-  filter: drop-shadow(0 0 1px rgba(244, 241, 233, 0.6));
+  filter: drop-shadow(0 0 1px rgba(120, 170, 255, 0.6));
   clip-path: polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 var(--c));
 }
 .hp-vtm .vtm-page-card::before {
@@ -466,14 +466,14 @@ html.lenis, html.lenis body { height: auto; }
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(180deg, rgba(114, 198, 189, 0.06), transparent 38%), #10151d;
-  box-shadow: inset 0 0 0 1px rgba(244, 241, 233, 0.32);
+  background: linear-gradient(180deg, rgba(95, 182, 255, 0.06), transparent 38%), #071330;
+  box-shadow: inset 0 0 0 1px rgba(120, 170, 255, 0.32);
 }
 .hp-vtm :is(.vtm-hud-btn, .vtm-panel, .vtm-icon-btn, .vtm-pill, .vtm-chip, .vtm-room-glyph, .vtm-invite-card, .vtm-empty-icon, .vtm-btn, .vtm-err, .vtm-menu, .vtm-menu button, .vtm-day, .vtm-agent-tag, .vtm-composer textarea, .vtm-select, .vtm-fieldset, .vtm-card, .vtm-team-card, .vtm-team-msg, .vtm-team-owner) { border-radius: 0; }
 .hp-vtm .vtm-bubble { border-radius: 2px 2px 2px 0; }
 .hp-vtm .vtm-msg.is-me .vtm-bubble { border-radius: 2px 2px 0 2px; }
 .hp-vtm :is(.vtm-btn, .vtm-pill, .vtm-chip, .vtm-day, .vtm-agent-tag) { font-family: var(--hp-mono); text-transform: uppercase; letter-spacing: 0.1em; font-size: 11.5px; }
-.hp-vtm .vtm-empty-icon { color: #9fd8d1; border-color: rgba(244, 241, 233, 0.4); box-shadow: 0 0 14px rgba(114, 198, 189, 0.3); }
+.hp-vtm .vtm-empty-icon { color: #5fb6ff; border-color: rgba(120, 170, 255, 0.4); box-shadow: 0 0 14px rgba(47, 139, 255, 0.3); }
 @media (max-width: 640px) {
   .hp-vtm .vtm-page-card { clip-path: none; }
 }
