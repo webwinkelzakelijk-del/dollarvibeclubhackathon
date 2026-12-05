@@ -20,6 +20,8 @@ export type Blimps = {
   setSponsors: (s: SponsorsPayload | SponsorSlotDTO[] | null) => void;
   setRooms: (rooms: LiveRoom[]) => void;
   setQuality: (q: Quality) => void;
+  /** the current card pool (sponsors, DEMO brands, "Advertise here") */
+  cards: () => AdCard[];
   /** ad panel under the ray -> the card's store slug (null = "Advertise here") */
   pick: (ray: THREE.Raycaster) => { slug: string | null; blimp: number } | null;
   dispose: () => void;
@@ -350,6 +352,7 @@ export function buildBlimps(dome: DomeInfo, u: WorldUniforms, opts: { quality: Q
       schedule();
       paint(true);
     },
+    cards: () => pool(Date.now()),
     pick(ray) {
       for (let i = 0; i < panels.length; i++) {
         const pn = panels[i];

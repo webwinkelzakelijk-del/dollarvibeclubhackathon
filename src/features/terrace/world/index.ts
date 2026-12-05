@@ -6,6 +6,7 @@ import { buildCity } from "./city";
 import { buildPrecip } from "./precip";
 import { createUniforms, DOME_MASK_GLSL, updateDomeScreen, type DomeInfo, type Quality, type WeatherKind } from "./shared";
 import { buildSky } from "./sky";
+import { buildSphere, SPHERE_ITEMS } from "./sphere";
 import { effectiveWeather, loadLiveWeather, PARAMS, subscribeWeather, weatherChoice, type WeatherChoice } from "./weather";
 
 /**
@@ -56,6 +57,13 @@ export type WorldHandle = {
   pick: (ray: THREE.Raycaster) => { slug: string | null } | null;
   /** pick + onOpenStore / onAdvertise; true when a blimp was hit */
   click: (ray: THREE.Raycaster) => boolean;
+  /**
+   * Las Vegas Sphere LED skin on the dome exterior: 1 = outside (arrival), 0 = inside overview (glass).
+   * Call it from the entrance reveal so it cross-fades with the Enter glide. Wide ortho shots fade it in too.
+   */
+  setSkin: (v: number) => void;
+  /** pin a sphere playlist item ("eye", "banner", "earth", "sponsor", "fields", "moon"), null = playlist */
+  sphereItem: (item: string | null) => void;
   dispose: () => void;
 };
 
@@ -90,6 +98,14 @@ export function mountWorld(parent: THREE.Object3D, o: WorldOptions): WorldHandle
   group.add(precip.rain, precip.snow);
   const blimps = buildBlimps(dome, u, { quality, rooms, requestRender: o.requestRender });
   group.add(blimps.group);
+  const sphere = buildSphere(dome, u, { quality, cards: () => blimps.cards(), requestRender: o.requestRender });
+  group.add(sphere.group);
+  if (typeof location !== "undefined") {
+    const sp = new URLSearchParams(location.search);
+    if (sp.get("skin")) sphere.setSkin(Number(sp.get("skin")));
+    const it = sp.get("sphere");
+    if (it) sphere.force(Math.max(0, SPHERE_ITEMS.indexOf(it as (typeof SPHERE_ITEMS)[number])));
+  }
 
   /* ---------------- lightning bolt (one ribbon, rewritten per strike) ---------------- */
   const BOLT_N = 18;
@@ -224,6 +240,7 @@ export function mountWorld(parent: THREE.Object3D, o: WorldOptions): WorldHandle
   const onBefore = (renderer: THREE.WebGLRenderer, _s: THREE.Scene, camera: THREE.Camera) => {
     camera.updateMatrixWorld();
     sky.follow(camera);
+    sphere.follow(camera);
     updateDomeScreen(u, dome, camera, renderer);
     _pos.setFromMatrixPosition(camera.matrixWorld);
     const dc = Math.hypot(_pos.x - dome.cx, _pos.y - dome.baseY, _pos.z - dome.cz);
@@ -262,7 +279,7 @@ export function mountWorld(parent: THREE.Object3D, o: WorldOptions): WorldHandle
   const handle: WorldHandle = {
     group,
     get animated() {
-      return quality !== "low" || cur.rain > 0.01 || cur.snow > 0.01 || transitioning || flashT >= 0;
+      return quality !== "low" || sphere.visible || cur.rain > 0.01 || cur.snow > 0.01 || transitioning || flashT >= 0;
     },
     update(dt, t, camera) {
       void camera;
@@ -310,6 +327,7 @@ export function mountWorld(parent: THREE.Object3D, o: WorldOptions): WorldHandle
       }
       city.update(dt, t);
       blimps.update(dt, t);
+      if (sphere.visible) sphere.update(t);
     },
     setDaylight(d) {
       daylight = Math.max(0, Math.min(1, d));
@@ -320,6 +338,7 @@ export function mountWorld(parent: THREE.Object3D, o: WorldOptions): WorldHandle
       quality = q;
       city.setQuality(q);
       blimps.setQuality(q);
+      sphere.setQuality(q);
       precip.setMax(...precipMax(q));
       o.requestRender();
     },
@@ -335,18 +354,25 @@ export function mountWorld(parent: THREE.Object3D, o: WorldOptions): WorldHandle
       blimps.setSponsors(s);
     },
     pick(ray) {
-      const h = blimps.pick(ray);
+      const h = blimps.pick(ray) ?? sphere.pick(ray);
       return h ? { slug: h.slug } : null;
     },
     click(ray) {
-      const h = blimps.pick(ray);
+      const h = blimps.pick(ray) ?? sphere.pick(ray);
       if (!h) return false;
       if (h.slug) o.onOpenStore?.(h.slug);
       else o.onAdvertise?.();
       return true;
     },
+    setSkin(v) {
+      sphere.setSkin(v);
+    },
+    sphereItem(item) {
+      sphere.force(item === null ? null : Math.max(0, SPHERE_ITEMS.indexOf(item as (typeof SPHERE_ITEMS)[number])));
+    },
     dispose() {
       disposed = true;
+      sphere.dispose();
       offWeather();
       offSponsors?.();
       if (baseExposure !== null) o.renderer.toneMappingExposure = baseExposure;

@@ -102,6 +102,7 @@ export function mountMallExtras(root: THREE.Object3D, rooms: LiveRoom[], o: Opts
   // T-7 mall life (motes, drones, mobiles, turntables, ripples, LED chase, arrivals board, LED rain)
   const life = mountLife(root, rooms, { quality, daylight, renderer: o.renderer, requestRender: o.requestRender });
   const world = mountWorld(root, { renderer: o.renderer, dome: terraceDome(list), quality, daylight, requestRender: o.requestRender, rooms: list });
+  world.setSkin(reveal);
 
   // Lane G's sponsor store: first fetch + refreshes on launch.sponsors_changed (its world plugins listen)
   let offSponsors: (() => void) | null = null;
@@ -199,6 +200,7 @@ export function mountMallExtras(root: THREE.Object3D, rooms: LiveRoom[], o: Opts
       entrance.group.visible = r > 0.001;
       shadows(entrance, r);
       entrance.setReveal(r);
+      world.setSkin(r);
       o.requestRender();
     },
     dispose() {
