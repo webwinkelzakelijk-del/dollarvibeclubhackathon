@@ -15,15 +15,17 @@ async function run(name, viewport, phone) {
   page.on("console", (m) => m.type() === "error" && errors.push(`${name}: ${m.text()}`));
   const shot = (n) => page.screenshot({ path: path.join(OUT, `${name}-${n}.png`) });
   await page.goto(`${BASE}/?world=holo&boot=1`, { waitUntil: "domcontentloaded" });
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(1600);
   await shot("1-loader");
   await page.waitForSelector(".hw-root.is-ready", { timeout: 60000 });
-  await page.waitForTimeout(900);
+  await page.waitForTimeout(2500);
   await shot("1b-loader-done");
-  const enter = page.getByRole("button", { name: /press enter/i });
-  if (await enter.isVisible().catch(() => false)) await enter.click();
-  else await page.keyboard.press("Enter");
-  await page.waitForTimeout(900);
+  const howto = page.locator(".holo-howto, .hw-howto").first();
+  for (let i = 0; i < 20 && !(await howto.isVisible().catch(() => false)); i++) {
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(800);
+  }
+  await page.waitForTimeout(1200);
   await shot("2-howto");
   const go = page.getByRole("button", { name: /enter the map/i });
   if (await go.isVisible().catch(() => false)) await go.click();

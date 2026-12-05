@@ -14,7 +14,9 @@ import { engineFailedThisSession, hasWebGL2, markEngineFailed } from "../engine3
 import type { HoloCameraState, HoloMap, HostBlocks, Tier } from "./contract";
 import { loadBlocks, loadMap, STANDINS } from "./lanes";
 import { CELL as CELL_M } from "@/features/holo/map/district";
-import { Boot, HowTo, Hud } from "./lanes-ui";
+import { Boot, HowTo, Hud, holoToast } from "./lanes-ui";
+import { BlocksOverlay } from "@/features/holo/blocks/BlocksOverlay";
+import type { BlocksHandle } from "@/features/holo/blocks/types";
 import { prefersReducedMotion } from "@/features/holo/tokens";
 import { holoSound, useHoloSound } from "@/features/holo/ui/sound";
 import "../world.css";
@@ -23,13 +25,29 @@ import "./holo-world.css";
 /** deep link start point: the room's cell centre (same mapping as the map's cellToWorld, before the map exists) */
 const startAtOf = (r: LiveRoom) => ({ x: (r.x - 0.5) * CELL_M, y: 0, z: (r.y - 0.5) * CELL_M });
 
-const World2D = lazy(() => import("../World").then((m) => ({ default: m.World })));
+/** 2D fallback in HOLO style (H-3, no three.js): no WebGL2, software GPU, a failed start, or the 2D engine chosen */
+const HoloFlat = lazy(() => import("@/features/holo/flat").then((m) => ({ default: m.HoloFlatWorld })));
+
+/** the visitor (or e2e) chose the 2D engine: ?engine=2d, or the persisted vt_engine choice */
+function chose2d(): boolean {
+  try {
+    const q = new URLSearchParams(window.location.search).get("engine");
+    if (q) return q === "2d";
+    return localStorage.getItem("vt_engine") === "2d";
+  } catch {
+    return false;
+  }
+}
 
 type Entry = "boot" | "howto" | "map";
 type Props = { initialRooms: LiveRoom[]; initialSlug?: string | null; initialTab?: string | null };
 
 const SEEN_KEY = "vt_holo_seen";
 const DRAG_PX = 6;
+/** close-up fly distance (m) for the hub / a new neighbour: above the map's near limit (110 m) */
+const FLY_DIST = 220;
+/** device tier on <html> so the CSS kit can drop blur etc. on weak devices (src/styles/holo.css) */
+const setHtmlTier = (t: number) => document.documentElement.setAttribute("data-holo-tier", String(t));
 const TONES: Record<string, ToastTone> = { celebrate: "gold", success: "teal", info: "plain" };
 
 type HostStats = { frames: number; lastFrameMs: number; totalMs: number; firstFrameAt: number; detailAt: number; drawCalls: number; triangles: number; ambientFps: number };
@@ -61,7 +79,6 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
   const hoverRef = useRef<string | null>(null);
   const [cam, setCam] = useState<HoloCameraState | null>(null);
   const [overlayTick, setOverlayTick] = useState(0);
-  const [toasts, setToasts] = useState<Toast[]>([]);
   const [viewer, setViewer] = useState<Viewer | undefined>(undefined);
   const [highlighted, setHighlighted] = useState<string[] | null>(null);
   const sound = useHoloSound();
@@ -74,12 +91,17 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
   const blocksRef = useRef<HostBlocks | null>(null);
 
   /* ------------------------------------------------ toasts ------------------------------------------------ */
-  const toastId = useRef(0);
+  const enterRoomRef = useRef<(slug: string) => void>(() => {});
   const toast = useCallback((text: string, o: { tone?: ToastTone; action?: Toast["action"]; durationMs?: number } = {}) => {
-    const id = ++toastId.current;
-    setToasts((t) => [...t.slice(-2), { id, text, tone: o.tone, action: o.action, durationMs: o.durationMs }]);
-    holoSound.play("toast");
-    window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), o.durationMs ?? 6000);
+    const slug = o.action?.slug;
+    holoToast(
+      {
+        title: text,
+        tone: o.tone === "gold" ? "gold" : o.tone === "teal" ? "teal" : "glow",
+        action: slug ? { label: o.action?.label ?? "Visit", onClick: () => enterRoomRef.current(slug) } : undefined,
+      },
+      o.durationMs ?? 6000,
+    );
   }, []);
 
   /* ------------------------------------------------- URL -------------------------------------------------- */
@@ -96,11 +118,15 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
     // holo is behind ?world=holo until it is the default: remember the choice for this browser
     if (sp.get("world") === "holo" || sp.get("world") === "classic") document.cookie = `vt_world=${sp.get("world")}; path=/; max-age=31536000; samesite=lax`;
     const forced = sp.get("boot") === "1";
+    if (sp.get("boot") === "0") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the URL once on mount
+      setEntry("map");
+      return;
+    }
     let seen = false;
     try {
       seen = !!localStorage.getItem(SEEN_KEY);
     } catch {}
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads storage / URL once on mount
     if (startSlug && !forced) setEntry("map");
     else {
       setEntry("boot");
@@ -138,6 +164,9 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
     setRoomView(slug);
     await b.focus(slug);
   }, []);
+  useEffect(() => {
+    enterRoomRef.current = (slug: string) => void enterRoom(slug);
+  }, [enterRoom]);
   const openProfile = useCallback((slug: string, tab: string | null = null, origin: DOMRect | null = null) => {
     holoSound.play("open");
     setProfile((p) => ({ slug, tab, nonce: (p?.nonce ?? 0) + 1, origin }));
@@ -162,6 +191,11 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
     const offs: Array<() => void> = [];
     const t0 = performance.now();
     const size = (v: { width: number; height: number }) => ({ width: Math.max(1, v.width), height: Math.max(1, v.height) });
+    if (chose2d()) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the persisted engine choice once on mount
+      setFailed("2D engine chosen");
+      return;
+    }
     (async () => {
       try {
         if (!hasWebGL2()) throw new Error("no WebGL2");
@@ -172,6 +206,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
         const qp = new URLSearchParams(window.location.search).get("quality");
         const startTier: import("@/features/terrace/perf/tiers").Tier = qp === "low" || qp === "medium" || qp === "high" ? qp : dev.tier;
         const tierIdx = (t: typeof startTier) => T.TIER_ORDER.indexOf(t) as Tier;
+        setHtmlTier(tierIdx(startTier));
         setProgress(0.2);
         const [createMap, mountBlocks] = await Promise.all([loadMap(), loadBlocks()]);
         const startRoom = startSlug ? roomsRef.current.find((r) => r.slug === startSlug) : null;
@@ -244,6 +279,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
               T.setActiveTier(t);
               stats.ambientFps = T.TIERS[t].ambientFps || 30;
               map.setTier(tierIdx(t));
+              setHtmlTier(tierIdx(t));
               blocks.setTier?.(tierIdx(t));
             },
           });
@@ -281,6 +317,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
       blocksRef.current = null;
       mapRef.current?.dispose();
       mapRef.current = null;
+      document.documentElement.removeAttribute("data-holo-tier");
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -369,8 +406,8 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
       const s = b.pick(x, y);
       if (!s) return;
       if (s === "__hub") {
-        const c = m.cellToWorld(1, 1);
-        void m.camera3.flyTo({ x: c.x - m.cellSize / 2, y: 0, z: c.z - m.cellSize / 2 }, { distance: 70, ms: 900 });
+        // the Tribe Center sits on the plaza at the origin; the map clamps distance to its own near limit
+        void m.camera3.flyTo({ x: 0, y: 0, z: 0 }, { distance: FLY_DIST, ms: 900 });
         return;
       }
       if (s !== b.focused) void enterRoom(s);
@@ -400,12 +437,11 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      if (profileRef.current) closeProfile();
-      else if (roomViewRef.current) void exitRoom();
+      if (profileRef.current) closeProfile(); // room view: BlocksOverlay's Escape -> onBack
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [closeProfile, exitRoom]);
+  }, [closeProfile]);
 
   /* ----------------------------------------------- live data ---------------------------------------------- */
   const fetchWorld = useCallback(async (): Promise<LiveRoom[] | null> => {
@@ -449,8 +485,8 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
       const b = blocksRef.current;
       const m = mapRef.current;
       if (b && m && !roomViewRef.current && !profileRef.current) {
-        const base = m.cellToWorld(nr.x, nr.y);
-        void m.camera3.flyTo({ x: base.x + m.cellSize / 2, y: 0, z: base.z + m.cellSize / 2 }, { distance: 80, ms: 1000 });
+        // cellToWorld is already the cell centre
+        void m.camera3.flyTo(m.cellToWorld(nr.x, nr.y), { distance: FLY_DIST, ms: 1000 });
       }
       const ms = b ? b.construct(nr.slug) : 0;
       window.setTimeout(() => toast(`New neighbour moved in: ${nr.profile.name}`, { tone: "teal", action: { label: "Visit", slug: nr.slug }, durationMs: 9000 }), Math.max(0, (ms || 0) - 400));
@@ -539,16 +575,13 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
   if (failed)
     return (
       <Suspense fallback={<div className="hw-root" />}>
-        <World2D initialRooms={initialRooms} initialSlug={initialSlug} initialTab={initialTab} engine3dHint={false} />
+        <HoloFlat initialRooms={initialRooms} initialSlug={startSlug} initialTab={initialTab} />
       </Suspense>
     );
 
   const roomViewRoom = roomView ? bySlug.get(roomView) : null;
-  const hoverRoom = hover && hover !== "__hub" ? bySlug.get(hover) : null;
   const profileRoom = profile ? bySlug.get(profile.slug) : null;
-  const phone = vpSize.w < 640;
   const minimap = engine?.map.minimap?.() ?? null;
-  const hoverGold = !!(hoverRoom && engine?.blocks.info(hoverRoom.slug)?.gold);
 
   return (
     <div
@@ -566,15 +599,6 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
         ))}
       </div>
 
-      <div ref={labelRef} className="hw-label" aria-hidden>
-        {hoverRoom && (
-          <div className={`hw-label-chip holo-glass holo-cut holo-cut-br${hoverGold ? " is-gold" : ""}`}>
-            <span className="holo-label holo-label-sm">{hoverRoom.profile.category ?? "Room"}</span>
-            <strong>{hoverRoom.profile.name}</strong>
-          </div>
-        )}
-      </div>
-
       {entry === "map" && (
         <Hud
           rooms={rooms}
@@ -587,30 +611,25 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
           onHighlight={setHighlighted}
           minimap={minimap}
           inRoom={!!roomView}
+          subscribeCamera={engine?.map.onCamera}
+          onHoverRoom={(s) => {
+            hoverRef.current = s;
+            setHover(s);
+          }}
         />
       )}
 
-      {roomViewRoom && (
-        <section className={`hw-room holo-glass holo-cut holo-cut-tr${phone ? " is-phone" : ""}`} aria-label={`${roomViewRoom.profile.name} room`}>
-          <header>
-            <span className="holo-label holo-label-sm">{roomViewRoom.profile.category ?? "Room"}</span>
-            <h2>{roomViewRoom.profile.name}</h2>
-            <p className="holo-dim">{roomViewRoom.profile.tagline}</p>
-          </header>
-          {roomViewRoom.artUrl && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img className="hw-room-art" src={roomViewRoom.artUrl} alt={`${roomViewRoom.profile.name} room art`} />
-          )}
-          <div className="hw-room-actions">
-            <button type="button" className="holo-btn holo-cut holo-cut-br" onClick={(e) => openProfile(roomViewRoom.slug, null, e.currentTarget.getBoundingClientRect())}>
-              Open profile
-            </button>
-            <button type="button" className="holo-chip" onClick={() => void exitRoom()} aria-label="Back to world map">
-              ← Map
-            </button>
-          </div>
-        </section>
-      )}
+      {/* H-3's DOM layer: hover chip, room-view HUD (Back to map), the room art in the hologram panel */}
+      <BlocksOverlay
+        blocks={(engine?.blocks ?? null) as BlocksHandle | null}
+        hovered={hover}
+        focused={roomView}
+        onBack={() => {
+          if (!profileRef.current) void exitRoom();
+        }}
+        onOpenProfile={(slug) => openProfile(slug, null, hotspotRef.current?.getBoundingClientRect() ?? null)}
+        mainframeButton={false}
+      />
 
       {roomViewRoom && (
         // the MAINFRAME hotspot: a real DOM button over H-3's mainframe pillar (anchored every frame), or a visible
@@ -622,23 +641,8 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
           aria-label={`Meet the owner of ${roomViewRoom.profile.name}`}
           onClick={(e) => openProfile(roomViewRoom.slug, null, e.currentTarget.getBoundingClientRect())}
         >
-          <span>Mainframe · meet the owner</span>
+          <span>Meet the owner of {roomViewRoom.profile.name} ›</span>
         </button>
-      )}
-
-      {toasts.length > 0 && (
-        <div className="hw-toasts" role="status" aria-live="polite">
-          {toasts.map((t) => (
-            <div key={t.id} className={`hw-toast holo-glass holo-cut holo-cut-br tone-${t.tone ?? "plain"}`}>
-              <span>{t.text}</span>
-              {t.action?.slug && (
-                <button type="button" className="holo-chip" onClick={() => t.action?.slug && void enterRoom(t.action.slug)}>
-                  {t.action.label}
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
       )}
 
       {entry === "boot" && <Boot short={shortBoot} progress={progress} onDone={bootDone} />}

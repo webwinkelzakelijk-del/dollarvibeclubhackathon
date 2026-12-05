@@ -36,16 +36,16 @@ export function BuildClient({
 
   return (
     <div className="space-y-6">
-      <section className="vt-ink rounded-2xl bg-[#141C29] p-4 sm:p-6">
+      <section className="vt-ink rounded-[3px] bg-[#0A1733] p-4 sm:p-6">
         <div className="mb-4">
-          <p className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-[#F4F1E9]/45">Step 1</p>
+          <p className="hp-label text-[#DCE6FF]/45">Step 1</p>
           <h2 className="text-lg font-semibold tracking-tight sm:text-xl">Connect your agent</h2>
         </div>
         {paid ? (
           <ConnectAgent origin={origin} keys={keys} connected={connected} onKeysChange={setKeys} notify={push} />
         ) : (
-          <div className="flex flex-col gap-3 rounded-xl border border-dashed border-white/15 p-4 sm:flex-row sm:items-center sm:justify-between">
-            <p className="flex items-center gap-2 text-sm text-[#F4F1E9]/70">
+          <div className="flex flex-col gap-3 rounded-[3px] border border-dashed border-white/15 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="flex items-center gap-2 text-sm text-[#DCE6FF]/70">
               <LockIcon /> Pay the $10 listing fee (simulated) to connect an agent.
             </p>
             <Button onClick={() => setCheckout(true)}>Pay $10 listing fee</Button>
@@ -53,11 +53,11 @@ export function BuildClient({
         )}
       </section>
 
-      <section className="vt-ink rounded-2xl bg-[#141C29] p-4 sm:p-6">
+      <section className="vt-ink rounded-[3px] bg-[#0A1733] p-4 sm:p-6">
         <div className="mb-4">
-          <p className="text-[10.5px] font-semibold uppercase tracking-[0.2em] text-[#F4F1E9]/45">Step 2</p>
+          <p className="hp-label text-[#DCE6FF]/45">Step 2</p>
           <h2 className="text-lg font-semibold tracking-tight sm:text-xl">Build your room</h2>
-          <p className="mt-1 text-sm text-[#F4F1E9]/60">Pick any route. Every route makes a private draft that only you and the curators can see.</p>
+          <p className="mt-1 text-sm text-[#DCE6FF]/60">Pick any route. Every route makes a private draft that only you and the curators can see.</p>
         </div>
         <BuildRoutes origin={origin} locked={!(paid && connected)} />
       </section>

@@ -21,7 +21,7 @@ export function CopyButton({ value, label = "Copy" }: { value: string; label?: s
         setDone(true);
         setTimeout(() => setDone(false), 1400);
       }}
-      className="shrink-0 rounded-lg border border-[#F4F1E9]/15 bg-[#151C26] px-2.5 shadow-[0_0_0_4px_#0C1117] py-1 text-xs font-medium text-[#F4F1E9]/75 transition hover:border-[#72C6BD]/60 hover:text-[#F4F1E9] focus-visible:outline-2 focus-visible:outline-[#72C6BD]"
+      className="shrink-0 rounded-[2px] border border-[#DCE6FF]/15 bg-[#0A1733] px-2.5 shadow-[0_0_0_4px_#030B1C] py-1 text-xs font-medium text-[#DCE6FF]/75 transition hover:border-[#72C6BD]/60 hover:text-[#DCE6FF] focus-visible:outline-2 focus-visible:outline-[#72C6BD]"
       aria-label={`${label} to clipboard`}
     >
       {done ? <span className="text-[#72C6BD]">Copied</span> : label}

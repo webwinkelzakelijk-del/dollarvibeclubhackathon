@@ -15,4 +15,4 @@ export async function loadBlocks(): Promise<(root: import("three").Group, o: Hos
 }
 
 /** which pieces are still stand-ins (shown in the debug line, ?debug=1) */
-export const STANDINS = { map: false, blocks: false, boot: true, howto: true, hud: true };
+export const STANDINS = { map: false, blocks: false, boot: false, howto: false, hud: false };

@@ -53,7 +53,7 @@ export function HoloHowTo({ onEnter }: HowToProps) {
   });
 
   return (
-    <div ref={ref} className="holo holo-howto" role="dialog" aria-modal="true" aria-labelledby="holo-howto-title">
+    <div ref={ref} className="holo holo-howto" role="dialog" aria-modal="true" aria-labelledby="holo-howto-title" data-holo-in="fade">
       <h1 id="holo-howto-title" className="holo-h holo-howto-title" data-holo-split>
         How to use
         <br />

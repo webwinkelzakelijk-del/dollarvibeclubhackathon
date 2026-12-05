@@ -150,7 +150,7 @@ export function errorKeyForPath(path: string): string {
 }
 
 const inputCls =
-  "w-full rounded-[10px] border-2 border-[#F4F1E9]/25 bg-[#0B1017] px-3 py-2 text-[15px] text-[#F4F1E9] placeholder:text-[#F4F1E9]/30 outline-none transition focus:border-[#72C6BD] focus:ring-2 focus:ring-[#72C6BD]/25 aria-[invalid=true]:border-[#E58A75]";
+  "w-full rounded-[3px] border-2 border-[#DCE6FF]/25 bg-[#0B1017] px-3 py-2 text-[15px] text-[#DCE6FF] placeholder:text-[#DCE6FF]/30 outline-none transition focus:border-[#72C6BD] focus:ring-2 focus:ring-[#72C6BD]/25 aria-[invalid=true]:border-[#E58A75]";
 
 function Field({
   label,
@@ -182,12 +182,12 @@ function Field({
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-baseline justify-between gap-2">
-        <label htmlFor={id} className="text-[13px] font-semibold text-[#F4F1E9]">
+        <label htmlFor={id} className="text-[13px] font-semibold text-[#DCE6FF]">
           {label}
-          {required ? <span className="ml-1 text-[#F2C06B]">*</span> : <span className="ml-1.5 text-[11px] font-normal text-[#F4F1E9]/40">optional</span>}
+          {required ? <span className="ml-1 text-[#5FB6FF]">*</span> : <span className="ml-1.5 text-[11px] font-normal text-[#DCE6FF]/40">optional</span>}
         </label>
         {max != null && value.length > max * 0.7 && (
-          <span className={`text-[11px] tabular-nums ${over ? "text-[#E58A75]" : "text-[#F4F1E9]/40"}`}>
+          <span className={`text-[11px] tabular-nums ${over ? "text-[#E58A75]" : "text-[#DCE6FF]/40"}`}>
             {value.length}/{max}
           </span>
         )}
@@ -215,7 +215,7 @@ function Field({
           onChange={(e) => onChange(e.target.value)}
         />
       )}
-      <p id={`${id}-h`} className={`text-[12px] leading-snug ${error ? "text-[#E58A75]" : "text-[#F4F1E9]/45"}`}>
+      <p id={`${id}-h`} className={`text-[12px] leading-snug ${error ? "text-[#E58A75]" : "text-[#DCE6FF]/45"}`}>
         {error ?? hint}
       </p>
     </div>
@@ -224,11 +224,11 @@ function Field({
 
 function Section({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
   return (
-    <fieldset className="flex flex-col gap-3 border-t-2 border-dashed border-[#F4F1E9]/12 pt-4 first:border-t-0 first:pt-0">
+    <fieldset className="flex flex-col gap-3 border-t-2 border-dashed border-[#DCE6FF]/12 pt-4 first:border-t-0 first:pt-0">
       <legend className="sr-only">{title}</legend>
       <div className="flex items-baseline justify-between gap-2">
-        <h3 className="text-[12px] font-bold uppercase tracking-[0.14em] text-[#F2C06B]">{title}</h3>
-        {note && <span className="text-[11px] text-[#F4F1E9]/40">{note}</span>}
+        <h3 className="text-[12px] font-bold hp-mono uppercase tracking-[0.12em] text-[#5FB6FF]">{title}</h3>
+        {note && <span className="text-[11px] text-[#DCE6FF]/40">{note}</span>}
       </div>
       {children}
     </fieldset>
@@ -305,7 +305,7 @@ export function ProfileFields({
 
       <Section title="Featured work" note={`${work.length}/6`}>
         {work.map((w, i) => (
-          <div key={i} className="relative grid gap-3 rounded-[12px] border-2 border-[#F4F1E9]/12 p-3 sm:grid-cols-2">
+          <div key={i} className="relative grid gap-3 rounded-[3px] border-2 border-[#DCE6FF]/12 p-3 sm:grid-cols-2">
             <Field label={`Item ${i + 1} title`} required max={80} value={w.title} onChange={(v) => setWork(i, { title: v })} error={errors[`featuredWork.${i}.title`]} />
             <Field label="Link" type="url" value={w.url} onChange={(v) => setWork(i, { url: v })} placeholder="https://…" error={errors[`featuredWork.${i}.url`]} />
             <div className="sm:col-span-2">
@@ -314,7 +314,7 @@ export function ProfileFields({
             <button
               type="button"
               onClick={() => onChange({ ...value, featuredWork: work.filter((_, j) => j !== i) })}
-              className="absolute right-2 top-2 rounded-md px-2 py-0.5 text-[12px] text-[#F4F1E9]/50 hover:bg-[#F4F1E9]/10 hover:text-[#F4F1E9]"
+              className="absolute right-2 top-2 rounded-md px-2 py-0.5 text-[12px] text-[#DCE6FF]/50 hover:bg-[#DCE6FF]/10 hover:text-[#DCE6FF]"
               aria-label={`Remove item ${i + 1}`}
             >
               Remove
@@ -325,7 +325,7 @@ export function ProfileFields({
           <button
             type="button"
             onClick={() => onChange({ ...value, featuredWork: [...work, { title: "", description: "", url: "" }] })}
-            className="self-start rounded-[10px] border-2 border-dashed border-[#F4F1E9]/30 px-3 py-1.5 text-[13px] font-semibold text-[#F4F1E9]/80 hover:border-[#72C6BD] hover:text-[#72C6BD]"
+            className="self-start rounded-[3px] border-2 border-dashed border-[#DCE6FF]/30 px-3 py-1.5 text-[13px] font-semibold text-[#DCE6FF]/80 hover:border-[#72C6BD] hover:text-[#72C6BD]"
           >
             + Add featured work
           </button>

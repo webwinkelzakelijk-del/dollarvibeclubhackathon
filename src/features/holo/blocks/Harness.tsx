@@ -15,6 +15,7 @@ import { mountBlocks, HUB_ID } from "./index";
 import { BlocksOverlay, type NeighborToast } from "./BlocksOverlay";
 import type { BlocksHandle, P3 } from "./types";
 import { CELL } from "./layout";
+import { MapHarness } from "./MapHarness";
 
 type Cam = { tx: number; ty: number; tz: number; dist: number; yaw: number; tilt: number };
 
@@ -43,7 +44,11 @@ void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Positio
 const FREE = [[3, 0], [3, 1], [-1, 2], [3, 2], [0, 3], [1, 3], [-2, 0], [-2, 1], [2, -1], [-1, 3], [3, -1], [-2, 2]];
 const DEMO_NAMES = [["Lumen Labs", "AI tools"], ["Okto Café", "Food & drink"], ["Parcel Pilot", "Logistics"], ["Studio Nine", "Web design"], ["Fernwood", "Retail"], ["Quanta Bank", "Finance"]];
 
-export function BlocksHarness() {
+export function BlocksHarness({ onMap = false }: { onMap?: boolean }) {
+  return onMap ? <MapHarness /> : <StandInHarness />;
+}
+
+function StandInHarness() {
   const host = useRef<HTMLDivElement>(null);
   const [blocks, setBlocks] = useState<BlocksHandle | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);

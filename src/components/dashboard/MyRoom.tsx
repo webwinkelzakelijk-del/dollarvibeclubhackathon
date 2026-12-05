@@ -43,13 +43,13 @@ export function MyRoom({
 
   if (!versions.length) {
     return (
-      <div className="rounded-xl border border-dashed border-[#F4F1E9]/20 px-5 py-10 text-center">
+      <div className="rounded-[3px] border border-dashed border-[#DCE6FF]/20 px-5 py-10 text-center">
         <svg viewBox="0 0 120 70" className="mx-auto h-16 w-28" aria-hidden>
-          <path d="M60 8 112 34 60 60 8 34Z" fill="none" stroke="#F4F1E9" strokeOpacity="0.5" strokeWidth="2" strokeDasharray="6 6" />
+          <path d="M60 8 112 34 60 60 8 34Z" fill="none" stroke="#DCE6FF" strokeOpacity="0.5" strokeWidth="2" strokeDasharray="6 6" />
           <path d="M60 22v20M50 32h20" stroke="#72C6BD" strokeWidth="2.5" strokeLinecap="round" />
         </svg>
         <p className="mt-3 font-semibold">No drafts yet</p>
-        <p className="mx-auto mt-1 max-w-sm text-sm text-[#F4F1E9]/55">
+        <p className="mx-auto mt-1 max-w-sm text-sm text-[#DCE6FF]/55">
           {canBuild
             ? "Use any route on the Build page. Your draft appears here live, private until you submit it."
             : "Pay the listing fee and connect your agent, then build your room. Drafts appear here live and stay private until you submit."}
@@ -64,12 +64,12 @@ export function MyRoom({
   return (
     <div className="space-y-4">
       {room && live && room.gridX != null && (
-        <div className="vt-ink-strong relative flex flex-col gap-4 overflow-hidden rounded-2xl bg-[#141C29] p-5 sm:flex-row sm:items-center" style={{ boxShadow: `inset 0 1px 0 rgba(255,255,255,0.06), 0 0 0 1px ${brandColor(live.profile)}33, 0 30px 60px -30px ${brandColor(live.profile)}66` }}>
+        <div className="vt-ink-strong relative flex flex-col gap-4 overflow-hidden rounded-[3px] bg-[#0A1733] p-5 sm:flex-row sm:items-center" style={{ boxShadow: `inset 0 1px 0 rgba(255,255,255,0.06), 0 0 0 1px ${brandColor(live.profile)}33, 0 30px 60px -30px ${brandColor(live.profile)}66` }}>
           <img src={live.artUrl} alt="" className="vt-drop h-24 w-24 self-center object-contain sm:self-auto" />
           <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#72C6BD]">Your room is live</p>
+            <p className="hp-label text-[#72C6BD]">Your room is live</p>
             <h3 className="mt-0.5 text-xl font-semibold">{live.profile.name}</h3>
-            <p className="text-sm text-[#F4F1E9]/60">
+            <p className="text-sm text-[#DCE6FF]/60">
               Visitors see v{live.version} at plot ({room.gridX}, {room.gridY}). New drafts stay private until approved.
             </p>
           </div>
@@ -91,12 +91,12 @@ export function MyRoom({
           const stale = newer && (v.status === "draft" || v.status === "changes_requested");
           const canSubmit = !stale && (v.status === "draft" || v.status === "changes_requested");
           return (
-            <li key={v.id} className={cx("vt-fade-up vt-ink overflow-hidden rounded-xl bg-[#151C26]", (v.status === "superseded" || stale) && "opacity-70")}>
+            <li key={v.id} className={cx("vt-fade-up vt-ink overflow-hidden rounded-[3px] bg-[#0A1733]", (v.status === "superseded" || stale) && "opacity-70")}>
               <div className="flex flex-wrap items-center gap-3 p-3 sm:flex-nowrap sm:p-4">
                 <button
                   type="button"
                   onClick={() => setOpen(expanded ? "" : v.id)}
-                  className="grid h-16 w-16 shrink-0 place-items-center rounded-lg border border-[#F4F1E9]/10 bg-[#0B0F15]"
+                  className="grid h-16 w-16 shrink-0 place-items-center rounded-[2px] border border-[#DCE6FF]/10 bg-[#030B1C]"
                   aria-label={expanded ? "Hide preview" : "Show preview"}
                 >
                   <img src={v.artUrl} alt={`v${v.version} art`} className="h-14 w-14 object-contain" loading="lazy" />
@@ -106,12 +106,12 @@ export function MyRoom({
                     <span className="font-mono text-sm font-semibold">v{v.version}</span>
                     <StatusPill status={v.status} />
                     <Pill tone="muted">{SOURCE_LABEL[v.source]}</Pill>
-                    {stale && <span className="text-[11px] text-[#F4F1E9]/45">replaced by v{versions[0].version}</span>}
+                    {stale && <span className="text-[11px] text-[#DCE6FF]/45">replaced by v{versions[0].version}</span>}
                   </div>
-                  <p className="mt-1 truncate text-sm text-[#F4F1E9]/80">
-                    {v.profile.name} <span className="text-[#F4F1E9]/40">· {v.profile.tagline}</span>
+                  <p className="mt-1 truncate text-sm text-[#DCE6FF]/80">
+                    {v.profile.name} <span className="text-[#DCE6FF]/40">· {v.profile.tagline}</span>
                   </p>
-                  <p className="text-[12px] text-[#F4F1E9]/45">
+                  <p className="text-[12px] text-[#DCE6FF]/45">
                     created <TimeAgo iso={v.createdAt} />
                     {v.submittedAt && <> · submitted <TimeAgo iso={v.submittedAt} /></>}
                     {v.reviewedAt && <> · reviewed <TimeAgo iso={v.reviewedAt} /></>}
@@ -130,16 +130,16 @@ export function MyRoom({
               </div>
 
               {v.status === "changes_requested" && v.adminNote && (
-                <div className="mx-3 mb-3 rounded-lg border-l-4 border-[#F08A7E] bg-[#F08A7E]/[0.08] px-4 py-3 sm:mx-4">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#F08A7E]">Note from the admin</p>
-                  <p className="mt-1 whitespace-pre-line text-sm text-[#F4F1E9]/90">{v.adminNote}</p>
-                  {!stale && (<p className="mt-2 text-[12px] text-[#F4F1E9]/55">
+                <div className="mx-3 mb-3 rounded-[2px] border-l-4 border-[#F08A7E] bg-[#F08A7E]/[0.08] px-4 py-3 sm:mx-4">
+                  <p className="hp-label text-[#F08A7E]">Note from the admin</p>
+                  <p className="mt-1 whitespace-pre-line text-sm text-[#DCE6FF]/90">{v.adminNote}</p>
+                  {!stale && (<p className="mt-2 text-[12px] text-[#DCE6FF]/55">
                     Ask your agent to update the room — it saves a new draft (v{(versions[0]?.version ?? v.version) + 1}) you can submit. Visitors keep seeing the last approved version meanwhile.
                   </p>)}
                 </div>
               )}
               {v.status === "submitted" && (
-                <p className="mx-3 mb-3 flex items-center gap-2 rounded-lg bg-[#F2C06B]/[0.08] px-4 py-2.5 text-[13px] text-[#F2C06B] sm:mx-4">
+                <p className="mx-3 mb-3 flex items-center gap-2 rounded-[2px] bg-[#5FB6FF]/[0.08] px-4 py-2.5 text-[13px] text-[#5FB6FF] sm:mx-4">
                   <span className="vt-dots">
                     <span>●</span>
                   </span>
@@ -147,11 +147,11 @@ export function MyRoom({
                 </p>
               )}
               {v.status === "draft" && !stale && live && (
-                <p className="mx-3 mb-3 text-[12px] text-[#F4F1E9]/50 sm:mx-4">Private. Visitors keep seeing v{live.version} until this one is approved.</p>
+                <p className="mx-3 mb-3 text-[12px] text-[#DCE6FF]/50 sm:mx-4">Private. Visitors keep seeing v{live.version} until this one is approved.</p>
               )}
 
               {expanded && (
-                <div className="vt-fade-up border-t border-[#F4F1E9]/10 bg-[#0B0F15]/40 p-3 sm:p-5">
+                <div className="vt-fade-up border-t border-[#DCE6FF]/10 bg-[#030B1C]/40 p-3 sm:p-5">
                   <DevicePreviews artUrl={v.artUrl} mainframe={v.mainframe} profile={v.profile} slug={room?.slug} />
                   {room && v.status === "approved" && (
                     <p className="mt-3 text-center text-[13px]">

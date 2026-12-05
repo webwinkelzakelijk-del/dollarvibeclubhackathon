@@ -66,17 +66,17 @@ export function SlotPicker({
     <svg viewBox={vb} className={cx("w-full touch-manipulation", className)} role="group" aria-label="Choose a plot on the world map">
       {items.map((it) => {
         const key = `${it.kind}:${it.x},${it.y}`;
-        if (it.kind === "plaza") return <path key={key} d={diamond(it.x, it.y)} fill="#F4F1E9" fillOpacity="0.08" stroke="#F2C06B" strokeOpacity="0.6" strokeWidth="1" />;
+        if (it.kind === "plaza") return <path key={key} d={diamond(it.x, it.y)} fill="#DCE6FF" fillOpacity="0.08" stroke="#5FB6FF" strokeOpacity="0.6" strokeWidth="1" />;
         if (it.kind === "room") {
           const { sx, sy } = top(it.x, it.y);
           const lift = 6;
           return (
             <g key={key}>
               <title>{`${it.name} (${it.x}, ${it.y})`}</title>
-              <path d={`M${sx - TW / 2} ${sy + TH / 2 - lift} v${lift} l${TW / 2} ${TH / 2} v${-lift}Z`} fill="#1A2433" />
+              <path d={`M${sx - TW / 2} ${sy + TH / 2 - lift} v${lift} l${TW / 2} ${TH / 2} v${-lift}Z`} fill="#12224A" />
               <path d={`M${sx + TW / 2} ${sy + TH / 2 - lift} v${lift} l${-TW / 2} ${TH / 2} v${-lift}Z`} fill="#121A26" />
-              <path d={diamond(it.x, it.y, lift)} fill="#222D3E" stroke={it.color ?? "#F4F1E9"} strokeOpacity={it.color ? 0.9 : 0.4} strokeWidth="1.1" />
-              <rect x={sx - 5} y={sy - lift + TH / 2 - 6} width="10" height="7" rx="1.5" fill={it.color ?? "#F2C06B"} opacity="0.85" />
+              <path d={diamond(it.x, it.y, lift)} fill="#222D3E" stroke={it.color ?? "#DCE6FF"} strokeOpacity={it.color ? 0.9 : 0.4} strokeWidth="1.1" />
+              <rect x={sx - 5} y={sy - lift + TH / 2 - 6} width="10" height="7" rx="1.5" fill={it.color ?? "#5FB6FF"} opacity="0.85" />
             </g>
           );
         }
@@ -99,7 +99,7 @@ export function SlotPicker({
                 onChange([it.x, it.y]);
               }
             }}
-            className="cursor-pointer outline-none [&:focus-visible>path]:stroke-[#F4F1E9]"
+            className="cursor-pointer outline-none [&:focus-visible>path]:stroke-[#DCE6FF]"
           >
             <title>{`${terraceLabel(cellToTerrace(it.x, it.y))} · plot (${it.x}, ${it.y})`}</title>
             <path
@@ -122,15 +122,15 @@ export function SlotPicker({
               />
             )}
             {cellToTerrace(it.x, it.y).premium && (
-              <text x={sx} y={sy + TH / 2 + 3} textAnchor="middle" fontSize="8" fill="#F2C06B" pointerEvents="none">
+              <text x={sx} y={sy + TH / 2 + 3} textAnchor="middle" fontSize="8" fill="#5FB6FF" pointerEvents="none">
                 ★
               </text>
             )}
-            {isReq && <circle cx={sx} cy={sy + TH / 2} r="3" fill="none" stroke="#F4F1E9" strokeWidth="1.2" pointerEvents="none" />}
+            {isReq && <circle cx={sx} cy={sy + TH / 2} r="3" fill="none" stroke="#DCE6FF" strokeWidth="1.2" pointerEvents="none" />}
             {isSel && (
               <g className="vt-drop" style={{ transformOrigin: `${sx}px ${sy}px` }}>
-                <path d={`M${sx} ${sy + TH / 2 - 2} l-5 -9 a6 6 0 1 1 10 0 z`} fill="#F2C06B" stroke="#10151D" strokeWidth="1" />
-                <circle cx={sx} cy={sy + TH / 2 - 14.5} r="2" fill="#10151D" />
+                <path d={`M${sx} ${sy + TH / 2 - 2} l-5 -9 a6 6 0 1 1 10 0 z`} fill="#5FB6FF" stroke="#020814" strokeWidth="1" />
+                <circle cx={sx} cy={sy + TH / 2 - 14.5} r="2" fill="#020814" />
               </g>
             )}
           </g>
@@ -143,12 +143,12 @@ export function SlotPicker({
 /** Legend for plot tiers (prices are simulated). */
 export function TierLegend({ className, compact }: { className?: string; compact?: boolean }) {
   return (
-    <div className={cx("flex flex-wrap gap-x-4 gap-y-1 text-[11.5px] text-[#F4F1E9]/65", className)}>
+    <div className={cx("flex flex-wrap gap-x-4 gap-y-1 text-[11.5px] text-[#DCE6FF]/65", className)}>
       {(Object.keys(TIERS) as PlotTier[]).map((t) => (
         <span key={t} className="inline-flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rotate-45 rounded-[2px] border" style={{ borderColor: TIERS[t].color, background: `${TIERS[t].color}33` }} />
-          <b className="font-semibold text-[#F4F1E9]/85">{TIERS[t].label}</b> {TIERS[t].price}
-          {!compact && <span className="text-[#F4F1E9]/40">· {TIERS[t].note}</span>}
+          <b className="font-semibold text-[#DCE6FF]/85">{TIERS[t].label}</b> {TIERS[t].price}
+          {!compact && <span className="text-[#DCE6FF]/40">· {TIERS[t].note}</span>}
         </span>
       ))}
     </div>
