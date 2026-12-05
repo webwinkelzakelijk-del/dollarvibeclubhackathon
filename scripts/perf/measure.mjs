@@ -123,7 +123,9 @@ async function run(s) {
     const f0 = v.stats.frames;
     await new Promise((r) => setTimeout(r, 2000));
     const idleFps = (v.stats.frames - f0) / 2;
-    // forced loop: fps + frame interval distribution + CPU ms in render()
+    // forced loop: fps + frame interval distribution + CPU ms in render() (ambient cap off: measure capacity)
+    const cap = v.stats.ambientFps;
+    v.stats.ambientFps = 0;
     ctx.setAnimating(true);
     await new Promise((r) => setTimeout(r, 400));
     const ints = [];
@@ -141,6 +143,7 @@ async function run(s) {
     const cpuFrame = frames ? (v.stats.totalMs - ta) / frames : 0;
     const fps = (frames * 1000) / (performance.now() - tStart);
     ctx.setAnimating(false);
+    v.stats.ambientFps = cap;
     ints.sort((a, b) => a - b);
     const p95 = ints[Math.floor(ints.length * 0.95)] ?? 0;
     // GPU memory estimate

@@ -25,6 +25,7 @@ export default function Engine3DHost({
   probe,
   onProbe,
   early,
+  onGovern,
 }: {
   camera: CameraController;
   rooms: LiveRoom[];
@@ -40,13 +41,16 @@ export default function Engine3DHost({
   onProbe?: (fps: number, final: boolean) => void;
   /** engine started before hydration (engine3d/early.ts): adopt it instead of creating a new one */
   early?: Early | null;
+  /** T-8 fps governor (auto quality only): the tier it settled on, as the engine's quality */
+  onGovern?: (q: Quality) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<Engine | null>(null);
-  const latest = useRef({ rooms, quality, daylight, focused, hovered });
+  const latest = useRef({ rooms, quality, daylight, focused, hovered, onGovern });
   useEffect(() => {
-    latest.current = { rooms, quality, daylight, focused, hovered };
+    latest.current = { rooms, quality, daylight, focused, hovered, onGovern };
   });
+  const govRef = useRef<import("@/features/terrace/perf/governor").Governor | null>(null);
 
   useEffect(() => {
     const adopt = early && !early.adopted ? early : null;
@@ -117,6 +121,36 @@ export default function Engine3DHost({
           offCity();
         };
         onApi(apiOf(engine));
+        // T-8: fps governor with hysteresis (drops / raises the tier from full-rate frames only)
+        void Promise.all([import("@/features/terrace/perf/governor"), import("@/features/terrace/perf/tiers")]).then(([{ createGovernor }, T]) => {
+          if (disposed) return;
+          const dev = T.detectTier();
+          const q = latest.current.quality;
+          const start: import("@/features/terrace/perf/tiers").Tier = T.TIERS[dev.tier].quality === q ? dev.tier : q;
+          const maxTier = T.TIER_ORDER.indexOf(dev.tier) > T.TIER_ORDER.indexOf(start) ? dev.tier : start;
+          const gov = createGovernor({
+            start,
+            max: maxTier,
+            onTier: (t, why) => {
+              console.info(`[engine3d] governor: ${t} (${why})`);
+              if (!new URLSearchParams(window.location.search).has("ambient")) engine.stats.ambientFps = T.TIERS[t].ambientFps || 30;
+              T.setActiveTier(t);
+              const { w, h } = size();
+              engine.setSize(w, h); // re-applies the tier's DPR cap
+              latest.current.onGovern?.(T.qualityOf(t));
+            },
+          });
+          govRef.current = gov;
+          const off = engine.onDrawn((t, full) => latest.current.onGovern && gov.frame(t, full));
+          const prevOff = offCam;
+          offCam = () => {
+            prevOff();
+            off();
+            gov.dispose();
+            govRef.current = null;
+          };
+          (window as unknown as { __vt3dGov?: unknown }).__vt3dGov = gov;
+        });
         // perf probes for tests: window.__vt3d
         (window as unknown as { __vt3d?: unknown }).__vt3d = { stats: engine.stats, mountMs: () => engine.stats.firstFrameAt - t0, ctx: engine.ctx };
         canvas.classList.add("is-ready");
@@ -175,7 +209,11 @@ export default function Engine3DHost({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [camera]);
 
-  useEffect(() => engineRef.current?.setQuality(quality), [quality]);
+  useEffect(() => {
+    engineRef.current?.setQuality(quality);
+    const g = govRef.current;
+    if (g && g.tier !== quality && !(quality === "low" && g.tier === "potato") && !(quality === "high" && g.tier === "ultra")) g.setTier(quality);
+  }, [quality]);
   useEffect(() => engineRef.current?.setDaylight(daylight), [daylight]);
   useEffect(() => engineRef.current?.setFocused(focused), [focused]);
   useEffect(() => engineRef.current?.setHovered(hovered), [hovered]);

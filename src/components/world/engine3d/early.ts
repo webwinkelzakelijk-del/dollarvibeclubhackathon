@@ -10,6 +10,7 @@
 import type { LiveRoom } from "@/lib/rooms";
 import type { CityModule, Quality } from "./types";
 import type { Engine } from "./shell";
+import { detectTier, TIERS } from "@/features/terrace/perf/tiers";
 
 type BootRoom = { slug: string; x: number; y: number; netVotes: number; floors: number; brand: string };
 export type Boot = {
@@ -33,12 +34,8 @@ function earlyQuality(): Quality {
     const v = localStorage.getItem("vt_quality");
     if (v === "low" || v === "medium" || v === "high") return v;
   } catch {}
-  const n = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
-  const mem = n.deviceMemory ?? 8;
-  const cores = n.hardwareConcurrency ?? 8;
-  if (n.connection?.saveData || mem <= 2 || cores <= 2) return "low";
-  if (mem <= 4 || cores <= 4) return "medium";
-  return "high";
+  // T-8: the same device tier table as the World host (no React state yet)
+  return TIERS[detectTier().tier].quality;
 }
 
 let early: Early | null = null;

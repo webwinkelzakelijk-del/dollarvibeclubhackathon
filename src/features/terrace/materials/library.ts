@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { loadKtx2Into } from "@/features/terrace/perf/ktx2";
 
 /**
  * T-7 — the mall's realistic PBR material library.
@@ -125,7 +126,7 @@ export function getMallMaterials(renderer: THREE.WebGLRenderer | null, opts: { q
 }
 
 function build(renderer: THREE.WebGLRenderer | null, quality: MallQuality, base: string): MallMaterials {
-  const loader = new THREE.TextureLoader();
+  const imageLoader = new THREE.ImageLoader();
   // three clamps anisotropy to the GPU maximum; textures are shared across qualities, so always ask for 16
   void renderer;
   const textures: THREE.Texture[] = [];
@@ -142,15 +143,25 @@ function build(renderer: THREE.WebGLRenderer | null, quality: MallQuality, base:
     let done!: () => void;
     const ready = new Promise<void>((r) => (done = r));
     pending.push(ready);
-    const t = loader.load(
-      url,
-      (tex) => {
-        done();
-        for (const cb of loadListeners) cb(tex);
-      },
-      undefined,
-      () => done(),
-    );
+    // T-8: GPU-native KTX2 (Basis) first, filled into this same texture object; the WebP is the fallback
+    const t = new THREE.Texture();
+    const loaded = () => {
+      done();
+      for (const cb of loadListeners) cb(t);
+    };
+    void loadKtx2Into(t, url.replace(/\.webp$/, ".ktx2")).then((ok) => {
+      if (ok) return loaded();
+      imageLoader.load(
+        url,
+        (img) => {
+          t.image = img;
+          t.needsUpdate = true;
+          loaded();
+        },
+        undefined,
+        () => done(),
+      );
+    });
     texCache.set(url, { tex: t, ready });
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
