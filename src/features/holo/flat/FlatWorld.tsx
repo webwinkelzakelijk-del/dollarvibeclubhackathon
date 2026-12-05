@@ -1,4 +1,5 @@
 "use client";
+/* eslint-disable react-hooks/preserve-manual-memoization -- callbacks read refs (view, rooms) at call time on purpose: the camera stays outside React */
 /**
  * HOLO FLAT WORLD — the 2D fallback of the holographic map for devices that get no 3D (no WebGL2, software GPU,
  * potato tier, weak judge phones). No three.js: H-2's district drawn on a 2D canvas (same glowing roads, coast and
@@ -39,6 +40,11 @@ const TONES: Record<string, ToastTone> = { celebrate: "gold", success: "teal", i
 
 const floorsOf = (net: number) => Math.min(24, 1 + Math.max(0, Math.floor(net / VOTES_PER_FLOOR)));
 const centreOf = (r: { x: number; y: number }) => ({ x: (r.x - 0.5) * CELL, z: (r.y - 0.5) * CELL });
+const without = <T,>(o: Record<string, T>, k: string) => {
+  const n = { ...o };
+  delete n[k];
+  return n;
+};
 const ease = (t: number) => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t)); // expo.out
 
 export function HoloFlatWorld({ initialRooms, initialSlug = null, initialTab = null, sponsored = DEFAULT_SPONSORED }: Props) {
@@ -386,7 +392,7 @@ export function HoloFlatWorld({ initialRooms, initialSlug = null, initialTab = n
       setRooms(next);
       if (after !== before) {
         setGrowing((g) => ({ ...g, [r.slug]: true }));
-        window.setTimeout(() => setGrowing(({ [r.slug]: _, ...g }) => g), 1400);
+        window.setTimeout(() => setGrowing((g) => without(g, r.slug)), 1400);
       }
       if (after > before) toast(`${net} net votes · ${after} floors high — ${r.profile.name} just grew.`, { tone: "gold", action: { label: "Visit", slug: r.slug } });
     },
@@ -403,7 +409,7 @@ export function HoloFlatWorld({ initialRooms, initialSlug = null, initialTab = n
       if (!added.length) return;
       const nr = added.find((r) => r.slug === slug) ?? added[0];
       setBuilding((b) => ({ ...b, [nr.slug]: true }));
-      window.setTimeout(() => setBuilding(({ [nr.slug]: _, ...b }) => b), BUILD_MS + 200);
+      window.setTimeout(() => setBuilding((b) => without(b, nr.slug)), BUILD_MS + 200);
       if (!roomViewRef.current && !profileRef.current) {
         const c = centreOf(nr);
         void flyTo({ cx: c.x, cz: c.z, s: Math.max(view.current.s, 2.5) }, 900);
