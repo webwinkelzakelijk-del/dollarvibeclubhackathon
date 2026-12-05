@@ -14,7 +14,12 @@ import type { CityUniforms } from "./materials";
  * LED_Brand), Sign/Logo/Billboard quads get their UVs remapped into the shared decal atlas.
  * => draw calls ≈ number of kit materials (~20) for the whole city, whatever the room count.
  */
-export type Kit = { root: THREE.Object3D; part: (name: string) => THREE.Object3D | undefined };
+export type Kit = {
+  root: THREE.Object3D;
+  part: (name: string) => THREE.Object3D | undefined;
+  /** every node whose name starts with `prefix` (e.g. "prop__tree" -> prop__tree, prop__tree_big, library trees…) */
+  variants: (prefix: string) => string[];
+};
 
 let kitPromise: Promise<Kit | null> | null = null;
 export function loadKit(base = "/city3d/"): Promise<Kit | null> {
@@ -22,12 +27,28 @@ export function loadKit(base = "/city3d/"): Promise<Kit | null> {
     try {
       const res = await fetch(base + "manifest.json", { cache: "force-cache" });
       if (!res.ok) return null;
-      const manifest = (await res.json()) as { file?: string };
+      const manifest = (await res.json()) as { file?: string; library?: string[] | { file: string }[]; libraries?: (string | { file: string })[] };
       const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
       const gltf = await loader.loadAsync(base + (manifest.file ?? "kit.glb"));
-      const root = gltf.scene;
+      const root = new THREE.Group();
+      root.add(gltf.scene);
+      // Lane E's asset library (library-*.glb): nodes named <category>__<variant> become extra variants
+      const libs = [...(manifest.library ?? []), ...(manifest.libraries ?? [])].map((x) => (typeof x === "string" ? x : x.file)).filter(Boolean);
+      const extra = await Promise.all(libs.map((f) => loader.loadAsync(base + f).then((g) => g.scene).catch(() => null)));
+      for (const s of extra) if (s) root.add(s);
       root.updateMatrixWorld(true);
-      return { root, part: (n: string) => root.getObjectByName(n) };
+      const names: string[] = [];
+      root.traverse((o) => o.name && o.name.includes("__") && names.push(o.name));
+      const cache = new Map<string, string[]>();
+      return {
+        root,
+        part: (n: string) => root.getObjectByName(n),
+        variants: (prefix: string) => {
+          let v = cache.get(prefix);
+          if (!v) cache.set(prefix, (v = [...new Set(names.filter((n) => n.startsWith(prefix)))]));
+          return v;
+        },
+      };
     } catch (e) {
       console.warn("[city3d] kit.glb unavailable, using procedural buildings", e);
       return null;
@@ -78,7 +99,7 @@ export function buildKitCity(kit: Kit, list: KitBuilding[], u: CityUniforms, dec
           sub.computeBoundingBox();
           top = Math.max(top, sub.boundingBox!.max.y - pos.y);
           if (BRAND.has(name)) {
-            const hex = name === M.brandAccent ? (b.accent === "#F4F1E9" ? b.facade : b.accent) : b.facade;
+            const hex = name === M.brandAccent ? (b.accent === "#F4F1E9" ? b.facade : b.accent) : name === M.brandLed ? (b.led ?? b.facade) : b.facade;
             col.set(hex);
             const n = sub.getAttribute("position").count;
             const c = new Float32Array(n * 3);

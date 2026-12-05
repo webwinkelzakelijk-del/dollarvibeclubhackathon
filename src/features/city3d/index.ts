@@ -34,22 +34,60 @@ export type CityContext = {
   setAnimating?: (on: boolean) => void;
   /** per-frame callback while animating; dt in seconds. Returns an unsubscribe. */
   onFrame?: (cb: (dt: number, t: number) => void) => () => void;
+  /** Lane C shell: quality / daylight changes */
+  onSettings?: (cb: (s: { quality: Quality; daylight: number }) => void) => () => void;
 };
 
-export type CityOptions = { daylight?: number; quality?: Quality; lights?: boolean; /** false = force procedural buildings */ kit?: boolean };
+export type CityOptions = { daylight?: number; quality?: Quality; lights?: boolean; /** false = force procedural buildings */ kit?: boolean; /** slug of the entered room: its building is hidden */ focused?: string | null };
 
 export type CityHandle = {
   update: (rooms: LiveRoom[]) => void;
   pick: (ndcX: number, ndcY: number) => string | null;
-  buildingTopY: (slug: string) => number | null;
+  buildingTopY: (slug: string) => number;
   /** DOM stage px of a building's top centre (for labels / overlays) */
   buildingTopStagePx: (slug: string) => { x: number; y: number } | null;
-  focus: (slug: string) => void;
+  /** hide the entered room's building (the DOM shows the interior); null restores all */
+  focus: (slug: string | null) => void;
   unfocus: () => void;
+  /** hover feedback: brand-colour outline */
+  hover: (slug: string | null) => void;
   setDaylight: (d: number) => void;
   setQuality: (q: Quality) => void;
   dispose: () => void;
 };
+
+function tint(b: ResolvedBuilding, led?: string): ResolvedBuilding {
+  return led ? { ...b, led } : b;
+}
+function hueDist(hex: string, h: number): number {
+  const o = { h: 0, s: 0, l: 0 };
+  new THREE.Color(hex).getHSL(o);
+  const d = Math.abs(o.h - h);
+  return Math.min(d, 1 - d);
+}
+function radialTexture(): THREE.Texture {
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = 128;
+  const g = cv.getContext("2d")!;
+  const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grd.addColorStop(0, "rgba(255,255,255,0.9)");
+  grd.addColorStop(0.45, "rgba(255,255,255,0.35)");
+  grd.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/** Taller, more varied skyline in 3D (the spec's floors are a minimum; votes still add floors). */
+function skyline(b: ResolvedBuilding, slug: string): ResolvedBuilding {
+  let h = 0;
+  for (let i = 0; i < slug.length; i++) h = (h * 31 + slug.charCodeAt(i)) >>> 0;
+  const min: Record<ResolvedBuilding["style"], number> = { "glass-tower": 5 + (h % 3), office: 4 + (h % 2), "brick-loft": 3 + (h % 3), storefront: 2 + (h % 2), studio: 3 + (h % 2), landmark: 2 + (h % 2) };
+  const base = Math.max(b.baseFloors, min[b.style]);
+  return { ...b, baseFloors: base, floors: Math.min(12, b.floors + (base - b.baseFloors)) };
+}
 
 type Entry = { room: LiveRoom; b: ResolvedBuilding; group: THREE.Group; body: THREE.Mesh; top: number; sig: string; rise: { from: number; t: number } | null };
 
@@ -99,24 +137,67 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
   sun.shadow.bias = -0.0005;
   sun.shadow.normalBias = 0.02;
   lights.add(hemi, sun, sun.target);
-  if (opts.lights !== false) root.add(lights);
+  const shellLights = ctx.scene.children.some((o) => (o as THREE.Light).isLight);
+  const ownLights = opts.lights ?? !shellLights;
+  if (ownLights) root.add(lights);
 
   let L: Layout = layout(rooms);
-  let ground: Ground = buildGround(L, cityMat, quality);
+  let ground: Ground = buildGround(L, cityMat, quality, kit);
   root.add(ground.group);
   const buildings = new THREE.Group();
   buildings.name = "buildings";
   root.add(buildings);
-  let life = new CityLife(L, cityMat, quality, brandColours(rooms));
+  let life = new CityLife(L, cityMat, quality, brandColours(rooms), kit);
   root.add(life.group);
 
   const entries = new Map<string, Entry>();
+  // coloured light pools under every building at night (ONE additive mesh)
+  const poolTex = radialTexture();
+  const pools = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ map: poolTex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, opacity: 0.7 }));
+  pools.name = "light-pools";
+  pools.renderOrder = 1;
+  root.add(pools);
+  function rebuildPools() {
+    const pos: number[] = [];
+    const uv: number[] = [];
+    const col: number[] = [];
+    const idx: number[] = [];
+    const cc = new THREE.Color();
+    for (const e of entries.values()) {
+      if (e.room.slug === hidden) continue;
+      const { x, z } = e.group.position;
+      const s = 0.62;
+      cc.set(e.b.led ?? e.b.facade);
+      const base = pos.length / 3;
+      for (const [dx, dz, u, v] of [
+        [-s, -s, 0, 0],
+        [s, -s, 1, 0],
+        [s, s, 1, 1],
+        [-s, s, 0, 1],
+      ]) {
+        pos.push(x + dx, 0.032, z + dz);
+        uv.push(u, v);
+        col.push(cc.r, cc.g, cc.b);
+      }
+      idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+    g.setIndex(idx);
+    pools.geometry.dispose();
+    pools.geometry = g;
+  }
   // ONE mesh for every sign + logo in the city (atlas UVs) -> 1 draw call
   const decalMesh = new THREE.Mesh(new THREE.BufferGeometry(), decalMat);
   decalMesh.renderOrder = 2;
   decalMesh.name = "decals";
   root.add(decalMesh);
+  let lastSlots: ReturnType<typeof rebuildAtlas> = new Map();
   function rebuildDecals(slots: ReturnType<typeof rebuildAtlas>) {
+    lastSlots = slots;
+    rebuildPools();
     if (kit) return rebuildKit(slots);
     const geos: THREE.BufferGeometry[] = [];
     for (const e of entries.values()) {
@@ -129,19 +210,28 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
     decalMesh.geometry.computeBoundingSphere();
   }
   let focusMesh: THREE.LineSegments | null = null;
+  let hidden: string | null = opts.focused ?? null;
 
   function applyDaylight() {
     const night = 1 - daylight;
     uniforms.uNight.value = night;
+    if (ownLights) {
     hemi.intensity = 0.05 + 1.25 * daylight;
     hemi.color.set(daylight > 0.5 ? "#f2f5ff" : "#6f86c2");
     sun.intensity = 0.05 + 2.8 * daylight;
     sun.color.set(daylight > 0.5 ? "#fff4e2" : "#8fa6ff");
-    ctx.scene.environmentIntensity = 0.05 + 0.95 * daylight;
-    for (const w of kitWindows) w.emissiveIntensity = 0.85 * night;
-    ground.waterMat.color.set(daylight > 0.5 ? "#7cc3d6" : "#123a52");
-    ground.waterMat.emissive.set(daylight > 0.5 ? "#000000" : "#0a2533");
-    ctx.renderer.shadowMap.enabled = quality === "high";
+    }
+    // reflections only: keep them modest so day stays crisp (no milky wash)
+    ctx.scene.environmentIntensity = ownLights ? 0.05 + 0.95 * daylight : 0.04 + 0.32 * daylight;
+    for (const w of kitWindows) {
+      w.emissive.set("#ffae55"); // warm, saturated — lit, not blown out
+      w.emissiveIntensity = 0.42 * night;
+    }
+    pools.material.opacity = 0.42 * night;
+    pools.visible = night > 0.05;
+    ground.waterMat.color.set(daylight > 0.5 ? "#1fa3c2" : "#0b3a57"); // clean saturated blue-teal
+    ground.waterMat.emissive.set(daylight > 0.5 ? "#000000" : "#06283c");
+    if (ownLights) ctx.renderer.shadowMap.enabled = quality === "high";
   }
 
   function fitShadow() {
@@ -168,14 +258,14 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
   function rebuildAtlas(list: LiveRoom[]) {
     return atlas.layout(
       list.map((r) => {
-        const b = resolveBuilding(r.profile, r.netVotes);
+        const b = tint(skyline(resolveBuilding(r.profile, r.netVotes), r.slug), ledOverride.get(r.slug));
         return { key: r.slug, signText: b.signText, led: b.facade, logo: b.logo };
       }),
     );
   }
 
   function place(r: LiveRoom, slots: ReturnType<typeof rebuildAtlas>, prev?: Entry) {
-    const b = resolveBuilding(r.profile, r.netVotes);
+    const b = tint(skyline(resolveBuilding(r.profile, r.netVotes), r.slug), ledOverride.get(r.slug));
     const built = kit ? { body: new THREE.BoxGeometry(KIT.blockSize, 1, KIT.blockSize).translate(0, 0.5, 0), height: KIT.groundFloorHeight + b.floors * KIT.floorHeight + 0.3, topY: KIT.groundFloorHeight + b.floors * KIT.floorHeight } : buildBuilding(b, r.slug, null);
     const group = prev?.group ?? new THREE.Group();
     if (prev) {
@@ -186,6 +276,7 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
     group.name = r.slug;
     group.position.set(r.x + 0.5, 0.025, r.y + 0.5);
     const body = new THREE.Mesh(built.body, kit ? hitMat : cityMat);
+    group.visible = r.slug !== hidden;
     if (kit) body.scale.y = built.height;
     body.castShadow = true;
     body.receiveShadow = true;
@@ -199,13 +290,36 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
     return e;
   }
 
+  function separateHues(list: LiveRoom[]) {
+    const led = new Map<string, string>();
+    const hsl = { h: 0, s: 0, l: 0 };
+    const cc = new THREE.Color();
+    const sorted = [...list].sort((a, b) => a.x + a.y - (b.x + b.y));
+    for (const r of sorted) {
+      const b = skyline(resolveBuilding(r.profile, r.netVotes), r.slug);
+      cc.set(b.facade).getHSL(hsl);
+      // studios: the LED panels ARE the facade, never shift them. Others: at most one small step,
+      // so the brand stays in its colour family (red -> red-orange), just distinguishable.
+      if (hsl.s > 0.25 && b.style !== "studio") {
+        const clash = sorted.some((o) => o !== r && led.has(o.slug) && Math.abs(o.x - r.x) <= 1 && Math.abs(o.y - r.y) <= 1 && hueDist(led.get(o.slug)!, hsl.h) < 0.035);
+        if (clash) hsl.h = (hsl.h + 0.045) % 1;
+        // stronger saturation for visibility
+        cc.setHSL(hsl.h, Math.min(1, hsl.s * 1.15 + 0.05), Math.min(0.62, Math.max(0.42, hsl.l)));
+      }
+      led.set(r.slug, "#" + cc.getHexString());
+    }
+    return led;
+  }
+  let ledOverride = new Map<string, string>();
+
   function sync(list: LiveRoom[], force = false) {
+    ledOverride = separateHues(list);
     const slots = rebuildAtlas(list);
     const seen = new Set<string>();
     for (const r of list) {
       seen.add(r.slug);
       const prev = entries.get(r.slug);
-      const b = resolveBuilding(r.profile, r.netVotes);
+      const b = tint(skyline(resolveBuilding(r.profile, r.netVotes), r.slug), ledOverride.get(r.slug));
       const sig = signature(r, b) + b.floors;
       if (!prev || force || prev.sig !== sig) place(r, slots, prev);
       else prev.room = r;
@@ -226,7 +340,7 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
       kitGroup.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
       kitOwned.forEach((m) => m.dispose());
     }
-    const list = [...entries.values()].map((e) => ({ slug: e.room.slug, b: e.b, pos: e.group.position.clone(), slot: slots.get(e.room.slug) ?? null }));
+    const list = [...entries.values()].filter((e) => e.room.slug !== hidden).map((e) => ({ slug: e.room.slug, b: e.b, pos: e.group.position.clone(), slot: slots.get(e.room.slug) ?? null }));
     const out = buildKitCity(kit, list, uniforms, decalMat, ledMat);
     kitGroup = out.group;
     kitOwned = out.materials;
@@ -288,6 +402,7 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
   }
   if (wantsFrames()) startAnim();
   ctx.requestRender();
+  let offSettings: (() => void) | null = null;
 
   // ---------------------------------------------------------------- picking
   const ray = new THREE.Raycaster();
@@ -302,8 +417,8 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
         ground.dispose();
         life.dispose();
         L = layout(list);
-        ground = buildGround(L, cityMat, quality);
-        life = new CityLife(L, cityMat, quality, brandColours(list));
+        ground = buildGround(L, cityMat, quality, kit);
+        life = new CityLife(L, cityMat, quality, brandColours(list), kit);
         root.add(ground.group, life.group);
         fitShadow();
         applyDaylight();
@@ -323,7 +438,7 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
     },
     buildingTopY(slug) {
       const e = entries.get(slug);
-      return e ? 0.025 + e.top * e.group.scale.y : null;
+      return e ? 0.025 + e.top * e.group.scale.y : 0;
     },
     buildingTopStagePx(slug) {
       const e = entries.get(slug);
@@ -331,9 +446,25 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
       return worldToStagePx(e.group.position.x, 0.025 + e.top, e.group.position.z);
     },
     focus(slug) {
-      handle.unfocus();
-      const e = entries.get(slug);
-      if (!e) return;
+      if (slug === hidden) return;
+      hidden = slug;
+      handle.hover(null);
+      for (const e of entries.values()) e.group.visible = e.room.slug !== hidden;
+      if (kit) rebuildKit(lastSlots);
+      ctx.requestRender();
+    },
+    hover(slug) {
+      if (focusMesh) {
+        root.remove(focusMesh);
+        focusMesh.geometry.dispose();
+        (focusMesh.material as THREE.Material).dispose();
+        focusMesh = null;
+      }
+      const e = slug ? entries.get(slug) : null;
+      if (!e) {
+        ctx.requestRender();
+        return;
+      }
       const box = new THREE.Box3().setFromObject(e.body);
       const size = box.getSize(new THREE.Vector3()).multiplyScalar(1.04);
       const geo = new THREE.EdgesGeometry(new THREE.BoxGeometry(size.x, size.y, size.z));
@@ -343,12 +474,7 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
       ctx.requestRender();
     },
     unfocus() {
-      if (!focusMesh) return;
-      root.remove(focusMesh);
-      focusMesh.geometry.dispose();
-      (focusMesh.material as THREE.Material).dispose();
-      focusMesh = null;
-      ctx.requestRender();
+      handle.focus(null);
     },
     setDaylight(d) {
       daylight = Math.max(0, Math.min(1, d));
@@ -363,8 +489,8 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
       root.remove(ground.group, life.group);
       ground.dispose();
       life.dispose();
-      ground = buildGround(L, cityMat, q);
-      life = new CityLife(L, cityMat, q, brandColours(rooms));
+      ground = buildGround(L, cityMat, q, kit);
+      life = new CityLife(L, cityMat, q, brandColours(rooms), kit);
       root.add(ground.group, life.group);
       applyDaylight();
       if (wantsFrames()) startAnim();
@@ -372,11 +498,15 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
       ctx.requestRender();
     },
     dispose() {
+      offSettings?.();
       stopAnim();
       hiddenOff?.();
       handle.unfocus();
       for (const e of entries.values()) e.body.geometry.dispose();
       decalMesh.geometry.dispose();
+      pools.geometry.dispose();
+      (pools.material as THREE.Material).dispose();
+      poolTex.dispose();
       ground.dispose();
       life.dispose();
       cityMat.dispose();
@@ -393,6 +523,10 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
       ctx.scene.remove(root);
     },
   };
+  offSettings = ctx.onSettings?.((s) => {
+    if (s.quality !== quality) handle.setQuality(s.quality);
+    if (s.daylight !== daylight) handle.setDaylight(s.daylight);
+  }) ?? null;
   return handle;
 }
 
