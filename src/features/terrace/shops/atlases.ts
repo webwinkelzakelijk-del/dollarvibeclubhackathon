@@ -4,8 +4,8 @@ import * as THREE from "three";
  * T-2 — two shared canvas atlases so every storefront in the mall uses the SAME sign material and
  * the SAME room-art material (=> the structure can merge all storefronts into a handful of draw calls).
  *
- *  SignAtlas: per brand one FASCIA slot (1024 x 128: logo tile + bold name, brand colours),
- *             one BLADE slot (128 x 320: logo + vertical name) and one BADGE slot (SPONSORED / PREMIUM).
+ *  SignAtlas: per brand one FASCIA slot (512 x 80: logo tile + bold name, brand colours),
+ *             one BLADE slot (80 x 200: logo + vertical name) and one BADGE slot (SPONSORED / PREMIUM).
  *  ArtAtlas:  per room one 256 x 256 cell with the agent's room art (approved version thumbnail).
  * UV rects are [u0, v0, u1, v1] in texture space (flipY = true).
  */
@@ -23,8 +23,8 @@ export function mixHex(a: string, b: string, t: number): string {
 
 /* ---------------------------------------------------------------- sign atlas */
 const SW = 2048;
-const FASCIA = { w: 1024, h: 128 };
-const BLADE = { w: 128, h: 320 };
+const FASCIA = { w: 512, h: 80 };
+const BLADE = { w: 80, h: 200 };
 const BADGE = { w: 256, h: 48 };
 
 type Alloc = { x: number; y: number; w: number; h: number };
@@ -62,7 +62,7 @@ export class SignAtlas {
 
   constructor() {
     this.canvas.width = SW;
-    this.canvas.height = 1024;
+    this.canvas.height = 2048; // fixed: baked UVs never move (≈ 70 brands; then the last slot is reused)
     this.ctx = this.canvas.getContext("2d")!;
     this.texture = new THREE.CanvasTexture(this.canvas);
     this.texture.colorSpace = THREE.SRGBColorSpace;
@@ -71,19 +71,10 @@ export class SignAtlas {
     this.texture.minFilter = THREE.LinearMipmapLinearFilter;
   }
 
+  /** true once more brands than fit were added (extra slots draw off-canvas and show blank). */
+  full = false;
   private ensureHeight(h: number) {
-    if (h <= this.canvas.height) return;
-    const old = document.createElement("canvas");
-    old.width = SW;
-    old.height = this.canvas.height;
-    old.getContext("2d")!.drawImage(this.canvas, 0, 0);
-    let nh = this.canvas.height;
-    while (nh < h) nh *= 2;
-    this.canvas.height = nh;
-    this.ctx = this.canvas.getContext("2d")!;
-    this.ctx.drawImage(old, 0, 0);
-    this.texture.dispose(); // re-upload at the new size
-    this.texture.needsUpdate = true;
+    if (h > this.canvas.height) this.full = true;
   }
 
   private rect(a: Alloc): Rect {
@@ -131,7 +122,7 @@ export class SignAtlas {
       x.fillStyle = fg;
       x.textAlign = "center";
       x.textBaseline = "middle";
-      fitFont(x, text, a.w - 24, 26, "800");
+      fitFont(x, text, a.w - 20, 26, "800");
       x.fillText(text, a.x + a.w / 2, a.y + a.h / 2 + 1);
       x.restore();
       this.texture.needsUpdate = true;
@@ -156,19 +147,19 @@ export class SignAtlas {
     x.fillStyle = g;
     x.fillRect(f.x, f.y, f.w, f.h);
     x.fillStyle = mixHex(spec.primary, "#000000", 0.45);
-    x.fillRect(f.x, f.y + f.h - 8, f.w, 8);
+    x.fillRect(f.x, f.y + f.h - 5, f.w, 5);
     x.fillStyle = spec.accent;
-    x.fillRect(f.x, f.y + f.h - 10, f.w, 3);
-    const pad = 16;
+    x.fillRect(f.x, f.y + f.h - 7, f.w, 2);
+    const pad = 10;
     const tile = f.h - pad * 2 - 6;
     x.fillStyle = luma(spec.primary) > 0.6 ? "#10151D" : "#FFFFFF";
-    roundRect(x, f.x + pad, f.y + pad - 2, tile, tile, 14);
+    roundRect(x, f.x + pad, f.y + pad - 2, tile, tile, 9);
     x.fill();
     if (logo) {
       x.save();
-      roundRect(x, f.x + pad + 4, f.y + pad + 2, tile - 8, tile - 8, 10);
+      roundRect(x, f.x + pad + 3, f.y + pad + 1, tile - 6, tile - 6, 7);
       x.clip();
-      x.drawImage(logo, f.x + pad + 4, f.y + pad + 2, tile - 8, tile - 8);
+      x.drawImage(logo, f.x + pad + 3, f.y + pad + 1, tile - 6, tile - 6);
       x.restore();
     } else {
       x.fillStyle = spec.primary;
@@ -180,12 +171,12 @@ export class SignAtlas {
     x.fillStyle = ink;
     x.textAlign = "left";
     x.textBaseline = "middle";
-    const tx = f.x + pad + tile + 22;
+    const tx = f.x + pad + tile + 14;
     const maxW = f.w - (tx - f.x) - pad;
-    fitFont(x, spec.name, maxW, 74, "800");
+    fitFont(x, spec.name, maxW, 46, "800");
     x.shadowColor = "rgba(0,0,0,0.25)";
     x.shadowOffsetY = 2;
-    x.fillText(spec.name, tx, f.y + (f.h - 8) / 2 + 2);
+    x.fillText(spec.name, tx, f.y + (f.h - 6) / 2 + 2);
     x.restore();
 
     // ---- blade: dark plate, logo disc, vertical name
@@ -195,25 +186,25 @@ export class SignAtlas {
     x.fillStyle = "#10151D";
     x.fillRect(b.x, b.y, b.w, b.h);
     x.fillStyle = spec.primary;
-    x.fillRect(b.x + 6, b.y + 6, b.w - 12, b.h - 12);
+    x.fillRect(b.x + 4, b.y + 4, b.w - 8, b.h - 8);
     x.fillStyle = luma(spec.primary) > 0.6 ? "#10151D" : "#FFFFFF";
     x.beginPath();
-    x.arc(b.x + b.w / 2, b.y + 58, 40, 0, Math.PI * 2);
+    x.arc(b.x + b.w / 2, b.y + 38, 27, 0, Math.PI * 2);
     x.fill();
-    if (logo) x.drawImage(logo, b.x + b.w / 2 - 30, b.y + 28, 60, 60);
+    if (logo) x.drawImage(logo, b.x + b.w / 2 - 20, b.y + 18, 40, 40);
     else {
       x.fillStyle = spec.primary;
       x.textAlign = "center";
       x.textBaseline = "middle";
-      x.font = `800 48px ${FONT}`;
-      x.fillText((spec.name.match(/[A-Za-z0-9]/)?.[0] ?? "★").toUpperCase(), b.x + b.w / 2, b.y + 60);
+      x.font = `800 32px ${FONT}`;
+      x.fillText((spec.name.match(/[A-Za-z0-9]/)?.[0] ?? "★").toUpperCase(), b.x + b.w / 2, b.y + 40);
     }
-    x.translate(b.x + b.w / 2, b.y + 110);
+    x.translate(b.x + b.w / 2, b.y + 74);
     x.rotate(Math.PI / 2);
     x.fillStyle = ink;
     x.textAlign = "left";
     x.textBaseline = "middle";
-    fitFont(x, spec.name, b.h - 126, 46, "800");
+    fitFont(x, spec.name, b.h - 84, 30, "800");
     x.fillText(spec.name, 0, 2);
     x.restore();
     this.texture.needsUpdate = true;
