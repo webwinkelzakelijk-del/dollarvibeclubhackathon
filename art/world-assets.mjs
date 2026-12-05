@@ -54,7 +54,49 @@ async function lot() {
   fs.writeFileSync(path.join(OUT, "lot-empty.svg"), lotSvg({ animated: true }));
 }
 
+// Business-district plinths (concepts 16/17): same canvas/offsets as the slabs.
+function plinthEdges(S, variant, h) {
+  const front = "0,128 256,256 512,128";
+  const base = `0,${128 + h} 256,${256 + h} 512,${128 + h}`;
+  if (variant === "night")
+    return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${S}" height="${S}" viewBox="0 0 512 512">
+      <defs><filter id="b" x="-5%" y="-30%" width="110%" height="160%"><feGaussianBlur stdDeviation="3"/></filter></defs>
+      <polyline points="${front}" fill="none" stroke="#FFD9A0" stroke-width="5" stroke-opacity=".55" filter="url(#b)"/>
+      <polyline points="${front}" fill="none" stroke="#FFF1D8" stroke-width="1.6" stroke-linejoin="round"/>
+      <polyline points="${base}" fill="none" stroke="#9FB4D8" stroke-width="1" stroke-opacity=".35"/></svg>`);
+  return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${S}" height="${S}" viewBox="0 0 512 512">
+      <polyline points="${front}" fill="none" stroke="#FBF8F1" stroke-width="2.4" stroke-linejoin="round"/></svg>`);
+}
+// Plinth bodies are drawn as vectors (exact, crisp colours); edges from plinthEdges().
+function plinthSvg(variant, h) {
+  const L = `0,128 256,256 256,${256 + h} 0,${128 + h}`;
+  const R = `256,256 512,128 512,${128 + h} 256,${256 + h}`;
+  const night = variant === "night";
+  const defs = night
+    ? `<linearGradient id="l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#202A3B"/><stop offset="1" stop-color="#121924"/></linearGradient>
+       <linearGradient id="r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#151C29"/><stop offset="1" stop-color="#0C1119"/></linearGradient>
+       <linearGradient id="sheen" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9FB4D8" stop-opacity="0"/><stop offset=".5" stop-color="#9FB4D8" stop-opacity=".16"/><stop offset="1" stop-color="#9FB4D8" stop-opacity="0"/></linearGradient>`
+    : `<linearGradient id="l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#A3ABB5"/><stop offset="1" stop-color="#939BA6"/></linearGradient>
+       <linearGradient id="r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#737C88"/><stop offset="1" stop-color="#66707C"/></linearGradient>
+       <linearGradient id="sheen" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".08"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><defs>${defs}</defs>
+    <polygon points="${L}" fill="url(#l)"/><polygon points="${R}" fill="url(#r)"/>
+    <polygon points="40,148 120,188 120,${188 + h} 40,${148 + h}" fill="url(#sheen)"/>
+    <polygon points="330,212 420,167 420,${167 + h} 330,${212 + h}" fill="url(#sheen)"/>
+    <line x1="256" y1="256" x2="256" y2="${256 + h}" stroke="${night ? "#3A4660" : "#B9C0C8"}" stroke-width="1"/></svg>`;
+}
+async function plinth(name, variant, h) {
+  const body = new Resvg(plinthSvg(variant, h), { fitTo: { mode: "width", value: 1024 } }).render().asPng();
+  const hi = await sharp(body).composite([{ input: plinthEdges(1024, variant, h) }]).png().toBuffer();
+  await sharp(hi).webp({ quality: 92, alphaQuality: 100, effort: 6 }).toFile(path.join(OUT, `${name}@2x.webp`));
+  await sharp(hi).resize(512, 512, { kernel: "lanczos3" }).webp({ quality: 92, alphaQuality: 100, effort: 6 }).toFile(path.join(OUT, `${name}.webp`));
+}
+
 await slab("slab-base");
 await slab("slab-segment");
+for (const v of ["night", "day"]) {
+  await plinth(`plinth-${v}`, v, 56);
+  await plinth(`segment-${v}`, v, 28);
+}
 await lot();
 for (const f of fs.readdirSync(OUT)) console.log(f.padEnd(24), (fs.statSync(path.join(OUT, f)).size / 1024).toFixed(1), "KB");

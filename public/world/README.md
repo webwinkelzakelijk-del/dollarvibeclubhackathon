@@ -13,7 +13,18 @@ At the world's `TILE_W = 256`, draw every 512-canvas image at half size (scale 0
 
 `iso.ts` `roomArtBox(x, y)` / `plazaArtBox()` place these exactly.
 
-## Slabs (drawn UNDER each room)
+## Plinths — business district (drawn UNDER each room) — USE THESE
+| File | Canvas | Diamond top vertex | Visible body |
+|---|---|---|---|
+| `plinth-night.webp` (+`@2x`) | 512 x 512 | **(256, 0)** | dark smoked-glass sides, **56 px**, luminous warm top edge (soft glow) + faint base line |
+| `plinth-day.webp` (+`@2x`) | 512 x 512 | **(256, 0)** | slate-grey matte sides (left lighter), **56 px**, warm-white top edge |
+| `segment-night.webp` / `segment-day.webp` (+`@2x`) | 512 x 512 | **(256, 0)** | one tower segment, **28 px** (= `SLAB_HEIGHT`) |
+
+Cross-fade night/day by stacking both images and animating opacity (identical geometry).
+Brand-coloured edge on hover/selection: stroke the polyline (0,128) (256,256) (512,128) in the
+plinth canvas (i.e. the two front floor edges) with the brand colour; placement maths as below.
+
+## Slabs — earlier stone/earth look (kept for compatibility, superseded by plinths)
 | File | Canvas | Diamond top vertex | Visible body |
 |---|---|---|---|
 | `slab-base.webp` (+`@2x`) | 512 x 512 | **(256, 0)** | side faces from the two front edges down **56 px** (blue-grey stone band 28 px over a brown earth/rock layer 28 px) |

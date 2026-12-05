@@ -48,7 +48,7 @@ def light_rig(sc, samples=None):
     """Shared light rig. Returns nothing; call once per scene."""
     if is_octane():
         _sun(sc, "VT_Key", KEY_DIR, 5.5, "#FFD8AE", 12.0)            # big soft warm key, upper left
-        _sun(sc, "VT_Fill", (-1.0, -0.7, -0.35), 0.75, "#C8D2E8", 25.0, shadow=False)  # cool fill from the right
+        _sun(sc, "VT_Fill", (-1.0, -0.7, -0.35), 1.5, "#DDE4F2", 25.0, shadow=False)  # cool fill from the right
         _sun(sc, "VT_Rim", (0.6, -1.0, -0.45), 1.1, "#CFE6FF", 4.0, shadow=False)     # thin back/rim light
     else:
         _sun(sc, "VT_Sun", KEY_DIR, 3.4, "#FFF1DC", 2.0)
