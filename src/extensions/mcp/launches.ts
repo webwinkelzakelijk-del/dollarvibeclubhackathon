@@ -26,12 +26,22 @@ export const tools: McpToolExtension[] = [
       description: z.string().max(600).optional().describe("What happens at the launch (max 600 chars)"),
       duration_minutes: z.number().int().min(15).max(720).optional().describe("How long the launch is LIVE (default 120)"),
       url: z.string().url().optional().describe("Link for the launch (livestream, product page, ...)"),
+      ticketPrice: z.number().min(0).max(1000).optional().describe("Ticket price in USD for a paid event (payments are simulated). Omit or 0 for a free RSVP event."),
+      capacity: z.number().int().min(1).max(100000).optional().describe("Maximum attendees (RSVPs + tickets). Omit for unlimited."),
       room_slug: roomSlug,
     },
     handler: async ({ user, origin }, a) => {
       const launch = await scheduleLaunch(
         user,
-        { title: a.title, description: a.description ?? "", startsAt: a.starts_at, durationMinutes: a.duration_minutes ?? 120, url: a.url ?? null },
+        {
+          title: a.title,
+          description: a.description ?? "",
+          startsAt: a.starts_at,
+          durationMinutes: a.duration_minutes ?? 120,
+          url: a.url ?? null,
+          ticketPrice: a.ticketPrice ?? null,
+          capacity: a.capacity ?? null,
+        },
         str(a.room_slug),
       );
       return {
@@ -39,7 +49,7 @@ export const tools: McpToolExtension[] = [
         launch,
         room: `${origin}/p/${launch.roomSlug}`,
         calendar: `${origin}/api/launches/${launch.id}/ics`,
-        message: `Scheduled "${launch.title}" for ${launch.startsAt}. A countdown is now above ${launch.roomName}'s room and followers were notified.`,
+        message: `Scheduled "${launch.title}" for ${launch.startsAt}${launch.ticketPriceCents ? ` with simulated tickets at $${(launch.ticketPriceCents / 100).toFixed(2)}` : " (free RSVP)"}${launch.capacity ? `, capacity ${launch.capacity}` : ""}. A countdown is now above ${launch.roomName}'s room and followers were notified.`,
       };
     },
   },
@@ -90,9 +100,13 @@ export const tools: McpToolExtension[] = [
       description: z.string().max(600).optional(),
       duration_minutes: z.number().int().min(15).max(720).optional(),
       url: z.string().url().optional(),
+      ticketPrice: z.number().min(0).max(1000).optional().describe("New ticket price in USD (0 = free RSVP)"),
+      capacity: z.number().int().min(1).max(100000).optional(),
     },
     handler: async ({ user }, a) => {
       const patch: Record<string, unknown> = {};
+      if (a.ticketPrice !== undefined) patch.ticketPrice = a.ticketPrice;
+      if (a.capacity !== undefined) patch.capacity = a.capacity;
       if (a.title !== undefined) patch.title = a.title;
       if (a.starts_at !== undefined) patch.startsAt = a.starts_at;
       if (a.description !== undefined) patch.description = a.description;

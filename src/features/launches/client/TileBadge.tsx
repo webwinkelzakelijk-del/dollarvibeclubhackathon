@@ -63,7 +63,7 @@ function Badge({ room, launchId }: RoomProps & { launchId: string }) {
 
   // The host wraps each TileOverlay in a box positioned at the room's art box (raised with its tower),
   // so coordinates here are relative to that 256x256 box: centre-top, just above the roof line.
-  const anchor = { left: TILE_W / 2, top: 58 };
+  const anchor = { left: TILE_W / 2, top: 8 };
   const open = (e: React.SyntheticEvent) => {
     e.stopPropagation();
     world.openProfile(room.slug, "launch");

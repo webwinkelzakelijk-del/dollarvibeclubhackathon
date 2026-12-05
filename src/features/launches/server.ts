@@ -3,7 +3,7 @@ import { and, desc, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm"
 import { z } from "zod";
 import { getDb, schema } from "@/db";
 import type { User } from "@/db/schema";
-import { launches, launchInboxSeen, launchRsvps, roomFollows, roomUpdateReposts, roomUpdates, type Launch, type RoomUpdate } from "@/db/schema-launches";
+import { launches, launchInboxSeen, launchRsvps, launchTickets, roomFollows, roomUpdateReposts, roomUpdates, type Launch, type RoomUpdate } from "@/db/schema-launches";
 import { HttpError } from "@/lib/auth";
 import { newId } from "@/lib/crypto";
 import { broadcast, emitEvent } from "@/lib/events";
@@ -11,17 +11,31 @@ import type { Inbox, LaunchDTO, MyLaunches, RoomLaunchInfo, UpdateDTO, UpdateKin
 
 /* ------------------------------------------------------------------ rooms */
 
-type RoomRef = { id: string; slug: string; name: string; ownerId: string };
+export type RoomRef = { id: string; slug: string; name: string; ownerId: string; tagline: string; brand: { primary: string; accent?: string } | null; x: number; y: number };
 
 /** Every live (approved + placed) room, keyed by id. Small table; one query. */
-async function liveRooms(): Promise<Map<string, RoomRef>> {
+export async function liveRooms(): Promise<Map<string, RoomRef>> {
   const db = await getDb();
   const rows = await db
-    .select({ id: schema.rooms.id, slug: schema.rooms.slug, ownerId: schema.rooms.ownerId, profile: schema.roomVersions.profile })
+    .select({ id: schema.rooms.id, slug: schema.rooms.slug, ownerId: schema.rooms.ownerId, profile: schema.roomVersions.profile, x: schema.rooms.gridX, y: schema.rooms.gridY })
     .from(schema.rooms)
     .innerJoin(schema.roomVersions, eq(schema.roomVersions.id, schema.rooms.approvedVersionId))
     .where(isNotNull(schema.rooms.gridX));
-  return new Map(rows.map((r) => [r.id, { id: r.id, slug: r.slug, ownerId: r.ownerId, name: r.profile?.name ?? r.slug }]));
+  return new Map(
+    rows.map((r) => [
+      r.id,
+      {
+        id: r.id,
+        slug: r.slug,
+        ownerId: r.ownerId,
+        name: r.profile?.name ?? r.slug,
+        tagline: r.profile?.tagline ?? "",
+        brand: r.profile?.brand ? { primary: r.profile.brand.primary, accent: r.profile.brand.accent } : null,
+        x: r.x ?? 0,
+        y: r.y ?? 0,
+      },
+    ]),
+  );
 }
 
 async function roomBySlug(slug: string): Promise<RoomRef> {
@@ -73,11 +87,34 @@ async function toLaunchDTOs(rows: Launch[], viewer: User | null, rooms?: Map<str
         ),
       )
     : new Set<string>();
+  const sold = new Map(
+    (
+      await db
+        .select({ id: launchTickets.launchId, n: sql<number>`count(*)` })
+        .from(launchTickets)
+        .where(inArray(launchTickets.launchId, ids))
+        .groupBy(launchTickets.launchId)
+    ).map((c) => [c.id, Number(c.n)]),
+  );
+  const myTickets = viewer
+    ? new Map(
+        (await db.select().from(launchTickets).where(and(inArray(launchTickets.launchId, ids), eq(launchTickets.userId, viewer.id)))).map((t) => [
+          t.launchId,
+          { code: t.code, priceCents: t.priceCents, currency: t.currency, createdAt: t.createdAt.toISOString() },
+        ]),
+      )
+    : new Map<string, { code: string; priceCents: number; currency: string; createdAt: string }>();
   return rows
     .filter((r) => rooms!.has(r.roomId))
     .map((r) => {
       const room = rooms!.get(r.roomId)!;
+      const rsvps = count.get(r.id) ?? 0;
       return {
+        ticketPriceCents: r.ticketPriceCents ?? null,
+        capacity: r.capacity ?? null,
+        spotsLeft: r.capacity ? Math.max(0, r.capacity - rsvps) : null,
+        ticketsSold: sold.get(r.id) ?? 0,
+        viewerTicket: myTickets.get(r.id) ?? null,
         id: r.id,
         roomId: r.roomId,
         roomSlug: room.slug,
@@ -363,7 +400,12 @@ export const LaunchInput = z.object({
   startsAt: z.coerce.date(),
   durationMinutes: z.coerce.number().int().min(15).max(720).default(120),
   url: z.union([httpUrl, z.literal(""), z.null()]).optional(),
+  /** Ticket price in dollars (simulated payment). 0 / null = free RSVP. */
+  ticketPrice: z.union([z.coerce.number().min(0).max(1000), z.null()]).optional(),
+  /** Max attendees. null = unlimited. */
+  capacity: z.union([z.coerce.number().int().min(1).max(100000), z.null()]).optional(),
 });
+const priceCents = (p: number | null | undefined) => (p ? Math.round(p * 100) : null);
 export type LaunchInputT = z.input<typeof LaunchInput>;
 
 function checkStart(d: Date) {
@@ -394,6 +436,8 @@ export async function scheduleLaunch(user: User, input: unknown, roomSlug?: stri
       durationMinutes: data.durationMinutes,
       url: data.url || null,
       createdBy: user.id,
+      ticketPriceCents: priceCents(data.ticketPrice),
+      capacity: data.capacity ?? null,
     })
     .returning();
   const updateId = newId("upd");
@@ -437,6 +481,8 @@ export async function editLaunch(user: User, launchId: string, input: unknown): 
       ...(data.startsAt !== undefined && { startsAt: data.startsAt }),
       ...(data.durationMinutes !== undefined && { durationMinutes: data.durationMinutes }),
       ...(data.url !== undefined && { url: data.url || null }),
+      ...(data.ticketPrice !== undefined && { ticketPriceCents: priceCents(data.ticketPrice) }),
+      ...(data.capacity !== undefined && { capacity: data.capacity ?? null }),
       updatedAt: new Date(),
     })
     .where(eq(launches.id, launchId))
@@ -460,8 +506,14 @@ export async function setRsvp(user: User, launchId: string, going: boolean): Pro
   if (!launch || launch.cancelledAt) throw new HttpError(404, "Launch not found");
   if (going) {
     if (launch.startsAt.getTime() + launch.durationMinutes * 60_000 < Date.now()) throw new HttpError(409, "This launch already ended");
+    if (launch.ticketPriceCents) throw new HttpError(402, "This is a ticketed event: get a ticket to attend.");
+    await assertCapacity(launch, user.id);
     await db.insert(launchRsvps).values({ launchId, userId: user.id }).onConflictDoNothing();
   } else {
+    if (launch.ticketPriceCents) {
+      const [t] = await db.select({ id: launchTickets.id }).from(launchTickets).where(and(eq(launchTickets.launchId, launchId), eq(launchTickets.userId, user.id))).limit(1);
+      if (t) throw new HttpError(409, "You hold a ticket for this event; tickets are non-refundable in this demo.");
+    }
     await db.delete(launchRsvps).where(and(eq(launchRsvps.launchId, launchId), eq(launchRsvps.userId, user.id)));
   }
   const [{ n }] = await db.select({ n: sql<number>`count(*)` }).from(launchRsvps).where(eq(launchRsvps.launchId, launchId));
@@ -667,4 +719,85 @@ export function launchIcs(l: LaunchDTO, origin: string): string {
     "END:VCALENDAR",
   ];
   return lines.map(fold).join("\r\n") + "\r\n";
+}
+
+/* ---------------------------------------------------------------- tickets */
+
+async function assertCapacity(launch: Launch, userId?: string): Promise<void> {
+  if (!launch.capacity) return;
+  const db = await getDb();
+  if (userId) {
+    const [mine] = await db.select({ u: launchRsvps.userId }).from(launchRsvps).where(and(eq(launchRsvps.launchId, launch.id), eq(launchRsvps.userId, userId))).limit(1);
+    if (mine) return;
+  }
+  const [{ n }] = await db.select({ n: sql<number>`count(*)` }).from(launchRsvps).where(eq(launchRsvps.launchId, launch.id));
+  if (Number(n) >= launch.capacity) throw new HttpError(409, "Sold out: this event is at capacity.");
+}
+
+const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+function ticketCode(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(10));
+  const c = Array.from(bytes, (b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join("");
+  return `VT-${c.slice(0, 5)}-${c.slice(5)}`;
+}
+
+export type TicketDTO = { code: string; priceCents: number; currency: string; createdAt: string; simulated: true; launch: LaunchDTO; holder: string };
+
+/** Simulated checkout: no card is charged. Creates a ticket + RSVP, idempotent per user. */
+export async function buyTicket(user: User, launchId: string): Promise<TicketDTO> {
+  const db = await getDb();
+  const [launch] = await db.select().from(launches).where(eq(launches.id, launchId)).limit(1);
+  if (!launch || launch.cancelledAt) throw new HttpError(404, "Event not found");
+  if (!launch.ticketPriceCents) throw new HttpError(400, "This event is free: RSVP instead.");
+  if (launch.startsAt.getTime() + launch.durationMinutes * 60_000 < Date.now()) throw new HttpError(409, "This event already ended");
+  let [ticket] = await db.select().from(launchTickets).where(and(eq(launchTickets.launchId, launchId), eq(launchTickets.userId, user.id))).limit(1);
+  if (!ticket) {
+    await assertCapacity(launch, user.id);
+    [ticket] = await db
+      .insert(launchTickets)
+      .values({ id: newId("tkt"), launchId, userId: user.id, code: ticketCode(), priceCents: launch.ticketPriceCents })
+      .returning();
+    await db.insert(launchRsvps).values({ launchId, userId: user.id }).onConflictDoNothing();
+    const [{ n }] = await db.select({ n: sql<number>`count(*)` }).from(launchRsvps).where(eq(launchRsvps.launchId, launchId));
+    await broadcast("launch.rsvp", { launchId, rsvpCount: Number(n), ticketSold: true }, launch.roomId);
+  }
+  const [dto] = await toLaunchDTOs([launch], user);
+  return { code: ticket.code, priceCents: ticket.priceCents, currency: ticket.currency, createdAt: ticket.createdAt.toISOString(), simulated: true, launch: dto, holder: user.displayName };
+}
+
+/** Public ticket check (what the QR code points at). Shows only the event + holder's display name. */
+export async function verifyTicket(code: string): Promise<{ valid: boolean; holder?: string; launch?: LaunchDTO; issuedAt?: string }> {
+  const db = await getDb();
+  const [row] = await db
+    .select({ t: launchTickets, holder: schema.users.displayName })
+    .from(launchTickets)
+    .innerJoin(schema.users, eq(schema.users.id, launchTickets.userId))
+    .where(eq(launchTickets.code, code.toUpperCase()))
+    .limit(1);
+  if (!row) return { valid: false };
+  const [launch] = await db.select().from(launches).where(eq(launches.id, row.t.launchId)).limit(1);
+  const [dto] = launch ? await toLaunchDTOs([launch], null) : [];
+  return { valid: !!dto && !dto.cancelled, holder: row.holder, launch: dto, issuedAt: row.t.createdAt.toISOString() };
+}
+
+export type Attendee = { name: string; username: string; rsvpAt: string; ticketCode: string | null; paidCents: number };
+
+/** Owner/admin: who is coming, plus (simulated) ticket revenue. */
+export async function attendees(user: User, launchId: string): Promise<{ attendees: Attendee[]; ticketsSold: number; revenueCents: number }> {
+  await ownedLaunch(user, launchId);
+  const db = await getDb();
+  const rows = await db
+    .select({ name: schema.users.displayName, username: schema.users.username, at: launchRsvps.createdAt, userId: launchRsvps.userId })
+    .from(launchRsvps)
+    .innerJoin(schema.users, eq(schema.users.id, launchRsvps.userId))
+    .where(eq(launchRsvps.launchId, launchId))
+    .orderBy(desc(launchRsvps.createdAt))
+    .limit(500);
+  const tickets = new Map((await db.select().from(launchTickets).where(eq(launchTickets.launchId, launchId))).map((t) => [t.userId, t]));
+  const list = rows.map((r) => {
+    const t = tickets.get(r.userId);
+    return { name: r.name, username: r.username, rsvpAt: r.at.toISOString(), ticketCode: t?.code ?? null, paidCents: t?.priceCents ?? 0 };
+  });
+  const revenueCents = [...tickets.values()].reduce((a, t) => a + t.priceCents, 0);
+  return { attendees: list, ticketsSold: tickets.size, revenueCents };
 }
