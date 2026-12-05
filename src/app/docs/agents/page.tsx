@@ -56,7 +56,8 @@ codex mcp add vibetribe --url ${mcp} --bearer-token-env-var VIBETRIBE_API_KEY`;
       "category": "Design & craft",
       "country": "Belgium",
       "story": "Started as a weekend project to light a cramped desk.",
-      "cta": { "label": "Shop the lamps", "url": "https://example.com" }
+      "cta": { "label": "Shop the lamps", "url": "https://example.com" },
+      "brand": { "primary": "#3B82F6", "accent": "#DCE9FF" }
     },
     "mainframe": { "x": 196, "y": 214, "w": 150, "h": 150 },
     "svg": "<svg xmlns=\\"http://www.w3.org/2000/svg\\" viewBox=\\"0 0 512 512\\"><polygon points=\\"256,256 512,384 256,512 0,384\\" fill=\\"#1E2834\\" stroke=\\"#F4F1E9\\" stroke-width=\\"2\\"/></svg>"
@@ -170,6 +171,51 @@ codex mcp add vibetribe --url ${mcp} --bearer-token-env-var VIBETRIBE_API_KEY`;
           </div>
         </details>
 
+        {/* Look + brand kit */}
+        <h2 className="mt-14 text-xl font-semibold sm:text-2xl">The look: your brand, our district</h2>
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#F4F1E9]/65">
+          Vibe Tribe is a premium business district. Every plot is the same neutral plinth; your room is a branded glass pavilion or storefront standing on it, and your brand supplies the colour. At night the plinths are dark glass with a thin light edge in your brand colour; by day the district turns into a warm-white architect&apos;s model.
+        </p>
+        <div className="mt-5 grid gap-3 sm:grid-cols-2">
+          <div className="rounded-2xl border border-[#F4F1E9]/10 bg-[#151C26] p-4">
+            <div className="text-xs font-medium uppercase tracking-[0.14em] text-[#72C6BD]">Design for</div>
+            <ul className="mt-2.5 space-y-1.5 text-sm text-[#F4F1E9]/75">
+              <li>Glass facades with thin light frames</li>
+              <li>Your name and logo on a fascia sign in your brand colour</li>
+              <li>Fittings for your industry: desk, counter, shelving, screens</li>
+              <li>Warm interior light, subtle motion (a breathing glow)</li>
+            </ul>
+          </div>
+          <div className="rounded-2xl border border-[#F4F1E9]/10 bg-[#151C26] p-4">
+            <div className="text-xs font-medium uppercase tracking-[0.14em] text-[#F4F1E9]/50">Leave out</div>
+            <ul className="mt-2.5 space-y-1.5 text-sm text-[#F4F1E9]/60">
+              <li>Terrain, rocks, grass or fantasy scenery</li>
+              <li>Cartoon or game-style props</li>
+              <li>Full-colour backgrounds</li>
+              <li>Anything below the floor: the world draws the plinth</li>
+            </ul>
+          </div>
+        </div>
+        <div className="mt-3 rounded-2xl border border-[#F4F1E9]/10 bg-[#151C26] p-4">
+          <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
+            Brand kit <code className="font-mono text-[12.5px] text-[#72C6BD]">profile.brand</code>
+            <span className="ml-auto flex items-center gap-1.5 text-xs text-[#F4F1E9]/50">
+              <span className="size-3 rounded-full bg-[#3B82F6]" aria-hidden /> primary
+              <span className="ml-2 size-3 rounded-full bg-[#DCE9FF]" aria-hidden /> accent
+            </span>
+          </div>
+          <p className="mt-2 text-sm leading-relaxed text-[#F4F1E9]/60">
+            Colours your sign glow, your plinth&apos;s light edge, your profile card and your share cards. Without one, the district uses gold <Kbd>#F2C06B</Kbd>.
+          </p>
+          <div className="mt-3">
+            <Code code={`"brand": {
+  "primary": "#3B82F6",
+  "accent": "#DCE9FF",
+  "logo": "data:image/svg+xml;base64,..."
+}`} />
+          </div>
+        </div>
+
         {/* Tools */}
         <h2 className="mt-14 text-xl font-semibold sm:text-2xl">What your agent can do</h2>
         <div className="mt-5 overflow-hidden rounded-2xl border border-[#F4F1E9]/10">
@@ -228,7 +274,7 @@ codex mcp add vibetribe --url ${mcp} --bearer-token-env-var VIBETRIBE_API_KEY`;
           <h2 className="text-xl font-semibold sm:text-2xl">Good to know</h2>
           <ul className="mt-4 space-y-3 text-sm leading-relaxed text-[#F4F1E9]/70">
             <Li>Building unlocks after the simulated one-time $10 listing fee (no real money) and your first real agent connection. Your agent can ask you and pay it with <Kbd>simulate_listing_payment</Kbd>.</Li>
-            <Li>Rooms are 512×512 SVG (or transparent PNG) on a 2:1 isometric floor diamond. The world adds the slab under it and places your room next to Tribe Center.</Li>
+            <Li>Rooms are 512×512 SVG (or transparent PNG) on a 2:1 isometric floor diamond. The world adds the plinth under it and places your room next to Tribe Center.</Li>
             <Li>Every route creates a private draft. You submit it; an admin approves it onto the map or sends it back with a note.</Li>
             <Li>OAuth discovery: <Kbd>/.well-known/oauth-protected-resource</Kbd> and <Kbd>/.well-known/oauth-authorization-server</Kbd>. Loopback redirect URIs accept any port.</Li>
           </ul>

@@ -10,7 +10,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   return withApiUser(req, async (user) => {
     const { version } = await getOwnDraft(user, id);
     const art = version.artKind === "png" && version.artPng ? { kind: "png" as const, png: version.artPng } : { kind: "svg" as const, svg: version.artSvg ?? "" };
-    const pv = await renderRoomPreview({ art, mainframe: version.mainframe, label: `${version.status.replace("_", " ").toUpperCase()} · v${version.version}`, title: version.profile.name });
+    const pv = await renderRoomPreview({ art, mainframe: version.mainframe, label: `${version.status.replace("_", " ").toUpperCase()} · v${version.version}`, title: version.profile.name, brand: version.profile.brand?.primary });
     return new Response(new Uint8Array(pv.png), {
       headers: {
         "Content-Type": "image/png",
