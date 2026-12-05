@@ -313,7 +313,10 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
       if (t - start < 2000) raf = requestAnimationFrame(probe);
       else {
         const fps = (frames * 1000) / (t - start);
-        if (!document.hidden) setQualityAuto((q) => (fps < 24 ? "low" : fps < 42 && q === "high" ? "medium" : q));
+        // the 3D engine has its own probe (after the detailed city settles); this DOM probe would catch the
+        // one-off shader compiles of the first seconds and drop a fast PC to the low tier
+        if (document.hidden || engineApiRef.current || document.documentElement.classList.contains("vt-early3d")) return;
+        setQualityAuto((q) => (fps < 24 ? "low" : fps < 42 && q === "high" ? "medium" : q));
       }
     };
     const t = window.setTimeout(() => (raf = requestAnimationFrame(probe)), 2500);
@@ -824,11 +827,25 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
         tier = next;
         vp.dataset.zoom = next;
       }
+    };
+    // React state (label LOD, city zoom) only ~140 ms after the camera stops: pan / zoom never re-render React
+    let settle = 0;
+    const commit = () => {
+      const z = camera.getCamera().z;
       setLodTier(z < 1.3 ? 0 : z < 2.5 ? 1 : 2);
       setCityZoom(Math.max(0.25, Math.round(z * 4) / 4));
     };
     apply(camera.getCamera().z);
-    return camera.onCameraChange((c) => apply(c.z));
+    commit();
+    const off = camera.onCameraChange((c) => {
+      apply(c.z);
+      clearTimeout(settle);
+      settle = window.setTimeout(commit, 140);
+    });
+    return () => {
+      off();
+      clearTimeout(settle);
+    };
   }, [camera]);
 
   /* ---------------------------------------- hit testing ---------------------------------------- */
