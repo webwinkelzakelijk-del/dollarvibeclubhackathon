@@ -85,7 +85,7 @@ export function EntranceHarness() {
       };
       const city = await mountCity(ctx, rooms, { daylight: d0, quality: q0 });
       const dome = terraceDome(rooms);
-      const e = mountEntrance(scene, dome, { quality: q0, daylight: d0, reveal: sp.get("reveal") === "0" ? 0 : 1 });
+      const e = mountEntrance(scene, dome, { renderer, quality: q0, daylight: d0, reveal: sp.get("reveal") === "0" ? 0 : 1 });
       (window as unknown as { __entrance: unknown }).__entrance = e;
       const view = (v: "arrival" | "overview" | "inside") => {
         const a = e.anchor();
@@ -95,10 +95,13 @@ export function EntranceHarness() {
           Object.assign(cam, { x: p.x, y: p.y, zoom: 1.1 });
           e.setReveal(0);
         } else {
-          e.setReveal(1);
+          if (v === "arrival") e.setReveal(1);
           let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-          for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) {
-            const p = worldToStagePx(x, y, z);
+          const pts: { x: number; y: number; z: number }[] = [];
+          if (v === "arrival") pts.push(...a.corners);
+          else for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) pts.push({ x, y, z });
+          for (const q of pts) {
+            const p = worldToStagePx(q.x, q.y, q.z);
             x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y);
           }
           const pad = v === "arrival" ? 0.92 : 0.9;
