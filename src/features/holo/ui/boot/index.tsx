@@ -265,7 +265,9 @@ export function HoloBoot({ short, progress, onDone, rooms }: Props) {
       dirty = true;
     };
     startRef.current = () => {
-      if (state.prompt) exit();
+      if (!state.prompt) return;
+      holoSound.enter(); // C-7: ENTER is the gesture that turns sound on (unless the visitor chose OFF)
+      exit();
     };
 
     // ---------- main loop (+ a tiny FPS governor: drop shader resolution if frames are slow)
