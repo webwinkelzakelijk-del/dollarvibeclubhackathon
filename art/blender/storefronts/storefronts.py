@@ -11,7 +11,7 @@ neutral M_* / E_* materials. Modelled at 4 units per cell (build() scales by 1/4
 Frames (glTF, after export): FACADE / GLASS / SHUTTER nodes have their origin at the centre of the
 shopfront line on the floor, front facing +Z (Blender -Y), the unit extending back to -Z.
 INTERIOR props: origin = foot centre, front facing +Z.
-Storefront heights follow src/lib/terraces.ts: total 0.68 (glass to 0.52, fascia band 0.16).
+Storefront heights follow src/lib/terraces.ts: total 1.02 (opening 0.72, fascia band 0.30).
 """
 import os, sys, math, json
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -26,11 +26,11 @@ SEM = K.SEM
 CAT = {}
 
 # ------------------------------------------------------------------ dimensions (model units = 4/cell)
-HT = 0.68 * 4      # facade height
-HG = 0.52 * 4      # top of the opening / glass
+HT = (0.72 + 0.30) * 4   # facade height = terraces.ts unitHeight + fasciaHeight
+HG = 0.72 * 4             # top of the opening / glass (unitHeight)
 PIL = 0.28         # pilaster width
 DEPTH = 0.30       # facade wall thickness (pilasters + header)
-WIDTHS = {"n": 3.0, "m": 4.0, "w": 8.0}   # narrow 0.75, normal 1.0, wide anchor 2.0 cells
+WIDTHS = {"n": 4.8, "m": 6.4, "w": 9.6}   # narrow 1.2, normal 1.6, wide anchor 2.4 cells
 
 CHAR = gltf_mat("M_mall_charcoal", "#262A31", "stone")
 CHAR2 = gltf_mat("M_mall_charcoal_dark", "#1D2026", "stone")

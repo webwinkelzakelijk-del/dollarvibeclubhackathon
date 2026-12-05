@@ -6,7 +6,7 @@ import type { Rect, SignStyle } from "./atlases";
 import type { StorefrontKit } from "./kit";
 import { addProp } from "./props";
 import { themeFor } from "./theme";
-import { cloneNode, flatMaterials, flatten, loadedPacks, loadPacks, moduleFor, type Packs } from "./glb";
+import { cloneNode, flatMaterials, flatten, KIT_HG, KIT_HT, loadedPacks, loadPacks, moduleFor, type Packs } from "./glb";
 import { LAYOUTS } from "./layouts";
 
 /**
@@ -35,7 +35,6 @@ const CHARCOAL_2 = "#1d2026";
 const MULLION = "#14171c";
 const WARM = "#ffe2b0";
 const GOLD = "#F2C06B";
-const ART_H = TERRACE.unitHeight;
 
 const lastTier = new Map<string, number>();
 const easeOutBack = (t: number) => 1 + 2.70158 * Math.pow(t - 1, 3) + 1.70158 * Math.pow(t - 1, 2);
@@ -56,9 +55,6 @@ function quad(a: V3, b: V3, c: V3, d: V3, uv: [number, number][]): THREE.BufferG
 }
 const sub = (r: Rect, s: number, t: number): [number, number] => [r[0] + (r[2] - r[0]) * s, r[1] + (r[3] - r[1]) * t];
 const UV4: [number, number][] = [[0, 0], [1, 0], [1, 1], [0, 1]];
-function tmpl(u: number, v: number, yn: number): [number, number] {
-  return [(256 + (u - v) * 256) / 512, 1 - (256 + (u + v) * 128 - yn * 256) / 512];
-}
 /** +Z-facing rectangle in the local frame with an atlas rect. */
 function face(x0: number, y0: number, x1: number, y1: number, z: number, r: Rect): THREE.BufferGeometry {
   return quad([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], [sub(r, 0, 0), sub(r, 1, 0), sub(r, 1, 1), sub(r, 0, 1)]);
@@ -85,7 +81,14 @@ function merged(geos: THREE.BufferGeometry[]): THREE.BufferGeometry | null {
  * Compose from the Blender kit when its packs are loaded; otherwise build the code version now and
  * swap in the kit version (same root object) as soon as the packs arrive.
  */
-export function renderStorefront(kit: StorefrontKit, input: StorefrontInput): StorefrontOutput {
+export type StorefrontDoor = {
+  object: THREE.Object3D;
+  anchor: () => THREE.Vector3;
+  normal: () => THREE.Vector3;
+  setHover: (on: boolean) => void;
+  setPulse: (on: boolean) => void;
+};
+export function renderStorefront(kit: StorefrontKit, input: StorefrontInput): StorefrontOutput & { door?: StorefrontDoor } {
   const packs = loadedPacks();
   if (packs) return build(kit, input, packs);
   const out = build(kit, input, null);
@@ -111,6 +114,9 @@ export function renderStorefront(kit: StorefrontKit, input: StorefrontInput): St
     get pickables() {
       return current.pickables;
     },
+    get door() {
+      return (current as StorefrontOutput & { door?: StorefrontDoor }).door;
+    },
     update: (dt, t) => current.update?.(dt, t),
     setDaylight: (d) => current.setDaylight?.(d),
     dispose() {
@@ -120,7 +126,7 @@ export function renderStorefront(kit: StorefrontKit, input: StorefrontInput): St
   };
 }
 
-function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null): StorefrontOutput {
+function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null): StorefrontOutput & { door?: StorefrontDoor } {
   const { slot, room, quality } = input;
   const tier = Math.max(1, Math.min(TERRACE.maxTier, input.tier));
   const { x0, z0, x1, z1 } = slot.box;
@@ -169,7 +175,7 @@ function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null):
   const facadeKit = clone(`storefront__facade_${mod.key}`);
   if (facadeKit) {
     facadeKit.position.set(W / 2, 0, zF);
-    facadeKit.scale.x = W / mod.w;
+    facadeKit.scale.set(W / mod.w, Ht / KIT_HT, 1);
     kitFrame.add(facadeKit);
   } else {
     p.box(0, 0, zF - rec, pil, Ht, zF + 0.012, CHARCOAL, MATTE);
@@ -184,29 +190,41 @@ function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null):
   const FLOORS = ["#8a6440", "#2c3038", "#7d766d", "#3a4658"];
   const floorCol = room ? (layout?.floor ?? (theme && theme.floor !== "#e9e4da" && theme.floor !== "#d9dee4" ? theme.floor : FLOORS[h % FLOORS.length])) : "#d6d6d1";
   const lining = room ? (layout?.wall ?? "#5a544e") : "#ece8e0";
-  p.box(pil * 0.5, 0, 0, W - pil * 0.5, 0.012, zF - rec, floorCol, MATTE);
+  const IW0 = W - pil;
+  const glowIn = emitOf("#ffe2b0", KIND.window, 0.22); // interiors glow warm at night (city material: window channel)
+  p.box(pil * 0.5, 0, 0, W - pil * 0.5, 0.012, zF - rec, floorCol, MATTE, emitOf(mixHex(floorCol, "#ffe2b0", 0.5), KIND.window, 0.3));
   p.box(0, 0, -0.03, W, Ht, 0, CHARCOAL, MATTE);
-  p.box(-0.01, 0, -0.03, pil * 0.5, Ht, zF - rec, CHARCOAL, MATTE);
-  p.box(W - pil * 0.5, 0, -0.03, W + 0.01, Ht, zF - rec, CHARCOAL, MATTE);
-  p.box(pil * 0.5, 0, 0, pil * 0.5 + 0.002, Ht - 0.016, zF - rec, lining, MATTE);
-  p.box(W - pil * 0.5 - 0.002, 0, 0, W - pil * 0.5, Ht - 0.016, zF - rec, mixHex(lining, "#000000", 0.08), MATTE);
-  p.box(pil * 0.5, 0, 0, W - pil * 0.5, Ht - 0.016, 0.002, mixHex(lining, "#ffffff", 0.04), MATTE);
+  // dividers end exactly on the unit edge: no overlapping / coplanar faces with the neighbour's divider
+  p.box(0, 0, -0.03, pil * 0.5, Ht, zF - rec, CHARCOAL, MATTE);
+  p.box(W - pil * 0.5, 0, -0.03, W, Ht, zF - rec, CHARCOAL, MATTE);
+  p.box(pil * 0.5, 0, 0, pil * 0.5 + 0.002, Hg, zF - rec, lining, MATTE, glowIn);
+  p.box(W - pil * 0.5 - 0.002, 0, 0, W - pil * 0.5, Hg, zF - rec, mixHex(lining, "#000000", 0.08), MATTE, glowIn);
+  p.box(pil * 0.5, 0, 0, W - pil * 0.5, Hg, 0.002, mixHex(lining, "#ffffff", 0.04), MATTE, glowIn);
   // skirting
   p.box(pil * 0.5, 0, 0.002, W - pil * 0.5, 0.025, 0.008, CHARCOAL_2, MATTE);
   // cutaway: no ceiling; dark caps on the wall tops + warm light lines inside
-  p.box(-0.012, Ht, -0.035, W + 0.012, Ht + 0.015, 0.004, CHARCOAL_2, MATTE);
-  p.box(-0.012, Ht, -0.035, pil * 0.5 + 0.004, Ht + 0.015, zF - rec, CHARCOAL_2, MATTE);
-  p.box(W - pil * 0.5 - 0.004, Ht, -0.035, W + 0.012, Ht + 0.015, zF - rec, CHARCOAL_2, MATTE);
-  p.box(0.01, Ht - 0.03, 0.004, W - 0.01, Ht - 0.018, 0.012, "#fff6e4", MATTE, emitOf(WARM, KIND.led, 1.2));
-  p.box(pil * 0.5, Ht - 0.03, 0.01, pil * 0.5 + 0.008, Ht - 0.018, zF - rec, "#fff6e4", MATTE, emitOf(WARM, KIND.led, 1.2));
-  p.box(W - pil * 0.5 - 0.008, Ht - 0.03, 0.01, W - pil * 0.5, Ht - 0.018, zF - rec, "#fff6e4", MATTE, emitOf(WARM, KIND.led, 1.2));
+  // CLOSED TOP like the reference: a solid dark charcoal roof flush with the fascia and side walls
+  // (top 4 mm below the facade cap so roof and cap never share a plane), ceiling under the glass line
+  // with warm emissive light panels on its underside (the store is lit from the ceiling).
+  p.box(0, Hg + 0.006, -0.035, W, Ht - 0.004, zF - rec, CHARCOAL_2, MATTE); // roof slab
+  p.box(pil * 0.5, Hg, 0, W - pil * 0.5, Hg + 0.006, zF - rec, mixHex(lining, "#ffffff", 0.25), MATTE); // ceiling
+  {
+    const n = Math.max(2, Math.round(IW0 / 0.32));
+    for (let i = 0; i < n; i++) {
+      const cx = pil * 0.5 + (IW0 * (i + 0.5)) / n;
+      for (const fz of [0.3, 0.7]) {
+        const cz = (zF - rec) * fz;
+        p.box(cx - 0.07, Hg - 0.004, cz - 0.05, cx + 0.07, Hg, cz + 0.05, "#fff6e4", MATTE, emitOf(WARM, KIND.led, 1.5));
+      }
+    }
+  }
 
   /* ---- shopfront ---- */
   const zG = zF - rec;
-  const frontKit = clone(`storefront__glass_${mod.key}`);
+  const frontKit = clone(room ? `storefront__glass_${mod.key}` : `storefront__shutter_${mod.key}`);
   if (frontKit) {
     frontKit.position.set(W / 2, 0, zF);
-    frontKit.scale.x = W / mod.w;
+    frontKit.scale.set(W / mod.w, Hg / KIT_HG, 1);
     kitFrame.add(frontKit);
   }
   if (room && !frontKit) {
@@ -257,17 +275,19 @@ function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null):
     }
     if (quality !== "low") {
       if (packs && layout) {
+        const ks = Math.min(1.8, Math.max(1, Hg / 0.52)); // kit props are sized for a 0.52-high shop
         for (const it of layout.items) {
           const o = clone(it.n);
           if (!o) continue;
-          o.position.set(ix(it.fx), 0.014 + (it.y ?? 0), iz(it.fz));
+          o.position.set(ix(it.fx), 0.014 + (it.y ?? 0) * ks, iz(it.fz));
           o.rotation.y = ((it.rot ?? 0) * Math.PI) / 180;
-          o.scale.setScalar(it.s ?? 1);
+          o.scale.setScalar((it.s ?? 1) * ks);
           kitFrame.add(o);
         }
         for (const c of layout.code ?? []) addProp(p, c.id, ix(c.fx), 0.014, iz(c.fz), ((c.rot ?? 0) * Math.PI) / 180, primary, accent);
         // brand screens (generic visuals) on the walls
-        for (const sc of layout.screens ?? []) {
+        for (const sc0 of layout.screens ?? []) {
+          const sc = { ...sc0, y: sc0.y * ks, w: sc0.w * ks, h: sc0.h * ks };
           const r = kit.signs.screen(`${room.slug}:${sc.kind}`, sc.kind, primary);
           if (sc.wall === "back") {
             const x0s = ix(sc.at) - sc.w / 2;
@@ -299,14 +319,7 @@ function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null):
       for (const fx of IW > 1.2 ? [0.25, 0.5, 0.75] : [0.3, 0.7]) pool(ix(fx), iz(0.55), Math.min(0.28, IW * 0.18), "#ffcf8a", 0.32);
     }
   } else {
-    // EMPTY store, ready to rent: bare clean floor, light walls, spotlights on a track, warm pools
-    const t = clone("interior__track_lights");
-    if (t) {
-      t.position.set(W / 2, Ht - 0.04, 0.03);
-      t.scale.x = (IW - 0.1) / 0.4;
-      kitFrame.add(t);
-    } else p.box(pil, Ht - 0.05, 0.01, W - pil, Ht - 0.04, 0.03, "#1d2026", METAL);
-    if (quality !== "low") for (const fx of IW > 1.2 ? [0.2, 0.5, 0.8] : [0.3, 0.7]) pool(ix(fx), iz(0.35), Math.min(0.26, IW * 0.17), "#fff0d8", 0.38);
+    // UNOWNED store: closed (full-height roller shutter from the kit); nothing of the interior shows
   }
 
   /* ---- growth: mezzanine (tier ≥ 3) ---- */
@@ -325,7 +338,7 @@ function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null):
   const shRaw = fasciaH * 0.88 * (tier >= 2 ? 1.08 : 1);
   const sh = Math.min(shRaw, Ht - Hg - 0.02);
   const sy0 = Hg + (Ht - Hg - sh) / 2;
-  const zS = zF + 0.014;
+  const zS = zF + 0.028; // in front of the kit facade's sign frame
   if (room && profile) {
     const s = kit.signs.sign({ key: room.slug, name: profile.name, primary, accent, logo: profile.brand?.logo ?? null, style });
     // sign box (slight depth) + face
@@ -368,19 +381,46 @@ function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null):
       topY = slot.position.y + Ht + 0.06 + ch;
     }
   } else {
-    // sign panel reading AVAILABLE (premium: gold frame + PREMIUM SPOT AVAILABLE), same size as a brand sign
-    const b = kit.signs.badge(premium ? "PREMIUM SPOT AVAILABLE" : "AVAILABLE", premium ? "#141a24" : "#141a24", premium ? GOLD : "#F4F1E9");
-    const bw = Math.min(sw, sh * (256 / 48));
-    p.box(W / 2 - bw / 2 - 0.006, sy0 - 0.006, zF + 0.004, W / 2 + bw / 2 + 0.006, sy0 + sh + 0.006, zS - 0.001, CHARCOAL_2, SATIN);
-    sign.push(face(W / 2 - bw / 2, sy0, W / 2 + bw / 2, sy0 + sh, zS, b()));
-    if (premium) {
-      const ge = emitOf(GOLD, KIND.led, 1.0);
-      p.box(W / 2 - bw / 2 - 0.016, sy0 - 0.016, zF + 0.004, W / 2 + bw / 2 + 0.016, sy0 - 0.006, zS + 0.002, GOLD, METAL, ge);
-      p.box(W / 2 - bw / 2 - 0.016, sy0 + sh + 0.006, zF + 0.004, W / 2 + bw / 2 + 0.016, sy0 + sh + 0.016, zS + 0.002, GOLD, METAL, ge);
-      p.box(W / 2 - bw / 2 - 0.016, sy0 - 0.016, zF + 0.004, W / 2 - bw / 2 - 0.006, sy0 + sh + 0.016, zS + 0.002, GOLD, METAL, ge);
-      p.box(W / 2 + bw / 2 + 0.006, sy0 - 0.016, zF + 0.004, W / 2 + bw / 2 + 0.016, sy0 + sh + 0.016, zS + 0.002, GOLD, METAL, ge);
-    }
+    // small plate on the dark header: AVAILABLE (premium: gold PREMIUM SPOT AVAILABLE + gold frame)
+    const b = kit.signs.badge(premium ? "PREMIUM SPOT AVAILABLE" : "AVAILABLE", premium ? GOLD : "#2a2f37", premium ? "#10151D" : "#F4F1E9");
+    const ph = Math.min(sh * 0.42, 0.11);
+    const pw = ph * (256 / 48);
+    const py0 = sy0 + (sh - ph) / 2;
+    p.box(W / 2 - pw / 2 - 0.008, py0 - 0.008, zF + 0.004, W / 2 + pw / 2 + 0.008, py0 + ph + 0.008, zS - 0.001, premium ? GOLD : "#14171c", METAL, premium ? emitOf(GOLD, KIND.led, 0.9) : undefined);
+    sign.push(face(W / 2 - pw / 2, py0, W / 2 + pw / 2, py0 + ph, zS, b()));
   }
+
+  /* ---- the DOOR (click target for the store view -> inside): glowing outline + an invisible hit box ---- */
+  const doorW = Math.min(0.42, (W - 2 * pil) * 0.3);
+  const doorH = Hg * 0.82;
+  const door = new THREE.Group();
+  door.name = "door";
+  const doorMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(room ? primary : "#F4F1E9").multiplyScalar(0.6), toneMapped: false, transparent: true, opacity: 0.85 });
+  {
+    const zD = zF - rec + 0.012;
+    const t = 0.012;
+    const bar = (x0b: number, y0b: number, x1b: number, y1b: number) => {
+      const g = new THREE.BoxGeometry(x1b - x0b, y1b - y0b, 0.006);
+      g.translate((x0b + x1b) / 2, (y0b + y1b) / 2, zD);
+      const m = new THREE.Mesh(g, doorMat);
+      m.userData.door = true;
+      door.add(m);
+    };
+    bar(W / 2 - doorW / 2 - t, 0.02, W / 2 - doorW / 2, doorH);
+    bar(W / 2 + doorW / 2, 0.02, W / 2 + doorW / 2 + t, doorH);
+    bar(W / 2 - doorW / 2 - t, doorH, W / 2 + doorW / 2 + t, doorH + t);
+    const hitG = new THREE.BoxGeometry(doorW + 0.06, doorH + 0.04, 0.08);
+    hitG.translate(W / 2, doorH / 2, zF - rec + 0.04);
+    const hit = new THREE.Mesh(hitG, new THREE.MeshBasicMaterial({ visible: false }));
+    hit.name = "door-hit";
+    hit.userData.door = true;
+    hit.userData.slug = room?.slug ?? null;
+    door.add(hit);
+  }
+  if (room) local.add(door); // closed (unowned) stores have no door to enter
+  let doorHover = 0;
+  let doorTarget = 0;
+  let pulse = false;
 
   /* ---- assemble: one mesh per shared material ---- */
   const meshes: THREE.Mesh[] = [];
@@ -421,11 +461,38 @@ function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null):
   const signMesh = meshes.find((m) => m.name === "signs");
   if (growT === 0 && growMesh) growMesh.scale.y = 0.001;
 
+  const doorApi = {
+    /** the door group (local frame); meshes with userData.door = true are the click target */
+    object: door,
+    /** world position of the door centre (camera fly-in / push-in target) */
+    anchor: () => door.localToWorld(new THREE.Vector3(W / 2, doorH / 2, zF)),
+    /** facing direction of the shopfront in world space */
+    normal: () => new THREE.Vector3(0, 0, 1).applyQuaternion(local.getWorldQuaternion(new THREE.Quaternion())),
+    setHover(on: boolean) {
+      doorTarget = on ? 1 : 0;
+      root.userData.animating = true;
+    },
+    setPulse(on: boolean) {
+      pulse = on;
+      root.userData.animating = true;
+    },
+  };
+  root.userData.door = doorApi;
   return {
     object: root,
     topY,
-    pickables: meshes,
-    update(dt: number) {
+    door: doorApi,
+    pickables: room ? [...meshes, ...door.children] : meshes,
+    update(dt: number, t?: number) {
+      // door outline: eases to full glow on hover; gentle pulse when asked (touch devices)
+      const target = Math.max(doorTarget, pulse ? 0.5 + 0.5 * Math.sin((t ?? 0) * 3) : 0);
+      if (Math.abs(doorHover - target) > 0.01 || pulse) {
+        doorHover += (target - doorHover) * Math.min(1, dt * 10);
+        doorMat.color.set(room ? primary : "#F4F1E9").multiplyScalar(0.6 + 1.4 * doorHover);
+        root.userData.animating = true;
+        if (!pulse && Math.abs(doorHover - target) <= 0.01) root.userData.animating = false;
+        if (growT >= 1) return;
+      }
       if (growT >= 1) {
         root.userData.animating = false;
         return;
@@ -444,6 +511,8 @@ function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null):
     },
     dispose() {
       for (const m of meshes) if (!m.userData.kitShared) m.geometry.dispose();
+      door.traverse((o) => (o as THREE.Mesh).isMesh && (o as THREE.Mesh).geometry.dispose());
+      doorMat.dispose();
     },
   };
 }

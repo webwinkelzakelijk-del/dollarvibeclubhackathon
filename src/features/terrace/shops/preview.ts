@@ -210,7 +210,7 @@ export function mountTerracePreview(host: HTMLElement, rooms: LiveRoom[]) {
       if (!o) return null;
       const out: string[] = [];
       o.traverse((c) => {
-        if (/interior__|storefront__/.test(c.name)) {
+        if ((c as THREE.Mesh).isMesh) {
           const b = new THREE.Box3().setFromObject(c);
           out.push(`${c.name} y${b.min.y.toFixed(2)}..${b.max.y.toFixed(2)} x${b.min.x.toFixed(2)}..${b.max.x.toFixed(2)} z${b.min.z.toFixed(2)}..${b.max.z.toFixed(2)}`);
         }

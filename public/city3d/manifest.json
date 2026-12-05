@@ -584,7 +584,7 @@
       },
       "storefronts": {
         "file": "library-storefronts.glb",
-        "bytes": 228244,
+        "bytes": 229844,
         "nodes": [
           "storefront__facade_n",
           "storefront__glass_n",
@@ -601,7 +601,7 @@
       },
       "interiors": {
         "file": "library-interiors.glb",
-        "bytes": 582364,
+        "bytes": 583164,
         "nodes": [
           "interior__clothes_rack",
           "interior__display_table",
@@ -3421,8 +3421,8 @@
         "pack": "library-storefronts.glb",
         "tris": 134,
         "size": [
-          0.76,
-          0.695,
+          1.21,
+          1.035,
           0.185
         ],
         "origin": "foot",
@@ -3431,10 +3431,10 @@
       "storefront__glass_n": {
         "category": "storefronts",
         "pack": "library-storefronts.glb",
-        "tris": 110,
+        "tris": 134,
         "size": [
-          0.6225,
-          0.52,
+          1.0725,
+          0.72,
           0.0287
         ],
         "origin": "foot",
@@ -3445,8 +3445,8 @@
         "pack": "library-storefronts.glb",
         "tris": 288,
         "size": [
-          0.61,
-          0.5075,
+          1.06,
+          0.7075,
           0.05
         ],
         "origin": "foot",
@@ -3457,8 +3457,8 @@
         "pack": "library-storefronts.glb",
         "tris": 134,
         "size": [
-          1.01,
-          0.695,
+          1.61,
+          1.035,
           0.185
         ],
         "origin": "foot",
@@ -3467,10 +3467,10 @@
       "storefront__glass_m": {
         "category": "storefronts",
         "pack": "library-storefronts.glb",
-        "tris": 122,
+        "tris": 146,
         "size": [
-          0.8725,
-          0.52,
+          1.4725,
+          0.72,
           0.0287
         ],
         "origin": "foot",
@@ -3481,8 +3481,8 @@
         "pack": "library-storefronts.glb",
         "tris": 288,
         "size": [
-          0.86,
-          0.5075,
+          1.46,
+          0.7075,
           0.05
         ],
         "origin": "foot",
@@ -3493,8 +3493,8 @@
         "pack": "library-storefronts.glb",
         "tris": 134,
         "size": [
-          2.01,
-          0.695,
+          2.41,
+          1.035,
           0.185
         ],
         "origin": "foot",
@@ -3503,10 +3503,10 @@
       "storefront__glass_w": {
         "category": "storefronts",
         "pack": "library-storefronts.glb",
-        "tris": 170,
+        "tris": 182,
         "size": [
-          1.8725,
-          0.52,
+          2.2725,
+          0.72,
           0.0287
         ],
         "origin": "foot",
@@ -3517,8 +3517,8 @@
         "pack": "library-storefronts.glb",
         "tris": 288,
         "size": [
-          1.86,
-          0.5075,
+          2.26,
+          0.7075,
           0.05
         ],
         "origin": "foot",

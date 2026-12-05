@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { createAtlasMaterial, createCityMaterial, type CityUniforms } from "@/features/city3d/materials";
 import { ArtAtlas, SignAtlas } from "./atlases";
+import { setInteriorNight } from "./glb";
 
 /**
  * T-2 — the shared storefront kit (create ONE per scene and pass it to every renderStorefront call).
@@ -32,7 +33,7 @@ export class StorefrontKit {
     this.ownCity = !opts.cityMaterial;
     this.city = opts.cityMaterial ?? createCityMaterial(this.uniforms);
     this.ownGlass = !opts.glass;
-    this.glass = opts.glass ?? new THREE.MeshStandardMaterial({ color: "#cfe9f1", roughness: 0.05, metalness: 0.05, transparent: true, opacity: 0.14, depthWrite: false, envMapIntensity: 1.2, name: "storefront-glass" });
+    this.glass = opts.glass ?? new THREE.MeshStandardMaterial({ color: "#d6edf2", roughness: 0.1, metalness: 0.0, transparent: true, opacity: 0.07, depthWrite: false, envMapIntensity: 0.12, name: "storefront-glass" });
     this.art = new THREE.MeshBasicMaterial({ map: this.arts.texture, transparent: true, alphaTest: 0.45 });
     this.art.name = "storefront-art";
     this.sign = createAtlasMaterial(this.signs.texture, this.uniforms);
@@ -48,7 +49,8 @@ export class StorefrontKit {
   setDaylight(d: number) {
     if (this.ownNight) this.uniforms.uNight.value = 1 - d;
     this.art.color.setScalar(0.88 + 0.12 * (1 - d));
-    this.spill.opacity = 0.25 + 0.45 * (1 - d);
+    this.spill.opacity = 0.06 + 0.5 * (1 - d);
+    setInteriorNight(1 - d);
   }
 
   dispose() {
