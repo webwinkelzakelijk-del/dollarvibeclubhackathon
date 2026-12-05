@@ -4,7 +4,7 @@
  *  - minimap base canvas (top-down, roads + water), drawn with Canvas2D.
  */
 import { MAP_HALF, fbm, type District } from "./district";
-import { HOLO } from "../tokens";
+import { CITY_CSS } from "./palette";
 
 function boxBlur(src: Float32Array, n: number, r: number, passes: number) {
   const tmp = new Float32Array(src.length);
@@ -107,23 +107,23 @@ export function bakeMinimap(d: District, size: number): HTMLCanvasElement {
   c.width = c.height = size;
   const ctx = c.getContext("2d")!;
   const toPx = (v: number) => ((v + MAP_HALF) / (2 * MAP_HALF)) * size;
-  ctx.fillStyle = HOLO.bg;
+  ctx.fillStyle = CITY_CSS.void;
   ctx.fillRect(0, 0, size, size);
   const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size * 0.7);
-  g.addColorStop(0, "#0a1d44");
-  g.addColorStop(1, HOLO.bg);
+  g.addColorStop(0, "#1a222d");
+  g.addColorStop(1, CITY_CSS.canvas);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, size, size);
-  ctx.fillStyle = "#01050d";
+  ctx.fillStyle = "#07090d";
   poly(ctx, toPx, d.sea);
   poly(ctx, toPx, d.river);
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   const styles: [string, number][] = [
-    ["rgba(95,182,255,0.95)", 1.1],
-    ["rgba(47,139,255,0.55)", 0.7],
-    ["rgba(47,139,255,0.22)", 0.5],
-    ["rgba(95,182,255,0.6)", 0.8],
+    ["rgba(114,198,189,0.95)", 1.1],
+    ["rgba(114,198,189,0.5)", 0.7],
+    ["rgba(86,102,117,0.55)", 0.5],
+    ["rgba(244,241,233,0.45)", 0.8],
   ];
   for (const cls of [2, 1, 3, 0]) {
     const [col, w] = styles[cls];
