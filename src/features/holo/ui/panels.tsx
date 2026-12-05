@@ -35,9 +35,9 @@ export function countFilters(f: RoomFilters) {
 
 const WEEK = 7 * 24 * 3600 * 1000;
 
-/** placed on the map in the last 7 days */
+/** a member's room placed on the map in the last 7 days (the seeded founding brands never count) */
 export function isNew(r: RoomLike, now = Date.now()) {
-  return !!r.placedAt && now - Date.parse(r.placedAt) < WEEK;
+  return !r.isSeed && !!r.placedAt && now - Date.parse(r.placedAt) < WEEK;
 }
 
 export function applyFilters<R extends RoomLike>(rooms: R[], f: RoomFilters, now = Date.now()): R[] {
