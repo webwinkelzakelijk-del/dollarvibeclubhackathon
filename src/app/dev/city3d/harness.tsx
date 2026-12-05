@@ -81,6 +81,9 @@ export function City3dHarness() {
           renderer.render(scene, camera);
           dirty = false;
           frames++;
+          const w = window as unknown as { __frames?: number; __calls?: number };
+          w.__frames = (w.__frames ?? 0) + 1;
+          w.__calls = renderer.info.render.calls;
         }
         if (now - fpsT > 1000) {
           const fps = Math.round((frames * 1000) / (now - fpsT));

@@ -128,22 +128,7 @@ export function buildBuilding(b: ResolvedBuilding, seedKey: string, slot: DecalS
   // ------------------------------------------------------------ roof
   const roofTop = roof(p, b, top, topH, led);
 
-  // ------------------------------------------------------------ decals (sign + logo, atlas UVs)
-  let decals: THREE.BufferGeometry | null = null;
-  if (slot) {
-    const quads: THREE.BufferGeometry[] = [];
-    // holographic sign above the entrance (+Z face), floating a hair in front
-    const sw = (style === "storefront" ? 0.62 : 2 * H - 0.1);
-    quads.push(uvQuad("+z", (style === "storefront" ? podiumR : H) + 0.02, -sw / 2, sw / 2, GF + 0.012, GF + 0.012 + sw / 8, slot.sign));
-    if (b.rooftop === "billboard") quads.push(uvQuad("+z", 0.05, -0.3, 0.3, top + 0.08, top + 0.08 + 0.15, slot.sign));
-    if (slot.logo && b.floors > 0) {
-      const s = Math.min(0.2, FH * 1.15);
-      quads.push(uvQuad("+x", topH + 0.006, topH - 0.05 - s, topH - 0.05, top - 0.04 - s, top - 0.04, slot.logo));
-    }
-    decals = mergeQuads(quads);
-  }
-
-  return { body: p.build(), decals, height: roofTop, topY: top };
+  return { body: p.build(), decals: slot ? buildDecals(b, slot) : null, height: roofTop, topY: top };
 }
 
 function windows(p: Parts, style: ResolvedBuilding["style"], h: number, y0: number, y1: number, r: () => number, led: string) {
@@ -241,6 +226,25 @@ function roof(p: Parts, b: ResolvedBuilding, top: number, h: number, led: string
 }
 
 /* ---------------------------------- atlas quads ---------------------------------- */
+/** Sign (+ billboard) and logo quads with atlas UVs, in the local space of the building (+ offset). */
+export function buildDecals(b: ResolvedBuilding, slot: DecalSlot, offset?: THREE.Vector3): THREE.BufferGeometry {
+  const style = b.style;
+  const top = GF + b.floors * FH;
+  const topH = style === "glass-tower" ? H - 0.02 - 0.07 * ((b.floors - 1) / Math.max(1, b.floors)) : H - 0.02;
+  const front = (style === "storefront" ? 0.4 : H) + 0.02;
+  const quads: THREE.BufferGeometry[] = [];
+  const sw = style === "storefront" ? 0.62 : 2 * H - 0.1;
+  quads.push(uvQuad("+z", front, -sw / 2, sw / 2, GF + 0.012, GF + 0.012 + sw / 8, slot.sign));
+  if (b.rooftop === "billboard") quads.push(uvQuad("+z", 0.05, -0.3, 0.3, top + 0.08, top + 0.08 + 0.15, slot.sign));
+  if (slot.logo && b.floors > 0) {
+    const s = Math.min(0.2, FH * 1.15);
+    quads.push(uvQuad("+x", topH + 0.006, topH - 0.05 - s, topH - 0.05, top - 0.04 - s, top - 0.04, slot.logo));
+  }
+  const g = mergeQuads(quads);
+  if (offset) g.translate(offset.x, offset.y, offset.z);
+  return g;
+}
+
 function uvQuad(face: "+x" | "+z", plane: number, u0: number, u1: number, y0: number, y1: number, rect: [number, number, number, number]): THREE.BufferGeometry {
   const g = new THREE.PlaneGeometry(u1 - u0, y1 - y0);
   const uv = g.getAttribute("uv") as THREE.BufferAttribute;

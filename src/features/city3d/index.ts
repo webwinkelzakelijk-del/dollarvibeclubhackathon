@@ -4,7 +4,8 @@ import type { LiveRoom } from "@/lib/rooms";
 import { KIT, PPU_Y, worldToStagePx } from "@/lib/city3d";
 import { resolveBuilding, type ResolvedBuilding } from "@/features/city/building-svg";
 import { DecalAtlas } from "./atlas";
-import { buildBuilding } from "./building";
+import { buildBuilding, buildDecals } from "./building";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { buildGround, layout, type Ground, type Layout } from "./ground";
 import { CityLife, type Quality } from "./life";
 import { createAtlasMaterial, createCityMaterial, type CityUniforms } from "./materials";
@@ -49,7 +50,7 @@ export type CityHandle = {
   dispose: () => void;
 };
 
-type Entry = { room: LiveRoom; b: ResolvedBuilding; group: THREE.Group; body: THREE.Mesh; decal: THREE.Mesh | null; top: number; sig: string; rise: { from: number; t: number } | null };
+type Entry = { room: LiveRoom; b: ResolvedBuilding; group: THREE.Group; body: THREE.Mesh; top: number; sig: string; rise: { from: number; t: number } | null };
 
 export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityOptions = {}): Promise<CityHandle> {
   let quality: Quality = opts.quality ?? ctx.quality ?? "medium";
@@ -97,6 +98,22 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
   root.add(life.group);
 
   const entries = new Map<string, Entry>();
+  // ONE mesh for every sign + logo in the city (atlas UVs) -> 1 draw call
+  const decalMesh = new THREE.Mesh(new THREE.BufferGeometry(), decalMat);
+  decalMesh.renderOrder = 2;
+  decalMesh.name = "decals";
+  root.add(decalMesh);
+  function rebuildDecals(slots: ReturnType<typeof rebuildAtlas>) {
+    const geos: THREE.BufferGeometry[] = [];
+    for (const e of entries.values()) {
+      const slot = slots.get(e.room.slug);
+      if (slot) geos.push(buildDecals(e.b, slot, e.group.position));
+    }
+    decalMesh.geometry.dispose();
+    decalMesh.geometry = geos.length ? mergeGeometries(geos, false)! : new THREE.BufferGeometry();
+    geos.forEach((g) => g.dispose());
+    decalMesh.geometry.computeBoundingSphere();
+  }
   let focusMesh: THREE.LineSegments | null = null;
 
   function applyDaylight() {
@@ -144,13 +161,13 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
 
   function place(r: LiveRoom, slots: ReturnType<typeof rebuildAtlas>, prev?: Entry) {
     const b = resolveBuilding(r.profile, r.netVotes);
-    const built = buildBuilding(b, r.slug, slots.get(r.slug) ?? null);
+    const built = buildBuilding(b, r.slug, null);
     const group = prev?.group ?? new THREE.Group();
     if (prev) {
       prev.body.geometry.dispose();
-      prev.decal?.geometry.dispose();
       group.clear();
     }
+    void slots;
     group.name = r.slug;
     group.position.set(r.x + 0.5, 0.025, r.y + 0.5);
     const body = new THREE.Mesh(built.body, cityMat);
@@ -158,15 +175,9 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
     body.receiveShadow = true;
     body.userData.slug = r.slug;
     group.add(body);
-    let decal: THREE.Mesh | null = null;
-    if (built.decals) {
-      decal = new THREE.Mesh(built.decals, decalMat);
-      decal.renderOrder = 2;
-      group.add(decal);
-    }
     if (!prev) buildings.add(group);
     const rise = prev && b.floors !== prev.b.floors ? { from: (KIT.groundFloorHeight + prev.b.floors * KIT.floorHeight) / built.topY, t: 0 } : null;
-    const e: Entry = { room: r, b, group, body, decal, top: built.height, sig: signature(r, b) + b.floors, rise };
+    const e: Entry = { room: r, b, group, body, top: built.height, sig: signature(r, b) + b.floors, rise };
     entries.set(r.slug, e);
     if (rise) startAnim();
     return e;
@@ -181,24 +192,15 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
       const b = resolveBuilding(r.profile, r.netVotes);
       const sig = signature(r, b) + b.floors;
       if (!prev || force || prev.sig !== sig) place(r, slots, prev);
-      else {
-        prev.room = r;
-        // atlas slots move when the room list changes: refresh decal UVs
-        const built = buildBuilding(prev.b, r.slug, slots.get(r.slug) ?? null);
-        built.body.dispose();
-        if (prev.decal && built.decals) {
-          prev.decal.geometry.dispose();
-          prev.decal.geometry = built.decals;
-        }
-      }
+      else prev.room = r;
     }
     for (const [slug, e] of entries)
       if (!seen.has(slug)) {
         e.body.geometry.dispose();
-        e.decal?.geometry.dispose();
         buildings.remove(e.group);
         entries.delete(slug);
       }
+    rebuildDecals(slots);
   }
 
   sync(rooms);
@@ -337,10 +339,8 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
       stopAnim();
       hiddenOff?.();
       handle.unfocus();
-      for (const e of entries.values()) {
-        e.body.geometry.dispose();
-        e.decal?.geometry.dispose();
-      }
+      for (const e of entries.values()) e.body.geometry.dispose();
+      decalMesh.geometry.dispose();
       ground.dispose();
       life.dispose();
       cityMat.dispose();
