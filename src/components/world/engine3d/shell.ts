@@ -72,8 +72,21 @@ export async function createEngine(
   let hibit: HiBit | null = null;
   let mallCam: MallCamera = MALL_CAMERA;
   let mallRender: MallHandle["render"] | null = null;
+  /** MALL-1's handle owns its scene, camera and pixel pipeline: the shell drives it (resize / setCamera / render). */
+  let selfMall: SelfDrivenMall | null = null;
   let mallSetSize: MallHandle["setSize"] | null = null;
   const sizeCanvas = () => {
+    if (selfMall) {
+      const r = selfMall.resize(w, h, 1);
+      pxScale = r.scale;
+      rw = r.lowW;
+      rh = r.lowH;
+      canvas.style.width = `${r.cssWidth}px`;
+      canvas.style.height = `${r.cssHeight}px`;
+      canvas.style.left = `${Math.floor((w - r.cssWidth) / 2)}px`;
+      canvas.style.top = `${Math.floor((h - r.cssHeight) / 2)}px`;
+      return;
+    }
     if (!pixel) {
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, DPR_CAP[quality]));
       renderer.setSize(w, h, false);
@@ -147,7 +160,8 @@ export async function createEngine(
     for (const cb of frameCbs) cb(dt, t / 1000);
     const t0 = performance.now();
     renderer.info.reset();
-    if (mallRender) mallRender(renderer, scene, camera, { width: rw, height: rh, scale: pxScale });
+    if (selfMall) selfMall.render();
+    else if (mallRender) mallRender(renderer, scene, camera, { width: rw, height: rh, scale: pxScale });
     else if (hibit) hibit.render(renderer, scene, camera);
     else if (composer) composer.render(dt);
     else renderer.render(scene, camera);
@@ -270,6 +284,11 @@ export async function createEngine(
   /* ------------------------------ camera ------------------------------ */
   let cam = { x: 0, y: 0, z: 1 };
   const applyCamera = () => {
+    if (selfMall) {
+      selfMall.setCamera(cam.x, cam.y, cam.z);
+      requestRender();
+      return;
+    }
     const o = pixel ? mallCam.orthoForDomCamera(cam.x, cam.y, cam.z, rw * pxScale, rh * pxScale) : orthoForDomCamera(cam.x, cam.y, cam.z, w, h);
     camera.left = o.left;
     camera.right = o.right;
@@ -297,7 +316,18 @@ export async function createEngine(
     // mall: mount MALL-1's mall directly (no city massing); fall back to the stub if it fails
     let m: MallHandle;
     try {
-      m = await (await init.loadMall()).mountMall(ctx, rooms, { daylight, quality });
+      const mod = await init.loadMall();
+      const raw = (await mod.mountMall(ctx, rooms, { daylight, quality })) as MallHandle & Partial<SelfDrivenMall>;
+      if (typeof raw.resize === "function" && typeof raw.setCamera === "function" && typeof raw.render === "function" && raw.render.length === 0) {
+        selfMall = raw as unknown as SelfDrivenMall;
+        hibit?.dispose();
+        hibit = null;
+        scene.remove(hemi, sun, sun.target);
+        shellLights = false;
+        sizeCanvas();
+        applyCamera();
+        m = adaptSelfDriven(selfMall, mod as unknown as MallExtras);
+      } else m = raw;
     } catch (e) {
       console.warn("[engine3d] mall module failed, using the stub mall", e);
       m = (await import("./mallStub")).mountMall(ctx, rooms);
@@ -312,7 +342,9 @@ export async function createEngine(
       shellLights = false;
     }
     const extra = m.paletteExtra?.() ?? rooms.map((r) => r.profile.brand?.primary).filter((x): x is string => !!x);
-    if (m.render) {
+    if (selfMall) {
+      /* the mall renders itself */
+    } else if (m.render) {
       mallRender = m.render.bind(m);
       mallSetSize = m.setSize?.bind(m) ?? null;
       mallSetSize?.(rw, rh, pxScale);
@@ -440,6 +472,7 @@ export async function createEngine(
     setQuality(q) {
       if (q === quality) return;
       quality = q;
+      selfMall?.setQuality?.(q);
       void applyQuality();
       city.setQuality?.(q);
     },
@@ -447,6 +480,7 @@ export async function createEngine(
       if (Math.abs(d - daylight) < 0.001) return;
       daylight = d;
       applyDaylight();
+      selfMall?.setDaylight?.(d);
       city.setDaylight?.(d);
       for (const cb of settingsCbs) cb({ quality, daylight });
       requestRender();
@@ -497,5 +531,54 @@ export async function createEngine(
       frameCbs.clear();
       settingsCbs.clear();
     },
+  };
+}
+
+/* ------------------------------ MALL-1 self-driven handle adapter ------------------------------ */
+type SelfDrivenMall = {
+  update: (rooms: LiveRoom[]) => void;
+  pick: (x: number, y: number) => string | null;
+  buildingTopY: (slug: string) => number;
+  focus: (slug: string | null) => void;
+  unfocus: () => void;
+  hover: (slug: string | null) => void;
+  setLevel: (level: number | null) => void;
+  setDaylight?: (d: number) => void;
+  setQuality?: (q: Quality) => void;
+  setCamera: (camX: number, camY: number, zoom: number, lookY?: number) => void;
+  resize: (cssW: number, cssH: number, dpr?: number) => { cssWidth: number; cssHeight: number; lowW: number; lowH: number; scale: number };
+  render: () => void;
+  dispose: () => void;
+};
+type MallExtras = { triggerConstruction?: (slug: string) => void; onMovedIn?: (cb: (slug: string) => void) => () => void };
+
+const LEVEL_FLOORS: Record<string, number> = { g: 0, "1": 1, "2": 2, "3": 3, tower: 4 };
+
+function adaptSelfDriven(m: SelfDrivenMall, mod: MallExtras): MallHandle {
+  return {
+    update: (r) => m.update(r),
+    pick: (x, y) => m.pick(x, y),
+    buildingTopY: (slug) => m.buildingTopY(slug),
+    focus: (slug) => m.focus(slug),
+    unfocus: () => m.unfocus(),
+    hover: (slug) => m.hover(slug),
+    setLevel: (id) => m.setLevel(id == null ? null : (LEVEL_FLOORS[id] ?? null)),
+    setDaylight: (d) => m.setDaylight?.(d),
+    setQuality: (q) => m.setQuality?.(q),
+    // MALL-2's sequence: hoarding -> scaffold -> unit assembles -> sign lights up -> onMovedIn(slug).
+    // Resolves (with 0 ms left) when the unit has moved in, so the host's ticker lands with it.
+    construct: (slug) =>
+      new Promise<number>((resolve) => {
+        if (!mod.triggerConstruction) return resolve(0);
+        let off: (() => void) | undefined;
+        const done = () => {
+          off?.();
+          resolve(0);
+        };
+        off = mod.onMovedIn?.((s) => s === slug && done());
+        mod.triggerConstruction(slug);
+        setTimeout(done, 8000);
+      }),
+    dispose: () => m.dispose(),
   };
 }

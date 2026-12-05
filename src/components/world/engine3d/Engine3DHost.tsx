@@ -89,7 +89,7 @@ export default function Engine3DHost({
           rooms: withSynthetic(L.rooms),
           loadCity: () => import("@/features/city3d") as Promise<CityModule>,
           variant,
-          loadMall: () => import("@/features/mall") as Promise<MallModule>,
+          loadMall: () => import("@/features/mall") as unknown as Promise<MallModule>,
           onCityChange: () => {
             const e = engineRef.current;
             if (e) onApi({ pick: e.pick, buildingTopY: e.buildingTopY, construct: e.construct, setLevel: e.setLevel, version: Date.now() });

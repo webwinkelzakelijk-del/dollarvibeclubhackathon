@@ -85,8 +85,11 @@ function mallFloorPx(r: { x: number; y: number }) {
   return mallWorldToStagePx((b.x0 + b.x1) / 2, slot.position.y, (b.z0 + b.z1) / 2);
 }
 /** stage px of the top of a unit's sign (name pill anchor) */
-function mallSignPx(r: { x: number; y: number; netVotes: number }) {
-  return slotLabelStagePx(cellToSlot(r.x, r.y), tierOf(r.netVotes));
+function mallSignPx(r: { x: number; y: number; netVotes: number; slug?: string }, topY?: number | null) {
+  const slot = cellToSlot(r.x, r.y);
+  // the mall's real unit top (sign included) when the renderer knows it; layout estimate otherwise
+  if (topY != null) return mallWorldToStagePx(slot.position.x, topY + 0.06, slot.position.z);
+  return slotLabelStagePx(slot, tierOf(r.netVotes));
 }
 /** offset that moves a room's 2D interior (plinth + art, drawn at its iso cell) onto its mall unit */
 function mallShift(r: { x: number; y: number }) {
@@ -1237,7 +1240,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
   const roofPx = (r: LiveRoom) => worldToStagePx(r.x + 0.5, (engineApi?.buildingTopY(r.slug) ?? 0.3) + 0.05, r.y + 0.5);
   const labelAt = (r: LiveRoom) => {
     const box = roomArtBox(r.x, r.y);
-    if (isMallReady && focused !== r.slug) return mallSignPx(r);
+    if (isMallReady && focused !== r.slug) return mallSignPx(r, engineApi?.buildingTopY(r.slug));
     if (engineApi && focused !== r.slug) return roofPx(r);
     if (cityMode && focused !== r.slug) return { x: box.left + box.width / 2, y: box.top + 128 - buildingHeight(r) - 6 };
     return { x: box.left + box.width / 2, y: box.top + PLOT_OFFSET.y + (70 - towerRaise(r.netVotes)) * PLOT_SCALE };
@@ -1415,7 +1418,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
                         left: box.width / 2,
                         top:
                           isMallReady && focused !== r.slug
-                            ? mallSignPx(r).y - box.top
+                            ? mallSignPx(r, engineApi?.buildingTopY(r.slug)).y - box.top
                             : engineApi && focused !== r.slug
                             ? roofPx(r).y - box.top
                             : cityMode && focused !== r.slug
