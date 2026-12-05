@@ -64,6 +64,7 @@ export function buildTerraces(rooms: Pick<LiveRoom, "x" | "y">[], L: Layout, cit
   const H = TERRACE.levelHeight;
   const warm = emitOf("#ffcf8a", KIND.window, 1.1);
   const disposers: (() => void)[] = [];
+  const pools: [number, number, number][] = [];
 
   // ---- dome base: a round plinth, the moat (water disk) and the mall's own compact footing
   const disk = (r: number, y0: number, y1: number, col: string, seg = 96) => p.geo(new THREE.CylinderGeometry(r, r, y1 - y0, seg), T(fp.cx, (y0 + y1) / 2, fp.cz), col, MATTE);
@@ -112,9 +113,22 @@ export function buildTerraces(rooms: Pick<LiveRoom, "x" | "y">[], L: Layout, cit
       railing(p, glass, TERRACE.x0, F, F, F, y, 0.18);
       railing(p, glass, F, TERRACE.z0, F, F, y, 0.18);
     }
-    // back-wall facade band behind the storefront recesses (face 2.5 cm behind the unit backs), to the next floor
-    p.box(X, y, Z - 0.07, F, y + H, Z - 0.025, CHARCOAL, MATTE);
-    p.box(X - 0.07, y, Z, X - 0.025, y + H, F, CHARCOAL, MATTE);
+    // back-wall facade band behind the storefront recesses (face 2.5 cm behind the unit backs): up to the
+    // next floor, or on the top level just above the store row (no blank black slabs over the mall)
+    const bandTop = Lv < levels - 1 ? y + H : y + TERRACE.ceiling + 0.3;
+    p.box(X, y, Z - 0.07, F, bandTop, Z - 0.025, CHARCOAL, MATTE);
+    p.box(X - 0.07, y, Z, X - 0.025, bandTop, F, CHARCOAL, MATTE);
+    // warm downlights: a lit strip under the front lip of the slab above this store row, and soft light
+    // pools on the walkway in front of the stores (additive, stronger at night)
+    {
+      const yl = y + TERRACE.ceiling - 0.02;
+      const zf = Z + TERRACE.overhang;
+      const xf = X + TERRACE.overhang;
+      p.box(X + D, yl, zf - 0.05, F - 0.05, yl + 0.015, zf - 0.02, "#fff3d2", SATIN, emitOf("#ffd9a0", KIND.window, 1.1));
+      p.box(xf - 0.05, yl, Z + D, xf - 0.02, yl + 0.015, F - 0.05, "#fff3d2", SATIN, emitOf("#ffd9a0", KIND.window, 1.1));
+      for (let u = X + D + 0.3; u < F - TERRACE.endBay; u += 0.55) pools.push([u, y + 0.016, Z + D + 0.42]);
+      for (let u = Z + D + 0.3; u < F - TERRACE.endBay; u += 0.55) pools.push([X + D + 0.42, y + 0.016, u]);
+    }
     // corner: glass lift core (dark frame, lit shaft, lift car) up to the slab underside
     {
       const f = 0.06;
@@ -139,11 +153,18 @@ export function buildTerraces(rooms: Pick<LiveRoom, "x" | "y">[], L: Layout, cit
     // end bays: dark metal staircases climbing from this walkway up to the next terrace's front edge
     for (const s of stairProps(levels)) if (s.y0 === y) stairsAlong(p, s.axis, s.u0, s.u1, s.w, s.y0, s.y1);
   }
-  // top level's outer back walls a bit taller (the mall's outer wall)
+  // top level: a dark roof cap over its store row (closed tops; 1 cm above the ceiling line) with a teal edge
   const top = levels - 1;
-  p.box(levelX(top), levelY(top) + H, levelZ(top) - 0.07, F, levelY(top) + H + 0.25, levelZ(top) - 0.025, CHARCOAL, MATTE);
-  p.box(levelX(top) - 0.07, levelY(top) + H, levelZ(top), levelX(top) - 0.025, levelY(top) + H + 0.25, F, CHARCOAL, MATTE);
-  p.box(levelX(top), levelY(top) + H + 0.18, levelZ(top) - 0.025, F, levelY(top) + H + 0.2, levelZ(top) - 0.005, TEAL, SATIN, emitOf(TEAL, KIND.led, 1.2));
+  {
+    const X = levelX(top),
+      Z = levelZ(top),
+      y = levelY(top) + TERRACE.ceiling + 0.01,
+      o = TERRACE.overhang;
+    p.box(X - 0.07, y, Z - 0.07, F, y + 0.14, Z + o, SLAB_EDGE, SATIN);
+    p.box(X - 0.07, y, Z + o, X + o, y + 0.14, F, SLAB_EDGE, SATIN);
+    p.box(X + o, y + 0.05, Z + o, F, y + 0.08, Z + o + 0.012, TEAL, SATIN, emitOf(TEAL, KIND.led, 0.8));
+    p.box(X + o, y + 0.05, Z + o, X + o + 0.012, y + 0.08, F, TEAL, SATIN, emitOf(TEAL, KIND.led, 0.8));
+  }
 
   // ---- TRIBE CENTER: the main plaza in the middle of the ground plate
   plaza(p, glass, warm);
@@ -184,6 +205,42 @@ export function buildTerraces(rooms: Pick<LiveRoom, "x" | "y">[], L: Layout, cit
   gmesh.name = "terrace-glass";
   gmesh.renderOrder = 3;
   group.add(gmesh);
+
+  // warm light pools on the walkways (one instanced additive quad, radial falloff in the shader)
+  if (pools.length) {
+    const pg = new THREE.PlaneGeometry(0.75, 0.75);
+    pg.rotateX(-Math.PI / 2);
+    const pm = new THREE.ShaderMaterial({
+      uniforms: { uNight: (uniforms ?? { uNight: { value: 0 } }).uNight },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uNight;
+        varying vec2 vUv;
+        void main() {
+          float d = length(vUv - 0.5) * 2.0;
+          float a = smoothstep(1.0, 0.0, d);
+          a = a * a * mix(0.10, 0.42, uNight);
+          gl_FragColor = vec4(vec3(1.0, 0.78, 0.5) * a, a);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const im = new THREE.InstancedMesh(pg, pm, pools.length);
+    const m4 = new THREE.Matrix4();
+    pools.forEach(([x, y, z], i) => im.setMatrixAt(i, m4.makeTranslation(x, y, z)));
+    im.renderOrder = 2;
+    im.name = "light-pools";
+    group.add(im);
+    disposers.push(() => {
+      pg.dispose();
+      pm.dispose();
+    });
+  }
 
   // moat: a water disk inside the dome ring (the mall footing covers its middle)
   const waterMat = new THREE.MeshStandardMaterial({ color: "#1f5d77", roughness: 0.12, metalness: 0.35, emissive: "#0a2533", emissiveIntensity: 0.6 });
@@ -435,12 +492,7 @@ function plaza(p: Parts, glass: Parts, warm: ReturnType<typeof emitOf>) {
       d = q.hz * 2,
       h = q.y1 - q.y0;
     if (q.name === "stage") p.geo(new THREE.BoxGeometry(w, h, d), at(q), "#2b313a", SATIN);
-    else if (q.name === "led-wall") {
-      p.geo(new THREE.BoxGeometry(w, h, d), at(q), "#10151d", SATIN);
-      // the screen on the camera-facing side (local +z of the wall)
-      const m = at(q).multiply(new THREE.Matrix4().makeTranslation(0, 0.08, q.hz + 0.004));
-      p.geo(new THREE.PlaneGeometry(w - 0.12, h - 0.34), m, "#123040", [0.2, 0.1], emitOf("#2f7f8a", KIND.led, 0.4));
-    } else if (q.name.startsWith("bench")) {
+    else if (q.name.startsWith("bench")) {
       p.geo(new THREE.BoxGeometry(w, 0.05, d), new THREE.Matrix4().makeTranslation(q.cx, q.y1 - 0.025, q.cz), "#b48a63", MATTE);
       for (const s of [-1, 1]) {
         const [lx, lz] = q.hx > q.hz ? [q.cx + s * (q.hx - 0.05), q.cz] : [q.cx, q.cz + s * (q.hz - 0.05)];
