@@ -77,7 +77,7 @@ export type CityHandle = {
   /** "mall" = the terrace mall layout (src/lib/terraces.ts): the shell derives anchorOf / bounds from the contract */
   layout?: "grid" | "mall";
   /** terrace mall extras (T-6): the dome entrance for the arrival flow */
-  mallExtras?: () => { entrance: import("@/features/terrace/dome").EntranceHandle; readonly busy: boolean; setReveal: (r: number) => void } | null;
+  mallExtras?: () => { entrance: import("@/features/terrace/dome").EntranceHandle; readonly busy: boolean; readonly reveal: number; setReveal: (r: number) => void } | null;
   /** click-only scene actions (e.g. a mall "Advertise here" screen); true when handled (the host then skips its hit test) */
   click?: (ndcX: number, ndcY: number) => boolean;
   /** DOM stage px of a building's top (Lane K city) */
@@ -129,4 +129,6 @@ export type EntranceApi = {
   closeDoors: (ms?: number) => Promise<void>;
   /** 1 = the full portal (outside), 0 = faded so it never covers the plaza (inside) */
   setReveal: (r: number) => void;
+  /** hover feedback on the doors (outline glow + steady ENTER plaque) */
+  setHover?: (on: boolean) => void;
 };

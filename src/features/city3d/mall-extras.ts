@@ -22,6 +22,8 @@ export type MallExtras = {
   plaza: PlazaHandle;
   /** true while the entrance needs frames (trailer / doors) */
   readonly busy: boolean;
+  /** current entrance reveal (1 = arrival / outside, 0 = inside): drives the arrival blur */
+  readonly reveal: number;
   /** ad under the ray: { slug } for a sponsor (the host then opens that store), slug null for "Advertise here" */
   pickAd: (ray: THREE.Raycaster) => AdHit | null;
   /** click: "Advertise here" -> /pricing (admins: /admin/sponsors); true when handled */
@@ -36,6 +38,11 @@ export type MallExtras = {
 };
 
 type Opts = { quality: Quality; daylight: number; camera: THREE.Camera; renderer: THREE.WebGLRenderer; requestRender: () => void; wake: () => void };
+
+/** the display-window wing at the entrance: the mall's live brands (first ten) */
+function posters(rooms: LiveRoom[]) {
+  return rooms.slice(0, 10).map((r) => ({ name: r.profile.name, color: r.profile.brand?.primary ?? "#F2C06B", accent: r.profile.brand?.accent ?? null }));
+}
 
 /** entrance parts cast shadows only at full reveal (a fading portal must not shade the mall) */
 function shadows(e: EntranceHandle, reveal: number) {
@@ -81,6 +88,7 @@ export function mountMallExtras(root: THREE.Object3D, rooms: LiveRoom[], o: Opts
     // camera and casts no shadow; the arrival flow shows it with setReveal(r > 0)
     e.group.visible = reveal > 0.001;
     shadows(e, reveal);
+    e.setPosters(posters(list));
     return e;
   };
   // on-demand rendering: T-7's textures stream in after the first frames; draw once more when they land
@@ -121,6 +129,9 @@ export function mountMallExtras(root: THREE.Object3D, rooms: LiveRoom[], o: Opts
     get busy() {
       return busy;
     },
+    get reveal() {
+      return reveal;
+    },
     pickAd: (ray) => ads.pick(ray),
     click(ray) {
       const h = ads.pick(ray);
@@ -138,7 +149,10 @@ export function mountMallExtras(root: THREE.Object3D, rooms: LiveRoom[], o: Opts
         ads = makeAds();
         entrance.dispose();
         entrance = makeEntrance();
-      } else ads.setRooms(next);
+      } else {
+        ads.setRooms(next);
+        entrance.setPosters(posters(next));
+      }
     },
     tick(dt, t) {
       const e = entrance.update(dt, t, o.camera);

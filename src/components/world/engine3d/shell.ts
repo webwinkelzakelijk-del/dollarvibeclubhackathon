@@ -11,6 +11,7 @@ import { orthoForDomCamera, worldToStagePx } from "@/lib/city3d";
 import type { LiveRoom } from "@/lib/rooms";
 import { cellToTerrace, storefrontTopY, terraceBounds, terraceFrame, terraceTier } from "@/lib/terraces";
 import type { CityHandle, CityModule, EntranceApi, Quality, Scene3D } from "./types";
+import { createArrivalBlur, type ArrivalBlur } from "@/features/terrace/dome/blur";
 
 export type EngineStats = { frames: number; lastFrameMs: number; totalMs: number; firstFrameAt: number; detailAt: number; drawCalls: number; triangles: number };
 
@@ -134,6 +135,8 @@ export async function createEngine(
   /** T-7: realistic light rig + post for the terrace mall (replaces the shell sun/hemi and bloom composer) */
   let mallLight: import("@/features/terrace/materials/lighting").MallLighting | null = null;
   let unsubTex: (() => void) | null = null;
+  /** T-6: arrival depth-of-field (created on first use) */
+  let arrivalBlur: ArrivalBlur | null = null;
 
   const frame = (t: number) => {
     raf = 0;
@@ -145,7 +148,13 @@ export async function createEngine(
     renderer.info.reset();
     stepCinematic();
     if (renderPass) renderPass.camera = activeCam;
-    if (composer) composer.render(dt);
+    // arrival (outside the dome, medium/high): the mall renders softly out of focus behind the sharp entrance
+    const mx = city.mallExtras?.();
+    const blurAmt = mx && composer && quality !== "low" && activeCam === camera && mx.entrance.group.visible ? mx.reveal : 0;
+    if (blurAmt > 0.01) {
+      arrivalBlur ??= createArrivalBlur(renderer);
+      arrivalBlur.render(scene, activeCam, mx!.entrance.group, blurAmt, composer, dt);
+    } else if (composer) composer.render(dt);
     else renderer.render(scene, activeCam);
     stats.lastFrameMs = performance.now() - t0;
     stats.totalMs += stats.lastFrameMs;
@@ -501,6 +510,11 @@ export async function createEngine(
       city.mallExtras?.()?.setReveal(r);
       requestRender();
     },
+    setHover: (on) => {
+      city.mallExtras?.()?.entrance.setHover(on);
+      // the ENTER plaque pulses: keep frames coming while outside (the entrance tick drives it)
+      requestRender();
+    },
   };
 
   const upgrade = async () => {
@@ -738,6 +752,7 @@ export async function createEngine(
     renderNow,
     dispose() {
       disposed = true;
+      arrivalBlur?.dispose();
       hlEdges.geometry.dispose();
       hlShell.geometry.dispose();
       hlGlow.geometry.dispose();
