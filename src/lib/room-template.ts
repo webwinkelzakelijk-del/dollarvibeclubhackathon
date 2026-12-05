@@ -42,7 +42,13 @@ export const PALETTE = {
   shadows: "#566675",
 } as const;
 
+/**
+ * Look: a premium, brand-neutral business district (not a game). The world supplies neutral
+ * plinths; each room is the business's own branded pavilion/storefront in its brand colours.
+ */
 export const ART_RULES = [
+  "Vibe Tribe is a premium business district, not a game: design your room as a branded pavilion or storefront (glass, clean materials, your logo on a sign, your brand colours on accent walls), furnished for your industry.",
+  "Keep the world neutral and let your brand be the colour: avoid fantasy terrain, cartoon props or busy backgrounds.",
   "Canvas is exactly 512 x 512 px with a transparent background.",
   "Floor is a 2:1 isometric diamond: top (256,256), right (512,384), bottom (256,512), left (0,384). Floor edges run 2 px across for every 1 px up.",
   "Draw the floor surface (texture/colour) inside the diamond; do not draw slab thickness below it — the world adds that.",

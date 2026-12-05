@@ -58,6 +58,13 @@ export type WorldApi = {
 
   /** Rooms the host highlights (e.g. search results, tour stop). Plugins may set it. */
   highlight: (slugs: string[] | null) => void;
+
+  /**
+   * Day/night, owned by the host: 0 = full night (concept 17), 1 = full day (concept 16).
+   * Follows the viewer's local clock unless overridden (e.g. a demo time scrubber).
+   */
+  daylight?: number;
+  setDaylightOverride?: (value: number | null) => void;
 };
 
 export type RoomProps = { room: LiveRoom };

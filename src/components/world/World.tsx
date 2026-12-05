@@ -1,0 +1,1125 @@
+"use client";
+
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { EXTENSIONS } from "@/extensions/registry";
+import type { HudDock, WorldApi } from "@/extensions/types";
+import { WorldContext } from "@/extensions/world-context";
+import type { WorldEvent } from "@/lib/events";
+import { CameraController, type CameraState as CamState } from "./camera";
+import {
+  ART_SCALE,
+  cellCenter,
+  cellTop,
+  inPolygon,
+  openLots,
+  plazaArtBox,
+  ROOM_HIT_POLY,
+  roomArtBox,
+  roomCanvasToWorld,
+  SLAB_H,
+  TILE_H,
+  TILE_W,
+  towerRaise,
+  towerTiles,
+  worldBounds,
+  worldToCell,
+  zIndexOf,
+} from "./iso";
+import { PlazaArt, PlazaSlab } from "./Plaza";
+import { ProfilePanel } from "./ProfilePanel";
+import { RoomTile } from "./RoomTile";
+import { SlotBoundary } from "./SlotBoundary";
+import type { LiveRoom, Toast, ToastTone, Viewer } from "./types";
+
+export { useWorld } from "@/extensions/world-context";
+
+type Target = { kind: "room"; slug: string } | { kind: "plaza" } | { kind: "lot"; x: number; y: number } | null;
+const targetKey = (t: Target) => (!t ? "" : t.kind === "room" ? `r:${t.slug}` : t.kind === "lot" ? `l:${t.x},${t.y}` : "plaza");
+
+const PLAZA_BOX = plazaArtBox();
+const PLAZA_Z = zIndexOf(0.5, 0.5);
+/** Plaza hit area in its 1024-canvas coordinates (floor diamond + arch). */
+const PLAZA_HIT: ReadonlyArray<readonly [number, number]> = [
+  [0, 768],
+  [330, 610],
+  [330, 300],
+  [694, 300],
+  [694, 610],
+  [1024, 768],
+  [512, 1024 + SLAB_H],
+];
+const PLAZA_SCALE = PLAZA_BOX.width / 1024;
+const PRESENCE_WINDOW = 30_000;
+const PRESENCE_EVERY = 10_000;
+
+const TONES: Record<string, ToastTone> = { celebrate: "gold", success: "teal", info: "plain" };
+
+/** Deterministic pseudo-random (stable between server and client render). */
+function rand(seed: number) {
+  let t = (seed * 2654435761) >>> 0;
+  t ^= t >>> 15;
+  t = Math.imul(t, 2246822519) >>> 0;
+  t ^= t >>> 13;
+  return (t >>> 0) / 4294967296;
+}
+
+function clientId(): string {
+  try {
+    let id = localStorage.getItem("vt_client_id");
+    if (!id) {
+      id = (crypto.randomUUID?.() ?? `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`).replace(/[^A-Za-z0-9_-]/g, "");
+      localStorage.setItem("vt_client_id", id);
+    }
+    return id;
+  } catch {
+    return `anon${Math.random().toString(36).slice(2, 12)}`;
+  }
+}
+
+type Props = {
+  initialRooms: LiveRoom[];
+  /** Deep link: open the world centred on this room with its profile already open. */
+  initialSlug?: string | null;
+  /** /world/plaza.svg when Lane E's plaza art exists; otherwise the built-in arch is drawn. */
+  plazaUrl?: string | null;
+  children?: ReactNode;
+};
+
+export function World({ initialRooms, initialSlug = null, plazaUrl = null, children }: Props) {
+  const camera = useMemo(() => new CameraController(), []);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const hotspotRef = useRef<HTMLButtonElement>(null);
+
+  const startSlug = initialSlug && initialRooms.some((r) => r.slug === initialSlug) ? initialSlug : null;
+  const [rooms, setRooms] = useState<LiveRoom[]>(initialRooms);
+  const [hover, setHover] = useState<Target>(null);
+  const [focused, setFocused] = useState<string | null>(startSlug);
+  const [profile, setProfile] = useState<{ slug: string; origin: DOMRect | null; tab: string | null } | null>(
+    startSlug ? { slug: startSlug, origin: null, tab: null } : null,
+  );
+  const [highlighted, setHighlighted] = useState<Set<string> | null>(null);
+  const [building, setBuilding] = useState<Record<string, true>>({});
+  const [growing, setGrowing] = useState<Record<string, true>>({});
+  const [presence, setPresence] = useState<number | null>(null);
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const [viewer, setViewer] = useState<Viewer | undefined>(undefined);
+  const [hint, setHint] = useState(true);
+  const [ready, setReady] = useState(false);
+  const [intro, setIntro] = useState(true);
+
+  const roomsRef = useRef(rooms);
+  roomsRef.current = rooms;
+  const focusedRef = useRef(focused);
+  focusedRef.current = focused;
+  const profileRef = useRef(profile);
+  profileRef.current = profile;
+  const returnCam = useRef<CamState | null>(null);
+  const eventListeners = useRef(new Set<(e: WorldEvent) => void>());
+
+  const bySlug = useMemo(() => new Map(rooms.map((r) => [r.slug, r])), [rooms]);
+  const getRoom = useCallback((slug: string) => roomsRef.current.find((r) => r.slug === slug), []);
+
+  /* ------------------------------------------ toasts ------------------------------------------ */
+  const toastId = useRef(0);
+  const toast = useCallback((text: string, opts: Omit<Toast, "id" | "text"> = {}) => {
+    const id = ++toastId.current;
+    setToasts((t) => [...t.slice(-3), { id, text, ...opts }]);
+    window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), opts.durationMs ?? (opts.action ? 7000 : 4600));
+  }, []);
+
+  /* ------------------------------------------ camera ------------------------------------------ */
+  const fitCam = useCallback((): CamState => {
+    const b = worldBounds(roomsRef.current);
+    const small = camera.vw < 640;
+    const top = small ? 112 : 96;
+    const bottom = small ? 96 : 72;
+    const z = Math.min((camera.vw - 32) / b.w, (camera.vh - top - bottom) / b.h, 1.2);
+    return { x: b.cx, y: b.cy - (top - bottom) / 2 / z, z };
+  }, [camera]);
+
+  const roomCam = useCallback(
+    (r: LiveRoom): CamState => {
+      const box = roomArtBox(r.x, r.y);
+      const raise = towerRaise(r.netVotes) * ART_SCALE;
+      const top = camera.vw < 640 ? 112 : 92;
+      const availH = camera.vh - top - 56;
+      const z = Math.min((camera.vw * 0.92) / (560 * ART_SCALE), availH / ((540 + towerRaise(r.netVotes)) * ART_SCALE), 2.9);
+      return { x: box.left + 256 * ART_SCALE, y: box.top + 300 * ART_SCALE - raise / 2 - (top - 56) / 2 / z, z };
+    },
+    [camera],
+  );
+
+  useEffect(() => {
+    camera.setBounds(worldBounds(rooms));
+  }, [rooms, camera]);
+
+  useLayoutEffect(() => {
+    const vp = viewportRef.current!;
+    const st = stageRef.current!;
+    camera.attach(vp, st);
+    camera.setBounds(worldBounds(roomsRef.current));
+    const f = focusedRef.current ? getRoom(focusedRef.current) : undefined;
+    if (f) camera.set(roomCam(f));
+    else {
+      const fit = fitCam();
+      camera.set({ ...fit, z: fit.z * 1.6, y: fit.y - 60 });
+      void camera.flyTo(fit, { duration: 1500 });
+    }
+    setReady(true);
+    const t = window.setTimeout(() => setIntro(false), 2600);
+    let lastSize = `${camera.vw}x${camera.vh}`;
+    const ro = new ResizeObserver(() => {
+      camera.measure();
+      const size = `${camera.vw}x${camera.vh}`;
+      if (size === lastSize) return;
+      lastSize = size;
+      const fr = focusedRef.current ? getRoom(focusedRef.current) : undefined;
+      camera.set(fr ? roomCam(fr) : camera.getCamera());
+    });
+    ro.observe(vp);
+    return () => {
+      ro.disconnect();
+      clearTimeout(t);
+      camera.detach();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /* --------------------------------------- world actions --------------------------------------- */
+  const enterRoom = useCallback(
+    async (slug: string, opts: { animate?: boolean } = {}) => {
+      const r = getRoom(slug);
+      if (!r) return;
+      if (!focusedRef.current) returnCam.current = camera.getCamera();
+      setFocused(slug);
+      setHover(null);
+      setHint(false);
+      await camera.flyTo(roomCam(r), { animate: opts.animate, duration: 850 });
+    },
+    [camera, getRoom, roomCam],
+  );
+
+  const syncUrl = (slug: string | null) => {
+    try {
+      const path = slug ? `/p/${slug}` : "/";
+      if (window.location.pathname !== path) window.history.replaceState(window.history.state, "", path);
+    } catch {}
+  };
+
+  const exitRoom = useCallback(async () => {
+    setFocused(null);
+    if (profileRef.current) syncUrl(null);
+    setProfile(null);
+    const back = returnCam.current ?? fitCam();
+    returnCam.current = null;
+    await camera.flyTo(back, { duration: 800 });
+  }, [camera, fitCam]);
+
+  const openProfile = useCallback(
+    (slug: string, tab?: string | null, origin?: DOMRect | null) => {
+      const r = getRoom(slug);
+      if (!r) return;
+      if (focusedRef.current !== slug) void enterRoom(slug, { animate: false });
+      setProfile({ slug, tab: tab ?? null, origin: origin ?? (focusedRef.current === slug ? hotspotRef.current?.getBoundingClientRect() : null) ?? null });
+      syncUrl(slug);
+    },
+    [enterRoom, getRoom],
+  );
+
+  const closeProfile = useCallback(() => {
+    setProfile(null);
+    syncUrl(null);
+  }, []);
+
+  useEffect(() => {
+    const r = profile ? bySlug.get(profile.slug) : null;
+    document.title = r ? `${r.profile.name} · Vibe Tribe` : "Vibe Tribe — World map";
+  }, [profile, bySlug]);
+
+  const highlight = useCallback((slugs: string[] | null) => {
+    setHighlighted(slugs && slugs.length ? new Set(slugs) : null);
+  }, []);
+
+  // ?highlight=slug1,slug2 (collections / tours)
+  useEffect(() => {
+    const h = new URLSearchParams(window.location.search).get("highlight");
+    if (h) highlight(h.split(",").map((s) => s.trim()).filter(Boolean));
+  }, [highlight]);
+
+  /* ---------------------------------------- hit testing ---------------------------------------- */
+  const sortedForHit = useMemo(() => [...rooms].sort((a, b) => zIndexOf(b.x, b.y) - zIndexOf(a.x, a.y)), [rooms]);
+  const lots = useMemo(() => openLots(rooms), [rooms]);
+  const lotSet = useMemo(() => new Set(lots.map((l) => `${l.x},${l.y}`)), [lots]);
+
+  const hitTest = useCallback(
+    (sx: number, sy: number): Target => {
+      const w = camera.screenToWorld(sx, sy);
+      let plazaTested = false;
+      const testPlaza = () => inPolygon((w.x - PLAZA_BOX.left) / PLAZA_SCALE, (w.y - PLAZA_BOX.top) / PLAZA_SCALE, PLAZA_HIT);
+      for (const r of sortedForHit) {
+        if (!plazaTested && zIndexOf(r.x, r.y) < PLAZA_Z) {
+          plazaTested = true;
+          if (testPlaza()) return { kind: "plaza" };
+        }
+        const box = roomArtBox(r.x, r.y);
+        const tiles = towerTiles(r.netVotes);
+        const lx = (w.x - box.left) / ART_SCALE;
+        const ly = (w.y - box.top) / ART_SCALE + towerRaise(r.netVotes);
+        if (inPolygon(lx, ly, ROOM_HIT_POLY)) return { kind: "room", slug: r.slug };
+        const s = tiles * SLAB_H;
+        if (
+          inPolygon(lx, ly, [
+            [0, 384],
+            [256, 512],
+            [512, 384],
+            [512, 384 + s],
+            [256, 512 + s],
+            [0, 384 + s],
+          ])
+        )
+          return { kind: "room", slug: r.slug };
+      }
+      if (!plazaTested && testPlaza()) return { kind: "plaza" };
+      const c = worldToCell(w.x, w.y);
+      const cx = Math.floor(c.x);
+      const cy = Math.floor(c.y);
+      if (lotSet.has(`${cx},${cy}`)) return { kind: "lot", x: cx, y: cy };
+      return null;
+    },
+    [camera, sortedForHit, lotSet],
+  );
+
+  const activate = useCallback(
+    (t: Target) => {
+      if (profileRef.current) return;
+      const f = focusedRef.current;
+      if (!t) {
+        if (f) void exitRoom();
+        return;
+      }
+      if (t.kind === "room") {
+        if (t.slug === f) {
+          // already inside: nudge the visitor toward the mainframe
+          const h = hotspotRef.current;
+          if (h) {
+            h.classList.remove("is-nudge");
+            void h.offsetWidth;
+            h.classList.add("is-nudge");
+          }
+          return;
+        }
+        void enterRoom(t.slug);
+      } else if (t.kind === "plaza") {
+        if (f) {
+          setFocused(null);
+          returnCam.current = null;
+        }
+        const c = cellTop(1, 1);
+        void camera.flyTo({ x: c.x, y: c.y - 30, z: Math.max(camera.getCamera().z, Math.min(1.1, (camera.vw * 0.8) / 560)) });
+      } else if (t.kind === "lot") {
+        if (f) void exitRoom();
+        toast("This lot is open — your business could move in here.", { tone: "gold", action: { label: "Open a room", href: "/dashboard" } });
+      }
+    },
+    [camera, enterRoom, exitRoom, toast],
+  );
+
+  /* ------------------------------------- pointer / gestures ------------------------------------- */
+  useEffect(() => {
+    const vp = viewportRef.current!;
+    const pointers = new Map<number, { x: number; y: number }>();
+    let drag: { sx: number; sy: number; lx: number; ly: number; lt: number; vx: number; vy: number; moved: boolean; touch: boolean } | null = null;
+    let pinch: { d: number; cx: number; cy: number } | null = null;
+    let hoverRaf = 0;
+    let lastHover = "";
+
+    const rel = (e: { clientX: number; clientY: number }) => {
+      const r = vp.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    };
+    const setHoverIfChanged = (t: Target) => {
+      const k = targetKey(t);
+      if (k !== lastHover) {
+        lastHover = k;
+        setHover(t);
+        vp.style.cursor = t ? "pointer" : "";
+      }
+    };
+    const pinchInfo = () => {
+      const [a, b] = [...pointers.values()];
+      return { d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 };
+    };
+
+    const down = (e: PointerEvent) => {
+      if (e.button !== 0 && e.pointerType === "mouse") return;
+      if (profileRef.current) return;
+      // let plugin buttons/links inside the stage receive their own clicks
+      if ((e.target as Element | null)?.closest?.("button, a, input, select, textarea, [data-interactive]")) return;
+      const p = rel(e);
+      pointers.set(e.pointerId, p);
+      try {
+        vp.setPointerCapture(e.pointerId);
+      } catch {}
+      camera.stopMotion();
+      if (pointers.size === 1) {
+        drag = { sx: p.x, sy: p.y, lx: p.x, ly: p.y, lt: performance.now(), vx: 0, vy: 0, moved: false, touch: e.pointerType !== "mouse" };
+        if (drag.touch) setHoverIfChanged(hitTest(p.x, p.y)); // mobile: press lifts
+      } else if (pointers.size === 2) {
+        pinch = pinchInfo();
+        if (drag) drag.moved = true;
+        setHoverIfChanged(null);
+      }
+    };
+
+    const move = (e: PointerEvent) => {
+      const p = rel(e);
+      if (!pointers.has(e.pointerId)) {
+        if (e.pointerType === "mouse" && !profileRef.current) {
+          cancelAnimationFrame(hoverRaf);
+          hoverRaf = requestAnimationFrame(() => setHoverIfChanged(hitTest(p.x, p.y)));
+        }
+        return;
+      }
+      pointers.set(e.pointerId, p);
+      if (pinch && pointers.size >= 2) {
+        const n = pinchInfo();
+        camera.zoomAt(n.d / pinch.d, n.cx, n.cy);
+        camera.panBy(n.cx - pinch.cx, n.cy - pinch.cy);
+        pinch = n;
+        setHint(false);
+        return;
+      }
+      if (!drag) return;
+      const dx = p.x - drag.lx;
+      const dy = p.y - drag.ly;
+      if (!drag.moved && Math.hypot(p.x - drag.sx, p.y - drag.sy) > (drag.touch ? 9 : 5)) {
+        drag.moved = true;
+        setHint(false);
+        setHoverIfChanged(null);
+        vp.classList.add("is-dragging");
+      }
+      if (drag.moved) {
+        camera.panBy(dx, dy);
+        const t = performance.now();
+        const dt = Math.max(1, t - drag.lt);
+        drag.vx = drag.vx * 0.6 + (dx / dt) * 0.4;
+        drag.vy = drag.vy * 0.6 + (dy / dt) * 0.4;
+        drag.lt = t;
+      }
+      drag.lx = p.x;
+      drag.ly = p.y;
+    };
+
+    const up = (e: PointerEvent) => {
+      if (!pointers.has(e.pointerId)) return;
+      const p = rel(e);
+      pointers.delete(e.pointerId);
+      vp.classList.remove("is-dragging");
+      if (pinch) {
+        if (pointers.size < 2) pinch = null;
+        if (pointers.size === 1) {
+          const [q] = [...pointers.values()];
+          drag = { sx: q.x, sy: q.y, lx: q.x, ly: q.y, lt: performance.now(), vx: 0, vy: 0, moved: true, touch: true };
+        } else drag = null;
+        return;
+      }
+      const d = drag;
+      drag = null;
+      if (!d) return;
+      if (d.moved) {
+        if (performance.now() - d.lt < 80) camera.fling(-d.vx, -d.vy);
+        return;
+      }
+      if (e.type === "pointercancel") {
+        setHoverIfChanged(null);
+        return;
+      }
+      const t = hitTest(p.x, p.y);
+      if (d.touch) setHoverIfChanged(null); // mobile: release enters
+      activate(t);
+    };
+
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault();
+      if (profileRef.current) return;
+      camera.stopMotion();
+      setHint(false);
+      const p = rel(e);
+      const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
+      if (!e.ctrlKey && Math.abs(e.deltaX) > 0.5 && e.deltaMode === 0) {
+        camera.panBy(-e.deltaX, -e.deltaY); // two-finger trackpad pan
+        return;
+      }
+      const k = e.ctrlKey ? 0.012 : 0.0018;
+      camera.zoomAt(Math.exp(-Math.max(-300, Math.min(300, e.deltaY * unit)) * k), p.x, p.y);
+    };
+    const leave = () => {
+      if (!drag) setHoverIfChanged(null);
+    };
+    const prevent = (e: Event) => e.preventDefault();
+
+    vp.addEventListener("pointerdown", down);
+    vp.addEventListener("pointermove", move);
+    vp.addEventListener("pointerup", up);
+    vp.addEventListener("pointercancel", up);
+    vp.addEventListener("pointerleave", leave);
+    vp.addEventListener("wheel", wheel, { passive: false });
+    document.addEventListener("gesturestart", prevent);
+    document.addEventListener("gesturechange", prevent);
+    return () => {
+      cancelAnimationFrame(hoverRaf);
+      vp.removeEventListener("pointerdown", down);
+      vp.removeEventListener("pointermove", move);
+      vp.removeEventListener("pointerup", up);
+      vp.removeEventListener("pointercancel", up);
+      vp.removeEventListener("pointerleave", leave);
+      vp.removeEventListener("wheel", wheel);
+      document.removeEventListener("gesturestart", prevent);
+      document.removeEventListener("gesturechange", prevent);
+    };
+  }, [camera, hitTest, activate]);
+
+  /* --------------------------------------------- keys -------------------------------------------- */
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (profileRef.current) return;
+      const el = e.target as HTMLElement;
+      if (el?.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el?.tagName)) return;
+      if (e.key === "Escape" && focusedRef.current) void exitRoom();
+      else if (e.key === "+" || e.key === "=") void camera.zoomTo(camera.getCamera().z * 1.4, { duration: 300 });
+      else if (e.key === "-" || e.key === "_") void camera.zoomTo(camera.getCamera().z / 1.4, { duration: 300 });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [camera, exitRoom]);
+
+  /* ------------------------------------------ live data ------------------------------------------ */
+  const applyNet = useCallback(
+    (match: (r: LiveRoom) => boolean, net: number) => {
+      const r = roomsRef.current.find(match);
+      if (!r || r.netVotes === net) return;
+      const before = towerTiles(r.netVotes);
+      const after = towerTiles(net);
+      const next = roomsRef.current.map((x) => (x === r ? { ...x, netVotes: net } : x));
+      roomsRef.current = next;
+      setRooms(next);
+      if (after > before) {
+        const owner = r.profile.ownerName;
+        const who = owner && owner.toLowerCase() !== r.profile.name.toLowerCase() ? `${owner}'s ${r.profile.name}` : r.profile.name;
+        toast(`${net} net votes · ${after} tiles high — ${who} just grew.`, { tone: "gold", action: { label: "Visit", slug: r.slug } });
+      }
+      if (after !== before) {
+        setGrowing((g) => ({ ...g, [r.slug]: true }));
+        window.setTimeout(
+          () =>
+            setGrowing((g) => {
+              const n = { ...g };
+              delete n[r.slug];
+              return n;
+            }),
+          1600,
+        );
+      }
+    },
+    [toast],
+  );
+
+  const fetchWorld = useCallback(async (): Promise<LiveRoom[] | null> => {
+    try {
+      const r = await fetch("/api/world", { cache: "no-store" });
+      if (!r.ok) return null;
+      return ((await r.json()) as { rooms: LiveRoom[] }).rooms;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const refresh = useCallback(async () => {
+    const fresh = await fetchWorld();
+    if (fresh) {
+      roomsRef.current = fresh;
+      setRooms(fresh);
+    }
+  }, [fetchWorld]);
+
+  const onPlaced = useCallback(
+    async (slug?: string) => {
+      const fresh = await fetchWorld();
+      if (!fresh) return;
+      const known = new Set(roomsRef.current.map((r) => r.id));
+      const added = fresh.filter((r) => !known.has(r.id));
+      if (!added.length) {
+        roomsRef.current = fresh;
+        setRooms(fresh);
+        return;
+      }
+      const nr = added.find((r) => r.slug === slug) ?? added[0];
+      camera.setBounds(worldBounds(fresh));
+      if (!focusedRef.current && !profileRef.current) {
+        const c = cellCenter(nr.x, nr.y);
+        const z = Math.max(camera.getCamera().z, Math.min(0.85, (camera.vw * 0.7) / 600));
+        await camera.flyTo({ x: c.x, y: c.y - 60, z }, { duration: 1000 });
+      }
+      setBuilding((b) => ({ ...b, ...Object.fromEntries(added.map((r) => [r.slug, true as const])) }));
+      roomsRef.current = fresh;
+      setRooms(fresh);
+      toast(`New neighbour moved in: ${nr.profile.name}`, { tone: "teal", action: { label: "Visit", slug: nr.slug }, durationMs: 9000 });
+      window.setTimeout(
+        () =>
+          setBuilding((b) => {
+            const n = { ...b };
+            for (const r of added) delete n[r.slug];
+            return n;
+          }),
+        4800,
+      );
+    },
+    [camera, fetchWorld, toast],
+  );
+
+  // presence: heartbeat-based "N active" (distinct client ids seen in the last 30s)
+  const seen = useRef(new Map<string, number>());
+  const myId = useRef<string>("");
+  const lastPing = useRef(0);
+  const ping = useCallback(() => {
+    lastPing.current = Date.now();
+    void fetch("/api/presence", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clientId: myId.current }), keepalive: true }).catch(
+      () => {},
+    );
+  }, []);
+  const recount = useCallback(() => {
+    const now = Date.now();
+    seen.current.set(myId.current, now);
+    for (const [id, t] of seen.current) if (now - t > PRESENCE_WINDOW) seen.current.delete(id);
+    setPresence(seen.current.size);
+  }, []);
+
+  // ONE EventSource for the whole world; plugins subscribe via onWorldEvent.
+  useEffect(() => {
+    myId.current = clientId();
+    let es: EventSource | null = null;
+    try {
+      es = new EventSource("/api/events");
+    } catch {
+      return;
+    }
+    es.addEventListener("open", () => ping());
+    es.addEventListener("world", (m) => {
+      let evt: WorldEvent;
+      try {
+        evt = JSON.parse((m as MessageEvent).data);
+      } catch {
+        return;
+      }
+      for (const cb of eventListeners.current) {
+        try {
+          cb(evt);
+        } catch (err) {
+          console.warn("[world] onWorldEvent listener failed", err);
+        }
+      }
+      if (evt.type === "presence.ping") {
+        const id = String(evt.payload.clientId ?? "");
+        if (!id) return;
+        const isNew = !seen.current.has(id);
+        seen.current.set(id, Date.now());
+        recount();
+        // greet newcomers so they see us quickly (jittered, rate-limited)
+        if (isNew && id !== myId.current && Date.now() - lastPing.current > 3000) window.setTimeout(ping, 200 + Math.random() * 1500);
+      } else if (evt.type === "room.placed") void onPlaced(typeof evt.payload.slug === "string" ? evt.payload.slug : undefined);
+      else if (evt.type === "room.approved") {
+        void fetchWorld().then((fresh) => {
+          if (!fresh) return;
+          roomsRef.current = fresh;
+          setRooms(fresh);
+          const r = fresh.find((x) => x.id === evt.roomId);
+          if (r) toast(`${r.profile.name} just refreshed their room`, { tone: "teal", action: { label: "Visit", slug: r.slug } });
+        });
+      } else if (evt.type === "room.voted" && evt.roomId) applyNet((r) => r.id === evt.roomId, Number(evt.payload.netVotes ?? 0));
+    });
+    const beat = window.setInterval(() => {
+      if (document.visibilityState === "visible") ping();
+    }, PRESENCE_EVERY);
+    const tally = window.setInterval(recount, 5000);
+    const onVis = () => document.visibilityState === "visible" && ping();
+    document.addEventListener("visibilitychange", onVis);
+    recount();
+    return () => {
+      es?.close();
+      clearInterval(beat);
+      clearInterval(tally);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [applyNet, fetchWorld, onPlaced, toast, ping, recount]);
+
+  useEffect(() => {
+    fetch("/api/auth/me", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : { user: null }))
+      .then((d) => setViewer(d.user ?? null))
+      .catch(() => setViewer(null));
+  }, []);
+
+  /* ------------------------------------------ public API ------------------------------------------ */
+  const cameraApi = useMemo<WorldApi["camera"]>(
+    () => ({
+      get: () => {
+        const c = camera.getCamera();
+        return { x: c.x, y: c.y, zoom: c.z };
+      },
+      panTo: (x, y, opts) => void camera.flyTo({ x, y, ...(opts?.zoom ? { z: opts.zoom } : {}) }, { animate: opts?.animate }),
+      focusCell: (x, y, opts) => void camera.focusCell(x, y, { zoom: opts?.zoom, animate: opts?.animate }),
+      zoomTo: (zoom) => void camera.zoomTo(zoom, { duration: 320 }),
+      onChange: (cb) => camera.onCameraChange((c) => cb({ x: c.x, y: c.y, zoom: c.z })),
+      screenToWorld: (clientX, clientY) => {
+        const r = viewportRef.current?.getBoundingClientRect();
+        return camera.screenToWorld(clientX - (r?.left ?? 0), clientY - (r?.top ?? 0));
+      },
+    }),
+    [camera],
+  );
+
+  const api = useMemo<WorldApi>(
+    () => ({
+      rooms,
+      roomBySlug: (slug) => bySlug.get(slug),
+      viewer: viewer ?? null,
+      refresh,
+      camera: cameraApi,
+      enteredSlug: focused,
+      profileSlug: profile?.slug ?? null,
+      enterRoom: (slug) => void enterRoom(slug),
+      exitRoom: () => void exitRoom(),
+      openProfile: (slug, tab) => openProfile(slug, tab),
+      closeProfile,
+      onWorldEvent: (cb) => {
+        eventListeners.current.add(cb);
+        return () => eventListeners.current.delete(cb);
+      },
+      toast: (message, opts) => toast(message, { tone: TONES[opts?.tone ?? "info"] ?? "plain", durationMs: opts?.durationMs }),
+      highlight,
+    }),
+    [rooms, bySlug, viewer, refresh, cameraApi, focused, profile, enterRoom, exitRoom, openProfile, closeProfile, toast, highlight],
+  );
+
+  /* ---------------------------------------------- render ---------------------------------------------- */
+  const focusedRoom = focused ? bySlug.get(focused) : undefined;
+  const hoverRoom = hover?.kind === "room" ? bySlug.get(hover.slug) : undefined;
+  const profileRoom = profile ? bySlug.get(profile.slug) : undefined;
+  const bounds = worldBounds(rooms);
+  const plazaTop = cellTop(1, 1);
+
+  const motes = useMemo(
+    () =>
+      Array.from({ length: 22 }, (_, i) => ({
+        x: Math.round(bounds.minX - 150 + rand(i + 1) * (bounds.w + 300)),
+        y: Math.round(bounds.minY - 50 + rand(i + 101) * (bounds.h + 150)),
+        s: Math.round((0.6 + rand(i + 7) * 1.2) * 10) / 10,
+        d: Math.round(9 + rand(i + 3) * 10),
+        delay: -Math.round(rand(i + 5) * 18),
+        teal: i % 4 === 0,
+      })),
+    // only reshuffle when the city grows noticeably
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [Math.round(bounds.w / 512), Math.round(bounds.h / 512)],
+  );
+
+  const hasTileOverlay = EXTENSIONS.some((e) => e.TileOverlay);
+  const hudFor = (dock: HudDock) =>
+    EXTENSIONS.filter((e) => e.Hud && (e.hudDock ?? "bottom-left") === dock).map((e) => {
+      const Hud = e.Hud!;
+      return (
+        <SlotBoundary key={e.id} name={`${e.id}.Hud`}>
+          <div className="vt-dock-item" data-plugin={e.id}>
+            <Hud />
+          </div>
+        </SlotBoundary>
+      );
+    });
+
+  const labelAt = (r: LiveRoom) => {
+    const box = roomArtBox(r.x, r.y);
+    return { x: box.left + box.width / 2, y: box.top + (150 - towerRaise(r.netVotes)) * ART_SCALE - 6 };
+  };
+
+  return (
+    <WorldContext.Provider value={api}>
+      <div className={`vt-world${focused ? " is-focus" : ""}${profile ? " has-profile" : ""}${intro ? " is-intro" : ""}${highlighted ? " has-highlight" : ""}`}>
+        <div ref={viewportRef} className="vt-viewport" aria-label="World map. Drag to pan, scroll or pinch to zoom.">
+          <div ref={stageRef} className={`vt-stage${ready ? " is-ready" : ""}`}>
+            {/* ground: grid, plaza glow, open lots, plugin ground layers */}
+            <div className="vt-layer vt-layer-ground" aria-hidden>
+              <GroundGrid bounds={bounds} />
+              <div className="vt-plaza-glow" style={{ left: plazaTop.x, top: plazaTop.y }} />
+              {lots.map((l) => {
+                const top = cellTop(l.x, l.y);
+                const isHover = hover?.kind === "lot" && hover.x === l.x && hover.y === l.y;
+                return (
+                  <svg
+                    key={`${l.x},${l.y}`}
+                    className={`vt-lot${isHover ? " is-hover" : ""}`}
+                    style={{ left: top.x - TILE_W / 2, top: top.y }}
+                    width={TILE_W}
+                    height={TILE_H}
+                    viewBox="0 0 512 256"
+                  >
+                    <polygon points="256,6 504,128 256,250 8,128" />
+                    <path d="M240 128h32M256 112v32" className="vt-lot-plus" />
+                  </svg>
+                );
+              })}
+              {EXTENSIONS.map((e) =>
+                e.GroundLayer ? (
+                  <SlotBoundary key={e.id} name={`${e.id}.GroundLayer`}>
+                    <e.GroundLayer />
+                  </SlotBoundary>
+                ) : null,
+              )}
+            </div>
+
+            {/* depth: plaza + rooms in painter's order */}
+            <div className="vt-layer vt-layer-depth">
+              <div
+                className={`vt-plaza${hover?.kind === "plaza" ? " is-hover" : ""}`}
+                style={{ left: PLAZA_BOX.left, top: PLAZA_BOX.top, width: PLAZA_BOX.width, height: PLAZA_BOX.height, zIndex: PLAZA_Z }}
+              >
+                <div className="vt-plaza-canvas" style={{ transform: `scale(${PLAZA_SCALE})` }}>
+                  <PlazaSlab />
+                  {plazaUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img className="vt-plaza-img" src={plazaUrl} alt="Tribe Center plaza" width={1024} height={1024} decoding="async" draggable={false} />
+                  ) : (
+                    <PlazaArt />
+                  )}
+                </div>
+              </div>
+              {rooms.map((r) => {
+                const dist = Math.hypot(r.x - 0.5, r.y - 0.5);
+                return (
+                  <RoomTile
+                    key={r.id}
+                    room={r}
+                    hovered={hoverRoom?.id === r.id}
+                    focused={focused === r.slug}
+                    dimmed={(!!focused && focused !== r.slug) || (!focused && !!highlighted && !highlighted.has(r.slug))}
+                    building={!!building[r.slug]}
+                    growing={!!growing[r.slug]}
+                    highlighted={!!highlighted?.has(r.slug)}
+                    eager={dist < 4}
+                    revealDelay={Math.round(dist * 110)}
+                  />
+                );
+              })}
+            </div>
+
+            {/* per-room plugin overlays, above all art (follow the tower height) */}
+            {hasTileOverlay && (
+              <div className="vt-layer vt-layer-tiles">
+                {rooms.map((r) => {
+                  const box = roomArtBox(r.x, r.y);
+                  return (
+                    <div
+                      key={r.id}
+                      className={`vt-tile-overlay${focused && focused !== r.slug ? " is-dimmed" : ""}`}
+                      data-slug={r.slug}
+                      style={{ left: box.left, top: box.top, width: box.width, height: box.height, transform: `translateY(${-towerRaise(r.netVotes) * ART_SCALE}px)` }}
+                    >
+                      {EXTENSIONS.map((e) =>
+                        e.TileOverlay ? (
+                          <SlotBoundary key={e.id} name={`${e.id}.TileOverlay`}>
+                            <e.TileOverlay room={r} />
+                          </SlotBoundary>
+                        ) : null,
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* actors (avatars, visitors) */}
+            <div className="vt-layer vt-layer-actors">
+              {EXTENSIONS.map((e) =>
+                e.ActorsLayer ? (
+                  <SlotBoundary key={e.id} name={`${e.id}.ActorsLayer`}>
+                    <e.ActorsLayer />
+                  </SlotBoundary>
+                ) : null,
+              )}
+            </div>
+
+            {/* host overlay: motes, labels, mainframe hotspot */}
+            <div className="vt-layer vt-layer-overlay">
+              {motes.map((m, i) => (
+                <i
+                  key={i}
+                  className={`vt-mote${m.teal ? " is-teal" : ""}`}
+                  style={{ left: m.x, top: m.y, ["--s" as string]: m.s, animationDuration: `${m.d}s`, animationDelay: `${m.delay}s` }}
+                />
+              ))}
+              {hoverRoom && !profile && (
+                <HoverLabel
+                  key={hoverRoom.slug}
+                  at={labelAt(hoverRoom)}
+                  title={hoverRoom.profile.name}
+                  sub={hoverRoom.profile.category}
+                  cta={focused !== hoverRoom.slug ? "Enter" : undefined}
+                />
+              )}
+              {hover?.kind === "plaza" && !profile && (
+                <HoverLabel key="plaza" at={{ x: plazaTop.x, y: plazaTop.y - 128 }} title="Tribe Center" sub="The plaza at the heart of the world" gold />
+              )}
+              {hover?.kind === "lot" && (
+                <HoverLabel key={`lot${hover.x},${hover.y}`} at={{ ...cellCenter(hover.x, hover.y), y: cellCenter(hover.x, hover.y).y - 16 }} title="Open lot" sub="Your room could be here" gold />
+              )}
+              {focusedRoom && <MainframeHotspot ref={hotspotRef} room={focusedRoom} active={!profile} onOpen={(rect) => openProfile(focusedRoom.slug, null, rect)} />}
+            </div>
+
+            {/* sky: plugin effects above everything in the world */}
+            <div className="vt-layer vt-layer-sky">
+              {EXTENSIONS.map((e) =>
+                e.SkyLayer ? (
+                  <SlotBoundary key={e.id} name={`${e.id}.SkyLayer`}>
+                    <e.SkyLayer />
+                  </SlotBoundary>
+                ) : null,
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* screen-space plugin overlays (tints, vignettes) */}
+        <div className="vt-screen-overlays" aria-hidden>
+          {EXTENSIONS.map((e) =>
+            e.ScreenOverlay ? (
+              <SlotBoundary key={e.id} name={`${e.id}.ScreenOverlay`}>
+                <e.ScreenOverlay />
+              </SlotBoundary>
+            ) : null,
+          )}
+        </div>
+
+        {/* ------------------------------------------- HUD ------------------------------------------- */}
+        <div className="vt-dock vt-dock-top-left">
+          <header className="vt-hud-left">
+            <a
+              href="/"
+              className="vt-wordmark"
+              onClick={(e) => {
+                e.preventDefault();
+                if (focused) void exitRoom();
+                else void camera.flyTo(fitCam());
+              }}
+            >
+              <ArchGlyph /> Vibe Tribe
+            </a>
+            {focusedRoom ? (
+              <div className="vt-title-row">
+                <button className="vt-back" onClick={() => void exitRoom()}>
+                  ‹ World map
+                </button>
+                <h1 className="vt-title" key={focusedRoom.slug}>
+                  {focusedRoom.profile.name}
+                </h1>
+              </div>
+            ) : (
+              <h1 className="vt-title">World map</h1>
+            )}
+          </header>
+          {hudFor("top-left")}
+        </div>
+
+        <div className="vt-dock vt-dock-top-right">
+          <div className="vt-hud-right">
+            <div className="vt-hud-actions">
+              {viewer === undefined ? (
+                <span className="vt-signin is-loading" />
+              ) : viewer ? (
+                <a className="vt-signin" href="/dashboard" title={`Signed in as ${viewer.displayName}`}>
+                  <span className="vt-avatar">{viewer.displayName.slice(0, 1).toUpperCase()}</span>
+                  <span className="vt-hide-sm">{viewer.displayName}</span>
+                </a>
+              ) : (
+                <a className="vt-signin" href={`/login?next=${encodeURIComponent(profile ? `/p/${profile.slug}` : "/")}`}>
+                  Sign in
+                </a>
+              )}
+              <a className="vt-btn vt-btn-gold vt-open-room" href="/dashboard">
+                Open a room
+              </a>
+            </div>
+            <div className="vt-active" title="Visitors on the map right now">
+              <span className="vt-live-dot" /> {presence ?? 1} active
+            </div>
+          </div>
+          {hudFor("top-right")}
+        </div>
+
+        <div className="vt-dock vt-dock-left">{hudFor("left")}</div>
+        <div className="vt-dock vt-dock-right">{hudFor("right")}</div>
+
+        <div className="vt-dock vt-dock-bottom-right">
+          {hudFor("bottom-right")}
+          <div className="vt-zoom" role="group" aria-label="Zoom">
+            <button aria-label="Zoom out" onClick={() => void camera.zoomTo(camera.getCamera().z / 1.5, { duration: 320 })}>
+              −
+            </button>
+            <button aria-label="Zoom in" onClick={() => void camera.zoomTo(camera.getCamera().z * 1.5, { duration: 320 })}>
+              +
+            </button>
+          </div>
+        </div>
+
+        <div className="vt-dock vt-dock-bottom-center">
+          {hudFor("bottom-center")}
+          {focusedRoom && !profile ? (
+            <div className="vt-room-hint" key={focusedRoom.slug}>
+              Tap the <b>mainframe</b> to meet {focusedRoom.profile.ownerName}
+            </div>
+          ) : (
+            <div className={`vt-hint${hint ? "" : " is-hidden"}`} aria-hidden={!hint}>
+              <HandGlyph /> Drag to pan<span className="vt-hide-sm"> · scroll to zoom · click a room</span>
+              <span className="vt-show-sm"> · pinch · tap a room</span>
+            </div>
+          )}
+        </div>
+
+        <div className="vt-dock vt-dock-bottom-left">
+          {hudFor("bottom-left")}
+          <div className="vt-toasts" aria-live="polite">
+            {toasts.map((t) => (
+              <div key={t.id} className={`vt-toast is-${t.tone ?? "plain"}`}>
+                <span className="vt-toast-dot" />
+                <span className="vt-toast-text">{t.text}</span>
+                {t.action &&
+                  (t.action.href ? (
+                    <a href={t.action.href} className="vt-toast-action">
+                      {t.action.label}
+                    </a>
+                  ) : (
+                    <button className="vt-toast-action" onClick={() => t.action?.slug && void enterRoom(t.action.slug)}>
+                      {t.action.label}
+                    </button>
+                  ))}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* screen-reader / keyboard access to every room */}
+        <nav className="vt-sr" aria-label="Rooms">
+          <ul>
+            {rooms.map((r) => (
+              <li key={r.id}>
+                <button onClick={() => openProfile(r.slug)}>
+                  {r.profile.name} — {r.profile.tagline}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </nav>
+
+        {children}
+
+        {profileRoom && (
+          <ProfilePanel
+            key={profileRoom.slug}
+            room={profileRoom}
+            origin={profile?.origin ?? null}
+            initialTab={profile?.tab}
+            onClose={closeProfile}
+            onToast={(t) => toast(t)}
+            onVoted={(slug, net) => applyNet((r) => r.slug === slug, net)}
+          />
+        )}
+      </div>
+    </WorldContext.Provider>
+  );
+}
+
+/* ---------------------------------------------- pieces ---------------------------------------------- */
+
+function HoverLabel({ at, title, sub, cta, gold }: { at: { x: number; y: number }; title: string; sub?: string; cta?: string; gold?: boolean }) {
+  return (
+    <div className={`vt-label${gold ? " is-gold" : ""}`} style={{ left: at.x, top: at.y }}>
+      <div className="vt-label-inner">
+        <div className="vt-label-box">
+          <strong>{title}</strong>
+          {sub && <span>{sub}</span>}
+          {cta && <em>{cta} →</em>}
+        </div>
+        <i className="vt-label-line" />
+        <i className="vt-label-dot" />
+      </div>
+    </div>
+  );
+}
+
+type HotspotProps = { room: LiveRoom; active: boolean; onOpen: (rect: DOMRect) => void; ref?: React.Ref<HTMLButtonElement> };
+function MainframeHotspot({ room, active, onOpen, ref }: HotspotProps) {
+  const m = room.mainframe;
+  const raise = towerRaise(room.netVotes);
+  const p = roomCanvasToWorld(room.x, room.y, m.x, m.y - raise);
+  return (
+    <button
+      ref={ref}
+      className={`vt-hotspot${active ? "" : " is-idle"}`}
+      style={{ left: p.x, top: p.y, width: m.w * ART_SCALE, height: m.h * ART_SCALE }}
+      onPointerDown={(e) => e.stopPropagation()}
+      onPointerUp={(e) => e.stopPropagation()}
+      onClick={(e) => {
+        e.stopPropagation();
+        onOpen(e.currentTarget.getBoundingClientRect());
+      }}
+      aria-label={`Meet the owner of ${room.profile.name}`}
+    >
+      <i className="vt-hotspot-ring" />
+      <i className="vt-hotspot-ring is-2" />
+      <span className="vt-hotspot-hint">
+        <span>Meet the owner</span>
+      </span>
+    </button>
+  );
+}
+
+function GroundGrid({ bounds }: { bounds: ReturnType<typeof worldBounds> }) {
+  const pad = TILE_W * 3;
+  const x = Math.floor((bounds.minX - pad) / TILE_W) * TILE_W;
+  const y = Math.floor((bounds.minY - pad) / TILE_H) * TILE_H;
+  const w = Math.ceil((bounds.w + pad * 2) / TILE_W + 1) * TILE_W;
+  const h = Math.ceil((bounds.h + pad * 2) / TILE_H + 1) * TILE_H;
+  return (
+    <svg className="vt-grid" style={{ left: x, top: y }} width={w} height={h} viewBox={`${x} ${y} ${w} ${h}`}>
+      <defs>
+        <pattern id="vtIsoGrid" x={0} y={0} width={TILE_W} height={TILE_H} patternUnits="userSpaceOnUse">
+          <path d={`M0 0 L${TILE_W / 2} ${TILE_H / 2} L${TILE_W} 0 M0 ${TILE_H} L${TILE_W / 2} ${TILE_H / 2} L${TILE_W} ${TILE_H}`} fill="none" stroke="#566675" strokeWidth={1} />
+        </pattern>
+        <radialGradient id="vtGridFade" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#fff" stopOpacity={0.55} />
+          <stop offset="65%" stopColor="#fff" stopOpacity={0.18} />
+          <stop offset="100%" stopColor="#fff" stopOpacity={0} />
+        </radialGradient>
+        <mask id="vtGridMask">
+          <rect x={x} y={y} width={w} height={h} fill="url(#vtGridFade)" />
+        </mask>
+      </defs>
+      <rect x={x} y={y} width={w} height={h} fill="url(#vtIsoGrid)" mask="url(#vtGridMask)" />
+    </svg>
+  );
+}
+
+function ArchGlyph() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
+      <path d="M4 21V11a8 8 0 0 1 16 0v10" />
+      <path d="M9 21v-8a3 3 0 0 1 6 0v8" />
+    </svg>
+  );
+}
+function HandGlyph() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12m0-6.5v-1a1.5 1.5 0 0 1 3 0V12m0-5.5a1.5 1.5 0 0 1 3 0V12m0-3.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-2a6 6 0 0 1-5-2.7L4.5 14a1.6 1.6 0 0 1 2.6-1.8L8 13.5" />
+    </svg>
+  );
+}
