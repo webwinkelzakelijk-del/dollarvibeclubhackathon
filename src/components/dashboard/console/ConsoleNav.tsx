@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { cx } from "@/components/ui/cx";
+import { LogoMark } from "@/components/ui/Logo";
 
 export type NavFlags = { kits: boolean; launches: boolean; poll: boolean; upload: boolean };
 type Item = { href: string; label: string; icon: ReactNode; badge?: number; children?: { href: string; label: string }[] };
@@ -98,7 +99,10 @@ export function ConsoleNav({
 
   return (
     <nav aria-label="Owner console" className="flex h-full flex-col gap-1 px-3 py-5">
-      <p className="px-3 pb-2 text-[10.5px] font-semibold uppercase tracking-[0.2em] text-[#F4F1E9]/40">Owner console</p>
+      <p className="flex items-center gap-2 px-3 pb-2 text-[10.5px] font-semibold uppercase tracking-[0.2em] text-[#F4F1E9]/40">
+        <LogoMark className="!h-5 !w-5 opacity-80" />
+        Owner console
+      </p>
       {items.map((it) => {
         const active = isActive(it);
         return (

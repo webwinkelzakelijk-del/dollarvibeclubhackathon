@@ -38,7 +38,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
         <aside className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-60 shrink-0 overflow-y-auto border-r border-white/[0.06] lg:block">
           <ConsoleNav {...nav} variant="sidebar" />
         </aside>
-        <div className="min-w-0 flex-1">
+        <div className="vt-console-body min-w-0 flex-1">
           <div className="sticky top-14 z-30 border-b border-white/[0.06] bg-[#10151D]/90 backdrop-blur lg:hidden">
             <ConsoleNav {...nav} variant="bar" />
           </div>
