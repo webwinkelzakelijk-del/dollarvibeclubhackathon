@@ -167,7 +167,15 @@ export default function Harness() {
                 />
               );
             })}
-            {sorted.map((r) => EXTENSIONS.map((x) => x.TileOverlay && <x.TileOverlay key={`t-${x.id}-${r.slug}`} room={r} />))}
+            {sorted.map((r) => {
+              const b = roomArtBox(r.x, r.y);
+              // Mirrors Lane C's host: each room's overlays live in a box at its art box.
+              return (
+                <div key={`t-${r.slug}`} className="pointer-events-none absolute" style={{ left: b.left, top: b.top, width: b.width, height: b.height }}>
+                  {EXTENSIONS.map((x) => x.TileOverlay && <x.TileOverlay key={x.id} room={r} />)}
+                </div>
+              );
+            })}
             {EXTENSIONS.map((x) => x.ActorsLayer && <x.ActorsLayer key={`a-${x.id}`} />)}
             {EXTENSIONS.map((x) => x.SkyLayer && <x.SkyLayer key={`s-${x.id}`} />)}
           </div>

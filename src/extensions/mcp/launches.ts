@@ -37,7 +37,7 @@ export const tools: McpToolExtension[] = [
       return {
         ok: true,
         launch,
-        countdownOnMap: `${origin}/?room=${launch.roomSlug}`,
+        room: `${origin}/p/${launch.roomSlug}`,
         calendar: `${origin}/api/launches/${launch.id}/ics`,
         message: `Scheduled "${launch.title}" for ${launch.startsAt}. A countdown is now above ${launch.roomName}'s room and followers were notified.`,
       };

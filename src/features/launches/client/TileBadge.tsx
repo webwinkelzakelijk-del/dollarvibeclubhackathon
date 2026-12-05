@@ -2,7 +2,7 @@
 import { useEffect, useRef } from "react";
 import { useWorld } from "@/extensions/world-context";
 import type { RoomProps } from "@/extensions/types";
-import { roomArtBox } from "@/lib/iso";
+import { TILE_W } from "@/lib/iso";
 import { activeLaunchFor, useLaunchEvents, useNow, useWorldLaunches } from "./store";
 import { countdown, shortDuration } from "./format";
 
@@ -60,8 +60,9 @@ function Badge({ room, launchId }: RoomProps & { launchId: string }) {
   const soon = !live && left <= 60 * 60_000;
   const final = !live && left <= 10 * 60_000;
 
-  const box = roomArtBox(room.x, room.y);
-  const anchor = { left: box.left + box.width / 2, top: box.top + 30 };
+  // The host wraps each TileOverlay in a box positioned at the room's art box (raised with its tower),
+  // so coordinates here are relative to that 256x256 box: centre-top, just above the roof line.
+  const anchor = { left: TILE_W / 2, top: 58 };
   const open = (e: React.SyntheticEvent) => {
     e.stopPropagation();
     world.openProfile(room.slug, "launch");
