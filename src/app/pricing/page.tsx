@@ -32,7 +32,7 @@ export default async function PricingPage() {
     <div className="vt-page">
       <SiteHeader user={user} />
       <main className="mx-auto max-w-6xl px-4 pb-24 sm:px-6">
-        <section className="vt-fade-up mx-auto max-w-3xl pb-12 pt-14 text-center sm:pt-20">
+        <section className="vt-fade-up mx-auto max-w-3xl pb-10 pt-14 text-center sm:pt-20">
           <p className="hp-label text-[#5FB6FF]">Pricing</p>
           <h1 data-split="" className="hp-glow-text mt-3 text-4xl font-semibold leading-[1.1] tracking-tight sm:text-5xl">A storefront in the district, priced like a website.</h1>
           <p className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-[#DCE6FF]/65">
@@ -43,6 +43,25 @@ export default async function PricingPage() {
             Demo pricing — all checkouts are simulated, no real money
           </p>
         </section>
+
+        <dl data-reveal="" className="vt-ink hp-flat mx-auto mb-10 grid max-w-3xl grid-cols-3 divide-x divide-[rgba(120,170,255,0.18)] text-center">
+          {[
+            ["001", "Rooms live", occupied.length],
+            ["002", "Open plots", slots.length],
+            ["003", "Listing fee", 10],
+          ].map(([n, label, v]) => (
+            <div key={label} className="px-2 py-4 sm:px-4">
+              <dt className="hp-label flex items-center justify-center gap-2 !text-[9.5px] sm:!text-[11px]">
+                <span className="hp-tag hidden sm:inline">{n}</span>
+                {label}
+              </dt>
+              <dd className="hp-mono hp-glow-text mt-1 text-2xl font-bold text-[#DCE6FF] sm:text-3xl">
+                {label === "Listing fee" && "$"}
+                <span data-count="">{v}</span>
+              </dd>
+            </div>
+          ))}
+        </dl>
 
         <PricingPlans signedIn={!!user} />
 

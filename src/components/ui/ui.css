@@ -407,3 +407,73 @@ html.lenis, html.lenis body { height: auto; }
   font-weight: 500;
   letter-spacing: 0.12em;
 }
+
+/* HOLO skin for Lane J community widgets (poll manager etc.) when they sit on a HOLO page: wrap in .hp-vtc */
+.hp-vtc {
+  --vtc-ink: #071330;
+  --vtc-ink-2: #0a1a3d;
+  --vtc-ink-3: #10234d;
+  --vtc-line: #dce6ff;
+  --vtc-sign: #5fb6ff;
+  --vtc-screen: #72c6bd;
+}
+.hp-vtc .vtc-panel {
+  background: linear-gradient(180deg, rgba(95, 182, 255, 0.06), transparent 38%), #071330;
+  border: 1px solid rgba(120, 170, 255, 0.32);
+  border-radius: 0;
+  box-shadow: none;
+}
+.hp-vtc .vtc-btn,
+.hp-vtc .vtc-chip { border-radius: 0; font-family: var(--hp-mono); text-transform: uppercase; letter-spacing: 0.1em; font-size: 12px; border-color: rgba(120, 170, 255, 0.4); }
+.hp-vtc .vtc-btn--sign { background: linear-gradient(180deg, #3d97ff, #1f6fe0); color: #fff; box-shadow: 0 0 14px rgba(47, 139, 255, 0.45); }
+.hp-vtc .vtc-btn--sign:hover { background: linear-gradient(180deg, #55a6ff, #2f8bff); box-shadow: 0 0 20px rgba(47, 139, 255, 0.7); }
+.hp-vtc .vtc-chip[aria-pressed="true"] { color: #fff; }
+.hp-vtc .vtc-input { border-radius: 0; border-color: rgba(120, 170, 255, 0.32); }
+.hp-vtc .vtc-input:focus { border-color: #5fb6ff; box-shadow: 0 0 0 1px #2f8bff, 0 0 14px rgba(47, 139, 255, 0.35); }
+.hp-vtc .vtc-link { color: #8ccbff; text-decoration-color: rgba(95, 182, 255, 0.45); }
+.hp-vtc .vtc-h { font-family: var(--hp-display); }
+
+/* HOLO skin for Lane M connect (inbox / people panels) on HOLO pages: wrap in .hp-vtm.
+   Blue replaces gold, square hairline shapes, chamfered page card; avatars stay round. */
+.hp-vtm .vtm-root {
+  --vtm-ink: #dce6ff;
+  --vtm-muted: rgba(220, 230, 255, 0.62);
+  --vtm-faint: rgba(220, 230, 255, 0.38);
+  --vtm-line: rgba(120, 170, 255, 0.16);
+  --vtm-line-2: rgba(120, 170, 255, 0.32);
+  --vtm-bg: #071330;
+  --vtm-bg-2: #0a1a3d;
+  --vtm-bg-3: #10234d;
+  --vtm-gold: #5fb6ff;
+  font-family: var(--hp-display);
+}
+.hp-vtm .vtm-page { background: transparent; min-height: 0; }
+.hp-vtm .vtm-page-nav { display: none; }
+.hp-vtm .vtm-page-head h1 { font-family: var(--hp-display); text-transform: uppercase; font-weight: 600; letter-spacing: -0.01em; }
+.hp-vtm .vtm-page-card {
+  --c: 14px;
+  border-radius: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  position: relative;
+  isolation: isolate;
+  filter: drop-shadow(0 0 1px rgba(120, 170, 255, 0.6));
+  clip-path: polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 var(--c));
+}
+.hp-vtm .vtm-page-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, rgba(95, 182, 255, 0.06), transparent 38%), #071330;
+  box-shadow: inset 0 0 0 1px rgba(120, 170, 255, 0.32);
+}
+.hp-vtm :is(.vtm-hud-btn, .vtm-panel, .vtm-icon-btn, .vtm-pill, .vtm-chip, .vtm-room-glyph, .vtm-invite-card, .vtm-empty-icon, .vtm-btn, .vtm-err, .vtm-menu, .vtm-menu button, .vtm-day, .vtm-agent-tag, .vtm-composer textarea, .vtm-select, .vtm-fieldset, .vtm-card, .vtm-team-card, .vtm-team-msg, .vtm-team-owner) { border-radius: 0; }
+.hp-vtm .vtm-bubble { border-radius: 2px 2px 2px 0; }
+.hp-vtm .vtm-msg.is-me .vtm-bubble { border-radius: 2px 2px 0 2px; }
+.hp-vtm :is(.vtm-btn, .vtm-pill, .vtm-chip, .vtm-day, .vtm-agent-tag) { font-family: var(--hp-mono); text-transform: uppercase; letter-spacing: 0.1em; font-size: 11.5px; }
+.hp-vtm .vtm-empty-icon { color: #5fb6ff; border-color: rgba(120, 170, 255, 0.4); box-shadow: 0 0 14px rgba(47, 139, 255, 0.3); }
+@media (max-width: 640px) {
+  .hp-vtm .vtm-page-card { clip-path: none; }
+}

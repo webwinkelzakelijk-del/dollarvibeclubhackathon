@@ -5,14 +5,15 @@ import { useRouter } from "next/navigation";
 import { api, ApiError, useNow } from "@/features/launches/client/store";
 import { localWhen, shortDuration, timeAgo } from "@/features/launches/client/format";
 import "@/features/launches/hud.css";
-import { KIND_META, RocketIcon } from "@/features/launches/client/icons";
+import { KIND_META } from "@/features/launches/client/icons";
+import { PageHead } from "@/components/dashboard/console/PageHead";
+import { buttonClass } from "@/components/ui/button-class";
 
 const input =
   "h-11 w-full rounded-[3px] border border-[#6E7FA6] bg-[#020814] px-3 text-[15px] text-[#DCE6FF] placeholder:text-[#DCE6FF]/35 focus:border-[#5FB6FF] focus:outline-none";
 const label = "mb-1 block text-xs font-semibold hp-mono uppercase tracking-[0.12em] text-[#DCE6FF]/60";
-const primary =
-  "inline-flex h-11 items-center justify-center gap-2 rounded-[3px] bg-gradient-to-b from-[#F7CF85] to-[#E5AE52] px-5 text-sm font-bold text-[#020814] shadow-[0_3px_0_#9a7232] transition-transform active:scale-95 disabled:opacity-60";
-const ghost = "inline-flex h-10 items-center justify-center rounded-[3px] border border-[#6E7FA6] px-3 text-sm text-[#DCE6FF]/85 hover:border-[#DCE6FF] disabled:opacity-60";
+const primary = buttonClass("primary", "lg");
+const ghost = buttonClass("outline", "md");
 
 /** datetime-local value (viewer's local time) <-> ISO */
 function toLocalInput(iso: string): string {
@@ -91,7 +92,7 @@ export default function LaunchesDashboard({ initialRoom }: { initialRoom: string
       )}
 
       {!target ? (
-        <div className="vtl-panel">
+        <div className="vt-ink p-5 sm:p-6">
           <p className="text-lg font-semibold">You don&apos;t have a live room yet</p>
           <p className="mt-1 text-sm text-[#DCE6FF]/70">
             Launch nights are for rooms on the map. Build your room, submit it, and once an admin approves it you can schedule launches here or through your agent
@@ -122,7 +123,7 @@ export default function LaunchesDashboard({ initialRoom }: { initialRoom: string
         </div>
       )}
       {flash && (
-        <div role="status" className="vtl-pop fixed inset-x-0 bottom-6 z-50 mx-auto w-fit max-w-[90vw] rounded-[3px] bg-gradient-to-b from-[#4aa0ff] to-[#1f6fe0] px-4 py-2 text-sm font-semibold text-white shadow-lg">
+        <div role="status" className="vtl-pop fixed inset-x-0 bottom-6 z-50 mx-auto w-fit max-w-[90vw] hp-mono border border-[#5FB6FF]/70 bg-[#0A1733] px-4 py-2 text-[12px] uppercase tracking-[0.1em] text-[#DCE6FF] shadow-[0_0_18px_rgba(47,139,255,0.35)]">
           {flash}
         </div>
       )}
@@ -132,21 +133,14 @@ export default function LaunchesDashboard({ initialRoom }: { initialRoom: string
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <main className="min-h-dvh bg-[#020814] px-4 py-6 text-[#DCE6FF] sm:px-8 sm:py-10">
-      <div className="mx-auto max-w-5xl">
-        <a href="/dashboard" className="text-sm text-[#DCE6FF]/60 hover:text-[#DCE6FF]">
-          ← Dashboard
-        </a>
-        <h1 className="mt-2 flex items-center gap-3 text-3xl font-bold">
-          <span className="text-[#5FB6FF]"><RocketIcon size={28} /></span> Launch events
-        </h1>
-        <p className="mb-8 mt-2 max-w-2xl text-[15px] text-[#DCE6FF]/70">
-          Give people a reason to come back. Schedule a launch event: your room gets a countdown on the map, visitors RSVP and add it to their calendar,
-          followers are notified, and the sky above your room lights up in your brand colours when you go live.
-        </p>
-        {children}
-      </div>
-    </main>
+    <div className="mx-auto max-w-5xl px-4 pb-24 pt-8 text-[#DCE6FF] sm:px-6 sm:pt-10">
+      <PageHead
+        eyebrow="Launches"
+        title="Launch events"
+        sub="Give people a reason to come back. Schedule a launch: your room gets a countdown on the map, visitors RSVP and add it to their calendar, followers are notified, and the sky above your room lights up in your brand colours when you go live."
+      />
+      {children}
+    </div>
   );
 }
 
@@ -271,7 +265,7 @@ function ScheduleForm({ roomSlug, onDone }: { roomSlug: string | null; onDone: (
     }
   };
   return (
-    <form onSubmit={submit} className="vtl-panel space-y-4">
+    <form onSubmit={submit} className="vt-ink space-y-4 p-5 sm:p-6">
       <h3 className="text-sm font-bold hp-mono uppercase tracking-[0.12em] text-[#5FB6FF]">Schedule a launch</h3>
       <FormFields form={form} set={setForm} />
       {err && <p className="text-sm text-[#5FB6FF]">{err}</p>}
@@ -308,8 +302,8 @@ function LaunchList({ launches, roomSlug, onChange }: { launches: LaunchDTO[]; r
                 </p>
               </div>
               <span
-                className={`rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider ${
-                  status === "live" ? "bg-gradient-to-b from-[#4aa0ff] to-[#1f6fe0] text-white" : status === "upcoming" ? "border border-[#72C6BD] text-[#72C6BD]" : "bg-white/10 text-[#DCE6FF]/60"
+                className={`hp-mono px-2 py-[3px] text-[10px] font-bold uppercase tracking-[0.12em] ${
+                  status === "live" ? "border border-[#5FB6FF]/70 bg-[#2F8BFF]/20 text-[#8CCBFF]" : status === "upcoming" ? "border border-[#72C6BD] text-[#72C6BD]" : "border border-white/10 text-[#DCE6FF]/55"
                 }`}
               >
                 {status}
@@ -396,7 +390,7 @@ function Attendees({ launchId, count }: { launchId: string; count: number }) {
             <p className="p-3 text-sm text-[#DCE6FF]/50">Loading…</p>
           ) : (
             <table className="w-full text-left text-sm">
-              <thead className="sticky top-0 bg-[#141b25] text-[10px] hp-mono uppercase tracking-[0.12em] text-[#DCE6FF]/50">
+              <thead className="sticky top-0 bg-[#0A1733] text-[10px] hp-mono uppercase tracking-[0.12em] text-[#DCE6FF]/50">
                 <tr>
                   <th className="px-3 py-2 font-semibold">Attendee</th>
                   <th className="px-3 py-2 font-semibold">Ticket</th>
@@ -437,7 +431,7 @@ function EditLaunch({ launch, onCancel, onDone }: { launch: LaunchDTO; onCancel:
   const [busy, setBusy] = useState(false);
   return (
     <form
-      className="vtl-panel space-y-4"
+      className="vt-ink space-y-4 p-5 sm:p-6"
       onSubmit={async (e) => {
         e.preventDefault();
         setBusy(true);
@@ -473,7 +467,7 @@ function UpdateForm({ roomSlug, launches, onDone }: { roomSlug: string | null; l
   const upcoming = launches.filter((l) => Date.parse(l.startsAt) + l.durationMinutes * 60_000 > now);
   return (
     <form
-      className="vtl-panel space-y-4"
+      className="vt-ink space-y-4 p-5 sm:p-6"
       onSubmit={async (e) => {
         e.preventDefault();
         setBusy(true);
