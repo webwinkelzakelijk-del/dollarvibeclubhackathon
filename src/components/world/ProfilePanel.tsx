@@ -6,6 +6,7 @@ import type { RoomProps } from "@/extensions/types";
 import type { LiveRoom, VoteState } from "./types";
 import { towerTiles, VOTES_PER_TILE } from "./iso";
 import { SlotBoundary } from "./SlotBoundary";
+import { brandOf } from "./daylight";
 
 type Tab = string;
 type TabDef = { id: string; label: string; Component?: ComponentType<RoomProps>; owner?: string };
@@ -44,6 +45,7 @@ export function ProfilePanel({
   room,
   origin,
   initialTab,
+  signedIn,
   onClose,
   onToast,
   onVoted,
@@ -52,6 +54,8 @@ export function ProfilePanel({
   /** Screen rect of the mainframe the profile expands from. */
   origin: DOMRect | null;
   initialTab?: string | null;
+  /** From the host's viewer state; undefined while unknown. */
+  signedIn?: boolean;
   onClose: () => void;
   onToast: (text: string) => void;
   onVoted: (slug: string, netVotes: number) => void;
@@ -167,7 +171,7 @@ export function ProfilePanel({
 
   const castVote = async (value: 1 | -1) => {
     if (busy) return;
-    if (vote && !vote.signedIn) {
+    if (signedIn === false || (vote && !vote.signedIn)) {
       setSignInPrompt(true);
       return;
     }
@@ -219,9 +223,13 @@ export function ProfilePanel({
       </div>
 
       <div className="vt-profile-scroll">
-        <div className="vt-profile-inner">
+        <div className="vt-profile-inner" style={{ ["--brand" as string]: brandOf(p) }}>
           <section className="vt-hero">
             <div className="vt-hero-text">
+              {p.brand?.logo && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img className="vt-brand-logo" src={p.brand.logo} alt={`${p.name} logo`} width={56} height={56} />
+              )}
               <p className="vt-eyebrow">{p.headline ?? `Inside ${p.name}`}</p>
               <h2 className="vt-hero-name">{p.name}</h2>
               <p className="vt-hero-owner">
