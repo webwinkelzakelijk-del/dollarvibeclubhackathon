@@ -49,6 +49,15 @@ export type RoomBlocks = {
   setTier?: (tier: 0 | 1 | 2 | 3 | 4) => void;
 };
 
+/** ?roomslow=N stretches the whole transition N times (frame strips / reviews); 1 in normal use */
+const SLOW = (() => {
+  try {
+    const n = Number(new URLSearchParams(window.location.search).get("roomslow"));
+    return n > 0 && n <= 20 ? n : 1;
+  } catch {
+    return 1;
+  }
+})();
 const FLY_MS = 1000;
 /** the open timeline starts this far into the flight (the dive blends from the live, still-flying camera) */
 const OPEN_DELAY = 560;
@@ -248,7 +257,11 @@ export function withRoom<B extends RoomBlocks>(blocks: B, map: RoomMap, opts: Ro
     u.uBuild.value = 0;
     if (want3d()) {
       try {
+        const t0 = performance.now();
         const built = buildRoom(specFor(g.room, g.slug), tier);
+        try {
+          performance.measure("holo:room-build", { start: t0, end: performance.now() });
+        } catch {}
         built.group.position.copy(g.F);
         built.group.rotation.y = g.H - Math.PI / 4;
         built.group.scale.setScalar(g.a / 10);
@@ -432,7 +445,7 @@ export function withRoom<B extends RoomBlocks>(blocks: B, map: RoomMap, opts: Ro
     if (dir !== 0) {
       const t = now();
       if (t >= tFrom) {
-        const ms = dir > 0 ? OPEN_MS : CLOSE_MS;
+        const ms = (dir > 0 ? OPEN_MS : CLOSE_MS) * SLOW;
         p = clamp01(pFrom + (dir * (t - tFrom)) / ms);
       }
     }
@@ -550,11 +563,11 @@ export function withRoom<B extends RoomBlocks>(blocks: B, map: RoomMap, opts: Ro
     p = 0;
     pFrom = 0;
     dir = 1;
-    tFrom = now() + OPEN_DELAY;
+    tFrom = now() + OPEN_DELAY * SLOW;
     setAnim(true);
-    void cam3.flyTo(flyTarget, { distance: cell * 3.1, tilt: 0.7, ms: FLY_MS });
+    void cam3.flyTo(flyTarget, { distance: cell * 3.1, tilt: 0.7, ms: FLY_MS * SLOW });
     // the dive: an inward kinetic pulse as the camera leaves the flight
-    openTimer = window.setTimeout(() => map.kineticPulse?.(0.7, 1.0, 0.8), OPEN_DELAY + 120);
+    openTimer = window.setTimeout(() => map.kineticPulse?.(0.45, 1.0 * SLOW, 0.8), (OPEN_DELAY + 120) * SLOW);
     return new Promise<void>((res) => {
       resolveOpen?.();
       resolveOpen = res;
@@ -585,7 +598,7 @@ export function withRoom<B extends RoomBlocks>(blocks: B, map: RoomMap, opts: Ro
       if (geo) return; // a new room opened meanwhile
     }
     cam3.setInputLocked?.(false);
-    if (back != null) await cam3.setState(back, { ms: reduced() ? 0 : BACK_MS });
+    if (back != null) await cam3.setState(back, { ms: reduced() ? 0 : BACK_MS * SLOW });
   }
 
   /* --------------------------------------------------------------- the wrapped handle */

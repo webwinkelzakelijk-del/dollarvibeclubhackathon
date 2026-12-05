@@ -7,18 +7,20 @@ const BASE = process.env.BASE_URL ?? "http://localhost:3303";
 const OUT = process.env.OUT ?? "e2e/artifacts/room";
 const SLUG = process.env.SLUG ?? "tommyyipxyz";
 const QUALITY = process.env.QUALITY ?? ""; // low | medium | high
+// the transition runs SLOW x slower (?roomslow=) so screenshots catch every phase; labels are in real-time ms
+const SLOW = +(process.env.SLOW ?? 4);
 fs.mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch({ channel: "chrome", args: ["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist"] });
 const errors = [];
-const OPEN_T = [0, 250, 500, 750, 1000, 1250, 1500, 1800, 2100, 2600];
-const BACK_T = [0, 250, 500, 800, 1100, 1500, 2000, 2600];
+const OPEN_T = [0, 300, 600, 900, 1200, 1500, 1800, 2100, 2400, 2800];
+const BACK_T = [0, 250, 500, 750, 1000, 1300, 1700, 2200];
 
 async function run(name, viewport, phone) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, hasTouch: phone, isMobile: phone });
   const page = await ctx.newPage();
   page.on("pageerror", (e) => errors.push(`${name}: ${e.message}`));
   page.on("console", (m) => m.type() === "error" && errors.push(`${name}: ${m.text()}`));
-  await page.goto(`${BASE}/?world=holo&boot=0${QUALITY ? `&quality=${QUALITY}` : ""}`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${BASE}/?world=holo&boot=0&roomslow=${SLOW}${QUALITY ? `&quality=${QUALITY}` : ""}`, { waitUntil: "domcontentloaded" });
   await page.waitForSelector(".hw-root.is-ready", { timeout: 90000 });
   await page.waitForTimeout(5200);
   const ov = page.locator(`.vt-tile-overlay[data-slug="${SLUG}"]`).first();
@@ -34,11 +36,11 @@ async function run(name, viewport, phone) {
   const t0 = Date.now();
   await page.mouse.click(b.x + b.width / 2, b.y + b.height * 0.7);
   for (const t of OPEN_T) {
-    const wait = t0 + t - Date.now();
+    const wait = t0 + t * SLOW - Date.now();
     if (wait > 0) await page.waitForTimeout(wait);
     await grab(`open-${t}ms`);
   }
-  await page.waitForTimeout(800);
+  await page.waitForTimeout(800 * SLOW);
   const hs = page.locator(`button.vt-hotspot`).first();
   const anchored = await page.evaluate(() => !!document.querySelector(".hw-hotspot.is-anchored"));
   await grab("inside");
@@ -52,7 +54,7 @@ async function run(name, viewport, phone) {
   const t1 = Date.now();
   await page.getByRole("button", { name: /back to map/i }).first().click();
   for (const t of BACK_T) {
-    const wait = t1 + t - Date.now();
+    const wait = t1 + t * SLOW - Date.now();
     if (wait > 0) await page.waitForTimeout(wait);
     await grab(`back-${t}ms`);
   }
