@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
+import { artUrls } from "@/lib/art";
 import { brandTone } from "../brand";
 import type { ShareRoom } from "./data";
 
@@ -85,7 +86,7 @@ export function embedHtml(room: ShareRoom, origin: string): string {
 <body>
 <article class="card">
   <a class="art" href="${e(profileUrl)}" target="_blank" rel="noopener" aria-label="Visit ${e(p.name)} in Vibe Tribe">
-    <img src="${origin}/api/art/${e(room.versionId)}" alt="${e(p.name)}'s room" width="512" height="512">
+    <img src="${origin}${e(artUrls(room.versionId, room.artHash).artUrl)}" alt="${e(p.name)}'s room" width="512" height="512" decoding="async" fetchpriority="high">
   </a>
   <div class="body">
     <div class="chip">${logo ? `<img class="logo" src="${e(logo)}" alt="">` : "<i></i>"}${e(p.category)}${where ? ` · ${e(where)}` : ""}</div>
