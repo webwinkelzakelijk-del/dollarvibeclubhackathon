@@ -42,6 +42,7 @@ import { worldToStagePx } from "@/lib/city3d";
 /** engine=3d: three.js + the shell load only when the 3D engine is switched on. */
 const Engine3DHost = lazy(() => import("./engine3d/Engine3DHost"));
 import { brandOf, daylightAt, daylightFromUrl } from "./daylight";
+import { track } from "@/lib/track";
 
 export { useWorld } from "@/extensions/world-context";
 
@@ -299,6 +300,16 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
     window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), opts.durationMs ?? (opts.action ? 7000 : 4600));
   }, []);
 
+  // /p/<slug> for a room that is not (or no longer) on the map: say so instead of silently showing the district
+  useEffect(() => {
+    if (!initialSlug || startSlug) return;
+    toast("That room isn't on the map right now. Here is the whole district.", { tone: "plain" });
+    try {
+      if (window.location.pathname !== "/") window.history.replaceState(window.history.state, "", "/");
+    } catch {}
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, for the server-provided slug
+  }, []);
+
   /* ------------------------------------------ camera ------------------------------------------ */
   const fitCam = useCallback((): CamState => fitCamera(worldBounds(roomsRef.current), camera.vw, camera.vh), [camera]);
   const roomCam = useCallback(
@@ -341,6 +352,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
       const r = getRoom(slug);
       if (!r) return;
       if (!focusedRef.current) returnCam.current = camera.getCamera();
+      if (focusedRef.current !== slug) track("enter", slug);
       setFocused(slug);
       setHover(null);
       setHint(false);
@@ -706,7 +718,8 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
       drag = null;
       if (!d) return;
       if (d.moved) {
-        if (performance.now() - d.lt < 80) camera.fling(-d.vx, -d.vy);
+        // same sign as panBy(dx, dy): the glide continues the drag (negating it threw the map back)
+        if (performance.now() - d.lt < 80) camera.fling(d.vx, d.vy);
         return;
       }
       if (e.type === "pointercancel") {

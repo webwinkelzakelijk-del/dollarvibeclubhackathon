@@ -101,7 +101,7 @@ export function LeadsInbox({
       {shown.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-white/15 px-6 py-14 text-center">
           <p className="font-semibold">No messages yet</p>
-          <p className="mx-auto mt-1 max-w-sm text-sm text-[#F4F1E9]/55">When a visitor uses the form on your profile, the message lands here. The owner is notified in this dashboard — no email is sent.</p>
+          <p className="mx-auto mt-1 max-w-sm text-sm text-[#F4F1E9]/55">When a visitor uses the form on your profile, the message lands here. You see new messages in this dashboard; no email is sent.</p>
         </div>
       ) : (
         <ul className="vt-ink divide-y divide-white/[0.06] overflow-hidden rounded-2xl bg-[#141C29]">

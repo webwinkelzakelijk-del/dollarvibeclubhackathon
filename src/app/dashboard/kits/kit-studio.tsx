@@ -129,6 +129,7 @@ export function KitStudio(props: {
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(j.error ?? `Import failed (HTTP ${res.status})`);
       const r = j as ImportResult;
+      const prev = imported;
       setImported(r);
       setBrandTouched(true);
       setPrimary(r.brand.primary);
@@ -137,15 +138,18 @@ export function KitStudio(props: {
       setBuilding(r.building);
       if (kits.some((k) => k.id === r.kit)) setKit(r.kit);
       // Fill only empty fields: never overwrite what the member already typed.
+      // A value that still equals the previous import's proposal was not typed by the member,
+      // so a second import (e.g. after a wrong URL) replaces it instead of keeping the old site's data.
+      const pick = (cur: string, prevVal: string | undefined, next: string) => (cur && cur !== (prevVal ?? "") ? cur : next);
       setForm((f) => ({
         ...f,
-        name: f.name || r.profile.name,
-        tagline: f.tagline || (r.profile.tagline ?? ""),
-        category: f.category || r.profile.category,
-        website: f.website || r.profile.website,
-        ctaLabel: f.ctaLabel || r.profile.cta.label,
-        ctaUrl: f.ctaUrl || r.profile.cta.url,
-        story: f.story || (r.suggestions.story ?? ""),
+        name: pick(f.name, prev?.profile.name, r.profile.name),
+        tagline: pick(f.tagline, prev?.profile.tagline, r.profile.tagline ?? ""),
+        category: pick(f.category, prev?.profile.category, r.profile.category),
+        website: pick(f.website, prev?.profile.website, r.profile.website),
+        ctaLabel: pick(f.ctaLabel, prev?.profile.cta.label, r.profile.cta.label),
+        ctaUrl: pick(f.ctaUrl, prev?.profile.cta.url, r.profile.cta.url),
+        story: pick(f.story, prev?.suggestions.story, r.suggestions.story ?? ""),
       }));
       setResult(null);
     } catch (e) {
@@ -213,7 +217,7 @@ export function KitStudio(props: {
             <span className={props.membershipPaid ? "text-[#72C6BD]" : "text-[#F2C06B]"}>{props.membershipPaid ? "✓ " : ""}the $10 listing fee (simulated)</span> and{" "}
             <span className={props.agentConnected ? "text-[#72C6BD]" : "text-[#F2C06B]"}>{props.agentConnected ? "✓ " : ""}connecting an agent (MCP or API key)</span>.
           </p>
-          <Link href="/dashboard" className="shrink-0 rounded-xl border border-[#F4F1E9]/15 px-3.5 py-2 text-center font-medium hover:border-[#F4F1E9]/35">
+          <Link href={props.membershipPaid ? "/dashboard/build#api" : "/dashboard"} className="shrink-0 rounded-xl border border-[#F4F1E9]/15 px-3.5 py-2 text-center font-medium hover:border-[#F4F1E9]/35">
             Finish setup
           </Link>
         </div>
@@ -251,7 +255,7 @@ export function KitStudio(props: {
                 autoCapitalize="none"
                 spellCheck={false}
                 aria-label="Your website"
-                className="h-11 min-w-0 flex-1 rounded-xl border border-[#F4F1E9]/15 bg-[#10151D] px-3.5 text-[15px] text-[#F4F1E9] outline-none transition placeholder:text-[#F4F1E9]/30 focus:border-[#72C6BD] focus:ring-2 focus:ring-[#72C6BD]/25"
+                className="h-11 min-w-0 shrink-0 rounded-xl sm:flex-1 sm:shrink border border-[#F4F1E9]/15 bg-[#10151D] px-3.5 text-[15px] text-[#F4F1E9] outline-none transition placeholder:text-[#F4F1E9]/30 focus:border-[#72C6BD] focus:ring-2 focus:ring-[#72C6BD]/25"
               />
               <button type="submit" disabled={importing || !importUrl.trim()} className="h-11 shrink-0 rounded-xl border border-[#72C6BD]/60 px-4 text-sm font-semibold text-[#72C6BD] transition hover:bg-[#72C6BD]/10 disabled:opacity-45">
                 {importing ? "Reading your site…" : "Import"}
@@ -370,7 +374,7 @@ export function KitStudio(props: {
             </Step>
           </div>
 
-          <div className="vt-ink-strong sticky bottom-3 z-10 flex flex-col gap-3 rounded-2xl bg-[#10151D]/90 p-3 backdrop-blur sm:flex-row sm:items-center sm:justify-between">
+          <div className={`vt-ink-strong sticky bottom-3 z-10 flex flex-col gap-3 rounded-2xl bg-[#10151D]/90 p-3 backdrop-blur ${result?.ok ? "" : "sm:flex-row sm:items-center sm:justify-between"}`}>
             <div className="min-w-0 text-sm" aria-live="polite">
               {result?.ok ? (
                 <span className="text-[#72C6BD]">
@@ -383,14 +387,14 @@ export function KitStudio(props: {
                 <span className="hidden text-[#F4F1E9]/55 sm:inline">Saves a private draft. You can make as many as you like.</span>
               )}
             </div>
-            <div className="flex shrink-0 gap-2">
+            <div className="flex shrink-0 flex-wrap gap-2">
               {result?.ok && !submitted?.ok && (
-                <button type="button" disabled={pending} onClick={() => submit(result.versionId)} className="h-11 flex-1 rounded-xl border border-[#72C6BD]/60 px-4 text-sm font-semibold text-[#72C6BD] transition hover:bg-[#72C6BD]/10 disabled:opacity-50 sm:flex-none">
+                <button type="button" disabled={pending} onClick={() => submit(result.versionId)} className="h-11 flex-auto whitespace-nowrap rounded-xl border border-[#72C6BD]/60 px-4 text-sm font-semibold text-[#72C6BD] transition hover:bg-[#72C6BD]/10 disabled:opacity-50 sm:flex-none">
                   Submit for review
                 </button>
               )}
               {result?.ok ? (
-                <Link href="/dashboard" className="grid h-11 flex-1 place-items-center rounded-xl border border-[#F4F1E9]/15 px-4 text-sm font-semibold hover:border-[#F4F1E9]/35 sm:flex-none">
+                <Link href="/dashboard" className="grid h-11 flex-auto whitespace-nowrap place-items-center rounded-xl border border-[#F4F1E9]/15 px-4 text-sm font-semibold hover:border-[#F4F1E9]/35 sm:flex-none">
                   View in dashboard
                 </Link>
               ) : null}
@@ -398,7 +402,7 @@ export function KitStudio(props: {
                 type="button"
                 onClick={create}
                 disabled={pending || !props.canBuild}
-                className="h-11 flex-1 rounded-xl bg-gradient-to-b from-[#F6CD80] to-[#F2C06B] px-5 text-sm font-semibold text-[#10151D] shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_8px_24px_-10px_rgba(242,192,107,0.55)] transition hover:brightness-105 disabled:opacity-45 sm:flex-none"
+                className="h-11 flex-auto whitespace-nowrap rounded-xl bg-gradient-to-b from-[#F6CD80] to-[#F2C06B] px-5 text-sm font-semibold text-[#10151D] shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_8px_24px_-10px_rgba(242,192,107,0.55)] transition hover:brightness-105 disabled:opacity-45 sm:flex-none"
                 title={props.canBuild ? undefined : "Finish setup in your dashboard first"}
               >
                 {pending ? "Saving…" : result?.ok ? "Save another draft" : "Create draft"}

@@ -107,9 +107,11 @@ function subscribeTick(step: number) {
 const zero = () => 0;
 
 export function useNow(step = 1000): number {
-  const snap = snapshots.get(step) ?? zero;
-  // Launch data is fetched client-side, so nothing time-based renders during SSR; same getter both ways.
-  return useSyncExternalStore(subscribeTick(step), snap, snap);
+  // Register the step first: before, the first component using a new step got the `zero` getter and
+  // showed "in 20792d" (time since 1970) until the first tick, up to `step` ms later.
+  const subscribe = subscribeTick(step);
+  // Launch data is fetched client-side, so nothing time-based renders during SSR; hydration uses 0, then the live tick.
+  return useSyncExternalStore(subscribe, snapshots.get(step) ?? zero, zero);
 }
 
 /* ------------------------------------------------------------ tiny stores */

@@ -625,6 +625,11 @@ html:has(.vt-world) body {
 .vt-tile-overlay.is-dimmed {
   opacity: 0.15;
 }
+/* inside a room, other rooms' plugin cards (launch countdowns, tags) sit in a layer above the
+   focused room's art and ghost over it: hide them until the visitor is back on the map */
+.vt-tile-overlay.is-dimmed .vt-tile-plugins {
+  visibility: hidden;
+}
 
 /* ---------------------------------- HUD ---------------------------------- */
 .vt-dock {
@@ -2846,6 +2851,16 @@ html:has(.vt-world) body {
 }
 .vt-more-menu :is(button, a) {
   justify-content: flex-start;
+}
+/* Lane I's share buttons are styled for dark surfaces (cream text); the menu is white */
+.vt-more-menu [data-share] {
+  color: #1b2029;
+  border-color: rgba(27, 32, 41, 0.18);
+  background: rgba(27, 32, 41, 0.03);
+}
+.vt-more-menu [data-share]:hover {
+  border-color: rgba(27, 32, 41, 0.4);
+  background: rgba(27, 32, 41, 0.07);
 }
 
 /* phones: start with only zoom + one tools button; plugin panels open on demand */

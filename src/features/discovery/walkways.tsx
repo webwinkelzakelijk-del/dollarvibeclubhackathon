@@ -168,7 +168,7 @@ export default function WalkwaysSky() {
   usePointerHover();
   const paused = useStore(pausedStore);
   const { slug, why } = useActiveSlug();
-  const { rooms, camera, daylight, quality = "high" } = useWorld();
+  const { rooms, camera, daylight, quality = "high", enteredSlug } = useWorld();
   const reduced = useReducedMotion() || paused || quality === "low";
   // SMIL light pulses are the one non-CSS effect: high tier only
   const pulses = !reduced && quality === "high";
@@ -188,7 +188,8 @@ export default function WalkwaysSky() {
   // labels and dots keep a constant on-screen size at every zoom level
   const labelScale = 0.95 / zoom;
   const px = (n: number) => n / zoom;
-  const showLabels = Boolean(slug) && why === "hover";
+  // map-overview hover card only: inside a room it lands under the bottom HUD hint ("Tap the mainframe…")
+  const showLabels = Boolean(slug) && why === "hover" && !enteredSlug;
   const ends = new Map<string, { x: number; y: number; c: string }>();
   for (const w of model.walks) {
     const p0 = w.route.points[0];

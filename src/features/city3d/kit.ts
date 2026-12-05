@@ -27,13 +27,16 @@ export function loadKit(base = "/city3d/"): Promise<Kit | null> {
     try {
       const res = await fetch(base + "manifest.json", { cache: "force-cache" });
       if (!res.ok) return null;
-      const manifest = (await res.json()) as { file?: string; library?: string[] | { file: string }[]; libraries?: (string | { file: string })[] };
+      const manifest = (await res.json()) as { file?: string; library?: unknown; libraries?: unknown };
       const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
       const gltf = await loader.loadAsync(base + (manifest.file ?? "kit.glb"));
       const root = new THREE.Group();
       root.add(gltf.scene);
-      // Lane E's asset library (library-*.glb): nodes named <category>__<variant> become extra variants
-      const libs = [...(manifest.library ?? []), ...(manifest.libraries ?? [])].map((x) => (typeof x === "string" ? x : x.file)).filter(Boolean);
+      // Lane E's asset library (library-*.glb): nodes named <category>__<variant> become extra variants.
+      // Only an explicit array is preloaded; Lane E's `library: { note, packs }` index is lazy-load-only
+      // (spreading that object threw "not iterable" and dropped the whole kit to procedural buildings).
+      const list = (v: unknown) => (Array.isArray(v) ? (v as (string | { file?: string })[]) : []);
+      const libs = [...list(manifest.library), ...list(manifest.libraries)].map((x) => (typeof x === "string" ? x : x?.file)).filter((f): f is string => !!f);
       const extra = await Promise.all(libs.map((f) => loader.loadAsync(base + f).then((g) => g.scene).catch(() => null)));
       for (const s of extra) if (s) root.add(s);
       root.updateMatrixWorld(true);
