@@ -15,7 +15,8 @@ const kits = new WeakMap<CityStorefrontKit, StorefrontKit>();
 export function kitFor(k: CityStorefrontKit): StorefrontKit {
   let kit = kits.get(k);
   if (!kit) {
-    kit = new StorefrontKit({ cityMaterial: k.cityMat, glass: k.glass });
+    // own near-clear glass: the interior must read through the shopfront from the high camera
+    kit = new StorefrontKit({ cityMaterial: k.cityMat });
     kit.onChange = () => k.requestRender();
     kits.set(k, kit);
   }
