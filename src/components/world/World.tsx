@@ -343,6 +343,13 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
     profileRef.current = profile;
   }, [rooms, focused, profile]);
   const returnCam = useRef<CamState | null>(null);
+  /** terrace mall STORE VIEW: the 3D camera flew to this store's front (DOM camera untouched = the overview to return to) */
+  const [storeView, setStoreView] = useState<string | null>(null);
+  const storeViewRef = useRef<string | null>(null);
+  const setStore = (slug: string | null) => {
+    storeViewRef.current = slug;
+    setStoreView(slug);
+  };
   const eventListeners = useRef(new Set<(e: WorldEvent) => void>());
 
   const bySlug = useMemo(() => new Map(rooms.map((r) => [r.slug, r])), [rooms]);
@@ -429,13 +436,48 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
   };
 
   const exitRoom = useCallback(async () => {
+    const sv = storeViewRef.current;
     setFocused(null);
     if (profileRef.current) syncUrl(null);
     setProfile(null);
     const back = returnCam.current ?? fitCam();
     returnCam.current = null;
+    const eng = engineApiRef.current;
+    if (sv && eng?.storeView) {
+      // inside -> store view: the overview camera is restored underneath, the 3D camera stands at the store front
+      camera.set(back);
+      if (await eng.storeView(sv, 0)) return;
+      setStore(null);
+    }
     await camera.flyTo(back, { duration: 800 });
   }, [camera, fitCam]);
+
+  /** overview -> store view: the camera flies to the store's front (3D mall only) */
+  const openStoreView = useCallback(async (slug: string) => {
+    const eng = engineApiRef.current;
+    if (!eng?.storeView) return false;
+    setHover(null);
+    setHint(false);
+    setStore(slug);
+    const ok = await eng.storeView(slug, 900);
+    if (!ok && storeViewRef.current === slug) setStore(null);
+    return ok;
+  }, []);
+  /** store view -> inside: push in through the door, then the interior (room art + mainframe) opens */
+  const enterStore = useCallback(
+    async (slug: string) => {
+      const eng = engineApiRef.current;
+      await eng?.pushIn?.(slug, 480);
+      await enterRoom(slug, { animate: false });
+      await eng?.storeView?.(null, 0);
+    },
+    [enterRoom],
+  );
+  /** store view -> overview: back to the exact overview camera the visitor came from */
+  const backToMall = useCallback(async () => {
+    setStore(null);
+    await engineApiRef.current?.storeView?.(null, 900);
+  }, []);
 
   const openProfile = useCallback(
     (slug: string, tab?: string | null, origin?: DOMRect | null) => {
@@ -531,8 +573,18 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
       if (activeAnchors && !hadAnchors) {
         camera.setBounds(activeBounds ?? worldBounds(roomsRef.current));
         const f = focusedRef.current ? getRoom(focusedRef.current) : undefined;
-        void camera.flyTo(f ? roomCam(f) : fitCam(), { duration: 450 });
+        if (f && a?.storeView && profileRef.current?.slug === f.slug) {
+          // share link /p/<slug>: open in that brand's STORE VIEW with the profile on top (closing it returns to the store view)
+          setFocused(null);
+          returnCam.current = null;
+          camera.set(fitCam());
+          setStore(f.slug);
+          void a.storeView(f.slug, 0);
+        } else void camera.flyTo(f ? roomCam(f) : fitCam(), { duration: 450 });
       } else if (activeBounds) camera.setBounds(activeBounds);
+      // the detailed city replaced the massing while in a store view: put the 3D camera back on the store
+      const sv = storeViewRef.current;
+      if (hadAnchors && sv && a?.storeView && !focusedRef.current) void a.storeView(sv, 0);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [camera],
@@ -729,6 +781,14 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
     (t: Target) => {
       if (profileRef.current) return;
       const f = focusedRef.current;
+      if (!f && engineApiRef.current?.storeView) {
+        // terrace mall: click a store -> fly to its front; click it again (the door) -> go inside
+        if (t?.kind === "room") {
+          if (storeViewRef.current === t.slug) void enterStore(t.slug);
+          else void openStoreView(t.slug);
+        }
+        return;
+      }
       if (!t) {
         if (f) void exitRoom();
         return;
@@ -757,7 +817,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
         toast("This lot is open — your business could move in here.", { tone: "gold", action: { label: "Open a room", href: "/dashboard" } });
       }
     },
-    [camera, enterRoom, exitRoom, toast],
+    [camera, enterRoom, exitRoom, toast, enterStore, openStoreView],
   );
 
   /* ------------------------------------- pointer / gestures ------------------------------------- */
@@ -834,6 +894,11 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
         setHoverIfChanged(null);
         vp.classList.add("is-dragging");
       }
+      if (drag.moved && storeViewRef.current && !focusedRef.current) {
+        drag.lx = p.x;
+        drag.ly = p.y;
+        return;
+      }
       if (drag.moved) {
         camera.panBy(dx, dy);
         const t = performance.now();
@@ -881,6 +946,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
       if (profileRef.current) return;
+      if (storeViewRef.current && !focusedRef.current) return;
       camera.stopMotion();
       setHint(false);
       const p = rel(e);
@@ -925,12 +991,13 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
       const el = e.target as HTMLElement;
       if (el?.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el?.tagName)) return;
       if (e.key === "Escape" && focusedRef.current) void exitRoom();
+      else if (e.key === "Escape" && storeViewRef.current) void backToMall();
       else if (e.key === "+" || e.key === "=") void camera.zoomTo(camera.getCamera().z * 1.4, { duration: 300 });
       else if (e.key === "-" || e.key === "_") void camera.zoomTo(camera.getCamera().z / 1.4, { duration: 300 });
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [camera, exitRoom]);
+  }, [camera, exitRoom, backToMall]);
 
   /* ------------------------------------------ live data ------------------------------------------ */
   const applyNet = useCallback(
@@ -1218,7 +1285,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
         id="vt-world"
         ref={worldRef}
         suppressHydrationWarning
-        className={`vt-world${focused ? " is-focus" : ""}${profile ? " has-profile" : ""}${highlighted ? " has-highlight" : ""}${railCollapsed ? " rail-collapsed" : ""}${is3d ? " engine-3d" : ""}${engineApi ? " engine-3d-ready" : ""}${engineApi?.anchorOf ? " layout-mall" : ""}${twoDGone ? " engine-3d-only" : ""}`}
+        className={`vt-world${focused ? " is-focus" : ""}${profile ? " has-profile" : ""}${highlighted ? " has-highlight" : ""}${railCollapsed ? " rail-collapsed" : ""}${is3d ? " engine-3d" : ""}${engineApi ? " engine-3d-ready" : ""}${engineApi?.anchorOf ? " layout-mall" : ""}${twoDGone ? " engine-3d-only" : ""}${storeView && !focused ? " is-store-view" : ""}`}
       >
         <div ref={viewportRef} className="vt-viewport" aria-label="World map. Drag to pan, scroll or pinch to zoom.">
           {is3d && (
@@ -1239,6 +1306,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
                 />
               </Suspense>
               {focused && <div className="vt-3d-dim" />}
+              {storeView && !focused && <div className="vt-store-vignette" aria-hidden="true" />}
 
             </SlotBoundary>
           )}
@@ -1501,6 +1569,17 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
           )}
         </div>
 
+        {storeView && !focused && (
+          <div className="vt-store-ui" role="group" aria-label={`${bySlug.get(storeView)?.profile.name ?? storeView} store front`}>
+            <button type="button" className="vt-store-back" onClick={() => void backToMall()}>
+              ‹ Back to mall
+            </button>
+            <button type="button" className="vt-store-enter" onClick={() => void enterStore(storeView)}>
+              Enter {bySlug.get(storeView)?.profile.name ?? ""}
+            </button>
+          </div>
+        )}
+
         {/* ------------------------------------------- HUD ------------------------------------------- */}
         <div className="vt-dock vt-dock-top-left">
           <header className="vt-hud-left">
@@ -1520,7 +1599,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
             {focusedRoom ? (
               <div className="vt-title-row">
                 <button className="vt-back" onClick={() => void exitRoom()}>
-                  ‹ World map
+                  {storeView ? "‹ Store front" : "‹ World map"}
                 </button>
                 <h1 className="vt-title" key={focusedRoom.slug}>
                   {focusedRoom.profile.name}

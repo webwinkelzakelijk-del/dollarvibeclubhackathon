@@ -3145,3 +3145,73 @@ html.vt-early3d .vt-canvas3d:not(.vt-canvas3d-early) {
 .vt-world.layout-mall .vt-tile-overlay .vtl-bob {
   animation: none;
 }
+
+/* ---- terrace mall STORE VIEW: the 3D camera stands at a store's front; the DOM overlays (aligned with the
+   overview camera underneath) step aside, the edges dim, and two clear actions: Enter / Back to mall ---- */
+.vt-world.is-store-view .vt-stage {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+.vt-store-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 70% 65% at 50% 46%, transparent 55%, rgba(6, 9, 15, 0.5) 100%);
+  animation: vt-store-in 0.7s ease both;
+}
+.vt-store-ui {
+  position: absolute;
+  left: 50%;
+  bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  display: flex;
+  gap: 10px;
+  z-index: 40;
+  animation: vt-store-in 0.5s 0.35s ease both;
+}
+.vt-store-ui button {
+  font: 700 15px/1 var(--font-geist-sans, Inter, system-ui, sans-serif);
+  border-radius: 999px;
+  padding: 13px 20px;
+  cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  white-space: nowrap;
+}
+.vt-store-back {
+  background: rgba(16, 21, 29, 0.86);
+  color: #e9eef5;
+  backdrop-filter: blur(8px);
+}
+.vt-store-enter {
+  background: #f2c06b;
+  color: #10151d;
+  box-shadow: 0 6px 24px rgba(242, 192, 107, 0.35);
+}
+.vt-store-enter:hover {
+  background: #ffd38a;
+}
+@media (hover: none) {
+  .vt-store-enter {
+    animation: vt-store-pulse 1.8s ease-in-out infinite;
+  }
+}
+@media (max-width: 640px) {
+  .vt-store-ui {
+    bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  }
+  .vt-store-ui button {
+    padding: 12px 16px;
+    font-size: 14px;
+  }
+}
+@keyframes vt-store-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes vt-store-pulse {
+  50% {
+    box-shadow: 0 0 0 8px rgba(242, 192, 107, 0.18);
+  }
+}

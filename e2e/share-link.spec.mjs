@@ -1,4 +1,6 @@
 // Judge step 7: share link -> profile -> close -> map -> click room -> click mainframe -> profile.
+// Terrace mall (3D default): map -> click store (camera flies to its STORE VIEW) -> Enter (door) -> inside ->
+// mainframe -> profile. The share link opens in the store view with the profile on top.
 // Env: BASE_URL, ROOM_SLUG (required), ROOM_NAME (optional, for stricter assertions).
 import { test, expect } from "@playwright/test";
 import path from "node:path";
@@ -14,10 +16,10 @@ async function settle(page) {
   await page.waitForTimeout(1400);
 }
 
-/** Leave a focused room (if any) and return to the whole world map. */
+/** Leave a focused room / store view (if any) and return to the whole world map. */
 async function backToMap(page) {
-  for (let i = 0; i < 3; i++) {
-    const back = page.getByRole("button", { name: /world map/i }).first();
+  for (let i = 0; i < 4; i++) {
+    const back = page.getByRole("button", { name: /world map|store front|back to mall/i }).first();
     if (!(await back.isVisible().catch(() => false))) break;
     await back.click().catch(() => {});
     await page.waitForTimeout(900);
@@ -114,6 +116,20 @@ test("share link -> profile -> map -> room -> mainframe -> profile", async ({ pa
       const y = box.y + (cy / 512) * box.height;
       if (x < 4 || y < 4 || x > vp.width - 4 || y > vp.height - 4) continue;
       await page.mouse.click(x, y);
+      // a badge on the storefront (guestbook / launch) opens the profile: close it and try the next point
+      if (await profileDialog(page).isVisible().catch(() => false)) {
+        await page.keyboard.press("Escape");
+        await profileDialog(page).waitFor({ state: "hidden", timeout: 2500 }).catch(() => {});
+        await backToMap(page);
+        continue;
+      }
+      // terrace mall: the click flies to the store view; the door (Enter) takes you inside
+      const enter = page.getByRole("button", { name: /^enter/i }).first();
+      if (await enter.waitFor({ state: "visible", timeout: 2500 }).then(() => true, () => false)) {
+        await page.waitForTimeout(700);
+        await shot("3a-store-view");
+        await enter.click();
+      }
       entered = await hotspot.waitFor({ state: "visible", timeout: 3500 }).then(() => true, () => false);
       if (entered) break;
       // wrong room or nothing: back to the map and try the next point

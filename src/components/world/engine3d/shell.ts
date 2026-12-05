@@ -30,6 +30,15 @@ export type Engine = {
   bounds: NonNullable<CityHandle["bounds"]>;
   frame: NonNullable<CityHandle["frame"]>;
   hasAnchors: () => boolean;
+  /**
+   * Store view (terrace mall): fly a perspective camera to a near eye-level 3/4 front view of the store
+   * (slug), or back to the DOM-aligned ortho overview (null). Resolves when the move ends; false = no slot.
+   */
+  storeView: (slug: string | null, ms?: number) => Promise<boolean>;
+  /** push the store-view camera in through the store's door */
+  pushIn: (slug: string, ms?: number) => Promise<void>;
+  /** slug of the store the cinematic camera is on (null = ortho overview) */
+  cinematic: () => string | null;
   /** subscribe to "the detailed city replaced the massing" (also for engines started before hydration) */
   onCityChange: (cb: () => void) => () => void;
   construct: (slug: string) => Promise<number | null>;
@@ -75,6 +84,10 @@ export async function createEngine(
   /** false once the city module brings its own light rig */
   let shellLights = true;
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
+  // cinematic camera (store view / push-in): takes over from the ortho camera and hands back to it
+  const persp = new THREE.PerspectiveCamera(36, w / h, 0.05, 400);
+  let activeCam: THREE.OrthographicCamera | THREE.PerspectiveCamera = camera;
+  let renderPass: { camera: THREE.Camera } | null = null;
 
   // sky: tiny vertical gradient texture, recoloured on daylight change
   const skyCanvas = document.createElement("canvas");
@@ -120,8 +133,10 @@ export async function createEngine(
     for (const cb of frameCbs) cb(dt, t / 1000);
     const t0 = performance.now();
     renderer.info.reset();
+    stepCinematic();
+    if (renderPass) renderPass.camera = activeCam;
     if (composer) composer.render(dt);
-    else renderer.render(scene, camera);
+    else renderer.render(scene, activeCam);
     stats.lastFrameMs = performance.now() - t0;
     stats.totalMs += stats.lastFrameMs;
     stats.frames++;
@@ -154,7 +169,10 @@ export async function createEngine(
   const ctx: Scene3D = {
     THREE,
     scene,
-    camera,
+    // the camera the scene is drawn with (ortho overview, or the store-view perspective camera): picking uses it
+    get camera() {
+      return activeCam;
+    },
     renderer,
     get quality() {
       return quality;
@@ -218,7 +236,9 @@ export async function createEngine(
       ]);
       if (quality !== "high") return;
       const c = new EffectComposer(renderer);
-      c.addPass(new RenderPass(scene, camera));
+      const rp = new RenderPass(scene, activeCam);
+      renderPass = rp;
+      c.addPass(rp);
       // threshold 1.0: only HDR emissives (LED strips, arch, screens) bloom; sign faces (<= 1.0) stay crisp
       const bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.45, 0.35, 1.0);
       c.addPass(bloom);
@@ -231,6 +251,7 @@ export async function createEngine(
       composer.dispose?.();
       composer = null;
       bloomPass = null;
+      renderPass = null;
     }
     applyDaylight();
     for (const cb of settingsCbs) cb({ quality, daylight });
@@ -242,8 +263,10 @@ export async function createEngine(
 
   /* ------------------------------ camera ------------------------------ */
   let cam = { x: 0, y: 0, z: 1 };
+  let orthoTarget = new THREE.Vector3();
   const applyCamera = () => {
     const o = orthoForDomCamera(cam.x, cam.y, cam.z, w, h);
+    orthoTarget = new THREE.Vector3(o.target.x, o.target.y, o.target.z);
     camera.left = o.left;
     camera.right = o.right;
     camera.top = o.top;
@@ -254,9 +277,109 @@ export async function createEngine(
     camera.lookAt(o.target.x, o.target.y, o.target.z);
     camera.updateProjectionMatrix();
     // keep the sun's shadow frustum around what's on screen
-    sun.position.set(o.target.x - 6, 12, o.target.z + 8);
-    sun.target.position.set(o.target.x, 0, o.target.z);
+    if (activeCam === camera) {
+      sun.position.set(o.target.x - 6, 12, o.target.z + 8);
+      sun.target.position.set(o.target.x, 0, o.target.z);
+    }
     requestRender();
+  };
+
+  /* ------------------------------ cinematic camera ------------------------------ */
+  type Pose = { pos: THREE.Vector3; target: THREE.Vector3; fov: number };
+  /** the ortho overview as a (nearly parallel) long-lens perspective pose: the hand-over is seamless */
+  const orthoPose = (): Pose => {
+    const fov = 6;
+    const dir = camera.position.clone().sub(orthoTarget).normalize();
+    const dist = camera.top / Math.tan(((fov / 2) * Math.PI) / 180);
+    return { pos: orthoTarget.clone().addScaledVector(dir, dist), target: orthoTarget.clone(), fov };
+  };
+  let cineSlug: string | null = null;
+  let curPose: Pose | null = null;
+  let cine: { from: Pose; to: Pose | null; t0: number; ms: number; done: () => void } | null = null;
+  const applyPose = (p: Pose) => {
+    persp.fov = p.fov;
+    persp.aspect = w / h;
+    const d = p.pos.distanceTo(p.target);
+    persp.near = Math.max(0.03, d * 0.01);
+    persp.far = d + 300;
+    persp.position.copy(p.pos);
+    persp.lookAt(p.target);
+    persp.updateProjectionMatrix();
+    sun.position.set(p.target.x - 6, 12, p.target.z + 8);
+    sun.target.position.set(p.target.x, 0, p.target.z);
+  };
+  /** pose in between: target lerps, the visible half-height at the target zooms logarithmically (no zoom-out
+   *  bump when leaving the long-lens overview), the view direction and the fov blend separately */
+  const blend = (a: Pose, b: Pose, e: number): Pose => {
+    const da = a.pos.distanceTo(a.target);
+    const db = b.pos.distanceTo(b.target);
+    const ra = (Math.PI / 360) * a.fov;
+    const rb = (Math.PI / 360) * b.fov;
+    const ha = da * Math.tan(ra);
+    const hb = db * Math.tan(rb);
+    const fov = a.fov + (b.fov - a.fov) * e;
+    const hh = Math.exp(Math.log(ha) + (Math.log(hb) - Math.log(ha)) * e);
+    const dist = hh / Math.tan((Math.PI / 360) * fov);
+    const dir = a.pos.clone().sub(a.target).normalize().lerp(b.pos.clone().sub(b.target).normalize(), e).normalize();
+    const target = a.target.clone().lerp(b.target, e);
+    return { pos: target.clone().addScaledVector(dir, dist), target, fov };
+  };
+  const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  function stepCinematic() {
+    if (!cine) return;
+    const k = cine.ms <= 0 ? 1 : Math.min(1, (performance.now() - cine.t0) / cine.ms);
+    const e = ease(k);
+    const to = cine.to ?? orthoPose();
+    applyPose(blend(cine.from, to, e));
+    if (k < 1) return;
+    const c = cine;
+    cine = null;
+    curPose = c.to;
+    if (!c.to) activeCam = camera;
+    ctx.setAnimating(false);
+    c.done();
+  }
+  const fly = (to: Pose | null, ms: number) =>
+    new Promise<void>((resolve) => {
+      if (cine) {
+        // interrupt: continue from where the camera is now
+        const c = cine;
+        cine = null;
+        ctx.setAnimating(false);
+        c.done();
+      }
+      const from = curPose ?? (activeCam === persp ? { pos: persp.position.clone(), target: orthoTarget.clone(), fov: persp.fov } : orthoPose());
+      if (!to && activeCam === camera) return resolve();
+      activeCam = persp;
+      if (!to) curPose = null;
+      cine = { from, to, t0: performance.now(), ms, done: resolve };
+      ctx.setAnimating(true);
+      requestRender();
+    });
+  /** near eye-level 3/4 front view of a store: centred, the unit filling ~70% of the width */
+  const storePose = (slug: string, door = false): Pose | null => {
+    const s = city.slotOf?.(slug);
+    if (!s) return null;
+    const n = s.facing === "+z" ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(1, 0, 0);
+    const side = s.facing === "+z" ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1); // toward the camera side
+    const base = new THREE.Vector3(s.position.x, s.position.y, s.position.z);
+    if (door) {
+      // through the door: just inside the glass line, looking at the back wall
+      const target = base.clone().addScaledVector(n, -1.0).add(new THREE.Vector3(0, 0.45, 0));
+      return { pos: base.clone().addScaledVector(n, 0.05).add(new THREE.Vector3(0, 0.5, 0)), target, fov: 62 };
+    }
+    const yaw = (28 * Math.PI) / 180;
+    const el = (16 * Math.PI) / 180;
+    const fov = 38;
+    const dir = n.clone().multiplyScalar(Math.cos(yaw)).addScaledVector(side, Math.sin(yaw)).normalize();
+    const target = base.clone().addScaledVector(n, -0.25).add(new THREE.Vector3(0, 0.62, 0));
+    const tv = Math.tan(((fov / 2) * Math.PI) / 180);
+    const th = tv * (w / h);
+    const dW = ((s.width * Math.cos(yaw)) / 0.7 / 2) / th;
+    const dH = (1.55 / 0.8 / 2) / tv;
+    const dist = Math.max(dW, dH);
+    const off = new THREE.Vector3(dir.x * Math.cos(el), Math.sin(el), dir.z * Math.cos(el)).multiplyScalar(dist);
+    return { pos: target.clone().add(off), target, fov };
   };
 
   /* ------------------------------ city (progressive) ------------------------------ */
@@ -394,7 +517,32 @@ export async function createEngine(
       composer?.setPixelRatio(renderer.getPixelRatio());
       composer?.setSize(w, h);
       applyCamera();
+      if (cineSlug && !cine) {
+        const p = storePose(cineSlug);
+        if (p) {
+          curPose = p;
+          applyPose(p);
+        }
+      }
     },
+    async storeView(slug, ms = 900) {
+      if (!slug) {
+        cineSlug = null;
+        await fly(null, ms);
+        requestRender();
+        return true;
+      }
+      const p = storePose(slug);
+      if (!p) return false;
+      cineSlug = slug;
+      await fly(p, ms);
+      return true;
+    },
+    async pushIn(slug, ms = 450) {
+      const p = storePose(slug, true);
+      if (p) await fly(p, ms);
+    },
+    cinematic: () => cineSlug,
     setQuality(q) {
       if (q === quality) return;
       quality = q;

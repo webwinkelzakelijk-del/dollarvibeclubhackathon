@@ -14,7 +14,8 @@ export type Quality = "low" | "medium" | "high";
 export type Scene3D = {
   THREE: typeof THREE;
   scene: THREE.Scene;
-  camera: THREE.OrthographicCamera;
+  /** the camera the scene is drawn with: the ortho overview camera, or the store-view perspective camera */
+  readonly camera: THREE.OrthographicCamera | THREE.PerspectiveCamera;
   renderer: THREE.WebGLRenderer;
   /** Current tier (low: no traffic, 1x; medium: 1/3 traffic; high: full traffic, bloom, shadows). */
   readonly quality: Quality;
@@ -67,6 +68,8 @@ export type CityHandle = {
   anchorOf?: (slug: string) => { sign: { x: number; y: number; z: number }; floor: { x: number; y: number; z: number } } | null;
   /** World-space bounds of everything drawn (fit-to-screen + pan limits); omit to use the cell bounds. */
   bounds?: () => { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } } | null;
+  /** terrace mall: the storefront slot of a room (store view camera) */
+  slotOf?: (slug: string) => { position: { x: number; y: number; z: number }; facing: "+z" | "+x"; width: number } | null;
   /** World-space box the DEFAULT camera fits (e.g. the plaza + nearest two levels); omit to fit bounds(). */
   frame?: () => { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } } | null;
   /** "mall" = the terrace mall layout (src/lib/terraces.ts): the shell derives anchorOf / bounds from the contract */
@@ -90,6 +93,9 @@ export type EngineApi = {
   anchorOf?: CityHandle["anchorOf"];
   bounds?: CityHandle["bounds"];
   frame?: CityHandle["frame"];
+  /** terrace mall store view (see Engine.storeView / pushIn) */
+  storeView?: (slug: string | null, ms?: number) => Promise<boolean>;
+  pushIn?: (slug: string, ms?: number) => Promise<void>;
   /** bumps when buildings (heights) change, so labels can re-layout */
   version: number;
 };
