@@ -52,3 +52,7 @@ art/renders/
 # third-party downloads (fetched by art/library/fetch.mjs)
 /art/vendor/
 /public/city3d/*.raw.glb
+
+# python bytecode
+**/__pycache__/
+*.pyc
