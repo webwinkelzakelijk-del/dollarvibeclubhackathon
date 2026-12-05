@@ -6,11 +6,11 @@
  */
 import { SEED_BRANDS } from "../src/db/seed-data";
 import { levelCount } from "../src/lib/terraces";
-import { liftProps, overlaps, plazaProps, stairProps, storeProps, type Prop } from "../src/features/city3d/terrace-props";
+import { adProps, columnProps, liftProps, overlaps, plazaProps, stairProps, storeProps, type Prop } from "../src/features/city3d/terrace-props";
 
 const rooms = SEED_BRANDS.map((b) => ({ x: b.x, y: b.y, slug: b.slug }));
 const levels = levelCount(rooms);
-const props: Prop[] = [...storeProps(rooms), ...liftProps(levels), ...stairProps(levels), ...plazaProps()];
+const props: Prop[] = [...storeProps(rooms), ...liftProps(levels), ...stairProps(levels), ...columnProps(levels), ...plazaProps(), ...adProps(levels).filter((a) => !a.name.startsWith("ad-fascia") && !a.name.startsWith("ad-column"))];
 const hits: string[] = [];
 for (let i = 0; i < props.length; i++)
   for (let j = i + 1; j < props.length; j++) {
