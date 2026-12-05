@@ -8,3 +8,4 @@
  */
 export { mountEntrance } from "./entrance";
 export type { DomeInfo, EntranceAnchor, EntranceHandle, EntranceOptions } from "./entrance";
+export type { Poster } from "./details";

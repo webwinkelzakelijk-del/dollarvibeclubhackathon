@@ -525,6 +525,9 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
   const storefrontLayer = new THREE.Group();
   storefrontLayer.name = "storefronts";
   root.add(storefrontLayer);
+  // T-8: one draw call per shared material across all storefronts (originals stay for picking)
+  // storefronts: T-2 merges them per material at the source ('storefronts-batched' under the scene) and hides
+  // the per-store meshes; T-8's batchStatic must NOT re-merge this layer (double geometry, broken door picking)
   function rebuildStorefronts() {
     if (!mall) return;
     const byslug = new Map(rooms.map((r) => [r.slug, r]));

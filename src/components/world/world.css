@@ -3348,3 +3348,46 @@ html.vt-early3d .vt-canvas3d:not(.vt-canvas3d-early) {
   opacity: 0.92;
   transition: opacity 0.38s ease 0.12s;
 }
+
+/* T-6: the Enter card sits ON the doors (World pins left/top to the doors' screen position) */
+.vt-arrival.is-pinned {
+  transform: translate(-50%, -50%);
+  animation: vt-arrival-pin-in 0.6s 0.2s ease both;
+  background: rgba(16, 21, 29, 0.38);
+  padding: 10px 12px 8px;
+}
+.vt-world.is-arrival-entering .vt-arrival.is-pinned {
+  transform: translate(-50%, -50%) scale(0.96);
+}
+.vt-arrival.is-pinned .vt-enter-mall {
+  animation: vt-enter-pulse 2.4s ease-in-out infinite;
+}
+@keyframes vt-arrival-pin-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -40%);
+  }
+}
+@keyframes vt-enter-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 4px rgba(242, 192, 107, 0.12), 0 14px 40px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  }
+  50% {
+    box-shadow: 0 0 0 9px rgba(242, 192, 107, 0.22), 0 0 26px rgba(242, 192, 107, 0.3), 0 14px 40px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vt-arrival.is-pinned,
+  .vt-arrival.is-pinned .vt-enter-mall {
+    animation: none;
+  }
+}
+@media (max-width: 640px) {
+  .vt-arrival.is-pinned {
+    width: min(320px, calc(100vw - 32px));
+  }
+}
+.vt-arrival.is-pinned .vt-arrival-kicker {
+  display: none;
+}

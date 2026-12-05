@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { boxUV, getMallMaterials, type MallMaterials } from "@/features/terrace/materials";
 import { drawCrown, drawPlaceholder } from "./screen";
+import { buildEntranceDetails, type EntranceDetails, type Poster } from "./details";
 
 /**
  * T-5 — the MASSIVE ENTRANCE in the front of T-1's glass dome.
@@ -72,6 +73,10 @@ export type EntranceHandle = {
   closeDoors(ms?: number): Promise<void>;
   setDaylight(d: number): void;
   setReveal(r: number): void;
+  /** hover feedback on the doors (gold outline, ENTER plaque steady + slightly larger) */
+  setHover(on: boolean): void;
+  /** brand posters in the display-window wing (up to 10) */
+  setPosters(list: Poster[]): void;
   setQuality(q: "low" | "medium" | "high"): void;
   /** advance doors + screen; pauses the video off-screen. Returns true while it needs more frames. */
   update(dt: number, t: number, camera?: THREE.Camera): boolean;
@@ -220,6 +225,10 @@ export function mountEntrance(scene: THREE.Object3D, dome: DomeInfo, opts: Entra
   bronzeMat.clearcoat = 0;
   const warmMat = own(new THREE.MeshBasicMaterial({ color: WARM, toneMapped: false }));
 
+  // the forecourt's own paving (wet look at night: roughness drops after dark)
+  const fcPave = own(paveMat.clone()) as THREE.MeshStandardMaterial;
+  const fcRough = fcPave.roughness;
+
   const lowBins = { granite: new Bin(), steel: new Bin(), wood: new Bin(), concrete: new Bin(), ink: new Bin(), plant: new Bin(), led: new Bin(), glass: new Bin() };
   const tallBins = { steel: new Bin(), alu: new Bin(), led: new Bin(), glass: new Bin(), warm: new Bin() };
 
@@ -244,7 +253,7 @@ export function mountEntrance(scene: THREE.Object3D, dome: DomeInfo, opts: Entra
     g.rotateX(Math.PI / 2);
     g.translate(0, FY, 0);
     boxUV(g);
-    const fc = new THREE.Mesh(g, [paveMat, claddingMat]);
+    const fc = new THREE.Mesh(g, [fcPave, claddingMat]);
     fc.name = "entrance-forecourt";
     fc.receiveShadow = true;
     group.add(fc);
@@ -530,6 +539,7 @@ export function mountEntrance(scene: THREE.Object3D, dome: DomeInfo, opts: Entra
     const fg = own(frame.build()!);
     boxUV(fg);
     const pullGeo = own(new THREE.BoxGeometry(0.03, doorH * 0.4, 0.03));
+    const pushGeo = own(new THREE.BoxGeometry(panelW * 0.72, 0.035, 0.035));
     for (const sx of [-1, 1]) {
       const g = new THREE.Group();
       g.name = sx < 0 ? "door-left" : "door-right";
@@ -539,7 +549,10 @@ export function mountEntrance(scene: THREE.Object3D, dome: DomeInfo, opts: Entra
       const fr = new THREE.Mesh(fg, tAluMat);
       const pull = new THREE.Mesh(pullGeo, goldMat);
       pull.position.set((-sx * panelW) / 2 + sx * 0.12, doorH * 0.5, 0.035);
-      g.add(glass, fr, pull);
+      // brushed push bar across the panel
+      const bar = new THREE.Mesh(pushGeo, tAluMat);
+      bar.position.set(0, doorH * 0.42, 0.04);
+      g.add(glass, fr, pull, bar);
       g.position.set((sx * panelW) / 2, Y0, doorU + 0.02);
       g.userData.closedX = (sx * panelW) / 2;
       g.userData.openX = (sx * panelW) / 2 + sx * (panelW - 0.03);
@@ -634,6 +647,22 @@ export function mountEntrance(scene: THREE.Object3D, dome: DomeInfo, opts: Entra
   addBin(tallBins.glass, tGlassMat, "entrance-portal-glass", 4);
   addBin(tallBins.warm, warmMat, "entrance-vestibule-light");
 
+  /* ---------------- details (T-6: canopy, ENTER plaque, light path, flags, pylon, plaques, posters, ...) */
+  const details: EntranceDetails = buildEntranceDetails(
+    group,
+    { legIn, legOut, Y0, FY, archZ1, doorU, doorH, doorTop, podW, podFront, fcFront, FD, xL, xR, panelW, diamond: { c: (fcFront + FD) / 2 + 0.1, h: 2.1 } },
+    { alu: tAluMat, steel: steelMat, gold: goldMat, concrete: concreteMat, granite: graniteMat, wood: woodMat, plant: plantMat, glass: glassMat },
+    quality,
+  );
+  disposers.push(() => details.dispose());
+  // low tier (no blur pass): the curtain wall + doors read as frosted glass, the mall behind stays soft
+  const frostMat = own(new THREE.MeshBasicMaterial({ color: "#dfe8ee", transparent: true, opacity: 0.5, depthWrite: false }));
+  const frost = new THREE.Mesh(own(new THREE.PlaneGeometry(legIn * 2, springY + legIn - Y0)), frostMat);
+  frost.position.set(0, (springY + legIn + Y0) / 2, doorU - 0.06);
+  frost.renderOrder = 3;
+  frost.name = "entrance-frost";
+  group.add(frost);
+
   /* ---------------- hit target */
   const hitGeo = own(new THREE.BoxGeometry(legIn * 2 + 0.3, springY - Y0 + 0.3, archZ1 - archZ0 + 1.2));
   const hitMat = own(new THREE.MeshBasicMaterial({ visible: false }));
@@ -645,8 +674,9 @@ export function mountEntrance(scene: THREE.Object3D, dome: DomeInfo, opts: Entra
 
   /* ---------------- reveal (fade the tall portal for the inside view) */
   const tallMats: THREE.Material[] = [goldMat, bronzeMat, tSteelMat, tAluMat, tLedMat, tGlassMat, doorGlassMat, warmMat, crownMat, crownBackMat, scrMat, glowMat];
+  tallMats.push(...details.tallMats);
   const base = new Map(tallMats.map((m) => [m, { o: m.opacity, t: m.transparent, d: m.depthWrite }]));
-  const tallObjs: THREE.Object3D[] = [arch, archFace, crown, scr, glow, ...doorPanels, ...meshes.filter((m) => m.name.startsWith("entrance-portal") || m.name === "entrance-vestibule-light")];
+  const tallObjs: THREE.Object3D[] = [...details.tall, arch, archFace, crown, scr, glow, ...doorPanels, ...meshes.filter((m) => m.name.startsWith("entrance-portal") || m.name === "entrance-vestibule-light")];
   let reveal = 1;
   const setReveal = (r: number) => {
     reveal = Math.max(0, Math.min(1, r));
@@ -662,6 +692,8 @@ export function mountEntrance(scene: THREE.Object3D, dome: DomeInfo, opts: Entra
       m.depthWrite = fading ? false : b.d;
     }
     for (const o of tallObjs) o.visible = reveal > 0.01;
+    frost.visible = lowQ() && reveal > 0.01;
+    frostMat.opacity = 0.5 * reveal;
   };
 
   /* ---------------- daylight */
@@ -680,6 +712,8 @@ export function mountEntrance(scene: THREE.Object3D, dome: DomeInfo, opts: Entra
     goldMat.emissiveIntensity = 0.12 * night;
     bronzeMat.emissiveIntensity = 0.06 * night;
     scrMat.color.setScalar(1.0);
+    details.setNight(night);
+    fcPave.roughness = fcRough * (1 - 0.6 * night);
   };
 
   /* ---------------- trailer: video when the file exists, else the animated placeholder */
@@ -814,6 +848,7 @@ export function mountEntrance(scene: THREE.Object3D, dome: DomeInfo, opts: Entra
       }
       busy = true;
     }
+    if (details.update(dt, t, doorT, reveal)) busy = true;
     return busy;
   };
 
@@ -856,10 +891,13 @@ export function mountEntrance(scene: THREE.Object3D, dome: DomeInfo, opts: Entra
     closeDoors: (ms) => moveDoors(0, ms),
     setDaylight,
     setReveal,
+    setHover: (on: boolean) => details.setHover(on),
+    setPosters: (list: Poster[]) => details.setPosters(list),
     setQuality: (q) => {
       if (q === quality) return;
       quality = q;
       applyQuality();
+      frost.visible = lowQ() && reveal > 0.01;
     },
     update,
     dispose: () => {
