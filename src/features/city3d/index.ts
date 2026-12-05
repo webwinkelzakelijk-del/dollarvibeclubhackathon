@@ -490,7 +490,7 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
   function startStorefrontFx(slug: string, mode: "build" | "grow", from?: number): number {
     // the host asks again (construct) while the update already started this build: let it run
     const cur = fx.get(slug);
-    if (cur && mall && mode === "build" && cur.c.group.name === "store-build") return (editor || quality === "low" ? 1.2 : 4.2) * 1000;
+    if (cur && mall && mode === "build" && cur.c instanceof StoreBuild && cur.c.group.name === "store-build") return Math.round(cur.c.remainingMs());
     if (cur) finishFx(slug);
     const s = [...storefronts.values()].find((x) => x.slug === slug);
     if (!s) return 0;
