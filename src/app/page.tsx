@@ -1,13 +1,26 @@
-/**
- * World map — OWNER: Lane C (world). Placeholder until the isometric renderer lands.
- */
-export default function Home() {
-  return (
-    <main className="fixed inset-0 grid place-items-center bg-[#10151D] text-[#F4F1E9]">
-      <div className="text-center">
-        <p className="text-xs uppercase tracking-[0.2em] text-[#F2C06B]">Vibe Tribe</p>
-        <h1 className="mt-2 text-3xl font-semibold">Tribe Center is opening</h1>
-      </div>
-    </main>
-  );
+import type { Metadata } from "next";
+import { World } from "@/components/world/World";
+import { loadWorld, siteOrigin } from "@/components/world/server";
+
+export const dynamic = "force-dynamic";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+  metadataBase: await siteOrigin(),
+  title: "Vibe Tribe — World map",
+  description: "A living isometric world where any business can open a room. Walk around Tribe Center, step inside, meet the owners.",
+  openGraph: {
+    title: "Vibe Tribe — World map",
+    description: "A living isometric world where any business can open a room.",
+    images: [{ url: "/api/og/world", width: 1200, height: 630, alt: "The Vibe Tribe world map" }],
+    type: "website",
+  },
+  twitter: { card: "summary_large_image", title: "Vibe Tribe — World map", images: ["/api/og/world"] },
+  };
+}
+
+/** The world map (Lane C). Server renders the live rooms so the city paints on first load. */
+export default async function Home() {
+  const { rooms, plazaUrl } = await loadWorld();
+  return <World initialRooms={rooms} plazaUrl={plazaUrl} />;
 }
