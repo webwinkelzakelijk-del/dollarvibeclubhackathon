@@ -70,8 +70,11 @@ async function loadMatches() {
 
 /* ------------------------------------ hover ----------------------------------- */
 
-/** Room under the pointer (from the GroundLayer's pointer tracking). */
+/** Room under the pointer (from the walkways layer's pointer tracking). */
 export const hoverStore = createStore<string | null>(null);
+
+/** True while the tab is hidden or the map is zoomed far out: animations pause. */
+export const pausedStore = createStore(false);
 
 /* ------------------------------------ panels ---------------------------------- */
 
@@ -105,57 +108,6 @@ export function prefetchTour(): Promise<TourScript> {
 export type SavedState = { loaded: boolean; signedIn: boolean; bookmarks: string[]; collections: CollectionLite[] };
 export type CollectionLite = { id: string; name: string; description: string; slugs: string[]; updatedAt: string };
 export const savedStore = createStore<SavedState>({ loaded: false, signedIn: false, bookmarks: [], collections: [] });
-let savedLoading: Promise<void> | null = null;
-
-export function loadSaved(force = false): Promise<void> {
-  if (savedLoading && !force) return savedLoading;
-  savedLoading = (async () => {
-    try {
-      const [b, c] = await Promise.all([
-        json<{ signedIn: boolean; slugs: string[] }>("/api/discovery/bookmarks"),
-        json<{ signedIn: boolean; collections: CollectionLite[] }>("/api/discovery/collections"),
-      ]);
-      savedStore.set({ loaded: true, signedIn: b.signedIn, bookmarks: b.slugs, collections: c.collections });
-    } catch {
-      savedStore.set((s) => ({ ...s, loaded: true }));
-    }
-  })();
-  return savedLoading;
-}
-
-export async function toggleBookmark(slug: string): Promise<boolean> {
-  const on = !savedStore.get().bookmarks.includes(slug);
-  savedStore.set((s) => ({ ...s, bookmarks: on ? [slug, ...s.bookmarks] : s.bookmarks.filter((x) => x !== slug) }));
-  try {
-    const r = on
-      ? await json<{ slugs: string[] }>("/api/discovery/bookmarks", { method: "POST", body: JSON.stringify({ slug }) })
-      : await json<{ slugs: string[] }>(`/api/discovery/bookmarks?slug=${encodeURIComponent(slug)}`, { method: "DELETE" });
-    savedStore.set((s) => ({ ...s, bookmarks: r.slugs }));
-    return on;
-  } catch (e) {
-    savedStore.set((s) => ({ ...s, bookmarks: on ? s.bookmarks.filter((x) => x !== slug) : [slug, ...s.bookmarks] }));
-    throw e;
-  }
-}
-
-export async function createCollection(name: string, slugs: string[], description = ""): Promise<CollectionLite> {
-  const r = await json<{ collection: CollectionLite }>("/api/discovery/collections", { method: "POST", body: JSON.stringify({ name, description, slugs }) });
-  savedStore.set((s) => ({ ...s, collections: [r.collection, ...s.collections] }));
-  return r.collection;
-}
-
-export async function setInCollection(id: string, slug: string, on: boolean): Promise<void> {
-  const r = on
-    ? await json<{ slugs: string[] }>(`/api/discovery/collections/${id}/items`, { method: "POST", body: JSON.stringify({ slug }) })
-    : await json<{ slugs: string[] }>(`/api/discovery/collections/${id}/items?slug=${encodeURIComponent(slug)}`, { method: "DELETE" });
-  savedStore.set((s) => ({ ...s, collections: s.collections.map((c) => (c.id === id ? { ...c, slugs: r.slugs } : c)) }));
-}
-
-export async function deleteCollection(id: string): Promise<void> {
-  await json(`/api/discovery/collections/${id}`, { method: "DELETE" });
-  savedStore.set((s) => ({ ...s, collections: s.collections.filter((c) => c.id !== id) }));
-}
-
 /* ------------------------------ recently visited ------------------------------ */
 
 export function readLocal(key: string): string | null {

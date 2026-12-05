@@ -5,7 +5,8 @@ import { useWorld } from "@/extensions/world-context";
 import { flyTo, setHighlight, setMuted } from "./actions";
 import { IconClose, IconNext, IconPause, IconPlay, IconPrev, IconSound } from "./icons";
 import { tourStore, useStore } from "./store";
-import { DiscoveryStyles } from "./styles";
+import { tourCss } from "./css-tour";
+import { StyleTag } from "./styles";
 
 /**
  * Guided tour (ScreenOverlay): flies the camera along a matchmaking chain, shows a caption card per
@@ -195,7 +196,7 @@ function TourCard() {
   const p = room?.profile;
   return (
     <>
-      <DiscoveryStyles />
+      <StyleTag id="tour" css={tourCss} />
       <div className="vtd-vignette" />
       {createPortal(
       <div className="vtd vtd-tour" role="region" aria-label="Guided tour" aria-live="polite" data-vt-ui>
