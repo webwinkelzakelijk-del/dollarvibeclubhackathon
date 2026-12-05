@@ -393,6 +393,8 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
 
   // ---------------------------------------------------------------- animation
   let elapsed = 0;
+  let slowDt = 1 / 60;
+  let lifeAcc = 0;
   let unFrame: (() => void) | null = null;
   function wantsFrames() {
     return (life.animated && quality !== "low") || !!spaces?.animated || [...entries.values()].some((e) => e.rise);
@@ -401,7 +403,13 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
     dt = Math.min(dt, 0.1);
     elapsed += dt;
     uniforms.uTime.value = elapsed;
-    if (quality !== "low") life.update(dt);
+    // adaptive: on slow machines (smoothed frame > 20 ms) traffic updates at 30 Hz, not every frame
+    slowDt = slowDt * 0.9 + dt * 0.1;
+    lifeAcc += dt;
+    if (quality !== "low" && (slowDt < 0.02 || lifeAcc >= 1 / 30)) {
+      life.update(lifeAcc);
+      lifeAcc = 0;
+    }
     for (const e of entries.values()) {
       if (!e.rise) continue;
       e.rise.t = Math.min(1, e.rise.t + dt / 1.1);
