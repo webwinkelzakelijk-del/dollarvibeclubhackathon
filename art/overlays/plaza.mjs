@@ -1,93 +1,81 @@
-// Tribe Center plaza: the golden arch glows and sparkles, the fountain ripples and
-// sprays, lamps breathe, the sign shimmers and notes on the board take turns.
+// Tribe Center plaza (night + day variants). The arch's light strip breathes, light
+// sweeps over the reflecting pool, bollards glow, the sign and the community board.
+// The plaza draws its own plinth sides (vectors, matching public/world/plinth-*.webp).
 import { C, SANS, onQuad, glow, rng } from "./_lib.mjs";
 
-export default function overlay({ anchors: A }) {
+export default function overlay(meta) {
+  const A = meta.anchors;
+  const night = meta.variant !== "day";
+  const P = (k) => [A[k].x, A[k].y];
   const defs = [];
   const back = [];
   const parts = [];
-  const P = (k) => [A[k].x, A[k].y];
 
-  // --- arch glow (drawn first so props stay readable)
+  // --- plinth sides (canvas 1024 x 1080; diamond front edges (0,768)-(512,1024)-(1024,768))
+  const h = 56;
+  const L = `0,768 512,1024 512,${1024 + h} 0,${768 + h}`, R = `512,1024 1024,768 1024,${768 + h} 512,${1024 + h}`;
+  defs.push(night
+    ? `<linearGradient id="pzL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#202A3B"/><stop offset="1" stop-color="#121924"/></linearGradient><linearGradient id="pzR" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#151C29"/><stop offset="1" stop-color="#0C1119"/></linearGradient>`
+    : `<linearGradient id="pzL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#A3ABB5"/><stop offset="1" stop-color="#939BA6"/></linearGradient><linearGradient id="pzR" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#737C88"/><stop offset="1" stop-color="#66707C"/></linearGradient>`);
+  back.push(`<polygon points="${L}" fill="url(#pzL)"/><polygon points="${R}" fill="url(#pzR)"/>`);
+  back.push(night
+    ? `<polyline points="0,768 512,1024 1024,768" fill="none" stroke="#FFD9A0" stroke-width="7" stroke-opacity=".35"/><polyline points="0,768 512,1024 1024,768" fill="none" stroke="#FFF1D8" stroke-width="1.8"/><polyline points="0,${768 + h} 512,${1024 + h} 1024,${768 + h}" fill="none" stroke="#9FB4D8" stroke-width="1" stroke-opacity=".35"/>`
+    : `<polyline points="0,768 512,1024 1024,768" fill="none" stroke="#FBF8F1" stroke-width="2.6"/>`);
+
+  // --- arch glow
   const [ax, ay] = P("arch_center");
-  const g = glow(ax, ay, 250, "#FFD27A", { ry: 230, opacity: 0.42, cls: "archGlow" });
+  const g = glow(ax, ay, 230, "#FFD9A8", { ry: 220, opacity: night ? 0.38 : 0.14, cls: "archGlow" });
   defs.push(g.defs);
   parts.push(g.el);
-  const g2 = glow(ax, ay + 40, 120, "#FFE7B0", { ry: 150, opacity: 0.35, cls: "archCore" });
-  defs.push(g2.defs);
-  parts.push(g2.el);
-
-  // sparkles along the arch curve (quadratic through feet and crown)
   const [lx, ly] = P("arch_left"), [rx, ry] = P("arch_right"), [tx, ty] = P("arch_top");
   const cx = 2 * tx - (lx + rx) / 2, cy = 2 * ty - (ly + ry) / 2;
-  const rand = rng(11);
-  for (let i = 0; i < 14; i++) {
-    const t = (i + 0.5) / 14;
-    const x = (1 - t) ** 2 * lx + 2 * (1 - t) * t * cx + t ** 2 * rx + (rand() - 0.5) * 30;
-    const y = (1 - t) ** 2 * ly + 2 * (1 - t) * t * cy + t ** 2 * ry + (rand() - 0.5) * 20 - 10;
-    const s = (3 + rand() * 4).toFixed(1);
-    parts.push(`<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><path class="spark" style="animation-delay:${(-rand() * 3).toFixed(2)}s" d="M0 -${s} L${s / 4} 0 L0 ${s} L-${s / 4} 0Z M-${s} 0 L0 ${s / 4} L${s} 0 L0 -${s / 4}Z" fill="#FFF3D1"/></g>`);
-  }
+  parts.push(`<path class="archLine" d="M${lx} ${ly} Q${cx.toFixed(1)} ${cy.toFixed(1)} ${rx} ${ry}" fill="none" stroke="url(#pzSweep)" stroke-width="5" stroke-linecap="round" pathLength="100" stroke-dasharray="18 82"/>`);
+  defs.push(`<linearGradient id="pzSweep" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#FFF6E6" stop-opacity="${night ? 0.9 : 0.6}"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>`);
 
-  // --- fountain: ripples on the basin + spray
-  const [wx, wy] = P("fountain_water");
-  const [w0x, w0y] = P("water_0");
-  const k = Math.hypot(w0x - wx, 2 * (w0y - wy)); // projected radius of the basin
-  for (let i = 0; i < 3; i++)
-    parts.push(`<ellipse class="ripple" style="animation-delay:${i}s" cx="${wx}" cy="${wy}" rx="${(k * 0.9).toFixed(1)}" ry="${(k * 0.45).toFixed(1)}" fill="none" stroke="#E6FFFB" stroke-width="2"/>`);
-  const [fx, fy] = P("fountain_top");
-  for (let i = 0; i < 10; i++) {
-    const dx = ((i % 5) - 2) * 9 + (i > 4 ? 4 : -4);
-    parts.push(`<g transform="translate(${fx} ${fy})"><circle class="drop" style="--dx:${dx}px;animation-delay:${(i * 0.17).toFixed(2)}s" r="2.4" fill="#BFF3EE"/></g>`);
+  // --- reflecting pool shimmer
+  const rand = rng(5);
+  for (let i = 0; i < 3; i++) {
+    const [px, py] = P(`pool${i}`);
+    parts.push(`<ellipse class="rip" style="animation-delay:${i * 1.3}s" cx="${px}" cy="${py}" rx="22" ry="11" fill="none" stroke="#DFF7F4" stroke-width="1.2"/>`);
   }
+  const [pcx, pcy] = P("pool_c");
+  for (let i = 0; i < 7; i++)
+    parts.push(`<line class="glint" style="animation-delay:${(-rand() * 4).toFixed(2)}s" x1="${(pcx - 90 + rand() * 180).toFixed(1)}" y1="${(pcy - 40 + rand() * 80).toFixed(1)}" x2="${(pcx - 78 + rand() * 180).toFixed(1)}" y2="${(pcy - 40 + rand() * 80).toFixed(1)}" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/>`);
 
-  // --- lamps
+  // --- bollard glows
   for (let i = 0; i < 6; i++) {
     if (!A[`lamp${i}`]) continue;
     const [x, y] = P(`lamp${i}`);
-    const lg = glow(x, y, 46, "#FFD27A", { opacity: 0.55, cls: `lamp l${i % 3}` });
+    const lg = glow(x, y + 4, 30, "#FFD9A8", { ry: 16, opacity: night ? 0.6 : 0.12, cls: `lamp l${i % 3}` });
     defs.push(lg.defs);
     parts.push(lg.el);
   }
 
-  // --- Tribe Center sign (local 200 x 52)
-  defs.push(`<linearGradient id="tcShine" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>`);
-  const sign = `<rect width="200" height="52" rx="6" fill="#1C2430"/>
-    <rect x="3" y="3" width="194" height="46" rx="5" fill="none" stroke="${C.signs}" stroke-width="2" opacity=".8"/>
-    <text x="100" y="35" text-anchor="middle" font-family="${SANS}" font-weight="800" font-size="27" fill="${C.signs}">Tribe Center</text>
-    <rect class="shine" x="-60" y="0" width="50" height="52" fill="url(#tcShine)"/>`;
-  parts.push(onQuad(A.sign, 200, 52, sign, { id: "tcSign" }));
+  // --- Tribe Center sign (local 220 x 44)
+  parts.push(onQuad(A.sign, 220, 44, `<rect width="220" height="44" fill="#F4F2EE"/>
+    <text x="110" y="30" text-anchor="middle" font-family="${SANS}" font-weight="700" font-size="22" letter-spacing=".5" fill="#10151D">Tribe Center</text>
+    <rect class="signLine" x="78" y="36" width="64" height="2" rx="1" fill="${C.signs}"/>`, { id: "pzSign" }));
 
-  // --- notice board (local 130 x 85): three notes take turns
-  const notes = [
-    { x: 8, y: 8, w: 52, h: 32, c: C.outline, t: ["Buildathon", "tonight"] },
-    { x: 68, y: 10, w: 54, h: 30, c: C.signs, t: ["New", "neighbor!"] },
-    { x: 18, y: 46, w: 60, h: 32, c: C.screens, t: ["Meet the", "owners"] },
-    { x: 86, y: 48, w: 36, h: 30, c: "#E98AA8", t: ["$10", "vibes"] },
-  ];
-  const board = `<rect width="130" height="85" fill="#2E3846"/>` + notes.map((n, i) => `<g class="note n${i}">
-      <rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="2" fill="${n.c}"/>
-      <circle cx="${n.x + n.w / 2}" cy="${n.y + 3}" r="2.2" fill="${C.red}"/>
-      ${n.t.map((s, j) => `<text x="${n.x + 4}" y="${n.y + 14 + j * 9}" font-family="${SANS}" font-weight="700" font-size="7.5" fill="${C.ink}">${s}</text>`).join("")}</g>`).join("");
-  parts.push(onQuad(A.notice, 130, 85, board, { id: "tcBoard" }));
+  // --- community board (local 110 x 70)
+  const notes = [["Buildathon tonight", C.signs], ["New neighbor moved in", C.screens], ["Meet the owners", "#E98AA8"]];
+  parts.push(onQuad(A.notice, 110, 70, `<rect width="110" height="70" fill="#1C2430"/>
+    <text x="8" y="13" font-family="${SANS}" font-size="6.5" font-weight="800" letter-spacing=".8" fill="${C.signs}">TRIBE BOARD</text>
+    ${notes.map(([t, c], i) => `<g class="nt n${i}"><rect x="8" y="${19 + i * 16}" width="94" height="13" rx="3" fill="#263142"/><circle cx="15" cy="${25.5 + i * 16}" r="3" fill="${c}"/><text x="22" y="${27.5 + i * 16}" font-family="${SANS}" font-size="5.8" font-weight="700" fill="#fff">${t}</text></g>`).join("")}`, { id: "pzBoard" }));
 
   const css = `
-.archGlow{animation:archGlow 5s ease-in-out infinite}
+.archGlow{animation:archGlow 6s ease-in-out infinite}
 @keyframes archGlow{0%,100%{opacity:.7}50%{opacity:1}}
-.archCore{animation:archGlow 5s ease-in-out infinite reverse}
-.spark{transform-origin:center;opacity:0;animation:spark 3s ease-in-out infinite}
-@keyframes spark{0%,100%{opacity:0;transform:scale(.3)}50%{opacity:1;transform:scale(1)}}
-.ripple{transform-origin:center;opacity:0;animation:ripple 3s ease-out infinite}
-@keyframes ripple{0%{transform:scale(.25);opacity:.9}100%{transform:scale(1);opacity:0}}
-.drop{opacity:0;animation:drop 1.7s cubic-bezier(.3,.6,.6,1) infinite}
-@keyframes drop{0%{transform:translate(0,0);opacity:0}10%{opacity:1}45%{transform:translate(calc(var(--dx)*.6),-26px)}100%{transform:translate(var(--dx),22px);opacity:0}}
-.lamp{animation:lamp 4s ease-in-out infinite}
-.l1{animation-delay:-1.3s}.l2{animation-delay:-2.6s}
+.archLine{animation:archLine 7s ease-in-out infinite}
+@keyframes archLine{from{stroke-dashoffset:100}to{stroke-dashoffset:-100}}
+.rip{transform-origin:center;opacity:0;animation:rip 4s ease-out infinite}
+@keyframes rip{0%{transform:scale(.3);opacity:.8}100%{transform:scale(1.6);opacity:0}}
+.glint{opacity:0;animation:glint 4s ease-in-out infinite}
+@keyframes glint{0%,100%{opacity:0}50%{opacity:.7}}
+.lamp{animation:lamp 5s ease-in-out infinite}.l1{animation-delay:-1.6s}.l2{animation-delay:-3.2s}
 @keyframes lamp{0%,100%{opacity:.75}50%{opacity:1}}
-.shine{animation:shine 5s ease-in-out infinite}
-@keyframes shine{0%,60%{transform:translateX(0)}100%{transform:translateX(320px)}}
-.note{animation:note 8s ease-in-out infinite}
-.n1{animation-delay:2s}.n2{animation-delay:4s}.n3{animation-delay:6s}
-@keyframes note{0%,20%,100%{transform:translateY(0)}8%{transform:translateY(-3px)}}`;
+.signLine{transform-origin:center;animation:signLine 6s ease-in-out infinite}
+@keyframes signLine{0%,100%{transform:scaleX(.6)}50%{transform:scaleX(1)}}
+.nt{animation:nt 9s ease-in-out infinite}.n1{animation-delay:3s}.n2{animation-delay:6s}
+@keyframes nt{0%,25%,100%{transform:translateX(0)}8%{transform:translateX(3px)}}`;
   return { css, defs: defs.join(""), back: back.join(""), body: parts.join("\n") };
 }
