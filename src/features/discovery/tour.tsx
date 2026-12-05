@@ -121,7 +121,7 @@ function TourCard() {
         u.voice = voice;
         u.lang = voice.lang;
       } else u.lang = "en-GB";
-      u.rate = 1;
+      u.rate = 0.97;
       u.pitch = 1;
       u.onstart = () => {
         setCharAt(part.start);

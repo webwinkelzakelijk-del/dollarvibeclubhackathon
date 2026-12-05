@@ -214,7 +214,9 @@ export default function Harness() {
                     </polygon>
                   </svg>
                 )}
-                {EXTENSIONS.map((x) => x.TileOverlay && <x.TileOverlay key={x.id} room={r} />)}
+                <div style={{ position: "absolute", left: b.left, top: b.top, width: b.width, height: b.height, pointerEvents: "none" }}>
+                  {EXTENSIONS.map((x) => x.TileOverlay && <x.TileOverlay key={x.id} room={r} />)}
+                </div>
               </div>
             );
           })}

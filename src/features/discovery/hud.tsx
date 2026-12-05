@@ -114,13 +114,13 @@ export function DiscoveryHud() {
         <button
           type="button"
           className="vtd-btn icon"
-          title="Random room"
-          aria-label="Take me to a random room"
+          title="Visit a random business"
+          aria-label="Visit a random business"
           onClick={() => {
             setRollKey((k) => k + 1);
             panelStore.set(null);
             const r = goRandom(world);
-            if (r) world.toast(`Rolling the dice... ${r.profile.name}`, { tone: "info", durationMs: 2200 });
+            if (r) world.toast(`Visiting ${r.profile.name}`, { tone: "info", durationMs: 2200 });
           }}
         >
           <span key={rollKey} className={rollKey ? "vtd-roll" : undefined} style={{ display: "inline-flex" }}>
@@ -147,7 +147,7 @@ export function DiscoveryHud() {
           }}
         >
           <IconTour size={18} />
-          {tour.status === "loading" ? "Preparing tour..." : touring ? "Touring..." : "Take the tour"}
+          {tour.status === "loading" ? "Preparing tour…" : touring ? "Tour in progress" : "Guided tour"}
         </button>
         {shared && (
           <span className="vtd-chipbar">

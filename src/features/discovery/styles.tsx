@@ -13,20 +13,19 @@ const css = String.raw`
 @keyframes vtd-breathe { 0%,100% { opacity: .55 } 50% { opacity: 1 } }
 .vtd-flow { animation: vtd-flow 1.6s linear infinite; }
 @keyframes vtd-flow { to { stroke-dashoffset: -40; } }
-.vtd-node { transform-box: fill-box; transform-origin: center; animation: vtd-node 2.4s ease-in-out infinite; }
-@keyframes vtd-node { 0%,100% { transform: scale(.7); opacity: .5 } 50% { transform: scale(1.15); opacity: 1 } }
-.vtd-label { position: absolute; pointer-events: none; transform-origin: 50% 100%; animation: vtd-pop .28s cubic-bezier(.2,.9,.3,1.3) both; }
-@keyframes vtd-pop { from { opacity: 0; translate: 0 6px; } to { opacity: 1; translate: 0 0; } }
-.vtd-label-card { width: 300px; background: rgba(18,26,48,.9); border: 1px solid rgba(242,192,107,.55); border-radius: 14px; padding: 7px 11px 8px; color: var(--vtd-ink); font-size: 12px; line-height: 1.36; box-shadow: 0 8px 24px rgba(4,8,20,.55), 0 0 18px rgba(242,192,107,.18); }
+.vtd-node { transform-box: fill-box; transform-origin: center; animation: vtd-node 3s ease-in-out infinite; }
+@keyframes vtd-node { 0%,100% { transform: scale(.8); opacity: .2 } 50% { transform: scale(1.1); opacity: .45 } }
+.vtd-label { position: absolute; pointer-events: none; transform-origin: 50% 100%; animation: vtd-pop .32s ease-out both; }
+@keyframes vtd-pop { from { opacity: 0; translate: 0 4px; } to { opacity: 1; translate: 0 0; } }
+.vtd-label-card { width: 300px; background: rgba(18,26,48,.9); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border: 1px solid rgba(242,192,107,.55); border-radius: 14px; padding: 7px 11px 8px; color: var(--vtd-ink); font-size: 12px; line-height: 1.36; box-shadow: 0 8px 24px rgba(4,8,20,.55), 0 0 18px rgba(242,192,107,.18); }
 .vtd-label-row { margin-top: 5px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.vtd-label-row span { color: var(--vtd-sign); font-weight: 700; }
-.vtd-pill { padding: 3px 10px; border-radius: 999px; background: var(--vtd-gold, #F2C06B); color: #1b1407; font-size: 12px; font-weight: 750; white-space: nowrap; box-shadow: 0 4px 14px rgba(242,192,107,.35); }
-.vtd-label-card b { color: var(--vtd-sign); font-weight: 650; display: block; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 2px; }
+.vtd-label-row span { color: var(--vtd-ink); font-weight: 700; }
+.vtd-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 8px; border-radius: 999px; background: rgba(18,26,48,.88); border: 1px solid rgba(244,241,233,.22); color: var(--vtd-ink); font-size: 12px; font-weight: 650; white-space: nowrap; box-shadow: 0 6px 18px rgba(4,8,20,.5); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.vtd-pill i { width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 8px currentColor; }
+.vtd-label-card b { color: rgba(244,241,233,.6); font-weight: 650; display: block; font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; margin-bottom: 2px; }
 
 /* ---------- tile overlays ---------- */
 .vtd-new { position: absolute; pointer-events: none; }
-.vtd-ribbon { animation: vtd-sway 3.2s ease-in-out infinite; transform-origin: 0 0; }
-@keyframes vtd-sway { 0%,100% { transform: rotate(0deg) } 50% { transform: rotate(-2.5deg) } }
 .vtd-shimmer { animation: vtd-shimmer 3.6s ease-in-out infinite; }
 @keyframes vtd-shimmer { 0% { transform: translateX(-340px); opacity: 0 } 15% { opacity: 1 } 60% { opacity: 1 } 75%,100% { transform: translateX(340px); opacity: 0 } }
 .vtd-ring { animation: vtd-ring 2.2s ease-in-out infinite; }
@@ -53,7 +52,7 @@ const css = String.raw`
 .vtd-input::placeholder { color: rgba(244,241,233,.55); }
 .vtd-search svg { position: absolute; z-index: 1; left: 14px; top: 50%; translate: 0 -50%; pointer-events: none; opacity: .8; }
 .vtd-panel { background: var(--vtd-glass); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); border: 1px solid var(--vtd-glass-b); border-radius: 20px; box-shadow: 0 14px 40px rgba(4,8,20,.55), inset 0 1px 0 rgba(255,255,255,.05); max-height: min(58vh, 520px); overflow: auto; overscroll-behavior: contain; animation: vtd-drop .22s cubic-bezier(.2,.9,.3,1.15) both; -webkit-overflow-scrolling: touch; }
-@keyframes vtd-drop { from { opacity: 0; transform: translateY(-6px) scale(.98) } to { opacity: 1; transform: none } }
+@keyframes vtd-drop { from { opacity: 0; transform: translateY(-4px) } to { opacity: 1; transform: none } }
 .vtd-panel h3 { margin: 0; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--vtd-sign); font-weight: 700; }
 .vtd-sec { padding: 12px 16px; border-bottom: 1px solid rgba(244,241,233,.08); }
 .vtd-sec:last-child { border-bottom: 0; }
@@ -76,7 +75,7 @@ const css = String.raw`
 @media (max-width: 480px) { .vtd-hide-sm { display: none; } .vtd-panel { max-height: 46vh; } }
 
 /* ---------- tour ---------- */
-.vtd-tour { position: absolute; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); translate: -50% 0; width: min(560px, calc(100vw - 24px)); pointer-events: auto; color: var(--vtd-ink); animation: vtd-rise .35s cubic-bezier(.2,.9,.3,1.1) both; }
+.vtd-tour { position: absolute; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); translate: -50% 0; width: min(560px, calc(100vw - 24px)); pointer-events: auto; color: var(--vtd-ink); animation: vtd-rise .4s ease-out both; }
 @keyframes vtd-rise { from { opacity: 0; transform: translateY(16px) } to { opacity: 1; transform: none } }
 .vtd-tour-card { background: rgba(18,26,48,.86); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); border: 1px solid rgba(242,192,107,.45); border-radius: 22px; box-shadow: 0 18px 50px rgba(4,8,20,.6), 0 0 30px rgba(242,192,107,.12); overflow: hidden; }
 .vtd-tour-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px 0; }
@@ -117,11 +116,11 @@ const css = String.raw`
 
 .vtd-spin { animation: vtd-spin .9s linear infinite; }
 @keyframes vtd-spin { to { transform: rotate(360deg) } }
-.vtd-roll { animation: vtd-roll .6s cubic-bezier(.3,1.4,.5,1) both; }
-@keyframes vtd-roll { from { transform: rotate(-200deg) scale(.6) } to { transform: none } }
+.vtd-roll { animation: vtd-roll .5s ease-out both; }
+@keyframes vtd-roll { from { transform: rotate(-120deg); opacity: .4 } to { transform: none; opacity: 1 } }
 
 @media (prefers-reduced-motion: reduce) {
-  .vtd-net, .vtd-flow, .vtd-node, .vtd-ribbon, .vtd-shimmer, .vtd-ring, .vtd-wave i, .vtd-roll, .vtd-spin, .vtd-label, .vtd-panel, .vtd-tour, .vtd-vignette, .vtd-chipbar { animation: none !important; }
+  .vtd-net, .vtd-flow, .vtd-node, .vtd-shimmer, .vtd-ring, .vtd-wave i, .vtd-roll, .vtd-spin, .vtd-label, .vtd-panel, .vtd-tour, .vtd-vignette, .vtd-chipbar { animation: none !important; }
   .vtd-shimmer { opacity: 0; }
   .vtd-btn, .vtd-dot { transition: none; }
 }

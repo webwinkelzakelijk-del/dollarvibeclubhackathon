@@ -31,10 +31,10 @@ export function NeighboursTab({ room }: RoomProps) {
     <div className="vtd" style={{ display: "grid", gap: 14 }}>
       <DiscoveryStyles />
       <div>
-        <div style={{ fontSize: 20, fontWeight: 750, lineHeight: 1.2 }}>Neighbours {room.profile.name} should meet</div>
+        <div style={{ fontSize: 20, fontWeight: 750, lineHeight: 1.2 }}>Neighbours you should meet</div>
         <div style={{ fontSize: 13.5, opacity: 0.72, marginTop: 4 }}>
-          Picked from what each business does, who it serves and what it needs.{" "}
-          {data?.source === "claude" || data?.source === "mixed" ? "Introductions written by Claude." : "Follow the glowing walkways on the map."}
+          Recommended connections for {room.profile.name}, based on what each business offers, who it serves and what it needs.{" "}
+          {data?.source === "claude" || data?.source === "mixed" ? "Introductions written by Claude." : "Follow the lit walkways on the map."}
         </div>
       </div>
       {list === null ? (
@@ -146,7 +146,7 @@ export function DiscoveryActions({ room }: RoomProps) {
             setOpen((o) => !o);
           }}
         >
-          <IconCollection size={18} /> Collect
+          <IconCollection size={18} /> Add to collection
         </button>
         {open && <CollectPopover slug={room.slug} name={room.profile.name} />}
       </span>

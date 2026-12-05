@@ -152,7 +152,7 @@ export async function getMatches(opts: { rooms?: LiveRoom[]; enrich?: boolean } 
 
 const MATCH_SYSTEM = `You are the matchmaker of Vibe Tribe, an isometric world where small businesses and creators open rooms side by side.
 For one business you get up to 6 candidate neighbours. Choose the 3 they should meet first: favour concrete, complementary value (one offers what the other needs), then shared audience or craft.
-For each pick write one short, warm, specific line (max 28 words) on why these two should meet, naming both. No hype, no emojis, no invented facts or numbers.
+For each pick write one short, warm, professional, specific line (max 28 words) on why these two should meet, naming both. No hype, no slang, no emojis, no invented facts or numbers.
 Reply with JSON only: {"picks":[{"slug":"...","intro":"..."}]}`;
 
 function brief(r: LiveRoom): string {
@@ -245,7 +245,7 @@ export async function getMatchesFor(slug: string): Promise<{ room: LiveRoom; mat
 export type TourResponse = TourScript & { pending: boolean };
 
 const TOUR_SYSTEM = `You narrate a guided walking tour of Vibe Tribe, an isometric world of small business rooms. The tour is read aloud by a speech synthesizer and shown as captions.
-For each stop write ONE short paragraph (40-70 words): warm, concrete, conversational, second person. Say what the business does and who runs it, using only the facts given. End every stop except the last with a natural bridge to the next stop that says why the two are related (use the hint). The last stop closes the tour in one sentence inviting the visitor to tap a mainframe and meet an owner.
+For each stop write ONE short paragraph (40-70 words) in a calm, professional, warm voice, like a knowledgeable host walking a guest through a business district. Concrete and conversational, second person. Say what the business does and who runs it, using only the facts given. End every stop except the last with a natural bridge to the next stop that says why the two are related (use the hint). The last stop closes the tour in one sentence inviting the visitor to step into a room and meet its owner.
 No emojis, no markdown, no invented numbers or claims, no exclamation marks in a row.
 Reply with JSON only: {"title":"...","stops":[{"slug":"...","text":"..."}]} with the stops in the given order.`;
 

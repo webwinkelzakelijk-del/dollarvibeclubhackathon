@@ -77,11 +77,31 @@ function useReducedMotion(): boolean {
   return r;
 }
 
+/** Room silhouette in 512-canvas units: floor diamond + props rising above it. */
+const HIT_POLY: [number, number][] = [
+  [0, 384],
+  [28, 214],
+  [256, 120],
+  [484, 214],
+  [512, 384],
+  [256, 512],
+];
+function inPolygon(x: number, y: number, poly: [number, number][]): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i];
+    const [xj, yj] = poly[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
 /** Track which room the (mouse) pointer is over, via the host's screenToWorld + iso inverse. No DOM hit areas. */
 function usePointerHover() {
   const { camera, rooms } = useWorld();
   useEffect(() => {
     const by = new Map(rooms.map((r) => [`${r.x},${r.y}`, r.slug]));
+    const frontToBack = [...rooms].sort((a, b) => b.x + b.y - (a.x + a.y) || b.x - a.x);
     let raf = 0;
     let last: PointerEvent | null = null;
     const apply = () => {
@@ -89,13 +109,26 @@ function usePointerHover() {
       if (!last) return;
       const t = last.target as Element | null;
       // Ignore the pointer while it is over HUD / panels / profile UI (anything outside the world stage).
-      if (t?.closest?.("[data-vt-ui],.vtd-hud,.vtd-tour,button,input,a,[role=dialog]")) {
+      if (t?.closest?.("[data-vt-ui],.vtd-hud,.vtd-tour,.vtd-panel,.vt-dock,[role=dialog],input,textarea")) {
         hoverStore.set(null);
         return;
       }
       const w = camera.screenToWorld(last.clientX, last.clientY);
-      const c = worldToCell(w.x, w.y);
-      hoverStore.set(by.get(`${Math.floor(c.x)},${Math.floor(c.y)}`) ?? null);
+      // Same idea as the host's hit test: front-most room whose floor + prop silhouette contains the point.
+      let hit: string | null = null;
+      for (const r of frontToBack) {
+        const box = roomArtBox(r.x, r.y);
+        const s = 512 / box.width;
+        if (inPolygon((w.x - box.left) * s, (w.y - box.top) * s, HIT_POLY)) {
+          hit = r.slug;
+          break;
+        }
+      }
+      if (!hit) {
+        const c = worldToCell(w.x, w.y);
+        hit = by.get(`${Math.floor(c.x)},${Math.floor(c.y)}`) ?? null;
+      }
+      hoverStore.set(hit);
     };
     const move = (e: PointerEvent) => {
       if (e.pointerType !== "mouse") return;
@@ -121,42 +154,49 @@ function isMine(w: { a: string; b: string }, slug: string, mine: Match[] | undef
   return Boolean(other && (!mine || mine.some((m) => m.slug === other)));
 }
 
+export const brandOf = (r: LiveRoom | undefined) => r?.profile.brand?.primary ?? "#F2C06B";
+
+/** Gradient that runs brand(A) -> soft light -> brand(B) along a walkway. */
+function WalkGradient({ id, w, by }: { id: string; w: Walk; by: Map<string, LiveRoom> }) {
+  const p0 = w.route.points[0];
+  const p1 = w.route.points[w.route.points.length - 1];
+  return (
+    <linearGradient id={id} gradientUnits="userSpaceOnUse" x1={p0.x} y1={p0.y} x2={p1.x === p0.x && p1.y === p0.y ? p0.x + 1 : p1.x} y2={p1.y}>
+      <stop offset="0" stopColor={brandOf(by.get(w.a))} />
+      <stop offset=".32" stopColor="#F4F1E9" />
+      <stop offset=".68" stopColor="#F4F1E9" />
+      <stop offset="1" stopColor={brandOf(by.get(w.b))} />
+    </linearGradient>
+  );
+}
+
+const gid = (w: Walk, k: string) => `vtd-${k}-${w.a}-${w.b}`.replace(/[^a-zA-Z0-9_-]/g, "_");
+
+/**
+ * GroundLayer: a soft halo under each walkway. Hosts that leave streets between plinths show it in the gaps;
+ * the crisp lines + pulses live in the SkyLayer so they stay visible when plinths sit edge to edge.
+ */
 export function WalkwaysGround() {
   const model = useWalkways();
-  const data = useStore(matchesStore);
-  const { slug } = useActiveSlug();
+  const { rooms } = useWorld();
   usePointerHover();
   if (!model) return <DiscoveryStyles />;
+  const by = new Map(rooms.map((r) => [r.slug, r]));
   const { left, top, width, height } = model.bounds;
   return (
     <>
       <DiscoveryStyles />
-      <svg
-        className="vtd"
-        aria-hidden
-        width={width}
-        height={height}
-        viewBox={`${left} ${top} ${width} ${height}`}
-        style={{ position: "absolute", left, top, overflow: "visible", pointerEvents: "none" }}
-      >
+      <svg className="vtd" aria-hidden width={width} height={height} viewBox={`${left} ${top} ${width} ${height}`} style={{ position: "absolute", left, top, overflow: "visible", pointerEvents: "none" }}>
+        <defs>
+          {model.walks.map((w) => (
+            <WalkGradient key={w.a + w.b} id={gid(w, "g")} w={w} by={by} />
+          ))}
+        </defs>
         <g className="vtd-net" fill="none" strokeLinecap="round" strokeLinejoin="round">
           {model.walks.map((w) => (
-            <g key={`${w.a}|${w.b}`} opacity={slug && isMine(w, slug, data?.matches[slug]) ? 0 : 1}>
-              <path d={w.route.d} stroke="#72C6BD" strokeOpacity={0.14} strokeWidth={26} />
-              <path d={w.route.d} stroke="#72C6BD" strokeOpacity={0.35} strokeWidth={3} />
-              <path d={w.route.d} stroke="#BFF3EC" strokeOpacity={0.9} strokeWidth={6} strokeDasharray="0.1 22" />
-            </g>
+            <path key={w.a + w.b} d={w.route.d} stroke={`url(#${gid(w, "g")})`} strokeOpacity={0.18} strokeWidth={24} />
           ))}
         </g>
-        {slug &&
-          model.walks
-            .filter((w) => isMine(w, slug, data?.matches[slug]))
-            .map((w) => (
-              <g key={`hl-${w.a}|${w.b}`} fill="none" strokeLinecap="round" strokeLinejoin="round">
-                <path d={w.route.d} stroke="#F2C06B" strokeOpacity={0.22} strokeWidth={30} />
-                <path d={w.route.d} stroke="#F2C06B" strokeOpacity={0.9} strokeWidth={6} />
-              </g>
-            ))}
       </svg>
     </>
   );
@@ -164,7 +204,7 @@ export function WalkwaysGround() {
 
 /* --------------------------------- SkyLayer ---------------------------------- */
 
-/** Over the rooms: travelling light pulses on the active walkways + intro labels on hover. */
+/** Over the rooms: the faint connection network, the active room's lit walkways with light pulses, and labels. */
 export function WalkwaysSky() {
   const model = useWalkways();
   const { slug, why } = useActiveSlug();
@@ -173,66 +213,110 @@ export function WalkwaysSky() {
   const [zoom, setZoom] = useState(() => camera.get().zoom || 1);
   useEffect(() => camera.onChange((c) => setZoom(c.zoom || 1)), [camera]);
   const data = useStore(matchesStore);
-  if (!model || !slug) return null;
-  const active = model.walks.filter((w) => isMine(w, slug, data?.matches[slug]));
-  if (!active.length) return null;
+  if (!model) return null;
   const by = new Map(rooms.map((r) => [r.slug, r]));
-  const mine: Match[] = data?.matches[slug] ?? [];
+  const mine: Match[] = slug ? data?.matches[slug] ?? [] : [];
+  const active = slug ? model.walks.filter((w) => isMine(w, slug, data?.matches[slug])) : [];
+  const activeKeys = new Set(active.map((w) => w.a + "|" + w.b));
   const { left, top, width, height } = model.bounds;
   const labelScale = Math.min(2.2, Math.max(0.7, 0.9 / zoom));
-  const showLabels = why === "hover" || why === "entered";
+  const showLabels = Boolean(slug) && (why === "hover" || why === "entered");
+  const ends = new Map<string, { x: number; y: number; c: string }>();
+  for (const w of model.walks) {
+    const p0 = w.route.points[0];
+    const p1 = w.route.points[w.route.points.length - 1];
+    ends.set(`${p0.x},${p0.y}`, { ...p0, c: brandOf(by.get(w.a)) });
+    ends.set(`${p1.x},${p1.y}`, { ...p1, c: brandOf(by.get(w.b)) });
+  }
   return (
     <div className="vtd" style={{ position: "absolute", left: 0, top: 0, pointerEvents: "none" }}>
+      <DiscoveryStyles />
       <svg aria-hidden width={width} height={height} viewBox={`${left} ${top} ${width} ${height}`} style={{ position: "absolute", left, top, overflow: "visible" }}>
+        <defs>
+          {model.walks.map((w) => (
+            <WalkGradient key={w.a + w.b} id={gid(w, "s")} w={w} by={by} />
+          ))}
+        </defs>
+        {/* faint network, always on */}
+        <g className="vtd-net" fill="none" strokeLinecap="round" strokeLinejoin="round" opacity={slug ? 0.45 : 1}>
+          {model.walks
+            .filter((w) => !activeKeys.has(w.a + "|" + w.b))
+            .map((w) => (
+              <path key={w.a + w.b} d={w.route.d} stroke={`url(#${gid(w, "s")})`} strokeOpacity={0.34} strokeWidth={2.5} />
+            ))}
+          {[...ends.values()].map((e) => (
+            <circle key={`${e.x},${e.y}`} cx={e.x} cy={e.y} r={4.5} fill={e.c} opacity={0.8} />
+          ))}
+        </g>
+        {/* the active room's recommended connections */}
         {active.map((w) => {
-          // pulses always travel AWAY from the active room
           const forward = w.a === slug;
-          const dur = Math.max(1.6, w.route.length / 260);
+          const dur = Math.max(2.2, w.route.length / 200);
+          const p0 = w.route.points[0];
+          const p1 = w.route.points[w.route.points.length - 1];
           return (
-            <g key={`${w.a}|${w.b}`} fill="none" strokeLinecap="round" strokeLinejoin="round">
-              <path d={w.route.d} stroke="#F2C06B" strokeOpacity={0.5} strokeWidth={3} strokeDasharray="18 22" className={reduced ? undefined : "vtd-flow"} style={forward ? undefined : { animationDirection: "reverse" }} />
+            <g key={`a-${w.a}|${w.b}`} fill="none" strokeLinecap="round" strokeLinejoin="round">
+              <path d={w.route.d} stroke={`url(#${gid(w, "s")})`} strokeOpacity={0.22} strokeWidth={16} />
+              <path d={w.route.d} stroke={`url(#${gid(w, "s")})`} strokeOpacity={0.95} strokeWidth={3.5} />
+              {!reduced && (
+                <path d={w.route.d} stroke="#FFFFFF" strokeOpacity={0.8} strokeWidth={3.5} strokeDasharray="6 34" className="vtd-flow" style={forward ? undefined : { animationDirection: "reverse" }} />
+              )}
               {!reduced &&
                 [0, 0.5].map((off) => (
-                  <circle key={off} r={9} fill="#FFF4D6" opacity={0.95}>
+                  <circle key={off} r={6} fill="#FFFFFF" opacity={0.9}>
                     <animateMotion dur={`${dur}s`} begin={`${-off * dur}s`} repeatCount="indefinite" path={w.route.d} keyPoints={forward ? "0;1" : "1;0"} keyTimes="0;1" calcMode="linear" />
                   </circle>
                 ))}
-              {[w.route.points[0], w.route.points[w.route.points.length - 1]].map((p, i) => (
-                <circle key={i} className={reduced ? undefined : "vtd-node"} cx={p.x} cy={p.y} r={10} fill="#F2C06B" stroke="#10151D" strokeWidth={3} />
+              {[
+                { p: p0, c: brandOf(by.get(w.a)) },
+                { p: p1, c: brandOf(by.get(w.b)) },
+              ].map(({ p, c }, i) => (
+                <g key={i}>
+                  <circle className={reduced ? undefined : "vtd-node"} cx={p.x} cy={p.y} r={14} fill={c} opacity={0.3} />
+                  <circle cx={p.x} cy={p.y} r={7} fill={c} stroke="#F4F1E9" strokeWidth={2} />
+                </g>
               ))}
             </g>
           );
         })}
       </svg>
-      {showLabels && (() => {
-        const me = by.get(slug);
-        if (!me || !mine.length) return null;
-        const top = cellTop(me.x, me.y);
-        return (
-          <>
-            {mine.map((m) => {
-              const o = by.get(m.slug);
-              if (!o) return null;
-              const t = cellTop(o.x, o.y);
-              return (
-                <div key={`pill-${m.slug}`} className="vtd-label" style={{ left: t.x, top: t.y - 30, transform: `translate(-50%, -100%) scale(${labelScale})` }}>
-                  <div className="vtd-pill">{o.profile.name}</div>
-                </div>
-              );
-            })}
-            <div className="vtd-label" style={{ left: top.x, top: top.y - 70, transform: `translate(-50%, -100%) scale(${labelScale})` }}>
-              <div className="vtd-label-card">
-                <b>{me.profile.name} should meet</b>
-                {mine.map((m) => (
-                  <div key={m.slug} className="vtd-label-row">
-                    <span>{by.get(m.slug)?.profile.name}</span> {m.intro}
+      {showLabels &&
+        slug &&
+        (() => {
+          const me = by.get(slug);
+          if (!me || !mine.length) return null;
+          const t0 = cellTop(me.x, me.y);
+          return (
+            <>
+              {mine.map((m) => {
+                const o = by.get(m.slug);
+                if (!o) return null;
+                const t = cellTop(o.x, o.y);
+                return (
+                  <div key={`pill-${m.slug}`} className="vtd-label" style={{ left: t.x, top: t.y - 30, transform: `translate(-50%, -100%) scale(${labelScale})` }}>
+                    <div className="vtd-pill">
+                      <i style={{ background: brandOf(o) }} />
+                      {o.profile.name}
+                    </div>
                   </div>
-                ))}
+                );
+              })}
+              <div className="vtd-label" style={{ left: t0.x, top: t0.y - 70, transform: `translate(-50%, -100%) scale(${labelScale})` }}>
+                <div className="vtd-label-card" style={{ borderColor: brandOf(me) }}>
+                  <b>Recommended connections · {me.profile.name}</b>
+                  {mine.map((m) => {
+                    const o = by.get(m.slug);
+                    return (
+                      <div key={m.slug} className="vtd-label-row">
+                        <span style={{ color: o?.profile.brand?.primary ? undefined : undefined }}>{o?.profile.name}</span> {m.intro}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          </>
-        );
-      })()}
+            </>
+          );
+        })()}
     </div>
   );
 }
@@ -252,9 +336,10 @@ export function DiscoveryTile({ room }: RoomProps) {
   const isMatch = Boolean(slug && slug !== room.slug && data?.matches[slug]?.some((m) => m.slug === room.slug));
   const isNew = now !== null && isNewArrival(room, now);
   if (!isMatch && !isNew) return null;
+  // The host renders TileOverlay inside a box already positioned at roomArtBox (and raised with the tower).
   const box = roomArtBox(room.x, room.y);
   return (
-    <div className="vtd vtd-new" style={{ left: box.left, top: box.top, width: box.width, height: box.height }} aria-hidden>
+    <div className="vtd vtd-new" style={{ left: 0, top: 0, width: "100%", height: "100%" }} aria-hidden>
       <DiscoveryStyles />
       <svg width={box.width} height={box.height} viewBox={`0 0 ${TILE_W} ${TILE_W}`} style={{ overflow: "visible" }}>
         <defs>
@@ -267,7 +352,7 @@ export function DiscoveryTile({ room }: RoomProps) {
             <stop offset="1" stopColor="#FFF4D6" stopOpacity="0" />
           </linearGradient>
         </defs>
-        {isMatch && <polygon className="vtd-ring" points={floorPts(6)} fill="rgba(242,192,107,.10)" stroke="#F2C06B" strokeWidth={4} strokeLinejoin="round" />}
+        {isMatch && <polygon className="vtd-ring" points={floorPts(5)} fill="none" stroke={brandOf(room)} strokeWidth={3} strokeLinejoin="round" style={{ filter: `drop-shadow(0 0 6px ${brandOf(room)})` }} />}
         {isNew && (
           <>
             <g clipPath={`url(#vtd-floor-${room.slug})`}>
@@ -293,21 +378,20 @@ function floorPts(inset = 0): string {
   return [t, r, b, l].map((p) => p.join(",")).join(" ");
 }
 
-/** A banner hung along the tile's front-left edge (parallel to the 2:1 floor edge). */
+/** A small "New" tag fixed to the plinth's front-left edge (parallel to the 2:1 floor edge). */
 function NewRibbon({ placedAt, now }: { placedAt: string | null; now: number }) {
   // front-left floor edge runs from the left vertex (0,192) to the bottom vertex (128,256) in the 256 box
   const angle = (Math.atan2(64, 128) * 180) / Math.PI; // 26.57deg
   return (
-    <g transform={`translate(14 204) rotate(${angle})`}>
-      <g className="vtd-ribbon">
-        <path d="M0 0 H86 L78 11 L86 22 H0 Z" fill="#F2C06B" stroke="#10151D" strokeWidth={2} strokeLinejoin="round" />
-        <text x={8} y={16} fontSize={13} fontWeight={800} letterSpacing=".12em" fill="#10151D" fontFamily="var(--font-geist-sans), system-ui, sans-serif">
-          NEW
-        </text>
-        <text x={45} y={15.5} fontSize={8.5} fontWeight={600} fill="#10151D" opacity={0.8} fontFamily="var(--font-geist-sans), system-ui, sans-serif">
+    <g transform={`translate(22 205) rotate(${angle})`}>
+      <rect x={0} y={0} width={62} height={15} rx={7.5} fill="#10151D" fillOpacity={0.82} stroke="#F2C06B" strokeWidth={1.2} />
+      <circle className="vtd-ring" cx={9} cy={7.5} r={2.6} fill="#F2C06B" />
+      <text x={16} y={11} fontSize={9} fontWeight={700} letterSpacing=".08em" fill="#F4F1E9" fontFamily="var(--font-geist-sans), system-ui, sans-serif">
+        NEW
+        <tspan dx={4} fontWeight={500} fill="#F4F1E9" fillOpacity={0.65} letterSpacing="0">
           {shortAgo(placedAt, now)}
-        </text>
-      </g>
+        </tspan>
+      </text>
     </g>
   );
 }

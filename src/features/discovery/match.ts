@@ -478,11 +478,11 @@ export function templateTour(rooms: LiveRoom[], pairs: PairScore[], sig: string,
       nextReason = link.intro;
       next = ` Next we walk to ${n.profile.name}. ${link.intro}`;
     } else {
-      next = " That's the tour. Every room here is a door to someone new: tap a mainframe to meet the owner.";
+      next = " That concludes the tour. Step into any room and select its screen to meet the owner.";
     }
     return { slug, title: p.name, text: `${opener} ${body}${next}`.replace(/\s+/g, " ").trim(), nextReason };
   });
-  return { title: "Meet the neighbours", stops, source: "template", sig };
+  return { title: "Guided tour", stops, source: "template", sig };
 }
 
 /* ---------------------------------- new arrivals ----------------------------- */
