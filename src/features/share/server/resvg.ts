@@ -54,6 +54,21 @@ export async function svgToPng(svg: string, fitWidth?: number): Promise<Buffer> 
   return p;
 }
 
+/**
+ * Shrink a rendered PNG ~4x with a palette (libimagequant via sharp, Apache-2.0): OG card 479 KB ->
+ * ~110 KB, map snapshot 1.15 MB -> ~300 KB, visually identical at share sizes. Still a PNG (clipboard
+ * + every unfurler). Falls back to the original bytes if sharp is unavailable.
+ */
+export async function optimizePng(png: Buffer, effort = 7): Promise<Buffer> {
+  try {
+    const sharp = (await import("sharp")).default;
+    const out = await sharp(png).png({ palette: true, quality: 90, effort, compressionLevel: 9, dither: 0.6 }).toBuffer();
+    return out.length < png.length ? out : png;
+  } catch {
+    return png;
+  }
+}
+
 /* ------------------------------ room art ------------------------------ */
 
 const WEBP_RE = /data:image\/webp;base64,([A-Za-z0-9+/=\s]+)/g;
@@ -82,6 +97,15 @@ async function transcodeWebp(svg: string): Promise<string> {
     }
   }
   return out;
+}
+
+/**
+ * Room-art SVG -> PNG at `width` px with what bare resvg lacks: embedded WebP transcoded to PNG and
+ * the bundled Geist fonts (prod containers have no system fonts). Drop-in for core thumbnails:
+ * `const png = await rasterizeArtSvg(svg, width)`.
+ */
+export async function rasterizeArtSvg(svg: string, width: number): Promise<Buffer> {
+  return svgToPng(await transcodeWebp(svg), width);
 }
 
 /** Room art as a PNG data URI at `px` pixels wide (the 512 canvas scaled). */

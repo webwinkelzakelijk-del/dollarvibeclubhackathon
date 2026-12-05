@@ -1,5 +1,6 @@
 "use client";
-import { shareTargets, type ShareText } from "./links";
+import type { ShareText } from "./links";
+import { shareTargets } from "./targets";
 import { CopyButton, Icon, Modal, TargetGlyph, cx, styles as s, useCanShare, useCopy } from "./ui";
 
 /** Share sheet: native share (when available) + intent links + copy link. */

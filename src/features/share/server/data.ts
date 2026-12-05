@@ -12,6 +12,8 @@ export type ShareRoom = {
   y: number;
   versionId: string;
   artKind: "svg" | "png";
+  /** content hash: art URLs with ?h= are served immutable */
+  artHash: string | null;
   profile: Profile;
   mainframe: Mainframe;
   netVotes: number;
@@ -38,11 +40,12 @@ const cols = {
   y: schema.rooms.gridY,
   versionId: schema.roomVersions.id,
   artKind: schema.roomVersions.artKind,
+  artHash: schema.roomVersions.artHash,
   profile: schema.roomVersions.profile,
   mainframe: schema.roomVersions.mainframe,
 };
 
-type Row = { id: string; slug: string; x: number | null; y: number | null; versionId: string; artKind: "svg" | "png"; profile: Profile; mainframe: Mainframe };
+type Row = { id: string; slug: string; x: number | null; y: number | null; versionId: string; artKind: "svg" | "png"; artHash: string | null; profile: Profile; mainframe: Mainframe };
 
 function toShare(r: Row, net: number): ShareRoom {
   return { ...r, x: r.x!, y: r.y!, netVotes: net, tiles: towerTiles(net) };
