@@ -44,10 +44,7 @@ void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Positio
 const FREE = [[3, 0], [3, 1], [-1, 2], [3, 2], [0, 3], [1, 3], [-2, 0], [-2, 1], [2, -1], [-1, 3], [3, -1], [-2, 2]];
 const DEMO_NAMES = [["Lumen Labs", "AI tools"], ["Okto Café", "Food & drink"], ["Parcel Pilot", "Logistics"], ["Studio Nine", "Web design"], ["Fernwood", "Retail"], ["Quanta Bank", "Finance"]];
 
-export function BlocksHarness() {
-  const [onMap, setOnMap] = useState<boolean | null>(null);
-  useEffect(() => setOnMap(new URLSearchParams(location.search).get("map") === "holo"), []);
-  if (onMap === null) return null;
+export function BlocksHarness({ onMap = false }: { onMap?: boolean }) {
   return onMap ? <MapHarness /> : <StandInHarness />;
 }
 
