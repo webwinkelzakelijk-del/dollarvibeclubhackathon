@@ -26,6 +26,8 @@ export type ResolvedBuilding = {
   signText: string;
   rooftop: Rooftop;
   logo: string | null;
+  /** 3D only: LED accent colour when it must differ from the facade (neighbour hue separation) */
+  led?: string;
 };
 
 type ProfileLike = {

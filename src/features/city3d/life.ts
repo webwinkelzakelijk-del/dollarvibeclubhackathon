@@ -64,7 +64,7 @@ export class CityLife {
       .build();
     this.pods = new THREE.InstancedMesh(podG, cityMat, nPods);
     this.pods.frustumCulled = false;
-    const variants = kit ? [1, 2, 3, 4].map((k) => `prop__flyer_${k}`).filter((n) => kit.part(n)) : [];
+    const variants = kit ? kit.variants("prop__flyer") : [];
     if (variants.length) {
       const per = variants.map((_, vi) => Math.ceil((nPods - vi) / variants.length));
       this.kitFlyers = variants.map((n, vi) => new KitInstances(kit!, n, per[vi]));
@@ -73,7 +73,7 @@ export class CityLife {
     // trails: additive gradient quads behind each pod
     this.trailTex = gradientTexture();
     this.trailMat = new THREE.MeshBasicMaterial({ map: this.trailTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
-    const trailG = new THREE.PlaneGeometry(0.7, 0.03);
+    const trailG = new THREE.PlaneGeometry(0.9, 0.05);
     trailG.rotateX(-Math.PI / 2);
     trailG.translate(-0.37, 0, 0);
     this.trails = new THREE.InstancedMesh(trailG, this.trailMat, nPods);

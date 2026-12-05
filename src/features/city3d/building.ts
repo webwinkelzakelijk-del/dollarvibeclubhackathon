@@ -42,7 +42,7 @@ function hash(s: string) {
 export function buildBuilding(b: ResolvedBuilding, seedKey: string, slot: DecalSlot | null): BuiltBuilding {
   const p = new Parts();
   const r = rand(hash(seedKey));
-  const led = b.facade;
+  const led = b.led ?? b.facade;
   const ledE = emitOf(led, KIND.led, 1.6);
   const top = GF + b.floors * FH;
   const style = b.style;
