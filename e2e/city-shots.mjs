@@ -38,13 +38,13 @@ async function run(name, viewport, phone) {
     await page.waitForTimeout(1800);
   };
   if (!phone) {
-    await wheel(400, 4);
+    await wheel(400, 2);
     await shot("2-mid");
     await wheel(400, 10);
     await shot("3-far");
     await page.evaluate(() => document.querySelector('[aria-label="Recentre the map"]')?.click());
     await page.waitForTimeout(2200);
-    await wheel(-300, 3);
+    await wheel(-200, 1);
     await shot("4-close");
     const ov = page.locator(".vt-tile-overlay[data-slug=tommyyipxyz]").first();
     const b = await ov.boundingBox().catch(() => null);

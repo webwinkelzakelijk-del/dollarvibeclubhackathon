@@ -280,11 +280,11 @@ void main() {
   vec3 v = normalize(cameraPosition - vWorld);
   float fres = pow(1.0 - abs(dot(n, v)), 2.0);
   float g01 = clamp(y / max(h, 0.01), 0.0, 1.0);
-  vec3 col = uShadow * (0.13 + 0.12 * g01 + isTop * 0.1 + fres * 0.18);
+  vec3 col = uShadow * (0.12 + 0.1 * g01 + isTop * (0.03 + 0.05 * uDetail) + fres * 0.16);
   col += uShadow * line * 0.32;
   col += uShadow * vEdge * 0.35;
   col += winCol * win * 0.38 * uGain;
-  col += uOutline * rim * 0.2 * uGain;
+  col += uOutline * rim * (0.05 + 0.11 * uDetail) * uGain;
   float a = holoAtmos(vWorld) * smoothstep(0.3, 0.9, vProg);
   col = mix(uFogColor, col, a);
   float alpha = (0.8 + fres * 0.12 + rim * 0.1) * mix(0.4, 1.0, a);

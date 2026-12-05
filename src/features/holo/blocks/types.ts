@@ -73,6 +73,10 @@ export type BlockInfo = {
   base: P3;
   /** top centre (incl. vote floors and hover lift) */
   top: P3;
+  /** footprint (world x / z size) and body height incl. vote floors (no crown / sign) */
+  w: number;
+  d: number;
+  h: number;
 };
 
 export type BlocksHandle = {
@@ -116,11 +120,19 @@ export type BlocksHandle = {
   /** screen-space anchor of a block's top (label chip) in CSS px, or null when off-screen */
   labelAnchor: (slug: string) => { x: number; y: number } | null;
   info: (slug: string) => BlockInfo | null;
+  /** the live room behind a block (owner card) */
+  room?: (slug: string) => LiveRoom | null;
+  /** CSS px screen box of a building (ring cursor snap), null when off-screen / behind the camera */
+  screenBox: (slug: string) => { x: number; y: number; width: number; height: number } | null;
   /** every block (room list, minimap dots) */
   all: () => BlockInfo[];
   setSponsored: (slugs: string[]) => void;
   setTier: (tier: Tier) => void;
-  /** dim everything except these slugs (filters / search); null = all lit */
+  /** dim everything except these slugs (filters / search); null = all lit. A new non-empty set also flies to frame it. */
   highlight: (slugs: string[] | null) => void;
+  /** C-3 room cut: slice away the top `cut` (0..1) of a building (teal line on the cut, its sign + name hidden); null resets */
+  setRoomCut: (slug: string | null, cut: number) => void;
+  /** fly the camera to a brand's building (search) without entering it */
+  flyToBrand: (slug: string) => Promise<void>;
   dispose: () => void;
 };
