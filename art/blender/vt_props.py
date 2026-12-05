@@ -299,3 +299,62 @@ def disc_face(name, center, r, facing, mat):
         q = plane(f"{name}_q", 2 * r, 2 * r, (x, y - 0.011, z), None, "y")
     q.hide_render = True
     return d, q
+
+
+WALLS = {
+    "brick": ("#A0735A", "#94684F", "#5E4536", 0.42, 0.16, 0.018),
+    "stone": ("#C9BFAE", "#BDB29F", "#8E8371", 0.7, 0.32, 0.02),
+    "plaster": ("#D9CDB8", "#D3C6B0", "#C4B69E", 4.0, 4.0, 0.0),
+    "wood": ("#8A6347", "#7E5A40", "#5A3F2C", 4.0, 0.22, 0.012),
+    "concrete": ("#8E959E", "#878E97", "#6C727B", 1.2, 0.6, 0.012),
+}
+
+
+def room_shell(style="brick", h=2.0, left=True, right=True, t=0.14, trim="#5E4536", left_len=4.0, right_len=4.0):
+    """Back walls of the diorama: 'left' runs along the x=-2 edge (screen upper-left),
+    'right' along the y=+2 edge (screen upper-right). Inset so the floor edges stay clean."""
+    c1, c2, mort, bw, rh, ms = WALLS[style]
+    m = vt.tex_mat(f"wall_{style}", c1, c2, mort, bw, rh, ms, vertical=True, kind="stone")
+    tm = toon(f"trim_{style}", trim)
+    e = 2.0 - t / 2 - 0.02
+    out = {}
+    if left:
+        L = left_len
+        out["left"] = box("wall_left", (t, L, h), (-e, 2.0 - 0.02 - L / 2, 0), m)
+        box("wall_left_cap", (t + 0.06, L, 0.08), (-e, 2.0 - 0.02 - L / 2, h), tm)
+    if right:
+        L = right_len - (t if left else 0)
+        out["right"] = box("wall_right", (L, t, h), (-2.0 + 0.02 + (t if left else 0) + L / 2, e, 0), m)
+        box("wall_right_cap", (L, t + 0.06, 0.08), (-2.0 + 0.02 + (t if left else 0) + L / 2, e, h), tm)
+    return out
+
+
+def shelf_unit(name, loc, w=0.9, h=1.0, facing="x", wood="#7E5A40", items=None):
+    """Wall shelf with books/boxes (facing x: on the left wall, y: on the right wall)."""
+    x, y = loc
+    wm = toon(f"{name}_w", wood)
+    cols = items or ["#E2574C", "#F2C06B", "#72C6BD", "#E9E2D0", "#4E7FD1"]
+    for i, z in enumerate((h * 0.55, h)):
+        if facing == "x":
+            box(f"{name}_b{i}", (0.28, w, 0.04), (x, y, z), wm)
+        else:
+            box(f"{name}_b{i}", (w, 0.28, 0.04), (x, y, z), wm)
+        for j in range(4):
+            if (i + j) % 3 == 2:
+                continue
+            c = toon(f"{name}_c{(i * 4 + j) % len(cols)}", cols[(i * 4 + j) % len(cols)])
+            off = -w / 2 + 0.12 + j * (w - 0.2) / 3.4
+            bh = 0.2 + 0.06 * ((i + j) % 2)
+            if facing == "x":
+                box(f"{name}_i{i}{j}", (0.2, 0.08, bh), (x, y + off, z + 0.04), c)
+            else:
+                box(f"{name}_i{i}{j}", (0.08, 0.2, bh), (x + off, y, z + 0.04), c)
+
+
+def lantern(name, loc, z=0.0, s=1.0):
+    x, y = loc
+    m = toon(f"{name}_m", "#2B2F38", kind="metal")
+    box(f"{name}_base", (0.2 * s, 0.2 * s, 0.04 * s), (x, y, z), m)
+    box(f"{name}_glass", (0.16 * s, 0.16 * s, 0.22 * s), (x, y, z + 0.04 * s), emit(f"{name}_g", "#FFC870", 2.0))
+    cyl(f"{name}_top", 0.13 * s, 0.08 * s, (x, y, z + 0.26 * s), m, seg=4, r2=0.02).rotation_euler = (0, 0, math.radians(45))
+    vt.point_light(f"{name}_l", (x, y, z + 0.16 * s), "#FFC070", energy=25 * s, radius=0.1)

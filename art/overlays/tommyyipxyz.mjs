@@ -14,15 +14,15 @@ export default function overlay({ anchors: A }) {
   parts.push(g1.el);
 
   // --- big screen (local 216 x 131)
-  const W = 216, H = 131;
+  const W = 216, H = 126;
   const wave = Array.from({ length: 55 }, (_, i) => {
     const x = i * 8;
-    const y = 104 + Math.sin((2 * Math.PI * 2 * x) / 216) * 7 + Math.sin((2 * Math.PI * 5 * x) / 216) * 3;
+    const y = 100 + Math.sin((2 * Math.PI * 2 * x) / 216) * 7 + Math.sin((2 * Math.PI * 5 * x) / 216) * 3;
     return `${x},${y.toFixed(1)}`;
   }).join(" ");
   const big = `
     <defs><linearGradient id="tyBg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#173C4B"/><stop offset="1" stop-color="#0F2430"/></linearGradient></defs>
+      <stop offset="0" stop-color="#2E46A0"/><stop offset="1" stop-color="#1B2A66"/></linearGradient></defs>
     <rect width="${W}" height="${H}" fill="url(#tyBg)"/>
     <g opacity=".18" stroke="${C.screens}" stroke-width=".6">${Array.from({ length: 12 }, (_, i) => `<line x1="0" y1="${i * 11 + 4}" x2="${W}" y2="${i * 11 + 4}"/>`).join("")}</g>
     <g class="sweep"><rect x="-40" y="0" width="40" height="${H}" fill="${C.screens}" opacity=".10"/></g>
@@ -46,15 +46,16 @@ export default function overlay({ anchors: A }) {
 
   // --- ON AIR light box (local 82 x 24)
   const onair = `
-    <rect width="82" height="24" fill="#3A1216"/>
-    <rect class="onair" width="82" height="24" fill="${C.red}"/>
-    <text x="41" y="17" text-anchor="middle" font-family="${SANS}" font-weight="900" font-size="14" letter-spacing="1.5" fill="${C.outline}">ON AIR</text>`;
+    <rect width="92" height="32" fill="#5A1418"/>
+    <rect class="onair" width="92" height="32" fill="#E2453C"/>
+    <rect x="4" y="4" width="84" height="24" rx="5" fill="none" stroke="#FFE2C4" stroke-width="2"/>
+    <text x="46" y="23" text-anchor="middle" font-family="${SANS}" font-weight="900" font-size="17" letter-spacing="1.5" fill="#FFF3E2">ON AIR</text>`;
   const oa = A.onair;
   const cx = oa.o[0] + (oa.u[0] + oa.v[0]) / 2, cy = oa.o[1] + (oa.u[1] + oa.v[1]) / 2;
   const g2 = glow(cx, cy, 70, C.red, { ry: 46, opacity: 0.55, cls: "onairGlow" });
   defs.push(g2.defs);
   parts.push(g2.el);
-  parts.push(onQuad(oa, 82, 24, onair, { id: "tyOnAir" }));
+  parts.push(onQuad(oa, 92, 32, onair, { id: "tyOnAir" }));
 
   // --- desk computer: chat / build log scrolling (local 56 x 34)
   const lines = [
@@ -62,13 +63,21 @@ export default function overlay({ anchors: A }) {
     ["> prompt", C.signs], ["ship it", C.outline], ["✓ live", C.screens], ["build app", C.outline],
   ];
   const txt = (o) => lines.map(([t, c], i) => `<text x="4" y="${o + i * 8}" font-family="${MONO}" font-size="6" font-weight="700" fill="${c}">${t}</text>`).join("");
-  const pc = `<rect width="56" height="34" fill="#0E2A31"/><g class="scroll">${txt(8)}${txt(72)}</g>
+  const pc = `<rect width="58" height="36" fill="#0E2A31"/><g class="scroll">${txt(8)}${txt(72)}</g>
     <rect class="caret" x="4" y="27" width="4" height="5" fill="${C.screens}"/>`;
-  parts.push(onQuad(A.pc_screen, 56, 34, pc, { id: "tyPc" }));
+  parts.push(onQuad(A.pc_screen, 58, 36, pc, { id: "tyPc" }));
   const pcA = A.pc_screen;
   const g3 = glow(pcA.o[0] + (pcA.u[0] + pcA.v[0]) / 2, pcA.o[1] + (pcA.u[1] + pcA.v[1]) / 2, 34, C.screens, { opacity: 0.25, cls: "breathe" });
   defs.push(g3.defs);
   parts.unshift(g3.el);
+
+  // --- track spotlights + lantern
+  for (const k of ["spot0", "spot1", "spot2", "lantern"]) {
+    if (!A[k]) continue;
+    const gg = glow(A[k].x, A[k].y + (k === "lantern" ? 0 : 6), k === "lantern" ? 30 : 22, "#FFD27A", { opacity: 0.6, cls: "breathe" });
+    defs.push(gg.defs);
+    parts.push(gg.el);
+  }
 
   // --- REC dot on the camera
   const rec = A.rec_dot;

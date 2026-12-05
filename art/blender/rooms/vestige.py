@@ -7,7 +7,8 @@ import vt_scene as vt
 import vt_props as P
 from vt_scene import box, cyl, plane, toon, emit, sphere
 
-vt.begin(floor_style="stone", floor_colors=("#3B3A4E", "#45445A"))
+vt.begin(floor_style="stone")
+P.room_shell("stone", h=1.0, right=False, left_len=2.2)
 
 marble = toon("marble", "#E6DFCF", shade=0.62)
 marble_d = toon("marble_d", "#CFC6B0", shade=0.62)

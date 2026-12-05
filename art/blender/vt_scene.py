@@ -347,7 +347,7 @@ FLOOR_STYLES = {
 }
 
 
-def tex_mat(name, c1, c2, mortar, bw=1.0, rh=1.0, ms=0.02, scale=1.0, mscale=(1, 1, 1), shade=0.55, mottle=0.12, offset=0.5):
+def tex_mat(name, c1, c2, mortar, bw=1.0, rh=1.0, ms=0.02, scale=1.0, mscale=(1, 1, 1), shade=0.55, mottle=0.12, offset=0.5, vertical=False, kind="stone"):
     key = ("tex", name)
     if key in STATE["mats"]:
         return STATE["mats"][key]
@@ -358,7 +358,19 @@ def tex_mat(name, c1, c2, mortar, bw=1.0, rh=1.0, ms=0.02, scale=1.0, mscale=(1,
     tc = nt.nodes.new("ShaderNodeTexCoord")
     mapping = nt.nodes.new("ShaderNodeMapping")
     mapping.inputs["Scale"].default_value = mscale
-    nt.links.new(tc.outputs["Object"], mapping.inputs["Vector"])
+    if vertical:  # walls: wrap the 2D pattern as (x - y, z)
+        sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+        nt.links.new(tc.outputs["Object"], sep.inputs[0])
+        sub = nt.nodes.new("ShaderNodeMath")
+        sub.operation = "SUBTRACT"
+        nt.links.new(sep.outputs[0], sub.inputs[0])
+        nt.links.new(sep.outputs[1], sub.inputs[1])
+        comb = nt.nodes.new("ShaderNodeCombineXYZ")
+        nt.links.new(sub.outputs[0], comb.inputs[0])
+        nt.links.new(sep.outputs[2], comb.inputs[1])
+        nt.links.new(comb.outputs[0], mapping.inputs["Vector"])
+    else:
+        nt.links.new(tc.outputs["Object"], mapping.inputs["Vector"])
     tex = nt.nodes.new("ShaderNodeTexBrick")
     tex.offset = offset
     tex.inputs["Scale"].default_value = scale
@@ -371,7 +383,7 @@ def tex_mat(name, c1, c2, mortar, bw=1.0, rh=1.0, ms=0.02, scale=1.0, mscale=(1,
     tex.inputs["Color2"].default_value = (*hex_rgb(c2), 1)
     tex.inputs["Mortar"].default_value = (*hex_rgb(mortar), 1)
     nt.links.new(mapping.outputs["Vector"], tex.inputs["Vector"])
-    _soft_shader(nt, tex.outputs["Color"], shade, SHADOW_TINT, mottle, "stone", tex.outputs["Fac"])
+    _soft_shader(nt, tex.outputs["Color"], shade, SHADOW_TINT, mottle, kind, tex.outputs["Fac"])
     STATE["mats"][key] = mat
     return mat
 
