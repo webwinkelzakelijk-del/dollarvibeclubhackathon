@@ -18,7 +18,7 @@ function StepBadge({ n, state, className }: { n: number; state: StepState; class
     <span
       className={cx(
         "grid place-items-center rounded-full border-2 font-bold",
-        state === "done" && "vt-pop border-[#72C6BD] bg-[#72C6BD] text-[#10151D]",
+        state === "done" && "vt-pop border-[#72C6BD]/70 bg-[#72C6BD]/15 text-[#72C6BD]",
         state === "active" && "vt-ring border-[#F2C06B] bg-[#10151D] text-[#F2C06B]",
         state === "locked" && "border-[#566675] bg-[#10151D] text-[#566675]",
         className,
@@ -170,8 +170,8 @@ export function DashboardClient({
       <header className="vt-fade-up mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#F2C06B]">Member dashboard</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">Hi {me.displayName} 👋</h1>
-          <p className="mt-1 text-sm text-[#F4F1E9]/60">Three steps to open your room in the Tribe.</p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">Welcome, {me.displayName}</h1>
+          <p className="mt-1 text-sm text-[#F4F1E9]/60">Three steps to give your business a place in the district.</p>
         </div>
         <div className="w-full sm:w-56">
           <div className="flex justify-between text-[12px] text-[#F4F1E9]/60">

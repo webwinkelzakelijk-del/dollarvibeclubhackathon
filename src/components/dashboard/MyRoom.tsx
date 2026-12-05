@@ -7,7 +7,7 @@ import { Pill, StatusPill } from "@/components/ui/Pill";
 import { cx } from "@/components/ui/cx";
 import { TimeAgo } from "@/components/ui/TimeAgo";
 import { SOURCE_LABEL, type DraftsDTO, type VersionDTO } from "./dto";
-import { DevicePreviews } from "./RoomPreview";
+import { brandColor, DevicePreviews } from "./RoomPreview";
 
 export function MyRoom({
   drafts,
@@ -61,7 +61,7 @@ export function MyRoom({
   return (
     <div className="space-y-4">
       {room && live && room.gridX != null && (
-        <div className="vt-ink-strong flex flex-col gap-4 overflow-hidden rounded-2xl bg-gradient-to-br from-[#72C6BD]/15 to-transparent p-5 sm:flex-row sm:items-center">
+        <div className="vt-ink-strong relative flex flex-col gap-4 overflow-hidden rounded-2xl bg-[#141C29] p-5 sm:flex-row sm:items-center" style={{ boxShadow: `inset 0 1px 0 rgba(255,255,255,0.06), 0 0 0 1px ${brandColor(live.profile)}33, 0 30px 60px -30px ${brandColor(live.profile)}66` }}>
           <img src={live.artUrl} alt="" className="vt-drop h-24 w-24 self-center object-contain sm:self-auto" />
           <div className="min-w-0 flex-1">
             <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#72C6BD]">Your room is live</p>

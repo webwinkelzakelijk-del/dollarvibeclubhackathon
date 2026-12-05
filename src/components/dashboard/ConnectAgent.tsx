@@ -12,20 +12,20 @@ const CLIENTS = [
   {
     id: "claude",
     label: "Claude Code",
-    cmds: (url: string) => [`claude mcp add --transport http vibe-tribe ${url}`],
-    after: "Run /mcp inside Claude Code and choose vibe-tribe → Authenticate.",
+    cmds: (url: string) => [`claude mcp add --transport http vibetribe ${url}`],
+    after: "Start claude, run /mcp, pick vibetribe and choose Authenticate.",
   },
   {
     id: "codex",
     label: "Codex",
-    cmds: (url: string) => [`codex mcp add vibe-tribe --url ${url}`, `codex mcp login vibe-tribe`],
+    cmds: (url: string) => [`codex mcp add vibetribe --url ${url}`, `codex mcp login vibetribe`],
     after: "The login command opens your browser to link this account.",
   },
   {
     id: "gemini",
     label: "Gemini CLI",
-    cmds: (url: string) => [`gemini mcp add --transport http vibe-tribe ${url}`],
-    after: "Run /mcp auth vibe-tribe inside Gemini CLI to link this account.",
+    cmds: (url: string) => [`gemini mcp add --transport http vibetribe ${url}`],
+    after: "Run /mcp auth vibetribe inside Gemini CLI to link this account.",
   },
 ] as const;
 

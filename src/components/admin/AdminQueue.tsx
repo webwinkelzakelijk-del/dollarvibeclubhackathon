@@ -9,7 +9,7 @@ import { TimeAgo } from "@/components/ui/TimeAgo";
 import { Toasts, useToasts } from "@/components/ui/Toast";
 import { usePoll, useWorldEvents } from "@/components/ui/useWorldEvents";
 import { SOURCE_LABEL, type QueueItemDTO, type ReviewedItemDTO } from "@/components/dashboard/dto";
-import { DevicePreviews, ProfileCard, RoomTile } from "@/components/dashboard/RoomPreview";
+import { brandColor, DevicePreviews, ProfileCard, RoomTile } from "@/components/dashboard/RoomPreview";
 import { SlotPicker, type Cell, type Occupied } from "./SlotPicker";
 
 /* ------------------------------- sound ---------------------------------- */
@@ -38,33 +38,9 @@ function tone(freqs: number[], step = 0.11, gain = 0.06) {
 const chimeNew = () => tone([880, 1318.5]);
 const chimeApprove = () => tone([523.25, 659.25, 783.99, 1046.5], 0.09, 0.07);
 
-/* ----------------------------- confetti --------------------------------- */
-
-const COLORS = ["#F2C06B", "#72C6BD", "#F4F1E9", "#F08A7E"];
-function Confetti() {
-  const [bits] = useState(() =>
-    Array.from({ length: 28 }, (_, i) => {
-      const a = (i / 28) * Math.PI * 2 + Math.random() * 0.3;
-      const r = 120 + Math.random() * 160;
-      return { dx: Math.cos(a) * r, dy: Math.sin(a) * r * 0.7 - 40, rot: Math.random() * 720 - 360, c: COLORS[i % COLORS.length], d: Math.random() * 120 };
-    }),
-  );
-  return (
-    <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
-      {bits.map((b, i) => (
-        <span
-          key={i}
-          className="vt-confetti"
-          style={{ background: b.c, animationDelay: `${b.d}ms`, ["--dx" as string]: `${b.dx}px`, ["--dy" as string]: `${b.dy}px`, ["--rot" as string]: `${b.rot}deg` }}
-        />
-      ))}
-    </div>
-  );
-}
-
 /* ------------------------------ queue card ------------------------------- */
 
-const QUICK_NOTES = [
+const QUICK_NOTES: string[] = [
   "The mainframe hotspot doesn't line up with the screen in the art.",
   "Art spills outside the floor diamond — keep the four floor edges clear.",
   "Please add a dated user or sales count to the profile.",
@@ -183,7 +159,7 @@ function QueueCard({
       {/* tile + full profile */}
       <div className="grid gap-5 p-4 sm:p-5 md:grid-cols-[260px_minmax(0,1fr)]">
         <div className="self-start rounded-xl border border-[#F4F1E9]/10 bg-[#0B0F15]/70 p-4">
-          <RoomTile artUrl={v.artUrl} mainframe={v.mainframe} alt={`${v.profile.name} room art`} />
+          <RoomTile artUrl={v.artUrl} mainframe={v.mainframe} alt={`${v.profile.name} room art`} brand={brandColor(v.profile)} />
           <p className="mt-2 text-center text-[11px] text-[#F4F1E9]/45">
             Mainframe box {Math.round(v.mainframe.x)},{Math.round(v.mainframe.y)} · {Math.round(v.mainframe.w)}×{Math.round(v.mainframe.h)}
           </p>
@@ -211,7 +187,7 @@ function QueueCard({
             slots.length ? (
               <>
                 <div className="mt-2 rounded-xl border border-[#F4F1E9]/10 bg-[#0B0F15]/70 p-2">
-                  <SlotPicker slots={slots} occupied={occupied} value={chosen} onChange={setSlot} className="max-h-[220px]" />
+                  <SlotPicker slots={slots} occupied={occupied} value={chosen} onChange={setSlot} className="h-[240px]" />
                 </div>
                 <p className="mt-2 text-[12.5px] text-[#F4F1E9]/60">
                   Plot{" "}
@@ -284,11 +260,21 @@ function QueueCard({
       </div>
 
       {phase.kind === "approved" && (
-        <div className="absolute inset-0 z-10 bg-[#10151D]/55 backdrop-blur-[2px]">
-          <Confetti />
-          <div style={{ top: "max(50%, calc(100% - 170px))" }} className="vt-stamp rounded-xl border-4 border-[#72C6BD] bg-[#10151D]/85 px-6 py-3 text-center shadow-[6px_6px_0_0_#566675]">
-            <p className="text-3xl font-black uppercase tracking-[0.12em] text-[#72C6BD] sm:text-4xl">Approved</p>
-            <p className="mt-1 text-sm text-[#F4F1E9]/80">{phase.slot ? `Dropping onto the map at (${phase.slot[0]}, ${phase.slot[1]})…` : "Live for every visitor now."}</p>
+        <div className="absolute inset-0 z-10 overflow-hidden bg-[#0B1018]/70 backdrop-blur-[3px]">
+          <span className="vt-sweep" aria-hidden />
+          <div
+            style={{ top: "max(50%, calc(100% - 170px))", boxShadow: `0 0 0 1px ${brandColor(v.profile)}55, 0 0 60px -10px ${brandColor(v.profile)}` }}
+            className="vt-stamp flex items-center gap-4 rounded-2xl border border-white/10 bg-[#141C29]/95 px-6 py-4"
+          >
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#72C6BD]/15 text-[#72C6BD]">
+              <svg viewBox="0 0 40 40" className="h-6 w-6" aria-hidden>
+                <path className="vt-check-draw" d="M10 21l7 7 14-15" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </span>
+            <span className="text-left">
+            <p className="text-xl font-semibold tracking-tight text-[#F4F1E9]">Approved</p>
+            <p className="text-sm text-[#F4F1E9]/65">{phase.slot ? `Opening on the map at plot (${phase.slot[0]}, ${phase.slot[1]})…` : "Live for every visitor now."}</p>
+            </span>
           </div>
         </div>
       )}
@@ -441,7 +427,7 @@ export function AdminQueue({
             aria-pressed={sound}
             className="rounded-full border border-[#F4F1E9]/15 px-3 py-1.5 text-[12px] text-[#F4F1E9]/70 hover:border-[#F4F1E9]/40"
           >
-            {sound ? "🔔 Chime on" : "🔕 Chime off"}
+            {sound ? "Sound on" : "Sound off"}
           </button>
         </div>
       </header>

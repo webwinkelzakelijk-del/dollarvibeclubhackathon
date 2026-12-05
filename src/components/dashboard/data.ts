@@ -89,12 +89,12 @@ export async function loadRecentlyReviewed(limit = 12): Promise<ReviewedItemDTO[
 }
 
 /** Cells already taken on the world grid (placed rooms), for the admin slot picker. */
-export async function loadOccupied(): Promise<{ x: number; y: number; name: string }[]> {
+export async function loadOccupied(): Promise<{ x: number; y: number; name: string; color: string | null }[]> {
   const db = await getDb();
   const rows = await db
     .select({ x: schema.rooms.gridX, y: schema.rooms.gridY, slug: schema.rooms.slug, profile: schema.roomVersions.profile })
     .from(schema.rooms)
     .leftJoin(schema.roomVersions, eq(schema.roomVersions.id, schema.rooms.approvedVersionId))
     .where(isNotNull(schema.rooms.gridX));
-  return rows.map((r) => ({ x: r.x!, y: r.y!, name: r.profile?.name ?? r.slug }));
+  return rows.map((r) => ({ x: r.x!, y: r.y!, name: r.profile?.name ?? r.slug, color: r.profile?.brand?.primary ?? null }));
 }

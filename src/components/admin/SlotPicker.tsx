@@ -2,7 +2,7 @@
 import { cx } from "@/components/ui/cx";
 
 export type Cell = [number, number];
-export type Occupied = { x: number; y: number; name: string };
+export type Occupied = { x: number; y: number; name: string; color?: string | null };
 
 const TW = 34;
 const TH = TW / 2;
@@ -21,10 +21,10 @@ const diamond = (x: number, y: number, lift = 0) => {
 
 /** Mini isometric map of the world grid: plaza, placed rooms, and clickable open slots. */
 export function SlotPicker({ slots, occupied, value, onChange, className }: { slots: Cell[]; occupied: Occupied[]; value: Cell | null; onChange: (c: Cell) => void; className?: string }) {
-  type Item = { x: number; y: number; kind: "plaza" | "room" | "slot"; name?: string; rank?: number };
+  type Item = { x: number; y: number; kind: "plaza" | "room" | "slot"; name?: string; rank?: number; color?: string | null };
   const items: Item[] = [
     ...PLAZA.map(([x, y]) => ({ x, y, kind: "plaza" as const })),
-    ...occupied.map((o) => ({ x: o.x, y: o.y, kind: "room" as const, name: o.name })),
+    ...occupied.map((o) => ({ x: o.x, y: o.y, kind: "room" as const, name: o.name, color: o.color })),
     ...slots.map(([x, y], i) => ({ x, y, kind: "slot" as const, rank: i })),
   ].sort((a, b) => a.x + a.y - (b.x + b.y) || a.x - b.x);
 
@@ -44,19 +44,20 @@ export function SlotPicker({ slots, occupied, value, onChange, className }: { sl
   const sel = value ? `${value[0]},${value[1]}` : "";
 
   return (
-    <svg viewBox={vb} className={cx("h-auto w-full touch-manipulation", className)} role="group" aria-label="Choose a plot on the world map">
+    <svg viewBox={vb} className={cx("w-full touch-manipulation", className)} role="group" aria-label="Choose a plot on the world map">
       {items.map((it) => {
         const key = `${it.kind}:${it.x},${it.y}`;
-        if (it.kind === "plaza") return <path key={key} d={diamond(it.x, it.y)} fill="#F2C06B" fillOpacity="0.22" stroke="#F2C06B" strokeOpacity="0.8" strokeWidth="1.2" />;
+        if (it.kind === "plaza") return <path key={key} d={diamond(it.x, it.y)} fill="#F4F1E9" fillOpacity="0.08" stroke="#F2C06B" strokeOpacity="0.6" strokeWidth="1" />;
         if (it.kind === "room") {
           const { sx, sy } = top(it.x, it.y);
           const lift = 6;
           return (
             <g key={key}>
               <title>{`${it.name} (${it.x}, ${it.y})`}</title>
-              <path d={`M${sx - TW / 2} ${sy + TH / 2 - lift} v${lift} l${TW / 2} ${TH / 2} v${-lift}Z`} fill="#1C2532" stroke="#F4F1E9" strokeOpacity="0.7" strokeWidth="1" />
-              <path d={`M${sx + TW / 2} ${sy + TH / 2 - lift} v${lift} l${-TW / 2} ${TH / 2} v${-lift}Z`} fill="#141B25" stroke="#F4F1E9" strokeOpacity="0.7" strokeWidth="1" />
-              <path d={diamond(it.x, it.y, lift)} fill="#263140" stroke="#F4F1E9" strokeOpacity="0.85" strokeWidth="1" />
+              <path d={`M${sx - TW / 2} ${sy + TH / 2 - lift} v${lift} l${TW / 2} ${TH / 2} v${-lift}Z`} fill="#1A2433" />
+              <path d={`M${sx + TW / 2} ${sy + TH / 2 - lift} v${lift} l${-TW / 2} ${TH / 2} v${-lift}Z`} fill="#121A26" />
+              <path d={diamond(it.x, it.y, lift)} fill="#222D3E" stroke={it.color ?? "#F4F1E9"} strokeOpacity={it.color ? 0.9 : 0.4} strokeWidth="1.1" />
+              <rect x={sx - 5} y={sy - lift + TH / 2 - 6} width="10" height="7" rx="1.5" fill={it.color ?? "#F2C06B"} opacity="0.85" />
             </g>
           );
         }

@@ -3,22 +3,23 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Wordmark } from "./Logo";
 
-/** Isometric line-art scene: the plaza and a few rooms rising around it. */
+/** A calm night view of the district: dark-glass plinths, thin light edges, each brand glowing in its own colour. */
 function MiniWorld() {
   const TW = 64;
   const TH = 32;
-  const cells: { x: number; y: number; h: number; kind: "plaza" | "room" | "slot" }[] = [
+  type C = { x: number; y: number; h: number; kind: "plaza" | "room" | "slot"; c?: string };
+  const cells: C[] = [
     { x: 0, y: 0, h: 0, kind: "plaza" },
     { x: 1, y: 0, h: 0, kind: "plaza" },
     { x: 0, y: 1, h: 0, kind: "plaza" },
     { x: 1, y: 1, h: 0, kind: "plaza" },
-    { x: -1, y: -1, h: 2, kind: "room" },
-    { x: -1, y: 0, h: 1, kind: "room" },
-    { x: 0, y: -1, h: 1, kind: "room" },
-    { x: 2, y: 0, h: 3, kind: "room" },
-    { x: -1, y: 1, h: 1, kind: "room" },
-    { x: 1, y: 2, h: 2, kind: "room" },
-    { x: 2, y: 1, h: 1, kind: "room" },
+    { x: -1, y: -1, h: 1, kind: "room", c: "#C8A97E" },
+    { x: -1, y: 0, h: 1, kind: "room", c: "#4F8DF7" },
+    { x: 0, y: -1, h: 1, kind: "room", c: "#E07A3F" },
+    { x: 2, y: 0, h: 1, kind: "room", c: "#9BE15D" },
+    { x: -1, y: 1, h: 1, kind: "room", c: "#72C6BD" },
+    { x: 1, y: 2, h: 1, kind: "room", c: "#F28AB2" },
+    { x: 2, y: 1, h: 1, kind: "room", c: "#E5322D" },
     { x: 0, y: 2, h: 0, kind: "slot" },
     { x: 2, y: 2, h: 0, kind: "slot" },
     { x: 1, y: -1, h: 0, kind: "slot" },
@@ -27,30 +28,36 @@ function MiniWorld() {
   const ox = 220;
   const oy = 120;
   return (
-    <svg viewBox="110 40 220 215" className="h-auto w-full max-w-[420px]" aria-hidden>
+    <svg viewBox="110 50 220 205" className="h-auto w-full max-w-[420px]" aria-hidden>
       {sorted.map((c, i) => {
         const sx = ox + ((c.x - c.y) * TW) / 2;
         const sy = oy + ((c.x + c.y) * TH) / 2;
-        const lift = c.h * 12;
-        const top = `M${sx} ${sy - lift} l${TW / 2} ${TH / 2} l${-TW / 2} ${TH / 2} l${-TW / 2} ${-TH / 2}Z`;
-        if (c.kind === "slot")
-          return <path key={i} d={top} fill="none" stroke="#72C6BD" strokeOpacity="0.6" strokeWidth="1.4" strokeDasharray="4 4" />;
-        const base = 10 + lift;
+        const top = `M${sx} ${sy} l${TW / 2} ${TH / 2} l${-TW / 2} ${TH / 2} l${-TW / 2} ${-TH / 2}Z`;
+        if (c.kind === "slot") return <path key={i} d={top} fill="none" stroke="#F4F1E9" strokeOpacity="0.25" strokeWidth="0.8" strokeDasharray="3 3" />;
+        const base = 6;
+        const edge = c.c ?? "#F2C06B";
+        const ph = 22; // pavilion height
         return (
-          <g key={i} className="vt-drop" style={{ animationDelay: `${i * 70}ms` }}>
-            <path d={`M${sx - TW / 2} ${sy + TH / 2 - lift} v${base} l${TW / 2} ${TH / 2} v${-base}Z`} fill="#1C2532" stroke="#F4F1E9" strokeWidth="1.4" strokeLinejoin="round" />
-            <path d={`M${sx + TW / 2} ${sy + TH / 2 - lift} v${base} l${-TW / 2} ${TH / 2} v${-base}Z`} fill="#141B25" stroke="#F4F1E9" strokeWidth="1.4" strokeLinejoin="round" />
-            <path d={top} fill={c.kind === "plaza" ? "#2A2418" : "#18202B"} stroke="#F4F1E9" strokeWidth="1.4" strokeLinejoin="round" />
+          <g key={i} className="vt-drop" style={{ animationDelay: `${i * 60}ms` }}>
+            <path d={`M${sx - TW / 2} ${sy + TH / 2} v${base} l${TW / 2} ${TH / 2} v${-base}Z`} fill="#182231" />
+            <path d={`M${sx + TW / 2} ${sy + TH / 2} v${base} l${-TW / 2} ${TH / 2} v${-base}Z`} fill="#111925" />
+            <path d={top} fill={c.kind === "plaza" ? "#1F2A3A" : "#1A2433"} />
+            <path d={`M${sx - TW / 2} ${sy + TH / 2} l${TW / 2} ${TH / 2} l${TW / 2} ${-TH / 2}`} fill="none" stroke={edge} strokeOpacity="0.8" strokeWidth="0.9" style={{ filter: `drop-shadow(0 0 2px ${edge})` }} />
             {c.kind === "room" && (
-              <>
-                <rect x={sx - 7} y={sy - lift + 4} width="14" height="9" rx="1.5" fill="#72C6BD" fillOpacity="0.85" />
-                <path d={`M${sx - 12} ${sy - lift + 18} h24`} stroke="#F2C06B" strokeWidth="1.6" strokeLinecap="round" />
-              </>
+              <g>
+                {/* glass pavilion: two lit walls + brand sign */}
+                <path d={`M${sx - TW / 2 + 8} ${sy + TH / 2 - 4} v${-ph} l${TW / 2 - 8} ${-(TH / 2 - 4)} v${ph}Z`} fill={edge} fillOpacity="0.16" stroke="#F4F1E9" strokeOpacity="0.35" strokeWidth="0.6" />
+                <path d={`M${sx} ${sy + 4} v${-ph} l${TW / 2 - 8} ${TH / 2 - 4} v${ph}Z`} fill={edge} fillOpacity="0.28" stroke="#F4F1E9" strokeOpacity="0.35" strokeWidth="0.6" />
+                <path d={`M${sx + 4} ${sy + 4 - ph + 4} l16 8`} stroke={edge} strokeWidth="2.2" strokeLinecap="round" className="vt-breathe" style={{ filter: `drop-shadow(0 0 3px ${edge})` }} />
+                <ellipse cx={sx} cy={sy + TH / 2} rx="12" ry="5" fill="#FFD9A0" opacity="0.18" />
+              </g>
             )}
-            {c.kind === "plaza" && <circle cx={sx} cy={sy - lift + TH / 2} r="3" fill="#F2C06B" />}
           </g>
         );
       })}
+      {/* Tribe Center arch */}
+      <path d={`M${ox - 18} ${oy + 34} q18 -34 36 0`} fill="none" stroke="#F4F1E9" strokeOpacity="0.85" strokeWidth="1.4" style={{ filter: "drop-shadow(0 0 3px #F2C06B)" }} />
+      <ellipse cx={ox} cy={oy + 34} rx="16" ry="5" fill="#72C6BD" opacity="0.18" />
     </svg>
   );
 }
@@ -66,10 +73,10 @@ export function AuthShell({ title, subtitle, children, footer }: { title: string
           <MiniWorld />
           <div>
             <h2 className="text-3xl font-semibold leading-tight tracking-tight">
-              Open a room in the <span className="text-[#F2C06B]">Tribe</span>.
+              Give your business a place in the <span className="text-[#F2C06B]">district</span>.
             </h2>
             <p className="mt-3 max-w-md text-[15px] leading-relaxed text-[#F4F1E9]/65">
-              Your agent builds the room. An admin places it on the world map. Visitors walk in, tap your mainframe and meet your business.
+              Your agent designs your storefront. An admin places it on the map. Visitors stop by, open your profile and meet the owner.
             </p>
           </div>
         </section>

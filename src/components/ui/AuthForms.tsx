@@ -64,7 +64,7 @@ export function LoginForm({ next, showDemo, demoPassword }: { next: string; show
       <p className="text-center text-sm text-[#F4F1E9]/60">
         New here?{" "}
         <Link href={`/signup${next !== "/dashboard" ? `?next=${encodeURIComponent(next)}` : ""}`} className="font-semibold text-[#F2C06B] hover:underline">
-          Open your room — sign up
+          Create an account
         </Link>
       </p>
       {showDemo && (

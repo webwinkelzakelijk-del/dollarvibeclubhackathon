@@ -12,7 +12,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
   if (await getCurrentUser()) redirect(next);
   return (
     <AuthShell
-      title="Open your room"
+      title="Open your storefront"
       subtitle={
         <>
           Create an account, pay the <span className="text-[#F2C06B]">$10 listing fee</span> (simulated), connect your agent and build.
