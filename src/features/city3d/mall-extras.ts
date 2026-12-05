@@ -1,0 +1,131 @@
+import type * as THREE from "three";
+import type { LiveRoom } from "@/lib/rooms";
+import { levelCount, terraceDome } from "@/lib/terraces";
+import { mountAds, type AdHit, type AdsHandle } from "@/features/terrace/ads";
+import { mountEntrance, type EntranceHandle } from "@/features/terrace/dome";
+import { adAnchors } from "./terrace-props";
+import type { Quality } from "./life";
+
+/**
+ * Terrace-mall extras mounted next to T-1's structure by mountCity (mall layout only; integration T-6):
+ *   - T-6 ads (mountAds) on adAnchors(), fed by Lane G's sponsor store (fetch + launch.sponsors_changed)
+ *   - T-5's dome entrance (mountEntrance) on terraceDome(rooms); the arrival flow stays with T-1
+ * mountCity forwards pick (ads first), click ("Advertise here"), rooms, daylight, quality, frames, dispose.
+ */
+export type MallExtras = {
+  ads: AdsHandle;
+  entrance: EntranceHandle;
+  /** true while the entrance needs frames (trailer / doors) */
+  readonly busy: boolean;
+  /** ad under the ray: { slug } for a sponsor (the host then opens that store), slug null for "Advertise here" */
+  pickAd: (ray: THREE.Raycaster) => AdHit | null;
+  /** click: "Advertise here" -> /pricing (admins: /admin/sponsors); true when handled */
+  click: (ray: THREE.Raycaster) => boolean;
+  update: (rooms: LiveRoom[]) => void;
+  tick: (dt: number, t: number) => void;
+  setDaylight: (d: number) => void;
+  setQuality: (q: Quality) => void;
+  dispose: () => void;
+};
+
+type Opts = { quality: Quality; daylight: number; camera: THREE.Camera; requestRender: () => void; wake: () => void };
+
+async function advertise() {
+  let href = "/pricing";
+  try {
+    const me = (await (await fetch("/api/auth/me", { cache: "no-store" })).json()) as { user?: { role?: string } | null };
+    if (me.user?.role === "admin") href = "/admin/sponsors";
+  } catch {
+    /* signed out / offline: pricing */
+  }
+  window.location.assign(href);
+}
+
+export function mountMallExtras(root: THREE.Object3D, rooms: LiveRoom[], o: Opts): MallExtras {
+  let quality = o.quality;
+  let daylight = o.daylight;
+  let list = rooms;
+  let levels = levelCount(list);
+  let busy = false;
+  let disposed = false;
+  let sponsors: Parameters<AdsHandle["update"]>[0] = null;
+
+  const makeAds = () => {
+    const a = mountAds(root, adAnchors(list, levels), { quality, daylight, requestRender: o.requestRender, rooms: list, onAdvertise: () => void advertise() });
+    a.update(sponsors);
+    return a;
+  };
+  const makeEntrance = () => mountEntrance(root, terraceDome(list), { quality, daylight, requestRender: o.requestRender });
+  let ads = makeAds();
+  let entrance = makeEntrance();
+
+  // Lane G's sponsor store: first fetch + refreshes on launch.sponsors_changed (its world plugins listen)
+  let offSponsors: (() => void) | null = null;
+  void import("@/features/launches/client/store").then(({ subscribeSponsors }) => {
+    if (disposed) return;
+    offSponsors = subscribeSponsors((d) => {
+      sponsors = d;
+      ads.update(d);
+    });
+  });
+
+  // the entrance only animates while on screen: when the loop stopped, look again every 0.7 s
+  const poll = setInterval(() => {
+    if (busy || quality === "low" || (typeof document !== "undefined" && document.hidden)) return;
+    if (entrance.update(0, performance.now() / 1000, o.camera)) {
+      busy = true;
+      o.wake();
+    }
+  }, 700);
+
+  return {
+    get ads() {
+      return ads;
+    },
+    get entrance() {
+      return entrance;
+    },
+    get busy() {
+      return busy;
+    },
+    pickAd: (ray) => ads.pick(ray),
+    click(ray) {
+      const h = ads.pick(ray);
+      if (!h || h.slug) return false; // sponsor: the host's normal store flow (pick returned its slug)
+      void advertise();
+      return true;
+    },
+    update(next) {
+      list = next;
+      const n = levelCount(next);
+      if (n !== levels) {
+        // the mall grew a level: new anchors + a bigger dome
+        levels = n;
+        ads.dispose();
+        ads = makeAds();
+        entrance.dispose();
+        entrance = makeEntrance();
+      } else ads.setRooms(next);
+    },
+    tick(dt, t) {
+      busy = entrance.update(dt, t, o.camera);
+    },
+    setDaylight(d) {
+      daylight = d;
+      ads.setDaylight(d);
+      entrance.setDaylight(d);
+    },
+    setQuality(q) {
+      quality = q;
+      ads.setQuality(q);
+      entrance.setQuality(q);
+    },
+    dispose() {
+      disposed = true;
+      clearInterval(poll);
+      offSponsors?.();
+      ads.dispose();
+      entrance.dispose();
+    },
+  };
+}

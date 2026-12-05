@@ -20,6 +20,8 @@ export type StorefrontKit = {
   /** room art texture (cached by URL) */
   image: (url: string) => THREE.Texture;
   requestRender: () => void;
+  /** the city's renderer (T-7 materials: getMallMaterials(renderer)) */
+  renderer?: THREE.WebGLRenderer;
 };
 export type StorefrontRenderer = (kit: StorefrontKit, input: StorefrontInput) => StorefrontOutput;
 
@@ -141,7 +143,7 @@ function hash(s: string) {
 }
 
 /** Default kit helpers (sign textures + images), cached. */
-export function createStorefrontKit(cityMat: THREE.Material, requestRender: () => void, anisotropy = 8): StorefrontKit & { dispose: () => void } {
+export function createStorefrontKit(cityMat: THREE.Material, requestRender: () => void, anisotropy = 8, renderer?: THREE.WebGLRenderer): StorefrontKit & { dispose: () => void } {
   const glass = new THREE.MeshStandardMaterial({ color: "#d6eef2", transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.1, depthWrite: false });
   const signs = new Map<string, { texture: THREE.Texture; aspect: number }>();
   const images = new Map<string, THREE.Texture>();
@@ -151,6 +153,7 @@ export function createStorefrontKit(cityMat: THREE.Material, requestRender: () =
     cityMat,
     glass,
     requestRender,
+    renderer,
     signTexture(text, fg, bg, opts = {}) {
       const key = [text, fg, bg, opts.badge].join("|");
       const hit = signs.get(key);

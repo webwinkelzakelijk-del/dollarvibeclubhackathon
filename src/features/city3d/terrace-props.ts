@@ -134,7 +134,7 @@ export function adProps(levels: number): Prop[] {
     hx: a.kind === "column_wrap" ? 0.01 : a.width / 2,
     hz: 0.04,
     rot: Math.atan2(a.normal.x, a.normal.z),
-    y0: a.kind === "totem" ? a.center.y - 0.36 : a.center.y - a.height / 2,
+    y0: a.kind === "totem" ? levelY(a.level) : a.center.y - a.height / 2,
     y1: a.center.y + a.height / 2,
   }));
 }
@@ -158,8 +158,9 @@ export function adAnchors(rooms: Pick<LiveRoom, "x" | "y">[], levels: number): A
     if (b1 - b0 > 0.8) out.push({ id: `fascia-B-${L}`, kind: "fascia_led", center: { x: Xf, y, z: (b0 + b1) / 2 }, width: b1 - b0, height: 0.32, normal: { x: 1, y: 0, z: 0 }, level: L });
   }
   // the main sponsored slot: a hanging media wall (16:9) above the top level's corner, facing the camera
-  const cx = levelX(top) + 2.4;
-  const cz = levelZ(top) + 2.4;
+  // over the lift corner: behind every store front plane, so it never covers a top-level corner store (T-6 check)
+  const cx = levelX(top) + 1.2;
+  const cz = levelZ(top) + 1.2;
   out.push({ id: "stage-wall", kind: "stage_wall", center: { x: cx, y: levelY(top) + TERRACE.ceiling + 1.35, z: cz }, width: 2.8, height: 1.575, normal: DIAG, level: top });
   // atrium banners: vertical LED drops hanging outside the two side walls (over the moat)
   const bz = levelZ(1) + 0.6;
@@ -169,8 +170,9 @@ export function adAnchors(rooms: Pick<LiveRoom, "x" | "y">[], levels: number): A
   // digital totems: one per level on the corner walkway, on the lift core's diagonal (in front of the lift,
   // never in front of a store), portrait, facing the camera
   for (let L = 0; L < levels; L++) {
-    const k = L === levels - 1 ? 1.75 : 1.85;
-    out.push({ id: `totem-${L}`, kind: "totem", center: { x: levelX(L) + k, y: levelY(L) + 0.36, z: levelZ(L) + k }, width: 0.24, height: 0.42, normal: DIAG, level: L });
+    // k / y from T-6's screen-space check: further out and lower, so its sight line drops below the corner stores
+    const k = 2.05;
+    out.push({ id: `totem-${L}`, kind: "totem", center: { x: levelX(L) + k, y: levelY(L) + 0.3, z: levelZ(L) + k }, width: 0.24, height: 0.42, normal: DIAG, level: L });
   }
   // column wraps: on the camera side of each column (none placed yet, see columnProps)
   for (const c of columnProps(levels)) {

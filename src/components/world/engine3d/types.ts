@@ -71,6 +71,8 @@ export type CityHandle = {
   frame?: () => { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } } | null;
   /** "mall" = the terrace mall layout (src/lib/terraces.ts): the shell derives anchorOf / bounds from the contract */
   layout?: "grid" | "mall";
+  /** click-only scene actions (e.g. a mall "Advertise here" screen); true when handled (the host then skips its hit test) */
+  click?: (ndcX: number, ndcY: number) => boolean;
   /** DOM stage px of a building's top (Lane K city) */
   buildingTopStagePx?: (slug: string) => { x: number; y: number } | null;
   dispose: () => void;
@@ -83,6 +85,8 @@ export type CityModule = {
 /** What the shell hands back to the World host. */
 export type EngineApi = {
   pick: (ndcX: number, ndcY: number) => string | null;
+  /** see CityHandle.click */
+  click?: (ndcX: number, ndcY: number) => boolean;
   buildingTopY: (slug: string) => number;
   /** play the city's construction for a new room; resolves to its duration in ms (null if the city has none) */
   construct?: (slug: string) => Promise<number | null>;

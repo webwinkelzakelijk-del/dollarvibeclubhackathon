@@ -24,6 +24,7 @@ export type Engine = {
   setFocused: (slug: string | null) => void;
   setHovered: (slug: string | null) => void;
   pick: (ndcX: number, ndcY: number) => string | null;
+  click: (ndcX: number, ndcY: number) => boolean;
   buildingTopY: (slug: string) => number;
   isDetailed: () => boolean;
   anchorOf: NonNullable<CityHandle["anchorOf"]>;
@@ -458,6 +459,7 @@ export async function createEngine(
       highlight(slug);
     },
     pick: (x, y) => city.pick(x, y) ?? null,
+    click: (x, y) => city.click?.(x, y) ?? false,
     anchorOf: (slug) => (city.anchorOf ? city.anchorOf(slug) : city.layout === "mall" ? terraceAnchor(rooms, slug) : null),
     bounds: () => (city.bounds ? city.bounds() : city.layout === "mall" ? terraceBounds(rooms) : null),
     frame: () => (city.frame ? city.frame() : city.layout === "mall" ? terraceFrame(rooms) : null),

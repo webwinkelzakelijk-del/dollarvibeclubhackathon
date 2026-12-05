@@ -15,6 +15,7 @@ import { Construction, hoverRig } from "./fx";
 import { buildTerraces, terraceLayout } from "./terraces3d";
 import { adAnchors, type AdAnchor } from "./terrace-props";
 import { createStorefrontKit, fallbackStorefront, storefrontRenderer } from "./storefronts";
+import { mountMallExtras, type MallExtras } from "./mall-extras";
 import "@/features/terrace/shops/register";
 import { cellToTerrace, levelCount, storefrontHeight, storefrontTopY, terraceBounds, terraceFrame, terraceSlots, terraceTier, withSponsor, type StorefrontOutput, type TerraceSlot } from "@/lib/terraces";
 
@@ -77,6 +78,8 @@ export type CityHandle = {
   /** terrace mall: every ad location (T-6 mountAds); see terrace-props.ts adAnchors */
   adAnchors?: () => AdAnchor[];
   setSponsored?: (slugs: string[]) => void;
+  /** click (not hover) actions in the scene, e.g. a mall "Advertise here" screen; true when handled */
+  click?: (ndcX: number, ndcY: number) => boolean;
   /** play the live construction for a room's storefront; returns its duration in ms */
   construct?: (slug: string) => number;
   slotOf?: (slug: string) => TerraceSlot | null;
@@ -292,6 +295,8 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
     });
   }
   let disposed = false;
+  /** T-6 ads + T-5 dome entrance (mall only), mounted after the first sync */
+  let mallExtras: MallExtras | null = null;
 
   let lastSlots: ReturnType<typeof rebuildAtlas> = new Map();
   function rebuildDecals(slots: ReturnType<typeof rebuildAtlas>) {
@@ -470,7 +475,7 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
   }
 
   // ---------------------------------------------------------------- terrace mall storefronts
-  const sfKit = createStorefrontKit(cityMat, ctx.requestRender, ctx.renderer.capabilities.getMaxAnisotropy());
+  const sfKit = createStorefrontKit(cityMat, ctx.requestRender, ctx.renderer.capabilities.getMaxAnisotropy(), ctx.renderer);
   const storefronts = new Map<number, { out: StorefrontOutput; key: string; slug: string | null; slot: TerraceSlot; tier?: number }>();
   /** run the construction / growth sequence on a storefront (clip reveal, beam, sparks); returns ms */
   function startStorefrontFx(slug: string, mode: "build" | "grow", from?: number): number {
@@ -631,6 +636,7 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
 
   sync(rooms);
   mountedReady = true;
+  if (mall && !editor) mallExtras = mountMallExtras(root, rooms, { quality, daylight, camera: ctx.camera, requestRender: ctx.requestRender, wake: () => wantsFrames() && startAnim() });
   fitShadow();
   // first frame uses the kit; the library packs stream in afterwards and upgrade the city in place
   if (kit)
@@ -653,7 +659,7 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
   let lifeAcc = 0;
   let unFrame: (() => void) | null = null;
   function wantsFrames() {
-    return (life.animated && quality !== "low") || !!spaces?.animated || fx.size > 0 || [...entries.values()].some((e) => e.rise);
+    return (life.animated && quality !== "low") || !!spaces?.animated || fx.size > 0 || [...entries.values()].some((e) => e.rise) || !!mallExtras?.busy;
   }
   function frame(dt: number) {
     dt = Math.min(dt, 0.1);
@@ -667,6 +673,7 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
       lifeAcc = 0;
     }
     for (const [slug, f] of fx) if (f.c.update(dt)) finishFx(slug);
+    mallExtras?.tick(dt, elapsed);
     for (const e of entries.values()) {
       if (!e.rise) continue;
       e.rise.t = Math.min(1, e.rise.t + dt / 1.1);
@@ -743,12 +750,16 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
       }
       sync(list);
       rebuildExtras();
+      mallExtras?.update(list);
       if (wantsFrames()) startAnim();
       ctx.requestRender();
     },
     pick(x, y) {
       ndc.set(x, y);
       ray.setFromCamera(ndc, ctx.camera);
+      // mall ads first: a sponsor screen picks its brand's store (the host opens it), "Advertise here" picks nothing
+      const ad = mallExtras?.pickAd(ray);
+      if (ad) return ad.slug;
       if (spaces?.screens.length) {
         const sh = ray.intersectObjects(spaces.screens, false)[0];
         if (sh) {
@@ -865,14 +876,21 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
       const e = [...entries.values()].find((v) => v.room.x === gx && v.room.y === gz);
       return { slug: e?.room.slug ?? null, x: hit.x - gx, z: hit.z - gz, world: hit };
     },
+    click(x, y) {
+      ndc.set(x, y);
+      ray.setFromCamera(ndc, ctx.camera);
+      return mallExtras?.click(ray) ?? false;
+    },
     setDaylight(d) {
       daylight = Math.max(0, Math.min(1, d));
+      mallExtras?.setDaylight(daylight);
       applyDaylight();
       ctx.requestRender();
     },
     setQuality(q) {
       if (q === quality) return;
       quality = q;
+      mallExtras?.setQuality(q);
       uniforms.uPulse.value = q === "low" ? 0 : 1;
       sun.castShadow = q === "high";
       root.remove(ground.group, life.group);
@@ -889,6 +907,7 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
     },
     dispose() {
       disposed = true;
+      mallExtras?.dispose();
       offSettings?.();
       for (const s of storefronts.values()) s.out.dispose();
       sfKit.dispose();
