@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { SiteHeader } from "@/components/ui/SiteHeader";
+import "@/components/ui/ui.css";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { myHistory } from "@/features/community/server/coins";
@@ -24,7 +26,9 @@ export default async function DonationsPage() {
   const received = h.received.reduce((a, d) => a + d.amount, 0);
 
   return (
-    <main className="vtc-root" style={{ minHeight: "100dvh", padding: "32px 16px 64px", background: "radial-gradient(ellipse 70% 40% at 20% 0%, rgba(95,182,255,.08), transparent 70%), #020814" }}>
+    <div className="vt-page">
+    <SiteHeader user={user} />
+    <main className="vtc-root" style={{ padding: "32px 16px 64px" }}>
       <div style={{ maxWidth: 820, margin: "0 auto", display: "grid", gap: 22 }}>
         <nav className="vtc-row" style={{ fontSize: 13 }}>
           <Link className="vtc-link" href="/">
@@ -207,5 +211,6 @@ export default async function DonationsPage() {
         </section>
       </div>
     </main>
+    </div>
   );
 }

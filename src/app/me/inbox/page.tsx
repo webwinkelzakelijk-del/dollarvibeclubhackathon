@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
+import { SiteHeader } from "@/components/ui/SiteHeader";
+import "@/components/ui/ui.css";
 import { InboxPage } from "@/features/connect/client/InboxPage";
 
 export const dynamic = "force-dynamic";
@@ -17,5 +19,10 @@ export default async function Page({ searchParams }: Props) {
     const qs = new URLSearchParams(Object.entries({ c: one("c"), group: one("group"), tab: one("tab") }).filter((e): e is [string, string] => !!e[1])).toString();
     redirect(`/login?next=${encodeURIComponent(`/me/inbox${qs ? `?${qs}` : ""}`)}`);
   }
-  return <InboxPage displayName={user.displayName} initial={{ c: one("c"), group: one("group"), tab: one("tab") }} />;
+  return (
+    <div className="vt-page">
+      <SiteHeader user={user} />
+      <InboxPage displayName={user.displayName} initial={{ c: one("c"), group: one("group"), tab: one("tab") }} />
+    </div>
+  );
 }
