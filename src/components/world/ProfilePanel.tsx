@@ -1,0 +1,406 @@
+"use client";
+
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentType } from "react";
+import { EXTENSIONS } from "@/extensions/registry";
+import type { RoomProps } from "@/extensions/types";
+import type { LiveRoom, VoteState } from "./types";
+import { towerTiles, VOTES_PER_TILE } from "./iso";
+import { SlotBoundary } from "./SlotBoundary";
+
+type Tab = string;
+type TabDef = { id: string; label: string; Component?: ComponentType<RoomProps>; owner?: string };
+const HOST_TABS: TabDef[] = [
+  { id: "story", label: "Story" },
+  { id: "work", label: "Featured work" },
+  { id: "updates", label: "Updates" },
+];
+/** Host tabs first; a plugin tab with the same id REPLACES the host's (e.g. Lane G's "updates"). */
+function buildTabs(): TabDef[] {
+  const tabs: TabDef[] = HOST_TABS.map((t) => ({ ...t }));
+  for (const ext of EXTENSIONS)
+    for (const t of ext.profileTabs ?? []) {
+      const i = tabs.findIndex((x) => x.id === t.id);
+      const def = { id: t.id, label: t.label, Component: t.Component, owner: ext.id };
+      if (i >= 0) tabs[i] = def;
+      else tabs.push(def);
+    }
+  return tabs;
+}
+type Update = { at: string; kind: string; text: string };
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** "2026-12-03" -> "3 Dec 2026" (no timezone drift). */
+export function formatAsOf(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  if (!m) return iso;
+  return `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}`;
+}
+const fmtDate = (iso: string) => {
+  const d = new Date(iso);
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+};
+
+export function ProfilePanel({
+  room,
+  origin,
+  initialTab,
+  onClose,
+  onToast,
+  onVoted,
+}: {
+  room: LiveRoom;
+  /** Screen rect of the mainframe the profile expands from. */
+  origin: DOMRect | null;
+  initialTab?: string | null;
+  onClose: () => void;
+  onToast: (text: string) => void;
+  onVoted: (slug: string, netVotes: number) => void;
+}) {
+  const p = room.profile;
+  const ref = useRef<HTMLDivElement>(null);
+  const closeBtn = useRef<HTMLButtonElement>(null);
+  const [tabs] = useState(buildTabs);
+  const [tab, setTab] = useState<Tab>(() => (initialTab && tabs.some((t) => t.id === initialTab) ? initialTab : "story"));
+  const activeTab = tabs.find((t) => t.id === tab) ?? tabs[0];
+  const [vote, setVote] = useState<VoteState | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [signInPrompt, setSignInPrompt] = useState(false);
+  const [updates, setUpdates] = useState<Update[] | null>(null);
+  const closing = useRef(false);
+
+  // expand from the mainframe to the full canvas width
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (origin && !reduce) {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const from = `inset(${origin.top}px ${vw - origin.right}px ${vh - origin.bottom}px ${origin.left}px round 18px)`;
+      el.animate([{ clipPath: from, opacity: 0.6 }, { clipPath: "inset(0px 0px 0px 0px round 0px)", opacity: 1 }], {
+        duration: 560,
+        easing: "cubic-bezier(.2,.8,.2,1)",
+      });
+    } else {
+      el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: reduce ? 1 : 220 });
+    }
+    closeBtn.current?.focus({ preventScroll: true });
+  }, [origin]);
+
+  const close = () => {
+    if (closing.current) return;
+    closing.current = true;
+    const el = ref.current;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!el || reduce) return onClose();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const to = origin
+      ? `inset(${origin.top}px ${vw - origin.right}px ${vh - origin.bottom}px ${origin.left}px round 18px)`
+      : `inset(${vh / 2}px ${vw / 2}px ${vh / 2}px ${vw / 2}px round 18px)`;
+    const a = el.animate([{ clipPath: "inset(0px 0px 0px 0px round 0px)", opacity: 1 }, { clipPath: to, opacity: 0 }], {
+      duration: 380,
+      easing: "cubic-bezier(.4,0,.2,1)",
+      fill: "forwards",
+    });
+    a.onfinish = onClose;
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        close();
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // the viewer's current vote
+  useEffect(() => {
+    let alive = true;
+    fetch(`/api/rooms/${room.slug}/vote`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((v) => alive && v && setVote(v))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [room.slug]);
+
+  // keep the net count in sync with live votes from others
+  const net = room.netVotes;
+  const myVote = vote?.vote ?? 0;
+
+  useEffect(() => {
+    if (tab !== "updates" || updates || activeTab.Component) return;
+    fetch(`/api/rooms/${room.slug}/updates`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : { updates: [] }))
+      .then((d) => setUpdates(d.updates ?? []))
+      .catch(() => setUpdates([]));
+  }, [tab, updates, room.slug, activeTab.Component]);
+
+  const shareUrl = typeof window !== "undefined" ? `${window.location.origin}/p/${room.slug}` : `/p/${room.slug}`;
+
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      onToast("Profile link copied");
+    } catch {
+      window.prompt("Copy this profile link", shareUrl);
+    }
+  };
+  const share = async () => {
+    const data = { title: `${p.name} on Vibe Tribe`, text: p.tagline, url: shareUrl };
+    if (navigator.share) {
+      try {
+        await navigator.share(data);
+        return;
+      } catch (e) {
+        if ((e as Error)?.name === "AbortError") return;
+      }
+    }
+    await copyLink();
+  };
+
+  const castVote = async (value: 1 | -1) => {
+    if (busy) return;
+    if (vote && !vote.signedIn) {
+      setSignInPrompt(true);
+      return;
+    }
+    const next = myVote === value ? 0 : value;
+    setBusy(true);
+    try {
+      const r = await fetch(`/api/rooms/${room.slug}/vote`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ value: next }),
+      });
+      if (r.status === 401) {
+        setSignInPrompt(true);
+        return;
+      }
+      if (!r.ok) throw new Error();
+      const v = (await r.json()) as VoteState;
+      setVote(v);
+      onVoted(room.slug, v.netVotes);
+    } catch {
+      onToast("Couldn't save your vote — try again");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const tiles = towerTiles(net);
+  const toNext = VOTES_PER_TILE * tiles - Math.max(0, net);
+  const loginHref = `/login?next=${encodeURIComponent(`/p/${room.slug}`)}`;
+  const place = [p.region, p.country].filter(Boolean).join(", ");
+
+  return (
+    <div ref={ref} className="vt-profile" role="dialog" aria-modal="true" aria-label={`Public profile: ${p.name}`}>
+      <div className="vt-profile-bar">
+        <span className="vt-profile-bar-title">
+          <span className="vt-dot" /> Public profile
+        </span>
+        <div className="vt-profile-bar-actions">
+          <button className="vt-btn vt-btn-ghost" onClick={copyLink}>
+            <IconLink /> <span className="vt-hide-sm">Copy profile link</span>
+          </button>
+          <button className="vt-btn vt-btn-ghost" onClick={share}>
+            <IconShare /> <span className="vt-hide-sm">Share</span>
+          </button>
+          <button ref={closeBtn} className="vt-btn vt-btn-icon" onClick={close} aria-label="Close profile">
+            ×
+          </button>
+        </div>
+      </div>
+
+      <div className="vt-profile-scroll">
+        <div className="vt-profile-inner">
+          <section className="vt-hero">
+            <div className="vt-hero-text">
+              <p className="vt-eyebrow">{p.headline ?? `Inside ${p.name}`}</p>
+              <h2 className="vt-hero-name">{p.name}</h2>
+              <p className="vt-hero-owner">
+                {p.ownerName}
+                {place && <> · {place}</>}
+                <span className="vt-chip">{p.category}</span>
+              </p>
+              <p className="vt-hero-tagline">{p.tagline}</p>
+              {p.metric && (
+                <p className="vt-metric">
+                  <strong>{p.metric.value}</strong> {p.metric.label} <span>· as of {formatAsOf(p.metric.asOf)}</span>
+                </p>
+              )}
+              <div className="vt-hero-actions">
+                <a className="vt-btn vt-btn-gold vt-cta" href={p.cta.url} target="_blank" rel="noopener noreferrer nofollow">
+                  {p.cta.label} →
+                </a>
+                {(p.contact.email || p.contact.url || p.website) && (
+                  <a
+                    className="vt-btn vt-btn-outline"
+                    href={p.contact.email ? `mailto:${p.contact.email}` : (p.contact.url ?? p.website)}
+                    target="_blank"
+                    rel="noopener noreferrer nofollow"
+                  >
+                    {p.contact.label ?? "Contact"}
+                  </a>
+                )}
+                <div className="vt-vote-group" role="group" aria-label="Vote">
+                  <button className={`vt-vote${myVote === 1 ? " is-on" : ""}`} onClick={() => castVote(1)} disabled={busy} aria-pressed={myVote === 1} title="Upvote">
+                    ▲ <span>Upvote</span>
+                  </button>
+                  <span className="vt-net" aria-live="polite" title="Net votes">
+                    {net > 0 ? `+${net}` : net}
+                  </span>
+                  <button className={`vt-vote is-down${myVote === -1 ? " is-on" : ""}`} onClick={() => castVote(-1)} disabled={busy} aria-pressed={myVote === -1} title="Downvote">
+                    ▼ <span>Downvote</span>
+                  </button>
+                </div>
+                {EXTENSIONS.map((ext) =>
+                  ext.ProfileActions ? (
+                    <SlotBoundary key={ext.id} name={`${ext.id}.ProfileActions`}>
+                      <ext.ProfileActions room={room} />
+                    </SlotBoundary>
+                  ) : null,
+                )}
+              </div>
+              {signInPrompt && (
+                <p className="vt-signin-prompt">
+                  Members vote rooms up into towers. <a href={loginHref}>Sign in to vote</a> — it only takes a moment.
+                </p>
+              )}
+              <div className="vt-tower-meter">
+                <div className="vt-tower-stack" aria-hidden>
+                  {Array.from({ length: Math.min(tiles, 6) }, (_, i) => (
+                    <i key={i} />
+                  ))}
+                </div>
+                <span>
+                  Tower: {tiles} tile{tiles === 1 ? "" : "s"} high · {toNext} more net vote{toNext === 1 ? "" : "s"} to grow
+                </span>
+              </div>
+            </div>
+            <div className="vt-hero-art">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={room.artUrl} alt="" width={512} height={512} decoding="async" />
+            </div>
+          </section>
+
+          <div className="vt-tabs" role="tablist">
+            {tabs.map((t) => (
+              <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? "is-on" : ""} onClick={() => setTab(t.id)}>
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          <section className="vt-tabpanel" role="tabpanel">
+            {activeTab.Component ? (
+              <SlotBoundary key={activeTab.id} name={`${activeTab.owner}.profileTabs.${activeTab.id}`}>
+                <activeTab.Component room={room} />
+              </SlotBoundary>
+            ) : null}
+            {!activeTab.Component && tab === "story" && (
+              <div className="vt-story">
+                <p className="vt-story-text">{p.story}</p>
+                <dl className="vt-facts">
+                  {p.audience && (
+                    <div>
+                      <dt>Who it&apos;s for</dt>
+                      <dd>{p.audience}</dd>
+                    </div>
+                  )}
+                  {p.problem && (
+                    <div>
+                      <dt>The problem</dt>
+                      <dd>{p.problem}</dd>
+                    </div>
+                  )}
+                  {p.price && (
+                    <div>
+                      <dt>Price</dt>
+                      <dd>{p.price}</dd>
+                    </div>
+                  )}
+                  <div>
+                    <dt>Based in</dt>
+                    <dd>{place || p.country}</dd>
+                  </div>
+                  {p.website && (
+                    <div>
+                      <dt>Website</dt>
+                      <dd>
+                        <a href={p.website} target="_blank" rel="noopener noreferrer nofollow">
+                          {p.website.replace(/^https?:\/\//, "").replace(/\/$/, "")}
+                        </a>
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+              </div>
+            )}
+            {!activeTab.Component && tab === "work" &&
+              (p.featuredWork.length ? (
+                <ul className="vt-work">
+                  {p.featuredWork.map((w, i) => (
+                    <li key={i}>
+                      {w.url ? (
+                        <a href={w.url} target="_blank" rel="noopener noreferrer nofollow">
+                          <strong>{w.title}</strong>
+                          {w.description && <span>{w.description}</span>}
+                          <em>↗</em>
+                        </a>
+                      ) : (
+                        <div>
+                          <strong>{w.title}</strong>
+                          {w.description && <span>{w.description}</span>}
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="vt-empty">No featured work yet — {p.ownerName} is still unpacking.</p>
+              ))}
+            {!activeTab.Component && tab === "updates" &&
+              (updates === null ? (
+                <p className="vt-empty">Loading…</p>
+              ) : updates.length ? (
+                <ol className="vt-updates">
+                  {updates.map((u, i) => (
+                    <li key={i} className={`is-${u.kind}`}>
+                      <time>{fmtDate(u.at)}</time>
+                      <span>{u.text}</span>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="vt-empty">No updates yet.</p>
+              ))}
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function IconLink() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
+      <path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1" />
+      <path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1" />
+    </svg>
+  );
+}
+function IconShare() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M12 3v12M7 8l5-5 5 5" />
+      <path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" />
+    </svg>
+  );
+}
