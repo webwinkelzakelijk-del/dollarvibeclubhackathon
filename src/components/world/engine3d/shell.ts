@@ -9,6 +9,7 @@
 import * as THREE from "three";
 import { orthoForDomCamera, worldToStagePx } from "@/lib/city3d";
 import type { LiveRoom } from "@/lib/rooms";
+import { cellToTerrace, storefrontTopY, terraceBounds, terraceTier } from "@/lib/terraces";
 import type { CityHandle, CityModule, Quality, Scene3D } from "./types";
 
 export type EngineStats = { frames: number; lastFrameMs: number; totalMs: number; firstFrameAt: number; detailAt: number; drawCalls: number; triangles: number };
@@ -401,9 +402,9 @@ export async function createEngine(
       highlight(slug);
     },
     pick: (x, y) => city.pick(x, y) ?? null,
-    anchorOf: (slug) => city.anchorOf?.(slug) ?? null,
-    bounds: () => city.bounds?.() ?? null,
-    hasAnchors: () => typeof city.anchorOf === "function",
+    anchorOf: (slug) => (city.anchorOf ? city.anchorOf(slug) : city.layout === "mall" ? terraceAnchor(rooms, slug) : null),
+    bounds: () => (city.bounds ? city.bounds() : city.layout === "mall" ? terraceBounds(rooms) : null),
+    hasAnchors: () => typeof city.anchorOf === "function" || city.layout === "mall",
     buildingTopY: (slug) => city.buildingTopY(slug) ?? 0.3,
     isDetailed: () => detailed,
     async construct(slug) {
@@ -428,5 +429,17 @@ export async function createEngine(
       frameCbs.clear();
       settingsCbs.clear();
     },
+  };
+}
+
+/** Terrace mall (src/lib/terraces.ts): name pill just above the fascia, floor = centre of the unit box. */
+function terraceAnchor(rooms: LiveRoom[], slug: string) {
+  const r = rooms.find((x) => x.slug === slug);
+  if (!r) return null;
+  const slot = cellToTerrace(r.x, r.y);
+  const b = slot.box;
+  return {
+    sign: { x: slot.position.x, y: storefrontTopY(slot, terraceTier(r.netVotes)) + 0.05, z: slot.position.z },
+    floor: { x: (b.x0 + b.x1) / 2, y: slot.position.y, z: (b.z0 + b.z1) / 2 },
   };
 }
