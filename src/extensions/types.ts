@@ -75,6 +75,9 @@ export type WorldApi = {
    *  - "high":   2x images, full flying traffic, light trails, particles.
    */
   quality?: "low" | "medium" | "high";
+
+  /** Which renderer draws the city right now: "3d" once the three.js scene is up (engine=3d), else "2d". */
+  engine?: "2d" | "3d";
 };
 
 export type RoomProps = { room: LiveRoom };

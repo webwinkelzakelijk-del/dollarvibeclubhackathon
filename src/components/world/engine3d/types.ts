@@ -35,6 +35,8 @@ export type Scene3D = {
 export type CityOptions = {
   /** slug of the entered room (its building is hidden / faded), or null. */
   focused?: string | null;
+  daylight?: number;
+  quality?: Quality;
 };
 
 export type CityHandle = {
@@ -42,9 +44,12 @@ export type CityHandle = {
   /** Normalised device coords (-1..1, y up) -> slug of the building under the pointer, or null. */
   pick: (ndcX: number, ndcY: number) => string | null;
   /** Roof height (world units, Y) of a room's building, incl. vote floors. */
-  buildingTopY: (slug: string) => number;
-  /** Hide / fade the entered room's building (interior is shown by the DOM). null = restore all. */
+  buildingTopY: (slug: string) => number | null;
+  /** Mark / hide the entered room's building (interior is shown by the DOM). */
   focus?: (slug: string | null) => void;
+  unfocus?: () => void;
+  setDaylight?: (d: number) => void;
+  setQuality?: (q: Quality) => void;
   /** Optional hover feedback (lift / glow). */
   hover?: (slug: string | null) => void;
   dispose: () => void;

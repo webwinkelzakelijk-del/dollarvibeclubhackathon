@@ -1,5 +1,7 @@
 import { randomToken } from "@/lib/crypto";
+import { HttpError } from "@/lib/auth";
 import { jsonCors, oauthError, preflight, registerClient, validRedirectUri } from "@/lib/oauth";
+import { clientKey, limit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -8,6 +10,13 @@ export const dynamic = "force-dynamic";
  * themselves here as public clients and then run the authorization-code + PKCE flow.
  */
 export async function POST(req: Request) {
+  // SECURITY (lane S): unauthenticated endpoint that inserts a row; throttle table-filling floods.
+  try {
+    limit("dcr:" + clientKey(req), 30, 60 * 60_000);
+  } catch (e) {
+    if (e instanceof HttpError) return oauthError("too_many_requests", e.message, 429);
+    throw e;
+  }
   let body: Record<string, unknown>;
   try {
     body = (await req.json()) as Record<string, unknown>;

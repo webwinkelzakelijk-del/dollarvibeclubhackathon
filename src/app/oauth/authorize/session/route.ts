@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { authenticate, createSession, createUser, destroySession } from "@/lib/auth";
+import { authenticate, createSession, createUser, destroySession, HttpError } from "@/lib/auth";
+import { loginGate, loginResult, signupGate } from "@/lib/rate-limit";
 import { authorizeQuery, pickAuthorizeParams } from "@/lib/oauth";
 
 export const dynamic = "force-dynamic";
@@ -10,7 +11,7 @@ const SignupSchema = z.object({
   username: z.string().regex(/^[a-z0-9-]{3,24}$/i, "Username: 3-24 letters, numbers or dashes"),
   email: z.string().email("Enter a valid email"),
   displayName: z.string().min(1, "Enter your name").max(60),
-  password: z.string().min(8, "Password: at least 8 characters"),
+  password: z.string().min(8, "Password: at least 8 characters").max(200, "Password: at most 200 characters"),
 });
 
 /**
@@ -29,6 +30,13 @@ export async function POST(req: Request) {
     return back();
   }
   if (intent === "signup") {
+    // SECURITY (lane S): same sign-up throttle as /api/auth/signup.
+    try {
+      signupGate(req);
+    } catch (e) {
+      if (e instanceof HttpError) return back({ auth_error: e.message, mode: "signup" });
+      throw e;
+    }
     const parsed = SignupSchema.safeParse({
       username: String(form.get("username") ?? "").trim(),
       email: String(form.get("email") ?? "").trim(),
@@ -49,7 +57,16 @@ export async function POST(req: Request) {
   }
   const username = String(form.get("username") ?? "").trim();
   const password = String(form.get("password") ?? "");
-  const user = username && password ? await authenticate(username, password) : null;
+  if (!username || !password || username.length > 100 || password.length > 200) return back({ auth_error: "Wrong username or password" });
+  // SECURITY (lane S): brute-force limits shared with /api/auth/login.
+  try {
+    loginGate(req, username);
+  } catch (e) {
+    if (e instanceof HttpError) return back({ auth_error: e.message });
+    throw e;
+  }
+  const user = await authenticate(username, password);
+  loginResult(username, !!user);
   if (!user) return back({ auth_error: "Wrong username or password" });
   await createSession(user.id);
   return back();

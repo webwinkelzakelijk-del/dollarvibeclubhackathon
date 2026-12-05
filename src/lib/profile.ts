@@ -6,10 +6,21 @@ import { z } from "zod";
  * Brief p.17: story, audience, problem, price, location, dated user/sales count,
  * featured work and contact details.
  */
+/**
+ * SECURITY (lane S): z.string().url() accepts javascript:, data: and vbscript: URLs. Profile links
+ * are rendered as <a href> on the profile, the embed widget (raw HTML), share pages and the PDF,
+ * so only absolute http(s) URLs are accepted.
+ */
+const HttpUrl = z
+  .string()
+  .max(2000)
+  .url()
+  .refine((u) => /^https?:\/\//i.test(u.trim()), "Use an http:// or https:// link");
+
 export const FeaturedWorkSchema = z.object({
   title: z.string().min(1).max(80),
   description: z.string().max(200).default(""),
-  url: z.string().url().optional(),
+  url: HttpUrl.optional(),
 });
 
 const HEX = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Use a #RRGGBB hex colour");
@@ -129,17 +140,17 @@ export const ProfileSchema = z.object({
     .describe("A dated user or sales count"),
   cta: z.object({
     label: z.string().min(1).max(40).describe("Primary button, e.g. 'Watch the channel', 'Try it free'"),
-    url: z.string().url(),
+    url: HttpUrl,
   }),
   contact: z
     .object({
       email: z.string().email().optional(),
-      url: z.string().url().optional(),
+      url: HttpUrl.optional(),
       label: z.string().max(40).optional().describe("e.g. 'Contact Tommy'"),
     })
     .default({}),
   featuredWork: z.array(FeaturedWorkSchema).max(6).default([]),
-  website: z.string().url().optional(),
+  website: HttpUrl.optional(),
   brand: BrandSchema.optional().describe("Brand kit: the world stays neutral; these colours + logo style the room's sign, glow, plinth edge and profile card"),
   building: BuildingSchema.optional().describe("The brand's building on the city map (exterior). The room art is its interior."),
   space: SpaceSchema.optional().describe("Everything the brand customises in the space it paid for: placed objects, screens, interior hotspots, atmosphere, custom 3D model."),
