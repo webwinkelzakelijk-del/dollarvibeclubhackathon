@@ -24,7 +24,7 @@ export const MAX_FLOORS = 24;
 
 /** Tribe Center hub (spans the 2x2 plaza). */
 export const HUB_FOOT = 1.18;
-export const HUB_H = 1.05;
+export const HUB_H = 0.78;
 
 export { VOTES_PER_TILE };
 

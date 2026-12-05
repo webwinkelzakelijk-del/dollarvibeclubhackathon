@@ -570,7 +570,9 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
   let unsubFrame: (() => void) | null = null;
   /** distance from the camera to the ground point it looks at (labels fade beyond it) */
   const fwd = new THREE.Vector3();
+  let tuneT = 0;
   function updateFocusDist() {
+    if (++tuneT % 30 === 1) tuneForViewport(); // cheap; catches rotation / resize
     const cam = opts.camera();
     cam.getWorldDirection(fwd);
     labelMat.uniforms.uFocusDist.value = fwd.y < -0.02 ? Math.max(cell * 2, (cam.position.y - hubBase.y) / -fwd.y) : 1e6;
@@ -602,6 +604,17 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     raf = requestAnimationFrame(tick);
   }
 
+  /* ------------------------------------------------------------------ phone tuning */
+  const coarse = () => typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches;
+  /** narrow screens: name holograms appear later (closer) and a bit larger, so 390 px never shows a wall of labels */
+  function tuneForViewport() {
+    const vw = opts.viewport?.().width ?? (typeof window !== "undefined" ? window.innerWidth : 1440);
+    const phone = vw < 640;
+    labelMat.uniforms.uNear.value = cell * (phone ? 3.2 : 5);
+    labelMat.uniforms.uFar.value = cell * (phone ? 6.5 : 11);
+    labelMat.uniforms.uW.value = cell * (phone ? 1.2 : 1.05);
+  }
+
   /* ------------------------------------------------------------------ picking */
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
@@ -610,7 +623,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
   const v3 = new THREE.Vector3();
   const v3b = new THREE.Vector3();
 
-  function raycast(ray: THREE.Ray): { slug: string; distance: number } | null {
+  function raycast(ray: THREE.Ray, margin = 0): { slug: string; distance: number } | null {
     let best: string | null = null;
     let bestD = Infinity;
     const lift = LIFT * cell;
@@ -618,8 +631,8 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       const b = blocks[i];
       if (b.build < 0.05) continue;
       const y0 = b.base.y + b.hover * lift;
-      box.min.set(b.base.x - b.w / 2, y0, b.base.z - b.d / 2);
-      box.max.set(b.base.x + b.w / 2, y0 + topOf(b), b.base.z + b.d / 2);
+      box.min.set(b.base.x - b.w / 2 - margin, y0, b.base.z - b.d / 2 - margin);
+      box.max.set(b.base.x + b.w / 2 + margin, y0 + topOf(b) + margin, b.base.z + b.d / 2 + margin);
       if (!box.containsPoint(ray.origin) && ray.intersectBox(box, hit)) {
         const d = hit.distanceTo(ray.origin);
         if (d < bestD) {
@@ -631,12 +644,10 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     const hh = (HUB_FOOT * cell) / 2;
     box.min.set(hubBase.x - hh, hubBase.y, hubBase.z - hh);
     box.max.set(hubBase.x + hh, hubBase.y + hubH, hubBase.z + hh);
-    if (!box.containsPoint(ray.origin) && ray.intersectBox(box, hit)) {
-      const d = hit.distanceTo(ray.origin);
-      if (d < bestD) {
-        bestD = d;
-        best = HUB_ID;
-      }
+    // the hub is translucent glass and only a landmark: a room block behind it still wins the click
+    if (!best && !box.containsPoint(ray.origin) && ray.intersectBox(box, hit)) {
+      bestD = hit.distanceTo(ray.origin);
+      best = HUB_ID;
     }
     return best ? { slug: best, distance: bestD } : null;
   }
@@ -649,7 +660,10 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       const on = mfHit() ? 1 : 0;
       mfHover = on === 1;
     }
-    return raycast(raycaster.ray)?.slug ?? null;
+    const direct = raycast(raycaster.ray);
+    if (direct) return direct.slug;
+    // touch: forgiving tap targets (a finger near a small block still picks it)
+    return coarse() ? raycast(raycaster.ray, cell * 0.22)?.slug ?? null : null;
   }
 
   function hover(slug: string | null) {
@@ -977,6 +991,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
   /* ------------------------------------------------------------------ init */
   alloc(Math.max(16, opts.rooms.length + FIRST + 16));
   update(opts.rooms);
+  tuneForViewport();
 
   const handle: BlocksHandle & { step: typeof step } = {
     update,
