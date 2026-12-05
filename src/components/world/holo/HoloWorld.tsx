@@ -133,7 +133,9 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
       setShortBoot(seen && !forced);
     }
   }, [startSlug]);
+  const bootPlayed = useRef(false);
   const bootDone = useCallback(() => {
+    bootPlayed.current = true;
     let seen = false;
     try {
       seen = !!localStorage.getItem(SEEN_KEY);
@@ -148,12 +150,16 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
     holoSound.play("whoosh");
     setEntry("map");
   }, []);
-  // the tile reveal plays when the visitor actually reaches the map
+  // the tile reveal plays when the visitor actually reaches the map. After the CRT boot the intro match-cuts onto
+  // the home view (C-1), so the map is revealed INSTANTLY at the cut and the how-to sits over the finished city;
+  // ?boot=0 and share links (no boot) keep the animated reveal.
   const revealed = useRef(false);
   useEffect(() => {
-    if (entry !== "map" || !ready || revealed.current) return;
+    if (entry === "boot" || !ready || revealed.current) return;
+    const afterBoot = bootPlayed.current;
+    if (entry !== "map" && !afterBoot) return;
     revealed.current = true;
-    void mapRef.current?.reveal();
+    void mapRef.current?.reveal(afterBoot ? { instant: true } : undefined);
   }, [entry, ready]);
 
   /* ----------------------------------------- room view / profile ------------------------------------------ */
@@ -665,7 +671,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
         </button>
       )}
 
-      {entry === "boot" && <Boot short={shortBoot} progress={progress} onDone={bootDone} />}
+      {entry === "boot" && <Boot short={shortBoot} progress={progress} onDone={bootDone} rooms={rooms} />}
       {entry === "howto" && <HowTo onEnter={howtoDone} />}
 
       {profileRoom && (
