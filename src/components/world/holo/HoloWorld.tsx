@@ -242,6 +242,8 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
           rooms: roomsRef.current,
           reducedMotion: prefersReducedMotion(),
           viewport: vp,
+          tier: tierIdx(startTier),
+          canvas,
           onOpenProfile: (s) => openProfile(s, null, hotspotRef.current?.getBoundingClientRect() ?? null),
         });
         blocksRef.current = blocks;

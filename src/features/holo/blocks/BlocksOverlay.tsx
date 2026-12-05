@@ -47,7 +47,7 @@ export function BlocksOverlay({ blocks, hovered, focused, onBack, onOpenProfile,
   const focusInfo = blocks && focused ? blocks.info(focused) : null;
 
   useEffect(() => {
-    if (!blocks || (!hovered && !focused)) return;
+    if (!blocks || (!hovered && !(focused && mainframeButton))) return;
     let raf = 0;
     const tick = () => {
       if (hovered && chip.current) {
@@ -68,7 +68,7 @@ export function BlocksOverlay({ blocks, hovered, focused, onBack, onOpenProfile,
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [blocks, hovered, focused]);
+  }, [blocks, hovered, focused, mainframeButton]);
 
   return (
     <>
