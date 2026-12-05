@@ -141,7 +141,7 @@ export default function ShowcaseDashboard({ initialRoom }: { initialRoom: string
           <a key={n.id} href={`#${n.id}`} className="inline-flex h-9 shrink-0 items-center gap-2 rounded-full border border-white/10 px-3.5 text-[13px] font-semibold text-[#DCE6FF]/80 hover:border-white/25 hover:text-[#DCE6FF]">
             {n.label}
             {n.n !== undefined && n.n > 0 && (
-              <span className={`grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[11px] ${n.hot ? "bg-[#5FB6FF] text-[#020814]" : "bg-white/10"}`}>{n.n}</span>
+              <span className={`grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[11px] ${n.hot ? "bg-gradient-to-b from-[#4aa0ff] to-[#1f6fe0] text-white" : "bg-white/10"}`}>{n.n}</span>
             )}
           </a>
         ))}

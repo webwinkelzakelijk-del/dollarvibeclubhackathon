@@ -150,7 +150,7 @@ export function errorKeyForPath(path: string): string {
 }
 
 const inputCls =
-  "w-full rounded-[10px] border-2 border-[#DCE6FF]/25 bg-[#0B1017] px-3 py-2 text-[15px] text-[#DCE6FF] placeholder:text-[#DCE6FF]/30 outline-none transition focus:border-[#72C6BD] focus:ring-2 focus:ring-[#72C6BD]/25 aria-[invalid=true]:border-[#E58A75]";
+  "w-full rounded-[3px] border-2 border-[#DCE6FF]/25 bg-[#0B1017] px-3 py-2 text-[15px] text-[#DCE6FF] placeholder:text-[#DCE6FF]/30 outline-none transition focus:border-[#72C6BD] focus:ring-2 focus:ring-[#72C6BD]/25 aria-[invalid=true]:border-[#E58A75]";
 
 function Field({
   label,
@@ -305,7 +305,7 @@ export function ProfileFields({
 
       <Section title="Featured work" note={`${work.length}/6`}>
         {work.map((w, i) => (
-          <div key={i} className="relative grid gap-3 rounded-[12px] border-2 border-[#DCE6FF]/12 p-3 sm:grid-cols-2">
+          <div key={i} className="relative grid gap-3 rounded-[3px] border-2 border-[#DCE6FF]/12 p-3 sm:grid-cols-2">
             <Field label={`Item ${i + 1} title`} required max={80} value={w.title} onChange={(v) => setWork(i, { title: v })} error={errors[`featuredWork.${i}.title`]} />
             <Field label="Link" type="url" value={w.url} onChange={(v) => setWork(i, { url: v })} placeholder="https://…" error={errors[`featuredWork.${i}.url`]} />
             <div className="sm:col-span-2">
@@ -325,7 +325,7 @@ export function ProfileFields({
           <button
             type="button"
             onClick={() => onChange({ ...value, featuredWork: [...work, { title: "", description: "", url: "" }] })}
-            className="self-start rounded-[10px] border-2 border-dashed border-[#DCE6FF]/30 px-3 py-1.5 text-[13px] font-semibold text-[#DCE6FF]/80 hover:border-[#72C6BD] hover:text-[#72C6BD]"
+            className="self-start rounded-[3px] border-2 border-dashed border-[#DCE6FF]/30 px-3 py-1.5 text-[13px] font-semibold text-[#DCE6FF]/80 hover:border-[#72C6BD] hover:text-[#72C6BD]"
           >
             + Add featured work
           </button>

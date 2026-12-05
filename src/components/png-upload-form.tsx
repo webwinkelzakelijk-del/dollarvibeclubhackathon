@@ -267,7 +267,7 @@ export function PngUploadForm({
   if (draft) {
     return (
       <section id="vtu-draft-done" className="vtu-pop mx-auto flex max-w-3xl flex-col items-center gap-6 rounded-[22px_18px_24px_20px] border-2 border-[#72C6BD]/60 bg-[#0A1733] p-6 text-center sm:p-10">
-        <div className="vtu-checker relative aspect-square w-full max-w-[320px] overflow-hidden rounded-[14px] border-2 border-[#DCE6FF]/15">
+        <div className="vtu-checker relative aspect-square w-full max-w-[320px] overflow-hidden rounded-[3px] border-2 border-[#DCE6FF]/15">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={draft.artUrl} alt="Your uploaded room" className="absolute inset-0 h-full w-full object-contain" />
         </div>
@@ -281,10 +281,10 @@ export function PngUploadForm({
           </p>
         </div>
         <div className="flex flex-wrap justify-center gap-3">
-          <a href="/dashboard" className="rounded-[12px] bg-[#5FB6FF] px-5 py-3 text-[15px] font-bold text-[#020814] shadow-[3px_3px_0_#6E7FA6] transition hover:-translate-y-0.5">
+          <a href="/dashboard" className="rounded-[3px] bg-gradient-to-b from-[#4aa0ff] to-[#1f6fe0] px-5 py-3 text-[15px] font-bold text-white shadow-[0_0_18px_-4px_rgba(47,139,255,0.7)] transition hover:-translate-y-0.5">
             Back to dashboard
           </a>
-          <button type="button" onClick={reset} className="rounded-[12px] border-2 border-[#DCE6FF]/30 px-5 py-3 text-[15px] font-semibold text-[#DCE6FF] hover:border-[#DCE6FF]/70">
+          <button type="button" onClick={reset} className="rounded-[3px] border-2 border-[#DCE6FF]/30 px-5 py-3 text-[15px] font-semibold text-[#DCE6FF] hover:border-[#DCE6FF]/70">
             Upload another version
           </button>
         </div>
@@ -341,7 +341,7 @@ export function PngUploadForm({
               </svg>
               {!checking && (firstFail || pngOk) && (
                 <div
-                  className={`vtu-pop pointer-events-none absolute inset-x-3 bottom-3 rounded-[12px] border px-3 py-2 text-[13px] font-semibold leading-snug backdrop-blur ${
+                  className={`vtu-pop pointer-events-none absolute inset-x-3 bottom-3 rounded-[3px] border px-3 py-2 text-[13px] font-semibold leading-snug backdrop-blur ${
                     firstFail ? "border-[#E58A75]/60 bg-[#2A1714]/90 text-[#F6B9AA]" : "border-[#72C6BD]/50 bg-[#10201F]/85 text-[#9FE0D8]"
                   }`}
                   role="status"
@@ -401,7 +401,7 @@ export function PngUploadForm({
           </div>
         )}
 
-        <ul className="grid grid-cols-1 gap-x-4 gap-y-2 rounded-[16px] border-2 border-[#DCE6FF]/10 bg-[#0A1733] p-4 sm:grid-cols-2" aria-live="polite">
+        <ul className="grid grid-cols-1 gap-x-4 gap-y-2 rounded-[3px] border-2 border-[#DCE6FF]/10 bg-[#0A1733] p-4 sm:grid-cols-2" aria-live="polite">
           {checks.map((c) => (
             <li key={c.id} className="flex items-start gap-2">
               <span className="mt-0.5">{checking && c.ok === null && file ? <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-[#72C6BD] border-t-transparent" /> : <CheckIcon ok={c.ok} />}</span>
@@ -431,12 +431,12 @@ export function PngUploadForm({
 
         <div className="sticky bottom-0 -mx-4 -mb-4 flex flex-col gap-3 border-t-2 border-[#DCE6FF]/10 bg-[#0A1733]/95 p-4 backdrop-blur sm:-mx-6 sm:-mb-6 sm:px-6">
           {serverError && (
-            <p role="alert" className="rounded-[10px] border border-[#E58A75]/50 bg-[#E58A75]/10 px-3 py-2 text-[13.5px] leading-snug text-[#F6B9AA]">
+            <p role="alert" className="rounded-[3px] border border-[#E58A75]/50 bg-[#E58A75]/10 px-3 py-2 text-[13.5px] leading-snug text-[#F6B9AA]">
               {serverError}
             </p>
           )}
           {!canBuild && (
-            <p className="rounded-[10px] border border-[#5FB6FF]/40 bg-[#5FB6FF]/10 px-3 py-2 text-[13px] leading-snug text-[#5FB6FF]">
+            <p className="rounded-[3px] border border-[#5FB6FF]/40 bg-[#5FB6FF]/10 px-3 py-2 text-[13px] leading-snug text-[#5FB6FF]">
               {!gate.paid ? "Complete the simulated $10 membership" : "Connect an agent (MCP or API key) once"} in your{" "}
               <a className="underline underline-offset-2" href="/dashboard">
                 dashboard
@@ -447,7 +447,7 @@ export function PngUploadForm({
           <button
             type="submit"
             disabled={submitting || !canBuild}
-            className="w-full rounded-[14px] bg-[#5FB6FF] px-5 py-3.5 text-[16px] font-bold text-[#020814] shadow-[3px_3px_0_#6E7FA6] transition enabled:hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-45"
+            className="w-full rounded-[3px] bg-gradient-to-b from-[#4aa0ff] to-[#1f6fe0] px-5 py-3.5 text-[16px] font-bold text-white shadow-[0_0_18px_-4px_rgba(47,139,255,0.7)] transition enabled:hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-45"
           >
             {submitting ? "Creating your private draft…" : "Create private draft"}
           </button>

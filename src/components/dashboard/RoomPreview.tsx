@@ -221,7 +221,7 @@ export function DevicePreviews({ artUrl, mainframe, profile, slug, className }: 
       <figure className="mx-auto w-[200px]">
         <div className="relative h-[400px] overflow-hidden rounded-[30px] border border-white/15 bg-[#030B1C] p-[6px] shadow-[0_30px_60px_-30px_rgba(0,0,0,0.9)]">
           <div className="absolute left-1/2 top-[10px] z-10 h-[14px] w-[64px] -translate-x-1/2 rounded-full bg-[#05070A]" aria-hidden />
-          <div className="flex h-full flex-col overflow-hidden rounded-[24px] bg-[#071330]">
+          <div className="flex h-full flex-col overflow-hidden rounded-[3px] bg-[#071330]">
             <WorldBackdrop className="flex shrink-0 items-end justify-center px-6 pb-2 pt-7">
               <RoomTile artUrl={artUrl} mainframe={mainframe} className="max-w-[130px]" alt={`${profile.name} room`} brand={brandColor(profile)} />
             </WorldBackdrop>

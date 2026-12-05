@@ -30,7 +30,7 @@ function Downloads() {
       <a
         href="/api/brief"
         download
-        className="group flex items-center gap-4 rounded-[18px_14px_20px_16px] border-2 border-[#5FB6FF] bg-[#5FB6FF] p-4 text-[#020814] shadow-[4px_4px_0_#6E7FA6] transition hover:-translate-y-0.5 sm:p-5"
+        className="group flex items-center gap-4 rounded-[18px_14px_20px_16px] border-2 border-[#5FB6FF] bg-gradient-to-b from-[#4aa0ff] to-[#1f6fe0] p-4 text-white shadow-[0_0_18px_-4px_rgba(47,139,255,0.7)] transition hover:-translate-y-0.5 sm:p-5"
       >
         <svg viewBox="0 0 48 48" className="h-11 w-11 shrink-0" aria-hidden>
           <path d="M12 5h17l9 9v29H12z" fill="#020814" fillOpacity=".08" stroke="#020814" strokeWidth="2.5" strokeLinejoin="round" />
@@ -100,7 +100,7 @@ export default async function UploadPage() {
 
         <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {STEPS.map(([n, t, d]) => (
-            <li key={n} className="flex gap-2.5 rounded-[14px] border-2 border-[#DCE6FF]/10 p-3">
+            <li key={n} className="flex gap-2.5 rounded-[3px] border-2 border-[#DCE6FF]/10 p-3">
               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#DCE6FF]/10 text-[12px] font-bold text-[#5FB6FF]">{n}</span>
               <span className="flex flex-col">
                 <span className="text-[13.5px] font-bold">{t}</span>
@@ -113,7 +113,7 @@ export default async function UploadPage() {
         {user ? (
           <>
             {latest?.status === "changes_requested" && latest.adminNote && (
-              <div className="rounded-[14px] border-2 border-[#5FB6FF]/50 bg-[#5FB6FF]/10 p-4 text-[14px] leading-relaxed">
+              <div className="rounded-[3px] border-2 border-[#5FB6FF]/50 bg-[#5FB6FF]/10 p-4 text-[14px] leading-relaxed">
                 <strong className="text-[#5FB6FF]">An admin asked for changes on v{latest.version}:</strong> <span className="text-[#DCE6FF]/85">{latest.adminNote}</span>
               </div>
             )}
@@ -124,10 +124,10 @@ export default async function UploadPage() {
             />
           </>
         ) : (
-          <section className="flex flex-col items-start gap-3 rounded-[20px] border-2 border-[#DCE6FF]/15 bg-[#0A1733] p-6">
+          <section className="flex flex-col items-start gap-3 rounded-[3px] border-2 border-[#DCE6FF]/15 bg-[#0A1733] p-6">
             <h2 className="text-xl font-bold">Sign in to upload</h2>
             <p className="text-[14.5px] text-[#DCE6FF]/65">The brief and template are free to download. Uploading creates a draft on your account.</p>
-            <a href="/login?next=/dashboard/upload" className="rounded-[12px] bg-[#5FB6FF] px-5 py-3 font-bold text-[#020814] shadow-[3px_3px_0_#6E7FA6]">
+            <a href="/login?next=/dashboard/upload" className="rounded-[3px] bg-gradient-to-b from-[#4aa0ff] to-[#1f6fe0] px-5 py-3 font-bold text-white shadow-[0_0_18px_-4px_rgba(47,139,255,0.7)]">
               Sign in
             </a>
           </section>

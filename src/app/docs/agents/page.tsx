@@ -3,6 +3,8 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { getOrigin } from "@/lib/oauth";
 import { CopyButton } from "./copy-button";
+import { SiteHeader } from "@/components/ui/SiteHeader";
+import "@/components/ui/ui.css";
 import { KIT_SAMPLE_NAMES, listKits, type KitId } from "@/lib/room-kits";
 
 export const dynamic = "force-dynamic";
@@ -95,21 +97,13 @@ codex mcp add vibetribe --url ${mcp} --bearer-token-env-var VIBETRIBE_API_KEY`;
   ];
 
   return (
-    <main className="min-h-dvh w-full overflow-x-hidden bg-[#020814] text-[#DCE6FF]">
-      <div className="mx-auto w-full max-w-3xl px-4 pb-24 pt-8 sm:px-6 sm:pt-14">
-        <nav className="flex items-center justify-between text-sm">
-          <Link href="/" className="flex items-center" aria-label="Vibe Tribe — world map">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/brand/vibe-tribe-logo.svg" alt="Vibe Tribe" width={156} height={38} className="h-[38px] w-auto" />
-          </Link>
-          <a href="/dashboard" className="rounded-full border border-[#DCE6FF]/15 px-3 py-1.5 text-[#DCE6FF]/75 transition hover:border-[#DCE6FF]/35 hover:text-[#DCE6FF]">
-            Dashboard
-          </a>
-        </nav>
-
+    <div className="vt-page overflow-x-hidden">
+      <SiteHeader />
+    <main className="w-full">
+      <div className="mx-auto w-full max-w-3xl px-4 pb-24 pt-2 sm:px-6 sm:pt-6">
         <header className="mt-10 sm:mt-14">
           <p className="text-xs font-semibold hp-mono uppercase tracking-[0.12em] text-[#5FB6FF]">For your agent</p>
-          <h1 className="mt-3 text-3xl font-semibold leading-tight sm:text-[42px]">Let your agent build your room</h1>
+          <h1 data-split="" className="hp-glow-text mt-3 text-3xl font-semibold leading-tight sm:text-[42px]">Let your agent build your room</h1>
           <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-[#DCE6FF]/70 sm:text-base">
             Connect Claude Code, Codex or Gemini CLI to Vibe Tribe. Your agent interviews you, draws your room on our isometric template, looks at a rendered preview, and saves it as a{" "}
             <strong className="font-medium text-[#DCE6FF]">private draft</strong>. Nothing goes on the map until you submit and an admin approves it.
@@ -117,7 +111,7 @@ codex mcp add vibetribe --url ${mcp} --bearer-token-env-var VIBETRIBE_API_KEY`;
         </header>
 
         {/* MCP URL */}
-        <section className="mt-8 rounded-[3px] border border-[#72C6BD]/30 bg-[#72C6BD]/[0.06] p-4 sm:p-5">
+        <section data-reveal="" className="vt-ink hp-glow mt-8 p-4 sm:p-5">
           <div className="text-xs font-medium hp-mono uppercase tracking-[0.12em] text-[#72C6BD]">MCP server URL</div>
           <div className="mt-2 flex items-center gap-3">
             <code className="min-w-0 flex-1 truncate font-mono text-[15px] text-[#DCE6FF] sm:text-base">{mcp}</code>
@@ -131,7 +125,7 @@ codex mcp add vibetribe --url ${mcp} --bearer-token-env-var VIBETRIBE_API_KEY`;
         {/* Kits */}
         <section className="mt-14">
           <p className="text-xs font-semibold hp-mono uppercase tracking-[0.12em] text-[#72C6BD]">Fastest path</p>
-          <h2 className="mt-2 text-xl font-semibold sm:text-2xl">Pick a room kit</h2>
+          <h2 data-split="" className="mt-2 text-xl font-semibold sm:text-2xl">Pick a room kit</h2>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#DCE6FF]/65">
             Seven ready-made glass pavilions, one per kind of business. Your agent picks the kit, applies your brand colours and logo, and saves a private draft in one call: <Kbd>create_room_from_kit</Kbd> over MCP or <Kbd>{`POST /api/v1/drafts { kit, profile }`}</Kbd>. No drawing needed. Have a website? <Kbd>import_brand</Kbd> (or <Kbd>POST /api/v1/brand-import</Kbd>) reads it and proposes the name, colours, logo, building and kit first; pass its <Kbd>importId</Kbd> along. Members can also do it by hand at{" "}
             <a className="text-[#72C6BD] hover:underline" href="/dashboard/kits">
@@ -163,7 +157,7 @@ codex mcp add vibetribe --url ${mcp} --bearer-token-env-var VIBETRIBE_API_KEY`;
         </section>
 
         {/* Clients */}
-        <h2 className="mt-14 text-xl font-semibold sm:text-2xl">Connect in one command</h2>
+        <h2 data-split="" className="mt-14 text-xl font-semibold sm:text-2xl">Connect in one command</h2>
         <p className="mt-2 text-sm text-[#DCE6FF]/60">When the agent first talks to Vibe Tribe it opens a browser tab: sign in, check the agent&apos;s name, press Approve. That links the agent to your account.</p>
 
         <div className="mt-6 space-y-5">
@@ -216,7 +210,7 @@ codex mcp add vibetribe --url ${mcp} --bearer-token-env-var VIBETRIBE_API_KEY`;
         </details>
 
         {/* Look + brand kit */}
-        <h2 className="mt-14 text-xl font-semibold sm:text-2xl">The look: your brand, our district</h2>
+        <h2 data-split="" className="mt-14 text-xl font-semibold sm:text-2xl">The look: your brand, our district</h2>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#DCE6FF]/65">
           Vibe Tribe is a premium business district. Every plot is the same neutral plinth; your room is a branded glass pavilion or storefront standing on it, and your brand supplies the colour. At night the plinths are dark glass with a thin light edge in your brand colour; by day the district turns into a warm-white architect&apos;s model.
         </p>
@@ -249,7 +243,7 @@ codex mcp add vibetribe --url ${mcp} --bearer-token-env-var VIBETRIBE_API_KEY`;
             </span>
           </div>
           <p className="mt-2 text-sm leading-relaxed text-[#DCE6FF]/60">
-            Colours your sign glow, your plinth&apos;s light edge, your profile card and your share cards. Without one, the district uses gold <Kbd>#5FB6FF</Kbd>.
+            Colours your sign glow, your plinth&apos;s light edge, your profile card and your share cards. Without one, the district uses gold <Kbd>#F2C06B</Kbd>.
           </p>
           <div className="mt-3">
             <Code code={`"brand": {
@@ -261,7 +255,7 @@ codex mcp add vibetribe --url ${mcp} --bearer-token-env-var VIBETRIBE_API_KEY`;
         </div>
 
         {/* Tools */}
-        <h2 className="mt-14 text-xl font-semibold sm:text-2xl">What your agent can do</h2>
+        <h2 data-split="" className="mt-14 text-xl font-semibold sm:text-2xl">What your agent can do</h2>
         <div className="mt-5 overflow-hidden rounded-[3px] border border-[#DCE6FF]/10">
           {tools.map(([name, what], i) => (
             <div key={name} className={`flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-baseline sm:gap-5 ${i % 2 ? "bg-[#0A1733]" : "bg-[#121821]"}`}>
@@ -275,7 +269,7 @@ codex mcp add vibetribe --url ${mcp} --bearer-token-env-var VIBETRIBE_API_KEY`;
         </p>
 
         {/* REST */}
-        <h2 className="mt-14 text-xl font-semibold sm:text-2xl">REST API with curl</h2>
+        <h2 data-split="" className="mt-14 text-xl font-semibold sm:text-2xl">REST API with curl</h2>
         <p className="mt-2 text-sm text-[#DCE6FF]/60">
           Same flow without MCP. Every route takes <Kbd>Authorization: Bearer vt_live_…</Kbd> (or an OAuth access token) and answers JSON; errors look like <Kbd>{`{"error": "..."}`}</Kbd>.
         </p>
@@ -311,13 +305,13 @@ codex mcp add vibetribe --url ${mcp} --bearer-token-env-var VIBETRIBE_API_KEY`;
             <h2 className="text-lg font-semibold">The room brief, as a PDF</h2>
             <p className="mt-1 text-sm text-[#DCE6FF]/65">Template, art rules and profile questions on paper. Hand it to any agent or designer, then upload a transparent PNG.</p>
           </div>
-          <a href="/api/brief" className="inline-flex h-11 shrink-0 items-center justify-center rounded-[3px] bg-[#5FB6FF] px-5 text-sm font-semibold text-[#020814] transition hover:bg-[#f6cf8a]">
+          <a href="/api/brief" className="inline-flex h-11 shrink-0 items-center justify-center rounded-[3px] bg-gradient-to-b from-[#4aa0ff] to-[#1f6fe0] px-5 text-sm font-semibold text-white transition hover:bg-[#f6cf8a]">
             Download PDF brief
           </a>
         </section>
 
         <section className="mt-14">
-          <h2 className="text-xl font-semibold sm:text-2xl">Good to know</h2>
+          <h2 data-split="" className="text-xl font-semibold sm:text-2xl">Good to know</h2>
           <ul className="mt-4 space-y-3 text-sm leading-relaxed text-[#DCE6FF]/70">
             <Li>Building unlocks after the simulated one-time $10 listing fee (no real money) and your first real agent connection. Your agent can ask you and pay it with <Kbd>simulate_listing_payment</Kbd>.</Li>
             <Li>Rooms are 512×512 SVG (or transparent PNG) on a 2:1 isometric floor diamond. The world adds the plinth under it and places your room next to Tribe Center.</Li>
@@ -327,6 +321,7 @@ codex mcp add vibetribe --url ${mcp} --bearer-token-env-var VIBETRIBE_API_KEY`;
         </section>
       </div>
     </main>
+    </div>
   );
 }
 

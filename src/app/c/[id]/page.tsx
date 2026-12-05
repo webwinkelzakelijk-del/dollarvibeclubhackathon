@@ -71,7 +71,7 @@ export default async function CollectionPage({ params }: Props) {
               return (
                 <li key={r.slug} className="group relative overflow-hidden rounded-[3px] border border-[#DCE6FF]/12 bg-[#121a30]/80 shadow-[0_16px_40px_rgba(4,8,20,.45)] backdrop-blur">
                   <div className="relative grid h-56 place-items-center" style={{ background: "radial-gradient(ellipse at 50% 78%, rgba(114,198,189,.18), transparent 65%)" }}>
-                    <span className="absolute left-4 top-4 grid h-8 w-8 place-items-center rounded-full bg-[#5FB6FF] text-sm font-extrabold text-[#020814]">{i + 1}</span>
+                    <span className="absolute left-4 top-4 grid h-8 w-8 place-items-center rounded-full bg-gradient-to-b from-[#4aa0ff] to-[#1f6fe0] text-sm font-extrabold text-white">{i + 1}</span>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={r.artUrl} alt={`${p.name}'s room`} width={224} height={224} className="h-56 w-56 max-w-none object-contain transition duration-500 group-hover:-translate-y-1 motion-reduce:transition-none" loading="lazy" />
                   </div>

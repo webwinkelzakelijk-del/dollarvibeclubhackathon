@@ -122,7 +122,7 @@ export default function LaunchesDashboard({ initialRoom }: { initialRoom: string
         </div>
       )}
       {flash && (
-        <div role="status" className="vtl-pop fixed inset-x-0 bottom-6 z-50 mx-auto w-fit max-w-[90vw] rounded-[3px] bg-[#5FB6FF] px-4 py-2 text-sm font-semibold text-[#020814] shadow-lg">
+        <div role="status" className="vtl-pop fixed inset-x-0 bottom-6 z-50 mx-auto w-fit max-w-[90vw] rounded-[3px] bg-gradient-to-b from-[#4aa0ff] to-[#1f6fe0] px-4 py-2 text-sm font-semibold text-white shadow-lg">
           {flash}
         </div>
       )}
@@ -309,7 +309,7 @@ function LaunchList({ launches, roomSlug, onChange }: { launches: LaunchDTO[]; r
               </div>
               <span
                 className={`rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider ${
-                  status === "live" ? "bg-[#5FB6FF] text-[#020814]" : status === "upcoming" ? "border border-[#72C6BD] text-[#72C6BD]" : "bg-white/10 text-[#DCE6FF]/60"
+                  status === "live" ? "bg-gradient-to-b from-[#4aa0ff] to-[#1f6fe0] text-white" : status === "upcoming" ? "border border-[#72C6BD] text-[#72C6BD]" : "bg-white/10 text-[#DCE6FF]/60"
                 }`}
               >
                 {status}

@@ -44,7 +44,7 @@ export function LeadsInbox({
           <p className="hp-label text-[#5FB6FF]">Leads</p>
           <h1 className="mt-1 flex items-center gap-3 text-2xl font-semibold tracking-tight sm:text-3xl">
             Inbox
-            {newCount > 0 && <span className="grid h-7 min-w-7 place-items-center rounded-full bg-[#5FB6FF] px-2 text-sm text-[#020814]">{newCount}</span>}
+            {newCount > 0 && <span className="grid h-7 min-w-7 place-items-center rounded-full bg-gradient-to-b from-[#4aa0ff] to-[#1f6fe0] px-2 text-sm text-white">{newCount}</span>}
           </h1>
           <p className="mt-1 text-sm text-[#DCE6FF]/60">Messages visitors sent from the contact form on {room.name}&apos;s profile.</p>
         </div>

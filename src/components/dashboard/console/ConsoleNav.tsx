@@ -94,7 +94,7 @@ export function ConsoleNav({
               )}
             >
               {it.label}
-              {"badge" in it && !!it.badge && <span className="rounded-full bg-[#5FB6FF] px-1.5 text-[10px] font-bold text-[#020814]">{it.badge}</span>}
+              {"badge" in it && !!it.badge && <span className="rounded-full bg-gradient-to-b from-[#4aa0ff] to-[#1f6fe0] px-1.5 text-[10px] font-bold text-white">{it.badge}</span>}
             </Link>
           );
         })}
@@ -122,7 +122,7 @@ export function ConsoleNav({
             >
               <span className={active ? "text-[#5FB6FF]" : "text-[#DCE6FF]/50 group-hover:text-[#DCE6FF]/80"}>{it.icon}</span>
               {it.label}
-              {!!it.badge && <span className="ml-auto rounded-full bg-[#5FB6FF] px-1.5 py-px text-[10.5px] font-bold text-[#020814]">{it.badge}</span>}
+              {!!it.badge && <span className="ml-auto rounded-full bg-gradient-to-b from-[#4aa0ff] to-[#1f6fe0] px-1.5 py-px text-[10.5px] font-bold text-white">{it.badge}</span>}
             </Link>
             {it.children && (active || under("/dashboard/build")) && (
               <div className="ml-[22px] mt-0.5 flex flex-col border-l border-white/10 pl-3">

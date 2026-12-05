@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
+import { Wordmark } from "@/components/ui/Logo";
+import "@/components/ui/ui.css";
 import { AUTHORIZE_PARAMS, checkAuthorizeRequest, clientDisplayName, pickAuthorizeParams, type AuthorizeParams } from "@/lib/oauth";
 
 export const dynamic = "force-dynamic";
@@ -20,17 +22,16 @@ export default async function AuthorizePage({ searchParams }: { searchParams: SP
   if (!check.ok && !check.fatal) redirect(check.redirectTo);
 
   return (
-    <main className="min-h-dvh w-full bg-[#020814] px-4 py-8 text-[#DCE6FF] sm:py-14">
+    <main className="vt-page w-full px-4 py-8 sm:py-14">
       <div className="mx-auto w-full max-w-[440px]">
         <header className="mb-6 flex items-center justify-between">
           <Link href="/" className="flex items-center" aria-label="Vibe Tribe">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/brand/vibe-tribe-logo.svg" alt="Vibe Tribe" width={148} height={36} className="h-9 w-auto" />
+            <Wordmark />
           </Link>
-          <span className="rounded-full border border-[#DCE6FF]/15 px-2.5 py-1 text-[11px] hp-mono uppercase tracking-[0.12em] text-[#DCE6FF]/60">Agent link</span>
+          <span className="flex items-center gap-1.5 border border-[#5FB6FF]/30 px-2.5 py-1 text-[11px] hp-mono uppercase tracking-[0.12em] text-[#8CCBFF]"><span className="hp-sq hp-pulse" aria-hidden />Agent link</span>
         </header>
 
-        <section className="rounded-[3px] border border-[#DCE6FF]/12 bg-[#0A1733] p-5 shadow-[0_24px_60px_-30px_rgba(0,0,0,0.8)] sm:p-7">
+        <section className="vt-ink-strong p-5 sm:p-7">
           {!check.ok ? <FatalError message={check.message} /> : <Body p={p} clientName={clientDisplayName(check.client)} redirectUri={check.redirectUri} authError={authError} mode={mode} />}
         </section>
 
@@ -125,7 +126,7 @@ async function Body({ p, clientName, redirectUri, authError, mode }: { p: Author
             <button
               name="decision"
               value="deny"
-              className="h-11 rounded-[3px] border border-[#DCE6FF]/20 text-sm font-medium text-[#DCE6FF]/80 transition hover:border-[#DCE6FF]/40 hover:text-[#DCE6FF] focus-visible:outline-2 focus-visible:outline-[#72C6BD]"
+              className="hp-btn h-11 text-[12px] text-[#DCE6FF]/85 focus-visible:outline-2 focus-visible:outline-[#72C6BD]"
             >
               Deny
             </button>
@@ -133,7 +134,7 @@ async function Body({ p, clientName, redirectUri, authError, mode }: { p: Author
               name="decision"
               value="approve"
               autoFocus
-              className="h-11 rounded-[3px] bg-[#5FB6FF] text-sm font-semibold text-[#020814] transition hover:bg-[#f6cf8a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5FB6FF]"
+              className="h-11 hp-btn hp-btn--primary text-[12px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5FB6FF]"
             >
               Approve
             </button>
@@ -163,7 +164,7 @@ function LoginForm({ p }: { p: AuthorizeParams }) {
         Password
         <input name="password" type="password" required autoComplete="current-password" className={inputCls} />
       </label>
-      <button className="h-11 w-full rounded-[3px] bg-[#5FB6FF] text-sm font-semibold text-[#020814] transition hover:bg-[#f6cf8a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5FB6FF]">
+      <button className="h-11 w-full hp-btn hp-btn--primary text-[12px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5FB6FF]">
         Sign in
       </button>
     </form>
@@ -193,7 +194,7 @@ function SignupForm({ p }: { p: AuthorizeParams }) {
         Password
         <input name="password" type="password" required minLength={8} autoComplete="new-password" className={inputCls} placeholder="8+ characters" />
       </label>
-      <button className="h-11 w-full rounded-[3px] bg-[#5FB6FF] text-sm font-semibold text-[#020814] transition hover:bg-[#f6cf8a]">Create account</button>
+      <button className="h-11 w-full hp-btn hp-btn--primary text-[12px]">Create account</button>
     </form>
   );
 }
