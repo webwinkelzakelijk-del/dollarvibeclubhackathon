@@ -77,8 +77,43 @@ const PLAZA_HIT: ReadonlyArray<readonly [number, number]> = [
 const PLAZA_SCALE = (PLAZA_BOX.width / 1024) * PLOT;
 /** the plaza is drawn at PLOT size too, centred on its 2x2 block (canvas centre 512,768) */
 const PLAZA_OFF = { x: (1 - PLOT) * 512 * (PLAZA_BOX.width / 1024), y: (1 - PLOT) * 768 * (PLAZA_BOX.width / 1024) };
+/* ---------------- units placed away from their cells (terrace mall storefronts): positions from the engine ---------------- */
+type Anchors = NonNullable<EngineApi["anchorOf"]>;
+let activeAnchors: Anchors | null = null; // one world per page; read by the geometric helpers
+const NO_SHIFT = { x: 0, y: 0 };
+/** stage px of the centre of a unit's floor, or null when the unit stands on its cell */
+function unitFloorPx(r: { slug: string }) {
+  const a = activeAnchors?.(r.slug);
+  return a ? worldToStagePx(a.floor.x, a.floor.y, a.floor.z) : null;
+}
+/** stage px just above a unit's fascia sign (name pill anchor), or null */
+function unitSignPx(r: { slug: string }) {
+  const a = activeAnchors?.(r.slug);
+  return a ? worldToStagePx(a.sign.x, a.sign.y, a.sign.z) : null;
+}
+/** offset moving a room's DOM interior (plinth + art at its iso cell) onto its unit */
+function unitShift(r: { slug: string; x: number; y: number }) {
+  const f = unitFloorPx(r);
+  if (!f) return NO_SHIFT;
+  const c = cellCenter(r.x, r.y);
+  return { x: f.x - c.x, y: f.y - c.y };
+}
+/** engine world bounds -> stage px bounds (fit + pan limits) */
+function stageBoundsOf(b: { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } }) {
+  const pts: { x: number; y: number }[] = [];
+  for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) pts.push(worldToStagePx(x, y, z));
+  const minX = Math.min(...pts.map((p) => p.x));
+  const maxX = Math.max(...pts.map((p) => p.x));
+  const minY = Math.min(...pts.map((p) => p.y));
+  const maxY = Math.max(...pts.map((p) => p.y));
+  return { minX, minY, maxX, maxY, cx: (minX + maxX) / 2, cy: (minY + maxY) / 2, w: maxX - minX, h: maxY - minY };
+}
+let activeBounds: ReturnType<typeof stageBoundsOf> | null = null;
+
 /** Geometric hit test of a room drawn as plinth + art (the interior view), in world px. */
-function hitInterior(r: LiveRoom, w: { x: number; y: number }): boolean {
+function hitInterior(r: LiveRoom, w0: { x: number; y: number }): boolean {
+  const sh = unitShift(r);
+  const w = { x: w0.x - sh.x, y: w0.y - sh.y };
   const box = roomArtBox(r.x, r.y);
   const lx = (w.x - box.left - PLOT_OFFSET.x) / PLOT_SCALE;
   const ly = (w.y - box.top - PLOT_OFFSET.y) / PLOT_SCALE + towerRaise(r.netVotes);
@@ -329,14 +364,18 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
   }, []);
 
   /* ------------------------------------------ camera ------------------------------------------ */
-  const fitCam = useCallback((): CamState => fitCamera(worldBounds(roomsRef.current), camera.vw, camera.vh), [camera]);
+  const fitCam = useCallback((): CamState => fitCamera(activeBounds ?? worldBounds(roomsRef.current), camera.vw, camera.vh), [camera]);
   const roomCam = useCallback(
-    (r: LiveRoom): CamState => roomCamera(plotBox(r), towerRaise(r.netVotes) * PLOT_SCALE, PLOT_SCALE, camera.vw, camera.vh),
+    (r: LiveRoom): CamState => {
+      const sh = unitShift(r);
+      const pb = plotBox(r);
+      return roomCamera({ left: pb.left + sh.x, top: pb.top + sh.y }, towerRaise(r.netVotes) * PLOT_SCALE, PLOT_SCALE, camera.vw, camera.vh);
+    },
     [camera],
   );
 
   useEffect(() => {
-    camera.setBounds(worldBounds(rooms));
+    camera.setBounds(activeBounds ?? worldBounds(rooms));
   }, [rooms, camera]);
 
   useLayoutEffect(() => {
@@ -475,10 +514,24 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
     setEngineMode(c.mode);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [toast]);
-  const onEngineApi = useCallback((a: EngineApi | null) => {
-    engineApiRef.current = a;
-    setEngineApi(a);
-  }, []);
+  const onEngineApi = useCallback(
+    (a: EngineApi | null) => {
+      engineApiRef.current = a;
+      const hadAnchors = !!activeAnchors;
+      activeAnchors = a?.anchorOf ?? null;
+      const b = a?.bounds?.();
+      activeBounds = b ? stageBoundsOf(b) : null;
+      setEngineApi(a);
+      // units placed away from their cells (terrace mall): frame the whole mall / the entered unit with the real positions
+      if (activeAnchors && !hadAnchors) {
+        camera.setBounds(activeBounds ?? worldBounds(roomsRef.current));
+        const f = focusedRef.current ? getRoom(focusedRef.current) : undefined;
+        void camera.flyTo(f ? roomCam(f) : fitCam(), { duration: 450 });
+      } else if (activeBounds) camera.setBounds(activeBounds);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [camera],
+  );
   const onEngineFail = useCallback(
     (reason: string) => {
       markEngineFailed(reason);
@@ -607,6 +660,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
         if (f && hitInterior(f, w)) return { kind: "room", slug: f.slug };
         const slug = eng.pick((sx / camera.vw) * 2 - 1, -((sy / camera.vh) * 2 - 1));
         if (slug && getRoom(slug)) return { kind: "room", slug };
+        if (activeAnchors) return null; // units off their cells (terrace mall): no iso plaza / lot hit areas
         if (testPlaza()) return { kind: "plaza" };
         const c = worldToCell(w.x, w.y);
         if (lotSet.has(`${Math.floor(c.x)},${Math.floor(c.y)}`)) return { kind: "lot", x: Math.floor(c.x), y: Math.floor(c.y) };
@@ -1145,7 +1199,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
   const roofPx = (r: LiveRoom) => worldToStagePx(r.x + 0.5, (engineApi?.buildingTopY(r.slug) ?? 0.3) + 0.05, r.y + 0.5);
   const labelAt = (r: LiveRoom) => {
     const box = roomArtBox(r.x, r.y);
-    if (engineApi && focused !== r.slug) return roofPx(r);
+    if (engineApi && focused !== r.slug) return unitSignPx(r) ?? roofPx(r);
     if (cityMode && focused !== r.slug) return { x: box.left + box.width / 2, y: box.top + 128 - buildingHeight(r) - 6 };
     return { x: box.left + box.width / 2, y: box.top + PLOT_OFFSET.y + (70 - towerRaise(r.netVotes)) * PLOT_SCALE };
   };
@@ -1280,6 +1334,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
                     hiDpi={quality === "high"}
                     Exterior={Exterior}
                     zoom={cityZoom}
+                    shift={engineApi?.anchorOf && focused === r.slug ? unitShift(r) : undefined}
                   />
                 );
               })}
@@ -1291,7 +1346,11 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
                 anchor above it. When a plugin renders something, the pill drops below the plugin's sign (CSS :has). */}
             <div className="vt-layer vt-layer-tiles">
               {rooms.map((r) => {
-                const box = roomArtBox(r.x, r.y);
+                const box0 = roomArtBox(r.x, r.y);
+                // units away from their cells: the box sits on the unit (its floor point (128,192) on the unit floor)
+                const uf = engineApi?.anchorOf ? unitFloorPx(r) : null;
+                const sh = uf && focused === r.slug ? unitShift(r) : NO_SHIFT;
+                const box = uf && focused !== r.slug ? { ...box0, left: uf.x - 128, top: uf.y - 192 } : { ...box0, left: box0.left + sh.x, top: box0.top + sh.y };
                 return (
                   <div
                     key={r.id}
@@ -1315,7 +1374,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
                         left: box.width / 2,
                         top:
                           engineApi && focused !== r.slug
-                            ? roofPx(r).y - box.top
+                            ? (unitSignPx(r) ?? roofPx(r)).y - box.top
                             : cityMode && focused !== r.slug
                               ? 128 - buildingHeight(r) - 6
                               : LABEL_TOP + LABEL_H,
@@ -1383,9 +1442,10 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
                   if (!e.InteriorOverlay) return null;
                   const IO = e.InteriorOverlay;
                   const rb = roomArtBox(focusedRoom.x, focusedRoom.y);
+                  const ush = unitShift(focusedRoom);
                   const box = {
-                    left: rb.left + PLOT_OFFSET.x,
-                    top: rb.top + PLOT_OFFSET.y - towerRaise(focusedRoom.netVotes) * PLOT_SCALE,
+                    left: rb.left + PLOT_OFFSET.x + ush.x,
+                    top: rb.top + PLOT_OFFSET.y - towerRaise(focusedRoom.netVotes) * PLOT_SCALE + ush.y,
                     width: 512 * PLOT_SCALE,
                     height: 512 * PLOT_SCALE,
                   };
@@ -1397,7 +1457,9 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
                     </div>
                   );
                 })}
-              {focusedRoom && <MainframeHotspot ref={hotspotRef} room={focusedRoom} active={!profile} onOpen={(rect) => openProfile(focusedRoom.slug, null, rect)} />}
+              {focusedRoom && (
+                <MainframeHotspot ref={hotspotRef} room={focusedRoom} active={!profile} shift={unitShift(focusedRoom)} onOpen={(rect) => openProfile(focusedRoom.slug, null, rect)} />
+              )}
             </div>
 
             {/* sky: plugin effects above everything in the world */}
@@ -1621,11 +1683,12 @@ function HoverLabel({ at, title, sub, cta, gold, brand }: { at: { x: number; y: 
   );
 }
 
-type HotspotProps = { room: LiveRoom; active: boolean; onOpen: (rect: DOMRect) => void; ref?: React.Ref<HTMLButtonElement> };
-function MainframeHotspot({ room, active, onOpen, ref }: HotspotProps) {
+type HotspotProps = { room: LiveRoom; active: boolean; onOpen: (rect: DOMRect) => void; shift?: { x: number; y: number }; ref?: React.Ref<HTMLButtonElement> };
+function MainframeHotspot({ room, active, onOpen, shift = NO_SHIFT, ref }: HotspotProps) {
   const m = room.mainframe;
   const raise = towerRaise(room.netVotes);
-  const p = plotToWorld(room.x, room.y, m.x, m.y - raise);
+  const p0 = plotToWorld(room.x, room.y, m.x, m.y - raise);
+  const p = { x: p0.x + shift.x, y: p0.y + shift.y };
   return (
     <button
       ref={ref}

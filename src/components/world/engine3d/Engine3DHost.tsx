@@ -88,7 +88,7 @@ export default function Engine3DHost({
           loadCity: () => import("@/features/city3d") as Promise<CityModule>,
           onCityChange: () => {
             const e = engineRef.current;
-            if (e) onApi({ pick: e.pick, buildingTopY: e.buildingTopY, construct: e.construct, version: Date.now() });
+            if (e) onApi(apiOf(e));
           },
         });
         })();
@@ -100,7 +100,7 @@ export default function Engine3DHost({
         engine.renderNow();
         engine.setFocused(L.focused);
         offCam = camera.onCameraChange((s) => engine.setCamera(s.x, s.y, s.z));
-        onApi({ pick: engine.pick, buildingTopY: engine.buildingTopY, construct: engine.construct, version: Date.now() });
+        onApi(apiOf(engine));
         // perf probes for tests: window.__vt3d
         (window as unknown as { __vt3d?: unknown }).__vt3d = { stats: engine.stats, mountMs: () => engine.stats.firstFrameAt - t0, ctx: engine.ctx };
         canvas.classList.add("is-ready");
@@ -149,7 +149,7 @@ export default function Engine3DHost({
     const e = engineRef.current;
     if (!e) return;
     e.setRooms(withSynthetic(rooms));
-    onApi({ pick: e.pick, buildingTopY: e.buildingTopY, construct: e.construct, version: Date.now() });
+    onApi(apiOf(e));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rooms]);
 
@@ -199,4 +199,16 @@ function withSynthetic(rooms: LiveRoom[]): LiveRoom[] {
         });
       }
   return out;
+}
+
+/** What the World host sees of the engine (anchors only when the city places units away from their cells). */
+function apiOf(e: Engine): EngineApi {
+  return {
+    pick: e.pick,
+    buildingTopY: e.buildingTopY,
+    construct: e.construct,
+    anchorOf: e.hasAnchors() ? e.anchorOf : undefined,
+    bounds: e.hasAnchors() ? e.bounds : undefined,
+    version: Date.now(),
+  };
 }

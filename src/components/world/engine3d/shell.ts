@@ -25,6 +25,9 @@ export type Engine = {
   pick: (ndcX: number, ndcY: number) => string | null;
   buildingTopY: (slug: string) => number;
   isDetailed: () => boolean;
+  anchorOf: NonNullable<CityHandle["anchorOf"]>;
+  bounds: NonNullable<CityHandle["bounds"]>;
+  hasAnchors: () => boolean;
   construct: (slug: string) => Promise<number | null>;
   renderNow: () => void;
   stats: EngineStats;
@@ -398,6 +401,9 @@ export async function createEngine(
       highlight(slug);
     },
     pick: (x, y) => city.pick(x, y) ?? null,
+    anchorOf: (slug) => city.anchorOf?.(slug) ?? null,
+    bounds: () => city.bounds?.() ?? null,
+    hasAnchors: () => typeof city.anchorOf === "function",
     buildingTopY: (slug) => city.buildingTopY(slug) ?? 0.3,
     isDetailed: () => detailed,
     async construct(slug) {
