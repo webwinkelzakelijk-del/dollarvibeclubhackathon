@@ -3117,3 +3117,31 @@ html.vt-early3d .vt-world {
 html.vt-early3d .vt-canvas3d:not(.vt-canvas3d-early) {
   display: none;
 }
+
+/* ---- terrace mall (city layout "mall"): NOTHING covers a storefront's facade, sign or glass ---- */
+/* the fascia signs are the names: pills only while hovering / pressing (the hover label) */
+.vt-world.layout-mall .vt-tile-overlay:not(.is-focus) .vt-pill {
+  opacity: 0;
+  pointer-events: none;
+}
+/* overlays drawn in iso cell coordinates do not match the terraces: off in the mall
+   (matchmaking walkways + their "Recommended connections" card, sponsored-district outline, plaza avatars,
+   the floating billboard until the plaza stage's LED wall shows it in-world) */
+.vt-world.layout-mall .vt-layer-sky .vtd,
+.vt-world.layout-mall :is(.vtl-district, .vtl-district-label, .vtl-bb),
+.vt-world.layout-mall .vt-layer-actors,
+.vt-world.layout-mall .vtd-new > svg,
+.vt-world.layout-mall .vtd-ring {
+  display: none !important;
+}
+/* launch countdowns: a small badge pinned to the fascia's right corner, never over the glass */
+.vt-world.layout-mall .vt-tile-overlay .vtl-anchor {
+  left: var(--vt-fascia-right, 200px) !important;
+  top: var(--vt-fascia-top, 40px) !important;
+}
+.vt-world.layout-mall .vt-tile-overlay .vtl-scaler {
+  transform: translateX(-50%) scale(calc(var(--vtl-scale, 1) * 0.62));
+}
+.vt-world.layout-mall .vt-tile-overlay .vtl-bob {
+  animation: none;
+}

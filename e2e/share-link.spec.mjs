@@ -31,16 +31,23 @@ const profileDialog = (page) => page.locator('[role="dialog"][aria-label*="profi
 test("share link -> profile -> map -> room -> mainframe -> profile", async ({ page }, info) => {
   test.skip(!SLUG, "ROOM_SLUG not set");
   const shot = (n) => page.screenshot({ path: path.join(ART, `${info.project.name}-${n}.png`) });
-  const is3d = info.project.metadata?.engine === "3d";
-  if (is3d) {
-    // engine=3d: the choice is persisted the same way the ?engine=3d link does it
-    await page.addInitScript(() => {
+  // engines: "2d", "3d", "mall"; "terrace" = the 3D engine with the terrace mall layout
+  const meta = info.project.metadata?.engine ?? "2d";
+  const layout = meta === "terrace" ? "mall" : null;
+  const engine = layout ? "3d" : meta;
+  const is3d = engine !== "2d";
+  // the engine choice is persisted the same way the ?engine= / ?layout= links do it
+  await page.addInitScript(
+    ([e, l]) => {
       try {
-        localStorage.setItem("vt_engine", "3d");
-        document.cookie = "vt_engine=3d; path=/";
+        localStorage.setItem("vt_engine", e);
+        document.cookie = `vt_engine=${e}; path=/`;
+        if (l) localStorage.setItem("vt_layout", l);
+        else localStorage.removeItem("vt_layout");
       } catch {}
-    });
-  }
+    },
+    [engine, layout],
+  );
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));

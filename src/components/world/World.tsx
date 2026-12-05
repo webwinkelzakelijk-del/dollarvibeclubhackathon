@@ -39,6 +39,7 @@ import { chooseEngine, hasWebGL2, markEngineFailed, MIN_FPS, setExplicitEngine, 
 import type { EngineApi } from "./engine3d/types";
 import { getEarly, startEarly3d } from "./engine3d/early";
 import { worldToStagePx } from "@/lib/city3d";
+import { cellToTerrace } from "@/lib/terraces";
 
 /** engine=3d: three.js + the shell load only when the 3D engine is switched on. */
 // engine=3d: create the canvas and draw the massing city BEFORE hydration (see engine3d/early.ts)
@@ -1210,7 +1211,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
         id="vt-world"
         ref={worldRef}
         suppressHydrationWarning
-        className={`vt-world${focused ? " is-focus" : ""}${profile ? " has-profile" : ""}${highlighted ? " has-highlight" : ""}${railCollapsed ? " rail-collapsed" : ""}${is3d ? " engine-3d" : ""}${engineApi ? " engine-3d-ready" : ""}${twoDGone ? " engine-3d-only" : ""}`}
+        className={`vt-world${focused ? " is-focus" : ""}${profile ? " has-profile" : ""}${highlighted ? " has-highlight" : ""}${railCollapsed ? " rail-collapsed" : ""}${is3d ? " engine-3d" : ""}${engineApi ? " engine-3d-ready" : ""}${engineApi?.anchorOf ? " layout-mall" : ""}${twoDGone ? " engine-3d-only" : ""}`}
       >
         <div ref={viewportRef} className="vt-viewport" aria-label="World map. Drag to pan, scroll or pinch to zoom.">
           {is3d && (
@@ -1365,6 +1366,13 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
                         transform: engineApi && focused !== r.slug ? undefined : `translateY(${-towerRaise(r.netVotes) * PLOT_SCALE}px)`,
                         "--brand": brandOf(r.profile),
                         "--vt-label-top": `${LABEL_TOP}px`,
+                        // terrace mall: where the fascia sits inside this box (launch badges pin to its right corner)
+                        ...(uf && focused !== r.slug
+                          ? {
+                              "--vt-fascia-top": `${(unitSignPx(r)?.y ?? uf.y - 100) - box.top - 4}px`,
+                              "--vt-fascia-right": `${128 + cellToTerrace(r.x, r.y).width * 64 - 14}px`,
+                            }
+                          : null),
                       } as React.CSSProperties
                     }
                   >

@@ -37,6 +37,8 @@ export type CityOptions = {
   focused?: string | null;
   daylight?: number;
   quality?: Quality;
+  /** "mall" = terrace mall (src/lib/terraces.ts), "grid" = the street city; undefined = the module's default */
+  layout?: "grid" | "mall";
 };
 
 export type CityHandle = {

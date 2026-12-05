@@ -11,6 +11,7 @@ import { usePoll, useWorldEvents } from "@/components/ui/useWorldEvents";
 import { SOURCE_LABEL, type QueueItemDTO, type ReviewedItemDTO } from "@/components/dashboard/dto";
 import { brandColor, DevicePreviews, ProfileCard, RoomTile } from "@/components/dashboard/RoomPreview";
 import { SlotPicker, TierLegend, type Cell, type Occupied } from "./SlotPicker";
+import { cellToTerrace, rankOpenCells, terraceLabel } from "@/lib/terraces";
 import { plotTier, TIERS } from "@/lib/business/plans";
 
 /* ------------------------------- sound ---------------------------------- */
@@ -76,7 +77,10 @@ function QueueCard({
   const [slot, setSlot] = useState<Cell | null>(null);
   const isOpen = (c: Cell | null | undefined): c is Cell => !!c && slots.some(([x, y]) => x === c[0] && y === c[1]);
   const requested: Cell | null = item.plotRequest ? [item.plotRequest.x, item.plotRequest.y] : null;
-  const chosen: Cell | null = isNew ? (isOpen(slot) ? slot : isOpen(requested) ? requested : (slots[0] ?? null)) : null;
+  // terrace mall: the default pick is the next storefront (lowest level, premium spots flagged), not just the first open cell
+  const nextUnit: Cell | null = slots.length ? (rankOpenCells(slots)[0]?.cell ?? slots[0]) : null;
+  const chosen: Cell | null = isNew ? (isOpen(slot) ? slot : isOpen(requested) ? requested : nextUnit) : null;
+  const chosenUnit = chosen ? cellToTerrace(chosen[0], chosen[1]) : null;
   const chosenTier = chosen ? TIERS[plotTier(chosen[0], chosen[1])] : null;
   const isRequested = !!chosen && !!requested && chosen[0] === requested[0] && chosen[1] === requested[1];
   const [busy, setBusy] = useState<"approve" | "send" | null>(null);
@@ -217,10 +221,16 @@ function QueueCard({
                       {chosenTier.label} · {chosenTier.price}
                     </span>
                   )}
+                  {chosenUnit?.premium && (
+                    <span className="mr-1.5 inline-flex items-center rounded-full border border-[#F2C06B]/70 bg-[#F2C06B]/15 px-2 py-0.5 text-[11px] font-semibold text-[#F2C06B]">
+                      {chosenUnit.premium === "sponsored" ? "Sponsored spot" : "★ Premium spot"}
+                    </span>
+                  )}
                   Plot{" "}
                   <span className="font-mono font-semibold text-[#F4F1E9]">
                     ({chosen?.[0]}, {chosen?.[1]})
                   </span>
+                  {chosenUnit && <span className="block pt-1 text-[12px] text-[#F4F1E9]/75">Mall storefront: {terraceLabel(chosenUnit)}</span>}
                   {isRequested
                     ? ` · requested by the owner (${item.plan === "flagship" ? "Flagship, 2×2" : "Pro"})`
                     : requested && !isOpen(requested)

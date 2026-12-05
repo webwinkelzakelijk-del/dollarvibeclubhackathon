@@ -256,13 +256,25 @@ export async function createEngine(
   };
 
   /* ------------------------------ city (progressive) ------------------------------ */
+  // city layout: "mall" = the terrace mall (src/lib/terraces.ts); ?layout=grid|mall overrides the module default
+  const wantLayout: "grid" | "mall" | undefined = (() => {
+    if (typeof window === "undefined") return undefined;
+    const q = new URLSearchParams(window.location.search).get("layout");
+    try {
+      if (q === "mall" || q === "grid") localStorage.setItem("vt_layout", q);
+      const v = q ?? localStorage.getItem("vt_layout");
+      return v === "mall" || v === "grid" ? v : undefined;
+    } catch {
+      return q === "mall" || q === "grid" ? q : undefined;
+    }
+  })();
   // 1) instant massing from data (instanced boxes, ~4 draw calls) -> first meaningful frame right away
   // 2) the detailed city module (kit.glb, packs, textures) streams in after first paint and replaces it
   let rooms = init.rooms;
   let focused: string | null = null;
   let hovered: string | null = null;
   const ph = await import("./placeholder");
-  let city: CityHandle = ph.mountCity(ctx, rooms);
+  let city: CityHandle = ph.mountCity(ctx, rooms, { layout: wantLayout });
   let detailed = false;
   let disposed = false;
   requestRender();
@@ -271,7 +283,12 @@ export async function createEngine(
     try {
       const mod = await init.loadCity();
       if (disposed) return;
-      const next = await mod.mountCity(ctx, rooms, { focused, daylight, quality });
+      const next = await mod.mountCity(ctx, rooms, { focused, daylight, quality, layout: wantLayout });
+      // ?layout=mall: until the detailed city supports the terrace layout, keep the terrace stub
+      if (wantLayout === "mall" && next.layout !== "mall") {
+        next.dispose();
+        return;
+      }
       if (disposed) return next.dispose();
       next.update(rooms);
       // The city module lights its own scene (sun with a fitted shadow camera + hemisphere + PMREM environment).
