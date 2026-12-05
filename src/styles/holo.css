@@ -1,0 +1,366 @@
+/*
+ * HOLO — holographic map design language (H-1).
+ * Tokens mirror src/features/holo/tokens.ts. Everything is prefixed `holo-` so it never collides
+ * with the legacy UI. Imported once from the root layout.
+ *
+ * Shapes: .holo-cut + corner modifiers (cut-corner clip-path, 14px chamfer by default)
+ *         .holo-hair (1px hairline border that follows the chamfer; needs position:relative, set here)
+ * Text:   .holo-label (uppercase mono 0.12em), .holo-num (tabular numeric tag "001"), .holo-h (heading)
+ * Bits:   .holo-sq (square bullet), .holo-glass (blurred glass panel)
+ */
+
+:root {
+  --holo-bg: #020814;
+  --holo-deep: #04112a;
+  --holo-panel: rgba(14, 24, 48, 0.72);
+  --holo-panel-solid: #0e1830;
+  --holo-line: rgba(120, 170, 255, 0.18);
+  --holo-line-strong: rgba(120, 170, 255, 0.38);
+  --holo-glow: #2f8bff;
+  --holo-glow-2: #5fb6ff;
+  --holo-ice: #dce6ff;
+  --holo-dim: #6e7fa6;
+  --holo-gold: #f2c06b;
+  --holo-teal: #72c6bd;
+  --holo-danger: #ff6b7a;
+
+  --holo-chamfer: 14px;
+  --holo-chamfer-sm: 8px;
+  --holo-blur: 14px;
+  --holo-tracking: 0.12em;
+  --holo-frame-inset: 30px;
+
+  --holo-font-sans: var(--font-holo-sans), "Inter Tight", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --holo-font-mono: var(--font-holo-mono), "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  --holo-ease: cubic-bezier(0.16, 1, 0.3, 1); /* expo.out */
+  --holo-ease-soft: cubic-bezier(0.22, 1, 0.36, 1); /* power3.out-ish */
+
+  --holo-safe-t: env(safe-area-inset-top, 0px);
+  --holo-safe-r: env(safe-area-inset-right, 0px);
+  --holo-safe-b: env(safe-area-inset-bottom, 0px);
+  --holo-safe-l: env(safe-area-inset-left, 0px);
+}
+
+@media (max-width: 640px) {
+  :root {
+    --holo-frame-inset: 12px;
+    --holo-chamfer: 10px;
+  }
+}
+
+/* ---------- scope ---------- */
+
+.holo {
+  color: var(--holo-ice);
+  font-family: var(--holo-font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+.holo-page {
+  background: var(--holo-bg);
+  color: var(--holo-ice);
+  font-family: var(--holo-font-sans);
+  min-height: 100dvh;
+}
+.holo ::selection,
+.holo-page ::selection {
+  background: rgba(47, 139, 255, 0.45);
+  color: #fff;
+}
+
+/* ---------- cut corners ---------- */
+/* Each corner reads its own size; modifiers switch corners on. Default chamfer is --holo-chamfer. */
+
+.holo-cut {
+  --tl: 0px;
+  --tr: 0px;
+  --br: 0px;
+  --bl: 0px;
+  clip-path: polygon(
+    var(--tl) 0,
+    calc(100% - var(--tr)) 0,
+    100% var(--tr),
+    100% calc(100% - var(--br)),
+    calc(100% - var(--br)) 100%,
+    var(--bl) 100%,
+    0 calc(100% - var(--bl)),
+    0 var(--tl)
+  );
+}
+.holo-cut-tl { --tl: var(--holo-c, var(--holo-chamfer)); }
+.holo-cut-tr { --tr: var(--holo-c, var(--holo-chamfer)); }
+.holo-cut-br { --br: var(--holo-c, var(--holo-chamfer)); }
+.holo-cut-bl { --bl: var(--holo-c, var(--holo-chamfer)); }
+.holo-cut-sm { --holo-c: var(--holo-chamfer-sm); }
+.holo-cut-lg { --holo-c: 22px; }
+
+/* Hairline that follows the chamfer: an evenodd ring drawn by ::before. 0.414 = sqrt(2) - 1. */
+.holo-hair {
+  position: relative;
+  --tl: 0px;
+  --tr: 0px;
+  --br: 0px;
+  --bl: 0px;
+}
+.holo-hair::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background: var(--holo-hair-color, var(--holo-line));
+  transition: background-color 0.35s var(--holo-ease);
+  clip-path: polygon(
+    evenodd,
+    var(--tl) 0,
+    calc(100% - var(--tr)) 0,
+    100% var(--tr),
+    100% calc(100% - var(--br)),
+    calc(100% - var(--br)) 100%,
+    var(--bl) 100%,
+    0 calc(100% - var(--bl)),
+    0 var(--tl),
+    var(--tl) 0,
+    max(1px, calc(var(--tl) + 0.414px)) 1px,
+    1px max(1px, calc(var(--tl) + 0.414px)),
+    1px min(calc(100% - 1px), calc(100% - var(--bl) - 0.414px)),
+    max(1px, calc(var(--bl) + 0.414px)) calc(100% - 1px),
+    min(calc(100% - 1px), calc(100% - var(--br) - 0.414px)) calc(100% - 1px),
+    calc(100% - 1px) min(calc(100% - 1px), calc(100% - var(--br) - 0.414px)),
+    calc(100% - 1px) max(1px, calc(var(--tr) + 0.414px)),
+    min(calc(100% - 1px), calc(100% - var(--tr) - 0.414px)) 1px,
+    max(1px, calc(var(--tl) + 0.414px)) 1px
+  );
+}
+.holo-hair > * {
+  position: relative;
+  z-index: 1;
+}
+.holo-hair-strong { --holo-hair-color: var(--holo-line-strong); }
+.holo-hair-glow { --holo-hair-color: rgba(95, 182, 255, 0.6); }
+.holo-hair-gold { --holo-hair-color: rgba(242, 192, 107, 0.55); }
+
+/* ---------- surfaces ---------- */
+
+.holo-glass {
+  background: var(--holo-panel);
+  -webkit-backdrop-filter: blur(var(--holo-blur)) saturate(1.15);
+  backdrop-filter: blur(var(--holo-blur)) saturate(1.15);
+}
+.holo-solid {
+  background: var(--holo-panel-solid);
+}
+/* Faint vertical sheen used on cards (no blur, safe on animated elements). */
+.holo-sheen {
+  background:
+    linear-gradient(180deg, rgba(120, 170, 255, 0.07), rgba(120, 170, 255, 0) 42%),
+    var(--holo-panel);
+}
+
+/* ---------- type ---------- */
+
+.holo-label {
+  font-family: var(--holo-font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: var(--holo-tracking);
+  text-transform: uppercase;
+}
+.holo-label-sm { font-size: 9.5px; }
+.holo-num {
+  font-family: var(--holo-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.holo-h {
+  font-family: var(--holo-font-sans);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 0.98;
+  text-transform: uppercase;
+}
+.holo-dim { color: var(--holo-dim); }
+.holo-ice { color: var(--holo-ice); }
+.holo-gold { color: var(--holo-gold); }
+.holo-teal { color: var(--holo-teal); }
+
+/* Square bullet / active marker */
+.holo-sq {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  flex: none;
+  background: currentColor;
+}
+.holo-sq-hollow {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
+/* ---------- buttons ---------- */
+
+.holo-btn {
+  --holo-hair-color: var(--holo-line);
+  appearance: none;
+  border: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 18px;
+  color: var(--holo-ice);
+  background: transparent;
+  font-family: var(--holo-font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: var(--holo-tracking);
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition:
+    background-color 0.35s var(--holo-ease),
+    color 0.35s var(--holo-ease),
+    transform 0.35s var(--holo-ease);
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+.holo-btn:hover { --holo-hair-color: var(--holo-line-strong); background: rgba(120, 170, 255, 0.06); }
+.holo-btn:active { transform: translateY(1px); }
+.holo-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.holo-btn-primary {
+  background: var(--holo-ice);
+  color: #071021;
+}
+.holo-btn-primary:hover { background: #ffffff; }
+.holo-btn-glass { background: var(--holo-panel); }
+.holo-btn-gold { background: var(--holo-gold); color: #1a1204; }
+.holo-btn-sm { height: 32px; padding: 0 12px; font-size: 9.5px; }
+.holo-btn-lg { height: 48px; padding: 0 26px; }
+.holo-btn-ghost { padding: 0 6px; }
+.holo-btn-ghost::before { display: none; }
+
+/* the little pixel glyph on buttons (▸ made of squares) */
+.holo-glyph {
+  display: inline-grid;
+  grid-template-columns: repeat(2, 3px);
+  grid-auto-rows: 3px;
+  gap: 1px;
+}
+.holo-glyph i { display: block; background: currentColor; }
+
+/* ---------- inputs / chips / tags ---------- */
+
+.holo-input {
+  appearance: none;
+  width: 100%;
+  height: 40px;
+  padding: 0 14px;
+  border: 0;
+  outline: none;
+  background: rgba(4, 17, 42, 0.7);
+  color: var(--holo-ice);
+  font-family: var(--holo-font-mono);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+.holo-input::placeholder { color: var(--holo-dim); text-transform: uppercase; letter-spacing: var(--holo-tracking); font-size: 10.5px; }
+
+.holo-chip {
+  appearance: none;
+  border: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 11px;
+  background: rgba(120, 170, 255, 0.04);
+  color: var(--holo-dim);
+  font-family: var(--holo-font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: var(--holo-tracking);
+  text-transform: uppercase;
+  transition: color 0.3s var(--holo-ease), background-color 0.3s var(--holo-ease);
+}
+.holo-chip:hover { color: var(--holo-ice); }
+.holo-chip[aria-pressed="true"] {
+  --holo-hair-color: rgba(95, 182, 255, 0.55);
+  background: rgba(47, 139, 255, 0.16);
+  color: var(--holo-ice);
+}
+
+.holo-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 18px;
+  padding: 0 7px;
+  font-family: var(--holo-font-mono);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: var(--holo-tracking);
+  text-transform: uppercase;
+  color: var(--holo-glow-2);
+  background: rgba(47, 139, 255, 0.12);
+  white-space: nowrap;
+}
+.holo-tag-gold { color: var(--holo-gold); background: rgba(242, 192, 107, 0.12); }
+.holo-tag-teal { color: var(--holo-teal); background: rgba(114, 198, 189, 0.12); }
+.holo-tag-dim { color: var(--holo-dim); background: rgba(110, 127, 166, 0.12); }
+
+/* ---------- focus + scrollbars ---------- */
+
+.holo :focus-visible,
+.holo-page :focus-visible {
+  outline: 1px solid var(--holo-glow-2);
+  outline-offset: 3px;
+}
+.holo-scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(120, 170, 255, 0.25) transparent;
+}
+.holo-scroll::-webkit-scrollbar { width: 4px; }
+.holo-scroll::-webkit-scrollbar-thumb { background: rgba(120, 170, 255, 0.25); }
+
+/* ---------- motion helpers ---------- */
+
+@keyframes holo-blink { 50% { opacity: 0; } }
+@keyframes holo-pulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+@keyframes holo-spin { to { transform: rotate(360deg); } }
+.holo-caret::after {
+  content: "";
+  display: inline-block;
+  width: 0.6em;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -0.12em;
+  background: currentColor;
+  animation: holo-blink 1s steps(1) infinite;
+}
+.holo-live-dot {
+  width: 6px;
+  height: 6px;
+  background: var(--holo-teal);
+  box-shadow: 0 0 8px var(--holo-teal);
+  animation: holo-pulse 1.8s ease-in-out infinite;
+}
+/* GSAP sets inline styles after hydration; this keeps entrances from flashing before it runs. */
+.holo-pre { visibility: hidden; }
+
+@media (prefers-reduced-motion: reduce) {
+  .holo *,
+  .holo-page * {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+  .holo-pre { visibility: visible; }
+}
