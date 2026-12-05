@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { api, ApiError, useNow } from "@/features/launches/client/store";
 import { localWhen, shortDuration, timeAgo } from "@/features/launches/client/format";
 import "@/features/launches/launches.css";
+import { KIND_META, RocketIcon } from "@/features/launches/client/icons";
 
 const input =
   "h-11 w-full rounded-xl border border-[#566675] bg-[#10151D] px-3 text-[15px] text-[#F4F1E9] placeholder:text-[#F4F1E9]/35 focus:border-[#F2C06B] focus:outline-none";
@@ -137,11 +138,11 @@ function Shell({ children }: { children: React.ReactNode }) {
           ← Dashboard
         </a>
         <h1 className="mt-2 flex items-center gap-3 text-3xl font-bold">
-          <span className="text-[#F2C06B]">🚀</span> Launch nights
+          <span className="text-[#F2C06B]"><RocketIcon size={28} /></span> Launch events
         </h1>
         <p className="mb-8 mt-2 max-w-2xl text-[15px] text-[#F4F1E9]/70">
-          Give people a reason to come back. Schedule a launch: your room gets a countdown on the map, visitors RSVP and add it to their calendar, followers get
-          notified, and fireworks light up over your room when you go live.
+          Give people a reason to come back. Schedule a launch event: your room gets a countdown on the map, visitors RSVP and add it to their calendar,
+          followers are notified, and the sky above your room lights up in your brand colours when you go live.
         </p>
         {children}
       </div>
@@ -156,7 +157,7 @@ function FormFields({ form, set }: { form: Form; set: (f: Form) => void }) {
         <label className={label} htmlFor="lt">
           Title
         </label>
-        <input id="lt" className={input} maxLength={80} required value={form.title} onChange={(e) => set({ ...form, title: e.target.value })} placeholder="v2.0 launch night" />
+        <input id="lt" className={input} maxLength={80} required value={form.title} onChange={(e) => set({ ...form, title: e.target.value })} placeholder="v2.0 launch event" />
       </div>
       <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
         <div>
@@ -230,7 +231,7 @@ function ScheduleForm({ roomSlug, onDone }: { roomSlug: string | null; onDone: (
       <FormFields form={form} set={setForm} />
       {err && <p className="text-sm text-[#F2C06B]">{err}</p>}
       <button className={primary} disabled={busy}>
-        {busy ? "Scheduling…" : "🚀 Schedule launch"}
+        {busy ? "Scheduling…" : "Schedule launch"}
       </button>
     </form>
   );
@@ -256,7 +257,7 @@ function LaunchList({ launches, roomSlug, onChange }: { launches: LaunchDTO[]; r
                 <p className="font-semibold">{l.title}</p>
                 <p className="text-sm text-[#72C6BD]">{localWhen(l.startsAt)}</p>
                 <p className="text-xs text-[#F4F1E9]/55">
-                  {status === "upcoming" ? `in ${shortDuration(s - now)}` : status === "live" ? "LIVE now" : "ended"} · {l.rsvpCount} going ·{" "}
+                  {status === "upcoming" ? `in ${shortDuration(s - now)}` : status === "live" ? "LIVE now" : "ended"} · {l.rsvpCount} attending ·{" "}
                   {shortDuration(l.durationMinutes * 60_000)}
                 </p>
               </div>
@@ -367,9 +368,9 @@ function UpdateForm({ roomSlug, launches, onDone }: { roomSlug: string | null; l
       <h3 className="text-sm font-bold uppercase tracking-[0.16em] text-[#72C6BD]">Post an update</h3>
       <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Kind">
         {[
-          ["update", "📣 Update"],
-          ["launch", "🚀 Launch"],
-          ["milestone", "🏁 Milestone"],
+          ["update", "Update"],
+          ["launch", "Launch"],
+          ["milestone", "Milestone"],
         ].map(([k, l]) => (
           <button
             type="button"
@@ -436,10 +437,10 @@ function UpdateList({ updates, onChange }: { updates: UpdateDTO[]; onChange: (m:
         <div key={u.id} className="flex items-start justify-between gap-3 rounded-xl border border-[#566675]/70 px-3 py-2">
           <div className="min-w-0">
             <p className="text-sm font-semibold">
-              {u.kind === "launch" ? "🚀" : u.kind === "milestone" ? "🏁" : "📣"} {u.title}
+              <span className="text-[#F4F1E9]/50">{KIND_META[u.kind].label} · </span>{u.title}
             </p>
             <p className="text-xs text-[#F4F1E9]/50">
-              {timeAgo(u.createdAt, now)} · ↻ {u.repostCount}
+              {timeAgo(u.createdAt, now)} · {u.repostCount} reposts
             </p>
           </div>
           <button

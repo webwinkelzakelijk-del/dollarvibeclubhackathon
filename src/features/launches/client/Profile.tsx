@@ -6,6 +6,7 @@ import type { LaunchDTO, RoomLaunchInfo, UpdateDTO } from "../types";
 import { api, ApiError, loginHref, noteFollowChange, patchLaunch, refreshRoom, setRoomInfo, useLaunchEvents, useNow, useRoomInfo } from "./store";
 import { localWhen, parts, shortDuration, timeAgo, viewerZone } from "./format";
 import { RocketGlyph } from "./TileBadge";
+import { CalendarIcon, CheckIcon, KIND_META, RepostIcon } from "./icons";
 
 const btn =
   "inline-flex h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition-transform active:scale-95 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#72C6BD]";
@@ -63,7 +64,7 @@ function RsvpButton({ launch, info }: { launch: LaunchDTO; info: RoomLaunchInfo 
     try {
       const r = await api<{ rsvpCount: number; viewerRsvp: boolean }>(`/api/launches/${launch.id}/rsvp`, { method: going ? "POST" : "DELETE" });
       patchLaunch(launch.id, r);
-      if (going) world.toast(`You're going to ${launch.title} 🎉`, { tone: "success" });
+      if (going) world.toast(`RSVP confirmed: ${launch.title}`, { tone: "success" });
     } catch (e) {
       patchLaunch(launch.id, { viewerRsvp: !going, rsvpCount: launch.rsvpCount });
       world.toast((e as Error).message, { tone: "info" });
@@ -74,11 +75,11 @@ function RsvpButton({ launch, info }: { launch: LaunchDTO; info: RoomLaunchInfo 
   };
   return launch.viewerRsvp ? (
     <button type="button" onClick={toggle} disabled={busy} className={btnGhost} aria-pressed>
-      ✓ You&apos;re going · Cancel RSVP
+      <CheckIcon /> You&apos;re attending · Cancel
     </button>
   ) : (
     <button type="button" onClick={toggle} disabled={busy} className={btnPrimary} aria-pressed={false}>
-      <RocketGlyph size={16} /> RSVP — I&apos;m going
+      <CalendarIcon size={16} /> RSVP
     </button>
   );
 }
@@ -100,7 +101,7 @@ export function LaunchTab({ room }: RoomProps) {
         <div className="rounded-2xl border-2 border-dashed border-[#566675] p-5">
           <p className="text-lg font-semibold">No launch scheduled yet</p>
           <p className="mt-1 text-sm text-[#F4F1E9]/70">
-            {info.viewerIsOwner ? "Schedule a launch night and your room gets a countdown on the map, RSVPs and fireworks." : `Follow ${info.room.name} to hear first when they schedule one.`}
+            {info.viewerIsOwner ? "Schedule a launch event: your room gets a countdown on the map, RSVPs, calendar invites and a celebration when you go live." : `Follow ${info.room.name} to hear first when they schedule one.`}
           </p>
           <div className="mt-4">{info.viewerIsOwner ? <a href="/dashboard/launches" className={btnPrimary}>Schedule a launch</a> : <FollowButton room={room} />}</div>
         </div>
@@ -116,7 +117,7 @@ export function LaunchTab({ room }: RoomProps) {
               <li key={l.id} className="flex items-center justify-between gap-3 rounded-xl border border-[#566675] px-3 py-2">
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-semibold">{l.title}</span>
-                  <span className="text-xs text-[#F4F1E9]/60">{localWhen(l.startsAt)} · {l.rsvpCount} going</span>
+                  <span className="text-xs text-[#F4F1E9]/60">{localWhen(l.startsAt)} · {l.rsvpCount} attending</span>
                 </span>
                 <a className="shrink-0 text-xs text-[#72C6BD] underline" href={`/api/launches/${l.id}/ics`}>
                   .ics
@@ -133,7 +134,7 @@ export function LaunchTab({ room }: RoomProps) {
           <ul className="space-y-1 text-sm text-[#F4F1E9]/70">
             {past.map((l) => (
               <li key={l.id}>
-                🎆 {l.title} · {new Date(l.startsAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })} · {l.rsvpCount} went
+                {l.title} · {new Date(l.startsAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })} · {l.rsvpCount} attended
               </li>
             ))}
           </ul>
@@ -158,7 +159,7 @@ function MainLaunch({ launch, info, now }: { launch: LaunchDTO; info: RoomLaunch
           </span>
         ) : (
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#F2C06B] px-2.5 py-1 text-[#F2C06B]">
-            <RocketGlyph /> Launch night
+            <RocketGlyph /> Launch event
           </span>
         )}
         <span className="text-[#F4F1E9]/60">{info.room.name}</span>
@@ -172,7 +173,7 @@ function MainLaunch({ launch, info, now }: { launch: LaunchDTO; info: RoomLaunch
         {live ? (
           <div className="rounded-xl border-2 border-[#F2C06B] bg-[#10151D] p-4 text-center">
             <p className="text-3xl font-black tracking-[0.3em] text-[#F2C06B]">LIVE</p>
-            <p className="mt-1 text-sm text-[#F4F1E9]/70">Ends in {shortDuration(end - now)}. Look up: fireworks over the room!</p>
+            <p className="mt-1 text-sm text-[#F4F1E9]/70">Live for another {shortDuration(end - now)}. Join the launch in the room.</p>
           </div>
         ) : (
           <BigCountdown ms={start - now} />
@@ -184,7 +185,7 @@ function MainLaunch({ launch, info, now }: { launch: LaunchDTO; info: RoomLaunch
       <div className="mt-5 flex flex-wrap items-center gap-3">
         <RsvpButton launch={launch} info={info} />
         <a href={`/api/launches/${launch.id}/ics`} download className={btnGhost}>
-          📅 Add to calendar
+          <CalendarIcon /> Add to calendar
         </a>
         {launch.url && (
           <a href={launch.url} target="_blank" rel="noopener noreferrer" className="text-sm text-[#72C6BD] underline decoration-dotted underline-offset-4">
@@ -193,8 +194,8 @@ function MainLaunch({ launch, info, now }: { launch: LaunchDTO; info: RoomLaunch
         )}
       </div>
       <p className="mt-4 text-sm text-[#F4F1E9]/70">
-        <span className="font-semibold text-[#F4F1E9]">{launch.rsvpCount}</span> {launch.rsvpCount === 1 ? "person is" : "people are"} going
-        {launch.viewerRsvp && " — including you"}
+        <span className="font-semibold text-[#F4F1E9]">{launch.rsvpCount}</span> attending
+        {launch.viewerRsvp && ", including you"}
       </p>
     </section>
   );
@@ -202,17 +203,13 @@ function MainLaunch({ launch, info, now }: { launch: LaunchDTO; info: RoomLaunch
 
 /* --------------------------------------------------------- updates tab */
 
-const KIND_STYLE: Record<UpdateDTO["kind"], { label: string; color: string; icon: string }> = {
-  launch: { label: "Launch", color: "#F2C06B", icon: "🚀" },
-  milestone: { label: "Milestone", color: "#72C6BD", icon: "🏁" },
-  update: { label: "Update", color: "#F4F1E9", icon: "📣" },
-};
+const KIND_STYLE = KIND_META;
 
 function RepostButton({ u, info }: { u: UpdateDTO; info: RoomLaunchInfo }) {
   const world = useWorld();
   const [busy, setBusy] = useState(false);
   if (!info.viewerCanRepost) {
-    return u.repostCount > 0 ? <span className="text-xs text-[#F4F1E9]/50">↻ {u.repostCount}</span> : null;
+    return u.repostCount > 0 ? <span className="inline-flex items-center gap-1 text-xs text-[#F4F1E9]/50"><RepostIcon size={12} /> {u.repostCount}</span> : null;
   }
   const toggle = async () => {
     setBusy(true);
@@ -223,7 +220,7 @@ function RepostButton({ u, info }: { u: UpdateDTO; info: RoomLaunchInfo }) {
     try {
       const r = await api<{ repostCount: number; viewerReposted: boolean }>(`/api/launches/updates/${u.id}/repost`, { method: on ? "POST" : "DELETE" });
       apply(r.repostCount, r.viewerReposted);
-      if (on) world.toast("Reposted to your followers", { tone: "success" });
+      if (on) world.toast("Shared with your followers", { tone: "success" });
     } catch (e) {
       apply(u.repostCount, !on);
       world.toast((e as Error).message, { tone: "info" });
@@ -241,7 +238,7 @@ function RepostButton({ u, info }: { u: UpdateDTO; info: RoomLaunchInfo }) {
         u.viewerReposted ? "border-[#72C6BD] bg-[#72C6BD]/15 text-[#72C6BD]" : "border-[#566675] text-[#F4F1E9]/80 hover:border-[#F4F1E9]"
       }`}
     >
-      ↻ {u.viewerReposted ? "Reposted" : "Repost"}
+      <RepostIcon /> {u.viewerReposted ? "Reposted" : "Repost"}
       {u.repostCount > 0 && <span className="tabular-nums">· {u.repostCount}</span>}
     </button>
   );
@@ -276,11 +273,11 @@ export function UpdatesTab({ room }: RoomProps) {
             return (
               <li key={u.id} className="relative pb-6 last:pb-0">
                 <span
-                  className="absolute -left-[37px] top-0 grid h-7 w-7 place-items-center rounded-full border-2 bg-[#10151D] text-sm"
-                  style={{ borderColor: k.color }}
+                  className="absolute -left-[37px] top-0 grid h-7 w-7 place-items-center rounded-full border-2 bg-[#10151D]"
+                  style={{ borderColor: k.color, color: k.color }}
                   aria-hidden
                 >
-                  {k.icon}
+                  <k.Icon size={13} />
                 </span>
                 <p className="text-[11px] font-bold uppercase tracking-[0.16em]" style={{ color: k.color }}>
                   {k.label} <span className="font-medium normal-case tracking-normal text-[#F4F1E9]/45">· {timeAgo(u.createdAt, now)}</span>
@@ -344,7 +341,7 @@ export function FollowButton({ room }: RoomProps) {
       });
       setRoomInfo(room.slug, (x) => ({ ...x, ...r }));
       noteFollowChange(room.slug, next);
-      if (next) world.toast(`Following ${room.profile.name}. Their launches and updates land in your bell.`, { tone: "success" });
+      if (next) world.toast(`Following ${room.profile.name}. Their launch events and updates will appear in your notifications.`, { tone: "success" });
     } catch (e) {
       void refreshRoom(room.slug);
       if (e instanceof ApiError && e.status === 401) window.location.href = loginHref();
@@ -362,7 +359,7 @@ export function FollowButton({ room }: RoomProps) {
       title={!world.viewer ? "Sign in to follow" : undefined}
       className={following ? `${btn} border-2 border-[#72C6BD] bg-[#10151D] text-[#72C6BD]` : btnPrimary}
     >
-      {following ? "✓ Following" : "+ Follow"}
+      {following ? <><CheckIcon /> Following</> : "Follow"}
       <span className={`rounded-full px-2 py-0.5 text-xs tabular-nums ${following ? "bg-[#72C6BD]/15" : "bg-[#10151D]/15"}`}>{count}</span>
     </button>
   );

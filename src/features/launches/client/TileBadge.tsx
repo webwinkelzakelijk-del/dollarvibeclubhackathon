@@ -5,6 +5,7 @@ import type { RoomProps } from "@/extensions/types";
 import { TILE_W } from "@/lib/iso";
 import { activeLaunchFor, useLaunchEvents, useNow, useWorldLaunches } from "./store";
 import { countdown, shortDuration } from "./format";
+import { brandOf, onColor } from "./brand";
 
 /** Keeps the sign readable at any zoom: counter-scales against the camera (clamped). */
 function useCounterScale(ref: React.RefObject<HTMLDivElement | null>) {
@@ -68,12 +69,13 @@ function Badge({ room, launchId }: RoomProps & { launchId: string }) {
     world.openProfile(room.slug, "launch");
   };
   const name = room.profile.name;
+  const brand = brandOf(room);
   const label = live
     ? `${name} is live now: ${launch.title}. Open launch details.`
     : `${name} launches in ${shortDuration(left)}: ${launch.title}. ${launch.rsvpCount} going. Open launch details.`;
 
   return (
-    <div className="vtl-anchor" style={anchor} ref={ref}>
+    <div className="vtl-anchor" style={{ ...anchor, "--vtl-brand": brand.primary, "--vtl-on-brand": onColor(brand.primary) } as React.CSSProperties} ref={ref}>
       <div className="vtl-scaler">
         <div className="vtl-bob vtl-motion">
           <button
@@ -88,21 +90,21 @@ function Badge({ room, launchId }: RoomProps & { launchId: string }) {
               <>
                 <span className="vtl-shine" />
                 <span className="vtl-sign-kicker">
-                  <span className="vtl-dot" /> Launch night
+                  <span className="vtl-dot" /> Launch event
                 </span>
                 <span className="vtl-live-word">LIVE</span>
                 <span className="vtl-sign-meta">
-                  {launch.rsvpCount} going · ends in {shortDuration(end - now)}
+                  {launch.rsvpCount} attending · until {new Date(end).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}
                 </span>
               </>
             ) : (
               <>
                 <span className="vtl-sign-kicker">
-                  <RocketGlyph /> {final ? "Lift-off in" : "Launch in"}
+                  <RocketGlyph /> {final ? "Starting in" : "Launch in"}
                 </span>
                 <span className="vtl-sign-time">{countdown(left)}</span>
                 <span className="vtl-sign-meta">
-                  {launch.rsvpCount} going{launch.viewerRsvp ? " · you're in ✓" : ""}
+                  {launch.rsvpCount} attending{launch.viewerRsvp ? " · you're in" : ""}
                 </span>
               </>
             )}

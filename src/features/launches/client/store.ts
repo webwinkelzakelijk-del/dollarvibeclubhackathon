@@ -322,7 +322,7 @@ function handleEvent(e: WorldEvent) {
       refreshInboxSoon();
       if (e.type === "launch.scheduled" && slug && followingSlugs().includes(slug) && world) {
         const name = world.roomBySlug(slug)?.profile.name ?? slug;
-        world.toast(`🚀 ${name} scheduled a launch: ${String(p.title ?? "")}`, { tone: "celebrate" });
+        world.toast(`${name} announced a launch event: ${String(p.title ?? "")}`, { tone: "celebrate" });
       }
       break;
     case "launch.rsvp":
@@ -337,7 +337,7 @@ function handleEvent(e: WorldEvent) {
       if (cachedSlug && roomStore.get().has(cachedSlug)) void refreshRoom(cachedSlug);
       refreshInboxSoon();
       if (e.type === "launch.update_posted" && slug && followingSlugs().includes(slug) && world) {
-        world.toast(`📣 ${String(p.roomName ?? slug)}: ${String(p.title ?? "")}`, { tone: "info" });
+        world.toast(`${String(p.roomName ?? slug)}: ${String(p.title ?? "")}`, { tone: "info" });
       }
       break;
     case "launch.fireworks_preview": {
@@ -345,7 +345,7 @@ function handleEvent(e: WorldEvent) {
       startPreview(target, typeof p.durationMs === "number" ? p.durationMs : PREVIEW_FIREWORKS_MS);
       if (world) {
         const name = target ? (world.roomBySlug(target)?.profile.name ?? target) : "Tribe Center";
-        world.toast(`🎆 Fireworks over ${name}!`, { tone: "celebrate", durationMs: 4000 });
+        world.toast(`Celebrating at ${name}`, { tone: "celebrate", durationMs: 4000 });
       }
       break;
     }

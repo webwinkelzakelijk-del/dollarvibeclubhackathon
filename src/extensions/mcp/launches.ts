@@ -18,10 +18,10 @@ export const tools: McpToolExtension[] = [
   {
     name: "schedule_launch",
     description:
-      "Schedule a launch night for your live room on the Vibe Tribe map. Visitors see a countdown above your room, can RSVP and add it to their calendar, " +
-      "followers get notified, and fireworks erupt over your room when it goes live. Your room must be approved and on the map.",
+      "Schedule a launch event for your live room on the Vibe Tribe map. Visitors see a countdown above your room, can RSVP and add it to their calendar, " +
+      "followers get notified, and the sky above your room lights up in your brand colours when it goes live. Your room must be approved and on the map.",
     inputShape: {
-      title: z.string().min(1).max(80).describe("Launch title, e.g. 'v2.0 launch night'"),
+      title: z.string().min(1).max(80).describe("Launch title, e.g. 'v2.0 launch event'"),
       starts_at: z.string().describe("Start time as ISO 8601 with timezone, e.g. '2026-12-05T20:00:00+01:00'. Must be in the future."),
       description: z.string().max(600).optional().describe("What happens at the launch (max 600 chars)"),
       duration_minutes: z.number().int().min(15).max(720).optional().describe("How long the launch is LIVE (default 120)"),

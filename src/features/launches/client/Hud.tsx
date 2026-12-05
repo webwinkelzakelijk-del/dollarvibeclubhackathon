@@ -1,10 +1,11 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useWorld } from "@/extensions/world-context";
-import type { LaunchDTO, UpdateDTO } from "../types";
+import type { LaunchDTO } from "../types";
 import { api, markInboxSeen, startPreview, useInbox, useLaunchEvents, useNow, useWorldLaunches } from "./store";
 import { countdown, dayLabel, localTimeOnly, parts, shortDuration, timeAgo } from "./format";
 import { RocketGlyph } from "./TileBadge";
+import { KIND_META } from "./icons";
 
 type Panel = "launches" | "bell" | null;
 
@@ -154,7 +155,7 @@ function UpcomingPanel({ onClose }: { onClose: () => void }) {
                     <p className="truncate text-[11px] font-semibold uppercase tracking-[0.12em] text-[#72C6BD]">{l.roomName}</p>
                     <p className="truncate text-sm font-semibold">{l.title}</p>
                     <p className="text-xs text-[#F4F1E9]/60">
-                      {live ? `Live · ends in ${shortDuration(s + l.durationMinutes * 60_000 - now)}` : `${dayLabel(l.startsAt, now)} · ${localTimeOnly(l.startsAt)}`} · {l.rsvpCount} going
+                      {live ? `Live · ends in ${shortDuration(s + l.durationMinutes * 60_000 - now)}` : `${dayLabel(l.startsAt, now)} · ${localTimeOnly(l.startsAt)}`} · {l.rsvpCount} attending
                       {l.viewerRsvp && <span className="text-[#F2C06B]"> · you&apos;re in</span>}
                     </p>
                   </div>
@@ -228,7 +229,7 @@ function AdminStage({ launches }: { launches: LaunchDTO[] }) {
         disabled={busy}
         className="h-9 shrink-0 rounded-md bg-[#F2C06B] px-3 text-xs font-bold text-[#10151D] active:scale-95 disabled:opacity-60"
       >
-        {busy ? "…" : "🎆 Preview fireworks"}
+        {busy ? "…" : "Preview fireworks"}
       </button>
     </div>
   );
@@ -296,11 +297,6 @@ function Bell({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   );
 }
 
-const KIND: Record<UpdateDTO["kind"], { icon: string; label: string; color: string }> = {
-  launch: { icon: "🚀", label: "Launch", color: "#F2C06B" },
-  milestone: { icon: "🏁", label: "Milestone", color: "#72C6BD" },
-  update: { icon: "📣", label: "Update", color: "#F4F1E9" },
-};
 
 function BellPanel({ onClose }: { onClose: () => void }) {
   const world = useWorld();
@@ -338,19 +334,19 @@ function BellPanel({ onClose }: { onClose: () => void }) {
         <p className="px-4 py-6 text-sm text-[#F4F1E9]/60">Loading…</p>
       ) : !inbox || inbox.items.length === 0 ? (
         <div className="px-4 py-6 text-sm text-[#F4F1E9]/70">
-          <p className="font-semibold text-[#F4F1E9]">Nothing here yet.</p>
-          <p className="mt-1">Tap Follow on a room&apos;s profile to get its launches, milestones and updates here.</p>
+          <p className="font-semibold text-[#F4F1E9]">You&apos;re all caught up.</p>
+          <p className="mt-1">Follow a business from its profile to receive its launch events, milestones and updates here.</p>
         </div>
       ) : (
         <ul className="divide-y divide-[#566675]/40">
           {inbox.items.map((u) => {
-            const k = KIND[u.kind];
+            const k = KIND_META[u.kind];
             const isNew = Date.parse(u.createdAt) > seenAt;
             return (
               <li key={`${u.id}-${u.repostedBy?.slug ?? ""}`}>
                 <button type="button" onClick={() => open(u.roomSlug, u.kind === "launch" ? "launch" : "updates")} className="flex w-full gap-3 px-4 py-3 text-left hover:bg-white/5">
-                  <span className="mt-0.5 text-lg leading-none" aria-hidden>
-                    {k.icon}
+                  <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full border border-white/15 bg-white/5" style={{ color: k.color }}>
+                    <k.Icon size={15} />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em]" style={{ color: k.color }}>
@@ -360,7 +356,7 @@ function BellPanel({ onClose }: { onClose: () => void }) {
                     <span className="block text-sm font-semibold leading-snug">{u.title}</span>
                     {u.body && <span className="mt-0.5 line-clamp-2 block text-xs text-[#F4F1E9]/65">{u.body}</span>}
                     <span className="mt-1 block text-[11px] text-[#F4F1E9]/45">
-                      {u.repostedBy ? `↻ reposted by ${u.repostedBy.name} · ` : ""}
+                      {u.repostedBy ? `Reposted by ${u.repostedBy.name} · ` : ""}
                       {timeAgo(u.createdAt, now)}
                     </span>
                   </span>

@@ -22,11 +22,6 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  animation: vtl-bob 3.2s ease-in-out infinite;
-}
-@keyframes vtl-bob {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-5px); }
 }
 .vtl-sign {
   position: relative;
@@ -38,17 +33,34 @@
   gap: 1px;
   padding: 5px 10px 6px;
   min-width: 92px;
-  background: linear-gradient(180deg, rgba(27, 36, 52, 0.96), rgba(16, 21, 29, 0.96));
+  --vtl-brand: #f2c06b;
+  background: linear-gradient(180deg, rgba(30, 39, 54, 0.92), rgba(16, 21, 29, 0.94));
   color: #f4f1e9;
-  border: 2px solid #f2c06b;
-  border-radius: 14px;
-  box-shadow: 0 0 0 1px rgba(16, 21, 29, 0.6), 0 0 18px rgba(242, 192, 107, 0.45), 0 8px 18px rgba(0, 0, 0, 0.45);
+  border: 1.5px solid color-mix(in srgb, var(--vtl-brand) 85%, white);
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px rgba(16, 21, 29, 0.6), 0 0 16px color-mix(in srgb, var(--vtl-brand) 45%, transparent), 0 8px 18px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(6px);
   font-family: var(--font-geist-sans), system-ui, sans-serif;
   line-height: 1.1;
   white-space: nowrap;
   transition: transform 160ms ease;
 }
-.vtl-sign:hover { transform: translateY(-2px) rotate(-1deg); }
+.vtl-sign:hover { transform: translateY(-2px); }
+/* subtle breathing glow, like a lit sign on glass */
+.vtl-sign::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: 12px;
+  box-shadow: 0 0 22px 2px color-mix(in srgb, var(--vtl-brand) 55%, transparent);
+  opacity: 0;
+  animation: vtl-breathe 4s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes vtl-breathe {
+  0%, 100% { opacity: 0.15; }
+  50% { opacity: 0.7; }
+}
 .vtl-sign:focus-visible { outline: 3px solid #72c6bd; outline-offset: 3px; }
 .vtl-sign-kicker {
   display: flex;
@@ -58,7 +70,7 @@
   font-weight: 700;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: #f2c06b;
+  color: color-mix(in srgb, var(--vtl-brand) 80%, white);
 }
 .vtl-sign-time {
   font-family: var(--font-geist-mono), ui-monospace, monospace;
@@ -67,19 +79,19 @@
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
 }
-.vtl-sign-meta { font-size: 10px; color: #72c6bd; }
+.vtl-sign-meta { font-size: 10px; color: rgba(244, 241, 233, 0.7); }
 .vtl-post {
   width: 0;
   height: 0;
   margin-top: -1px;
   border-left: 7px solid transparent;
   border-right: 7px solid transparent;
-  border-top: 8px solid #f2c06b;
+  border-top: 8px solid color-mix(in srgb, var(--vtl-brand) 85%, white);
 }
 .vtl-post-foot {
   width: 2px;
   height: 14px;
-  background: linear-gradient(#f2c06b, rgba(242, 192, 107, 0));
+  background: linear-gradient(var(--vtl-brand), transparent);
   position: relative;
 }
 .vtl-post-foot::after {
@@ -90,8 +102,8 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #f2c06b;
-  box-shadow: 0 0 10px 3px rgba(242, 192, 107, 0.7);
+  background: var(--vtl-brand);
+  box-shadow: 0 0 10px 3px color-mix(in srgb, var(--vtl-brand) 70%, transparent);
 }
 
 /* pulsing ring in the last hour */
@@ -100,38 +112,32 @@
   position: absolute;
   inset: -5px;
   border-radius: 18px;
-  border: 2px solid #f2c06b;
+  border: 1.5px solid var(--vtl-brand);
   opacity: 0;
-  animation: vtl-ring 1.4s ease-out infinite;
+  animation: vtl-ring 2s ease-out infinite;
   pointer-events: none;
 }
 @keyframes vtl-ring {
   0% { transform: scale(0.96); opacity: 0.9; }
-  100% { transform: scale(1.18); opacity: 0; }
+  100% { transform: scale(1.12); opacity: 0; }
 }
-.vtl-sign.vtl-soon .vtl-sign-time { color: #f2c06b; }
-.vtl-sign.vtl-final { border-color: #f2c06b; }
-.vtl-sign.vtl-final .vtl-sign-time { animation: vtl-tick 1s steps(1) infinite; }
-@keyframes vtl-tick {
-  0% { transform: scale(1.08); }
-  30% { transform: scale(1); }
-}
+.vtl-sign.vtl-soon .vtl-sign-time { color: color-mix(in srgb, var(--vtl-brand) 70%, white); }
 
 /* LIVE banner */
 .vtl-sign.vtl-live {
-  background: #f2c06b;
-  color: #10151d;
-  border-color: #f4f1e9;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--vtl-brand) 92%, white), var(--vtl-brand));
+  color: var(--vtl-on-brand, #10151d);
+  border-color: rgba(244, 241, 233, 0.9);
   overflow: hidden;
   padding: 6px 12px 7px;
 }
-.vtl-sign.vtl-live .vtl-sign-kicker { color: #10151d; }
-.vtl-sign.vtl-live .vtl-sign-meta { color: #10151d; opacity: 0.75; }
+.vtl-sign.vtl-live .vtl-sign-kicker { color: inherit; }
+.vtl-sign.vtl-live .vtl-sign-meta { color: inherit; opacity: 0.8; }
 .vtl-live-word {
-  font-size: 18px;
-  font-weight: 900;
-  letter-spacing: 0.22em;
-  padding-left: 0.22em;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  padding-left: 0.24em;
 }
 .vtl-shine {
   position: absolute;
@@ -139,9 +145,9 @@
   bottom: -10px;
   left: 0;
   width: 40%;
-  background: linear-gradient(100deg, transparent 0%, rgba(255, 255, 255, 0.55) 50%, transparent 100%);
+  background: linear-gradient(100deg, transparent 0%, rgba(255, 255, 255, 0.4) 50%, transparent 100%);
   transform: translateX(-150%) skewX(-12deg);
-  animation: vtl-shine 2.6s ease-in-out infinite;
+  animation: vtl-shine 4.5s ease-in-out infinite;
   pointer-events: none;
 }
 @keyframes vtl-shine {
@@ -154,7 +160,7 @@
   height: 7px;
   border-radius: 50%;
   background: currentColor;
-  animation: vtl-blink 1s ease-in-out infinite;
+  animation: vtl-blink 2s ease-in-out infinite;
 }
 @keyframes vtl-blink {
   0%, 100% { opacity: 1; }
@@ -176,9 +182,9 @@
   width: 720px;
   height: 340px;
   border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(242, 192, 107, 0.28), rgba(114, 198, 189, 0.12) 55%, transparent);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--vtl-brand, #f2c06b) 26%, transparent), transparent);
   mix-blend-mode: screen;
-  animation: vtl-ambient 2.4s ease-in-out infinite;
+  animation: vtl-ambient 4s ease-in-out infinite;
 }
 @keyframes vtl-ambient {
   0%, 100% { opacity: 0.55; transform: scale(0.96); }
@@ -208,17 +214,17 @@
 }
 @keyframes vtl-glow {
   0%, 29% { opacity: 0; }
-  33% { opacity: 0.7; }
+  33% { opacity: 0.45; }
   75%, 100% { opacity: 0; }
 }
 .vtl-rocket {
   position: absolute;
-  left: -1.5px;
-  top: -30px;
-  width: 3px;
-  height: 30px;
-  border-radius: 2px;
-  background: linear-gradient(to top, transparent, var(--c1) 55%, #f4f1e9);
+  left: -1px;
+  top: -34px;
+  width: 2px;
+  height: 34px;
+  border-radius: 1px;
+  background: linear-gradient(to top, transparent, color-mix(in srgb, var(--c1) 60%, #f4f1e9) 60%, #fff);
   transform-origin: 50% 100%;
   opacity: 0;
   animation: vtl-rocket var(--dur) cubic-bezier(0.25, 0.7, 0.35, 1) var(--delay) infinite both;
@@ -237,12 +243,12 @@
 }
 .vtl-flash {
   position: absolute;
-  left: -46px;
-  top: -46px;
-  width: 92px;
-  height: 92px;
+  left: -36px;
+  top: -36px;
+  width: 72px;
+  height: 72px;
   border-radius: 50%;
-  background: radial-gradient(circle, #f4f1e9 0%, var(--c1) 22%, transparent 68%);
+  background: radial-gradient(circle, #fff 0%, color-mix(in srgb, var(--c1) 70%, transparent) 20%, transparent 66%);
   opacity: 0;
   animation: vtl-flash var(--dur) ease-out var(--delay) infinite both;
 }
@@ -253,13 +259,13 @@
 }
 .vtl-spark {
   position: absolute;
-  left: -2px;
-  top: -9px;
-  width: 4px;
-  height: 18px;
-  border-radius: 3px;
-  background: linear-gradient(to top, transparent, var(--c) 40%, #f4f1e9);
-  box-shadow: 0 -4px 8px -1px var(--c);
+  left: -1px;
+  top: -8px;
+  width: 2px;
+  height: 16px;
+  border-radius: 1px;
+  background: linear-gradient(to top, transparent, var(--c) 45%, #fff);
+  box-shadow: 0 -3px 6px -1px var(--c);
   opacity: 0;
   animation: vtl-spark var(--dur) var(--delay) infinite both;
 }
@@ -271,13 +277,13 @@
 }
 .vtl-crackle {
   position: absolute;
-  left: -2px;
-  top: -2px;
-  width: 4px;
-  height: 4px;
+  left: -1.5px;
+  top: -1.5px;
+  width: 3px;
+  height: 3px;
   border-radius: 50%;
-  background: #f4f1e9;
-  box-shadow: 0 0 6px 2px rgba(242, 192, 107, 0.8);
+  background: #fff;
+  box-shadow: 0 0 5px 1px rgba(255, 244, 220, 0.8);
   opacity: 0;
   transform: translate(var(--dx), var(--dy));
   animation: vtl-crackle var(--dur) linear var(--delay) infinite both;
@@ -342,5 +348,5 @@
 .vtl-scroll { scrollbar-width: thin; scrollbar-color: #566675 transparent; overscroll-behavior: contain; }
 
 @media (prefers-reduced-motion: reduce) {
-  .vtl-pop, .vtl-bell-ring, .vtl-bob, .vtl-dot { animation: none !important; }
+  .vtl-pop, .vtl-bell-ring, .vtl-dot, .vtl-sign::after { animation: none !important; }
 }
