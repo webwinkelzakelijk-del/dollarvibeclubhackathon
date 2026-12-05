@@ -12,7 +12,7 @@ function useCounterScale(ref: React.RefObject<HTMLDivElement | null>) {
   const { camera } = world;
   useEffect(() => {
     const apply = (z: number) => {
-      const s = Math.min(2.4, Math.max(0.85, 1 / Math.max(z, 0.05)));
+      const s = Math.min(1.6, Math.max(0.85, Math.pow(Math.max(z, 0.05), -0.5)));
       ref.current?.style.setProperty("--vtl-scale", s.toFixed(3));
     };
     apply(camera.get().zoom);
