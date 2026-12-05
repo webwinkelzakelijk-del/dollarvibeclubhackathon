@@ -1,3 +1,4 @@
+import { SHOW_TRAFFIC } from "@/lib/flags";
 import * as THREE from "three";
 import type { Layout } from "./ground";
 import { emitOf, KIND, Parts, type PBR } from "./parts";
@@ -54,11 +55,12 @@ export class CityLife {
     const k = quality === "low" ? 0 : quality === "high" ? 1 : 0.34;
     if (k === 0 || L.lanes.length === 0) return;
     const nPods = Math.max(4, Math.round(Math.min(L.lanes.length * 3, 72) * k));
-    const nDrones = Math.round(12 * k);
+    const nDrones = SHOW_TRAFFIC ? Math.round(12 * k) : 0;
     const nBoats = Math.max(2, Math.round(6 * k));
     const rnd = mulberry(7);
 
     // pods: white capsule body, emissive head (white) + tail (brand) lights
+    if (SHOW_TRAFFIC) {
     const podG = new Parts()
       .box(-0.07, -0.018, -0.028, 0.07, 0.018, 0.028, "#f1f4f7", SATIN)
       .box(-0.03, 0.01, -0.022, 0.035, 0.032, 0.022, "#1d3a52", [0.1, 0.8])
@@ -97,6 +99,7 @@ export class CityLife {
       for (const f of this.kitFlyers) this.group.add(f.group);
       this.group.add(this.trails);
     } else this.group.add(this.pods, this.trails);
+    }
 
     if (nDrones > 0) {
       const droneG = new Parts()
@@ -163,7 +166,7 @@ export class CityLife {
 
     // ground cars (library vehicles): right-hand lanes along every street
     const carNames = kit ? kit.variants("car__").filter((n) => !/truck|delivery_flat/.test(n)).slice(0, quality === "high" ? 4 : 2) : [];
-    if (carNames.length && L.lanes.length) {
+    if (SHOW_TRAFFIC && carNames.length && L.lanes.length) {
       const nCars = Math.round(Math.min(L.lanes.length * 2, 40) * k);
       const per = carNames.map((_, vi) => Math.ceil((nCars - vi) / carNames.length));
       this.cars = carNames.map((n, vi) => new KitInstances(kit!, n, per[vi], false));
@@ -175,7 +178,7 @@ export class CityLife {
   }
 
   get animated(): boolean {
-    return !!this.pods || this.kitFlyers.length > 0 || this.cars.length > 0;
+    return !!this.pods || this.kitFlyers.length > 0 || this.cars.length > 0 || !!this.train || !!this.boats || !!this.kitBoats;
   }
 
   /** Advance everything by dt seconds. */
