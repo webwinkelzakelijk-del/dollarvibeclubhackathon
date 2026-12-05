@@ -31,6 +31,7 @@ export function mountTerracePreview(host: HTMLElement, rooms: LiveRoom[]) {
   scene.add(hemi, sun, sun.target);
 
   const kit = createStorefrontKit();
+  kit.useRenderer(renderer, "high"); // T-7's shared PBR library
   let dirty = true;
   kit.onChange = () => (dirty = true);
 
