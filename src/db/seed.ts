@@ -3,7 +3,7 @@ import type { DB } from "./index";
 import * as schema from "./schema";
 import { hashPassword, newId, randomToken } from "@/lib/crypto";
 import { DEFAULT_MAINFRAME, SEED_BRANDS } from "./seed-data";
-import { placeholderArt } from "./seed-art";
+import { placeholderArt, seedArtFor } from "./seed-art";
 
 /**
  * Runs once on an empty database (called from getDb()).
@@ -45,6 +45,7 @@ export async function seedIfEmpty(db: DB): Promise<void> {
     });
     const roomId = newId("room");
     const versionId = newId("ver");
+    const art = seedArtFor(b.slug);
     await db.insert(schema.rooms).values({ id: roomId, slug: b.slug, ownerId: userId, gridX: b.x, gridY: b.y, isSeed: true, placedAt: now });
     await db.insert(schema.roomVersions).values({
       id: versionId,
@@ -53,8 +54,8 @@ export async function seedIfEmpty(db: DB): Promise<void> {
       status: "approved",
       source: "seed",
       artKind: "svg",
-      artSvg: placeholderArt(b.profile.name),
-      mainframe: DEFAULT_MAINFRAME,
+      artSvg: art?.svg ?? placeholderArt(b.profile.name),
+      mainframe: art?.mainframe ?? DEFAULT_MAINFRAME,
       profile: b.profile,
       submittedAt: now,
       reviewedAt: now,

@@ -1,10 +1,33 @@
+import fs from "node:fs";
+import path from "node:path";
 import { FLOOR_POLYGON, PALETTE } from "@/lib/room-template";
+import { MainframeSchema, type Mainframe } from "@/lib/profile";
 
 /**
- * Placeholder room art for seeded brands.
- * OWNER: Lane E (room art) replaces this with hand-made, animated SVG rooms —
- * export `seedArtFor(slug)` returning { svg, mainframe } with the same signature.
+ * Seed room art (Lane E). Each demo brand has a Blender-rendered toon room with
+ * animated SVG layers, composed by `node art/compose.mjs` into
+ * src/db/seed-art/<slug>.svg (+ <slug>.json holding the mainframe hotspot box).
+ * See art/README.md for the pipeline.
  */
+export type SeedArt = { svg: string; mainframe: Mainframe };
+
+const SLUG_RE = /^[a-z0-9-]{1,64}$/;
+
+/** Composed seed art for a demo brand, or null when none exists (fall back to placeholderArt). */
+export function seedArtFor(slug: string): SeedArt | null {
+  if (!SLUG_RE.test(slug)) return null;
+  try {
+    const dir = path.join(process.cwd(), "src/db/seed-art");
+    const svg = fs.readFileSync(path.join(dir, `${slug}.svg`), "utf8");
+    const meta = JSON.parse(fs.readFileSync(path.join(dir, `${slug}.json`), "utf8")) as { mainframe?: unknown };
+    if (!svg.startsWith("<svg")) return null;
+    return { svg, mainframe: MainframeSchema.parse(meta.mainframe) };
+  } catch {
+    return null;
+  }
+}
+
+/** Placeholder room art, used when a brand has no composed seed art. */
 export function placeholderArt(label: string): string {
   const { canvas, outline, signs, screens } = PALETTE;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
