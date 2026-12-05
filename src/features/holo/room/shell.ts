@@ -82,7 +82,7 @@ varying vec2 vP;
 void main() {
   vec2 d = (vP - uCenter) * vec2(uAspect, 1.0);
   float r = length(d) / max(0.05, uRadius);
-  float a = uAmt * mix(0.6, 0.9, smoothstep(0.6, 2.2, r));
+  float a = uAmt * mix(0.74, 0.93, smoothstep(0.6, 2.2, r));
   gl_FragColor = vec4(uCanvas, a);
 }`;
 

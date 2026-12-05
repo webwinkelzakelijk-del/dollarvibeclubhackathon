@@ -3,14 +3,15 @@
  *  - toon: vertex colours, 3-step light ramp, light from the upper left (a world direction set per room),
  *    a faint Outline-tinted rim on lit edges; flat (one step) on tier 0-1.
  *  - glow: unlit vertex colours (teal strips / screens / gold sign light): the only things bright enough to bloom.
- *  - edges: crisp dark creases (EdgesGeometry) in a Canvas-dark ink; skipped on tier 0-1.
+ *  - edges: crisp creases (EdgesGeometry) in cream Outline, the same line language as the city's buildings.
  *  - screen: an unlit texture (the owner's room art) with a faint scan line, capped below the bloom threshold.
  * All of them clip at uBuild (room height 0..1) so the room builds up bottom-up when the building opens, and all
  * are `transparent` (opacity 1) so they draw after the city veil (three draws opaque before transparent).
  */
 import * as THREE from "three";
 
-export const INK = new THREE.Color("#070A0F");
+/** crease lines: the city's cream building edges (Outline #F4F1E9) */
+export const INK = new THREE.Color("#F4F1E9");
 
 const CLIP_VERT = /* glsl */ `
 uniform float uH;     // room height (local units) for the build clip
@@ -102,7 +103,7 @@ export function makeEdgeMaterial(): THREE.ShaderMaterial {
         gl_FragColor = vec4(uInk, uAlpha);
         #include <colorspace_fragment>
       }`,
-    uniforms: { uBuild: { value: 1 }, uH: { value: 6 }, uInk: { value: INK }, uAlpha: { value: 0.9 } },
+    uniforms: { uBuild: { value: 1 }, uH: { value: 6 }, uInk: { value: INK }, uAlpha: { value: 0.62 } },
     transparent: true,
     depthWrite: false,
   });
