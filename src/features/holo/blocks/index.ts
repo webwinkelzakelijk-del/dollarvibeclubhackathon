@@ -9,6 +9,7 @@
  * time (performance.now) so slow machines stay in sync; ambient motion is a single uTime uniform.
  */
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { LiveRoom } from "@/lib/rooms";
 import type { BlockInfo, BlocksHandle, BlocksOptions, P3, Tier } from "./types";
 import { BLOCK_FRAG, BLOCK_VERT, PANEL_FRAG, PANEL_VERT, POOL_FRAG, POOL_VERT, RING_FRAG, RING_VERT } from "./shaders";
@@ -30,7 +31,8 @@ import {
 export type * from "./types";
 export { floorsFor, blockHeight, CELL } from "./layout";
 
-export const HUB_ID = "__hub";
+import { HUB_ID } from "./layout";
+export { HUB_ID };
 const SLOT_HUB = 0;
 const SLOT_PILLAR = 1;
 const FIRST = 2;
@@ -201,7 +203,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     beam.translate(0, beamH / 2, 0);
     beam.setAttribute("aRing", new THREE.Float32BufferAttribute(new Array(beam.attributes.position.count).fill(0).flatMap(() => [1, 0]), 2));
     parts.push(beam);
-    const merged = mergeGeometries(parts);
+    const merged = mergeGeometries(parts, false)!;
     parts.forEach((p) => p.dispose());
     const m = new THREE.Mesh(
       merged,
@@ -815,23 +817,3 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
 export type BlocksHandleExt = ReturnType<typeof mountBlocks> & {
   mainframeAnchor: () => { x: number; y: number } | null;
 };
-
-/** Minimal non-indexed merge (position, normal, uv, aRing) — avoids pulling the examples/ BufferGeometryUtils. */
-function mergeGeometries(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
-  const flat = parts.map((p) => (p.index ? p.toNonIndexed() : p));
-  const names = ["position", "normal", "uv", "aRing"] as const;
-  const out = new THREE.BufferGeometry();
-  for (const n of names) {
-    const size = flat[0].attributes[n].itemSize;
-    const total = flat.reduce((s, g) => s + g.attributes[n].count * size, 0);
-    const arr = new Float32Array(total);
-    let o = 0;
-    for (const g of flat) {
-      arr.set(g.attributes[n].array as Float32Array, o);
-      o += g.attributes[n].count * size;
-    }
-    out.setAttribute(n, new THREE.BufferAttribute(arr, size));
-  }
-  flat.forEach((g, i) => g !== parts[i] && g.dispose());
-  return out;
-}

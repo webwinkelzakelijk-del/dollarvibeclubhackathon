@@ -11,6 +11,9 @@ import type { P3 } from "./types";
 
 export const CELL = 10;
 
+/** pick id of the Tribe Center hub */
+export const HUB_ID = "__hub";
+
 /** Block footprint as a fraction of a cell (the rest is street / light pool). */
 export const FOOT = 0.56;
 /** Base block height (1 floor) and each extra vote floor, as fractions of a cell. */
