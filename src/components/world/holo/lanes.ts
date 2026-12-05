@@ -5,14 +5,14 @@
 import type { HoloMap, HoloMapOptions, HostBlocks, HostBlocksOptions } from "./contract";
 
 export async function loadMap(): Promise<(canvas: HTMLCanvasElement, o: HoloMapOptions) => HoloMap | Promise<HoloMap>> {
-  const m = await import("./stub-map"); // H-2: "@/features/holo/map"
+  const m = await import("@/features/holo/map"); // H-2 (stand-in: ./stub-map)
   return m.createHoloMap;
 }
 
 export async function loadBlocks(): Promise<(root: import("three").Group, o: HostBlocksOptions) => HostBlocks> {
-  const m = await import("./stub-blocks"); // H-3: "@/features/holo/blocks"
+  const m = await import("@/features/holo/blocks"); // H-3 (stand-in: ./stub-blocks)
   return m.mountBlocks;
 }
 
 /** which pieces are still stand-ins (shown in the debug line, ?debug=1) */
-export const STANDINS = { map: true, blocks: true, boot: true, howto: true, hud: true };
+export const STANDINS = { map: false, blocks: false, boot: true, howto: true, hud: true };

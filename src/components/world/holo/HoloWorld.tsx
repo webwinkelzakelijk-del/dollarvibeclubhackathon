@@ -13,11 +13,15 @@ import { towerTiles } from "../iso";
 import { engineFailedThisSession, hasWebGL2, markEngineFailed } from "../engine3d/mode";
 import type { HoloCameraState, HoloMap, HostBlocks, Tier } from "./contract";
 import { loadBlocks, loadMap, STANDINS } from "./lanes";
+import { CELL as CELL_M } from "@/features/holo/map/district";
 import { Boot, HowTo, Hud } from "./lanes-ui";
 import { prefersReducedMotion } from "@/features/holo/tokens";
 import { holoSound, useHoloSound } from "@/features/holo/ui/sound";
 import "../world.css";
 import "./holo-world.css";
+
+/** deep link start point: the room's cell centre (same mapping as the map's cellToWorld, before the map exists) */
+const startAtOf = (r: LiveRoom) => ({ x: (r.x - 0.5) * CELL_M, y: 0, z: (r.y - 0.5) * CELL_M });
 
 const World2D = lazy(() => import("../World").then((m) => ({ default: m.World })));
 
@@ -170,10 +174,11 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
         const tierIdx = (t: typeof startTier) => T.TIER_ORDER.indexOf(t) as Tier;
         setProgress(0.2);
         const [createMap, mountBlocks] = await Promise.all([loadMap(), loadBlocks()]);
+        const startRoom = startSlug ? roomsRef.current.find((r) => r.slug === startSlug) : null;
         if (disposed) return;
         setProgress(0.5);
         const vp = () => ({ width: canvas.clientWidth || window.innerWidth, height: canvas.clientHeight || window.innerHeight });
-        const map = await createMap(canvas, { rooms: roomsRef.current, tier: tierIdx(startTier), reducedMotion: prefersReducedMotion(), ...size(vp()), startAt: null });
+        const map = await createMap(canvas, { rooms: roomsRef.current, tier: tierIdx(startTier), reducedMotion: prefersReducedMotion(), ...size(vp()), startAt: startRoom ? startAtOf(startRoom) : null });
         if (disposed) return map.dispose();
         mapRef.current = map;
         setProgress(0.75);
@@ -414,6 +419,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
     roomsRef.current = next;
     setRooms(next);
     blocksRef.current?.update(next);
+    (mapRef.current as (HoloMap & { setRooms?: (r: LiveRoom[]) => void }) | null)?.setRooms?.(next);
   }, []);
   const applyNet = useCallback(
     (match: (r: LiveRoom) => boolean, net: number) => {
@@ -424,7 +430,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
       const next = roomsRef.current.map((x) => (x === r ? { ...x, netVotes: net } : x));
       roomsRef.current = next;
       setRooms(next);
-      if (after !== before) blocksRef.current?.grow(r.slug, after);
+      blocksRef.current?.update(next); // animates the vote floors
       if (after > before) toast(`${net} net votes · ${after} floors high — ${r.profile.name} just grew.`, { tone: "gold", action: { label: "Visit", slug: r.slug } });
     },
     [toast],
@@ -489,6 +495,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
   }, [profile, bySlug]);
   useEffect(() => {
     blocksRef.current?.highlight(highlighted);
+    (mapRef.current as (HoloMap & { setFilter?: (s: string[] | null) => void }) | null)?.setFilter?.(highlighted);
   }, [highlighted]);
 
   /* ------------------------------- e2e / a11y: per-room overlay boxes (no pointer events) ------------------ */

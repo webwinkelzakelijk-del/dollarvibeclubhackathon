@@ -80,6 +80,7 @@
 }
 .hw-room-art {
   width: 100%;
+  max-height: min(240px, 32dvh);
   aspect-ratio: 1;
   object-fit: contain;
   background: radial-gradient(circle at 50% 60%, rgba(47, 139, 255, 0.22), transparent 70%);
