@@ -10,11 +10,11 @@ import { NavLink } from "./NavLink";
  * Shared header for non-map pages (server component).
  * Pass `user` when the page already loaded it; otherwise it reads the session itself.
  */
-export async function SiteHeader({ user }: { user?: User | null }) {
+export async function SiteHeader({ user, wide }: { user?: User | null; wide?: boolean }) {
   const u = user === undefined ? await getCurrentUser() : user;
   return (
     <header className="sticky top-0 z-40 border-b border-[#F4F1E9]/10 bg-[#10151D]/85 backdrop-blur-md">
-      <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4 sm:px-6">
+      <div className={`mx-auto flex h-14 items-center gap-2 px-4 sm:px-6 ${wide ? "max-w-[1440px]" : "max-w-6xl"}`}>
         <Link href="/" className="mr-auto rounded-md focus-visible:outline-2 focus-visible:outline-[#72C6BD]" aria-label="Vibe Tribe — world map">
           <Wordmark />
         </Link>

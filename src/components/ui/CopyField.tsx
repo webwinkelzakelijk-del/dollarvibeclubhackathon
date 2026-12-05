@@ -23,13 +23,14 @@ export async function copyText(text: string): Promise<boolean> {
   }
 }
 
-export function CopyButton({ value, className, label = "Copy" }: { value: string; className?: string; label?: string }) {
+export function CopyButton({ value, className, label = "Copy", onCopy }: { value: string; className?: string; label?: string; onCopy?: () => void }) {
   const [done, setDone] = useState(false);
   return (
     <button
       type="button"
       onClick={async () => {
         if (await copyText(value)) {
+          onCopy?.();
           setDone(true);
           setTimeout(() => setDone(false), 1600);
         }
@@ -47,7 +48,21 @@ export function CopyButton({ value, className, label = "Copy" }: { value: string
 }
 
 /** One-line (or wrapping, for commands) monospace value with a copy button. */
-export function CopyField({ value, label, multiline, className, mask }: { value: string; label?: string; multiline?: boolean; className?: string; mask?: boolean }) {
+export function CopyField({
+  value,
+  label,
+  multiline,
+  className,
+  mask,
+  onCopy,
+}: {
+  value: string;
+  label?: string;
+  multiline?: boolean;
+  className?: string;
+  mask?: boolean;
+  onCopy?: () => void;
+}) {
   return (
     <div className={cx("min-w-0", className)}>
       {label && <p className="mb-1.5 text-xs font-medium text-[#F4F1E9]/60">{label}</p>}
@@ -60,7 +75,7 @@ export function CopyField({ value, label, multiline, className, mask }: { value:
         >
           {mask ? value.slice(0, 12) + "•".repeat(Math.max(0, Math.min(24, value.length - 12))) : value}
         </code>
-        <CopyButton value={value} />
+        <CopyButton value={value} onCopy={onCopy} />
       </div>
     </div>
   );

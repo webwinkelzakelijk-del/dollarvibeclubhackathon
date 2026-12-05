@@ -6,6 +6,7 @@ import { CopyField } from "@/components/ui/CopyField";
 import { cx } from "@/components/ui/cx";
 import type { AnalyticsDTO } from "@/lib/business/server";
 import { LineChart } from "./LineChart";
+import { track } from "@/lib/track";
 
 export type RoomOption = { slug: string; name: string; demo: boolean; mine: boolean };
 
@@ -194,7 +195,12 @@ export function AnalyticsView({ initial, rooms, locked, origin }: { initial: Ana
               ) : (
                 <p className="text-[13px] text-[#F4F1E9]/50">No tagged visits yet. Add <code className="font-mono">?ref=</code> to links you share.</p>
               )}
-              <CopyField className="mt-4 max-w-full overflow-hidden" label="Tag a link (e.g. your newsletter)" value={`${origin}/p/${data.room.slug}?ref=newsletter`} />
+              <CopyField
+                className="mt-4 max-w-full overflow-hidden"
+                label="Tag a link (e.g. your newsletter)"
+                value={`${origin}/p/${data.room.slug}?ref=newsletter`}
+                onCopy={() => !data.demo && track("share", data.room.slug)}
+              />
             </section>
           </div>
         </div>
