@@ -12,7 +12,7 @@ export function NavLink({ href, children, short, className }: { href: string; ch
       href={href}
       aria-current={active ? "page" : undefined}
       className={cx(
-        "relative px-2 py-1.5 transition-colors sm:px-2.5",
+        "relative px-1.5 py-1.5 transition-colors sm:px-2.5",
         className,
         active ? "text-[#DCE6FF] [text-shadow:0_0_10px_rgba(47,139,255,0.8)] after:absolute after:inset-x-2 after:-bottom-[13px] after:h-px after:bg-[#5FB6FF] after:shadow-[0_0_8px_#2F8BFF]" : "text-[#DCE6FF]/60 hover:text-[#DCE6FF]",
       )}

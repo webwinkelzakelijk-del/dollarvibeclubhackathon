@@ -20,7 +20,7 @@ export async function SiteHeader({ user, wide }: { user?: User | null; wide?: bo
         <Link href="/" className="mr-auto rounded-md focus-visible:outline-2 focus-visible:outline-[#72C6BD]" aria-label="Vibe Tribe — world map">
           <Wordmark />
         </Link>
-        <nav className="hp-mono flex items-center gap-0.5 text-[11px] uppercase tracking-[0.12em] sm:gap-1">
+        <nav className="hp-mono flex min-w-0 items-center gap-0 text-[10px] uppercase tracking-[0.04em] sm:gap-1 sm:text-[11px] sm:tracking-[0.12em]">
           <NavLink href="/" short="Map">
             World map
           </NavLink>
