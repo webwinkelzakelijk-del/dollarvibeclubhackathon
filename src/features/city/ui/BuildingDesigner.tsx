@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { BUILDING_STYLES, ROOFTOPS, type Brand, type Building } from "@/lib/profile";
 import { buildingHeight, buildingSvg, resolveBuilding, styleForCategory } from "../building-svg";
+import { Building3DPreview } from "./Building3DPreview";
 
 type Props = {
   profile: { name: string; category: string; brand: Brand | null; building: Building | null };
@@ -103,13 +104,20 @@ export function BuildingDesigner({ profile, live, canBuild }: Props) {
       <div className="vtk-d-grid">
         <section className={`vtk-d-preview${night ? "" : " is-day"}`} style={{ ["--d" as string]: night ? 0 : 1 }} aria-label="Live preview">
           <div className="vtk-d-stage">
-            <div className="vtk-d-fit" style={{ transform: `scale(${fit.toFixed(3)})` }}>
-            <svg className="vtk-d-plot" viewBox="-24 100 304 180" aria-hidden="true">
-              <polygon points="128,128 256,192 128,256 0,192" className="p-road" />
-              <polygon points="128,141 230,192 128,243 26,192" className="p-walk" />
-            </svg>
-            <div className="vtk-d-building" dangerouslySetInnerHTML={{ __html: html }} />
-            </div>
+            <Building3DPreview
+              profile={previewProfile}
+              votes={votes}
+              night={night}
+              fallback={
+                <div className="vtk-d-fit" style={{ transform: `scale(${fit.toFixed(3)})` }}>
+                  <svg className="vtk-d-plot" viewBox="-24 100 304 180" aria-hidden="true">
+                    <polygon points="128,128 256,192 128,256 0,192" className="p-road" />
+                    <polygon points="128,141 230,192 128,243 26,192" className="p-walk" />
+                  </svg>
+                  <div className="vtk-d-building" dangerouslySetInnerHTML={{ __html: html }} />
+                </div>
+              }
+            />
           </div>
           <div className="vtk-d-toolbar">
             <div className="vtk-d-seg" role="group" aria-label="Time of day">

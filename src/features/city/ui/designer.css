@@ -374,3 +374,13 @@
   margin: 0;
   color: #ff9b8a;
 }
+
+.vtk-d-3d {
+  position: absolute;
+  inset: 0;
+}
+.vtk-d-3d > canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
