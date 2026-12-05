@@ -155,12 +155,12 @@ export function HoloMapHarness() {
   }, []);
 
   const km = cam ? (cam.metresPerPx * 110) / 1000 : 0;
-  const btn = "border border-[rgba(120,170,255,0.3)] px-2 py-1 hover:bg-[rgba(47,139,255,0.15)]";
+  const btn = "border border-[rgba(244,241,233,0.3)] px-2 py-1 hover:bg-[rgba(114,198,189,0.15)]";
   return (
-    <div style={{ position: "fixed", inset: 0, background: "#020814", overflow: "hidden" }}>
+    <div style={{ position: "fixed", inset: 0, background: "#10151d", overflow: "hidden" }}>
       <canvas ref={canvasRef} style={{ width: "100%", height: "100%", display: "block" }} />
       <div
-        style={{ position: "absolute", left: 16, top: 16, color: "#DCE6FF", font: "11px/1.6 ui-monospace, monospace", letterSpacing: "0.1em" }}
+        style={{ position: "absolute", left: 16, top: 16, color: "#F4F1E9", font: "11px/1.6 ui-monospace, monospace", letterSpacing: "0.1em" }}
         data-testid="holo-map-readout"
       >
         <div>HOLO MAP · H-2 HARNESS</div>
@@ -182,7 +182,7 @@ export function HoloMapHarness() {
           </button>
         </div>
       </div>
-      <div ref={miniHost} style={{ position: "absolute", left: 16, bottom: 16, width: 128, height: 128, border: "1px solid rgba(120,170,255,0.3)" }} className="[&>canvas]:h-full [&>canvas]:w-full" />
+      <div ref={miniHost} style={{ position: "absolute", left: 16, bottom: 16, width: 128, height: 128, border: "1px solid rgba(244,241,233,0.3)" }} className="[&>canvas]:h-full [&>canvas]:w-full" />
     </div>
   );
 }

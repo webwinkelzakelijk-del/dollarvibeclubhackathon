@@ -79,10 +79,10 @@
   background: #f2c06b;
 }
 .vts-pill.is-hiring .vts-dot {
-  background: #9db4ff;
+  background: #9fd8d1;
 }
 .vts-pill.is-hiring {
-  border-color: rgba(157, 180, 255, 0.5);
+  border-color: rgba(114, 198, 189, 0.5);
 }
 /* a calm "open" pulse — medium/high only, paused when the tab is hidden */
 .vts-pin:not([data-q="low"]) .vts-pill.is-available .vts-dot::after {

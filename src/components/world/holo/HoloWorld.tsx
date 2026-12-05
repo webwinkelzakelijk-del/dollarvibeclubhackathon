@@ -133,7 +133,9 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
       setShortBoot(seen && !forced);
     }
   }, [startSlug]);
+  const bootPlayed = useRef(false);
   const bootDone = useCallback(() => {
+    bootPlayed.current = true;
     let seen = false;
     try {
       seen = !!localStorage.getItem(SEEN_KEY);
@@ -148,12 +150,16 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
     holoSound.play("whoosh");
     setEntry("map");
   }, []);
-  // the tile reveal plays when the visitor actually reaches the map
+  // the tile reveal plays when the visitor actually reaches the map. After the CRT boot the intro match-cuts onto
+  // the home view (C-1), so the map is revealed from the home view at the cut and the how-to sits over the finished city;
+  // ?boot=0 and share links (no boot) keep the animated reveal.
   const revealed = useRef(false);
   useEffect(() => {
-    if (entry !== "map" || !ready || revealed.current) return;
+    if (entry === "boot" || !ready || revealed.current) return;
+    const afterBoot = bootPlayed.current;
+    if (entry !== "map" && !afterBoot) return;
     revealed.current = true;
-    void mapRef.current?.reveal();
+    void mapRef.current?.reveal(afterBoot ? { fromHome: true, ms: 500 } : undefined);
   }, [entry, ready]);
 
   /* ----------------------------------------- room view / profile ------------------------------------------ */
@@ -275,6 +281,11 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
           mountMs: () => stats.firstFrameAt - t0,
           ctx: { THREE: map.THREE, scene: map.scene, renderer: map.renderer, requestRender: map.requestRender, setAnimating: map.setAnimating },
           standins: STANDINS,
+          /** e2e: which building (slug, "__hub") or null is under a CSS-px screen point — the same pick a click uses */
+          pick: (clientX: number, clientY: number) => {
+            const r = canvas.getBoundingClientRect();
+            return blocksRef.current?.pick(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1) ?? null;
+          },
         };
         // T-8 fps governor with hysteresis (drops / raises the tier from full-rate frames only)
         if (map.onDrawn && !qp) {
@@ -657,6 +668,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
           if (!profileRef.current) void exitRoom();
         }}
         onOpenProfile={(slug) => openProfile(slug, null, hotspotRef.current?.getBoundingClientRect() ?? null)}
+        onOpenRoom={(slug) => void enterRoom(slug)}
         mainframeButton={false}
       />
 
@@ -674,7 +686,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
         </button>
       )}
 
-      {entry === "boot" && <Boot short={shortBoot} progress={progress} onDone={bootDone} />}
+      {entry === "boot" && <Boot short={shortBoot} progress={progress} onDone={bootDone} rooms={rooms} />}
       {entry === "howto" && <HowTo onEnter={howtoDone} />}
 
       {profileRoom && (
