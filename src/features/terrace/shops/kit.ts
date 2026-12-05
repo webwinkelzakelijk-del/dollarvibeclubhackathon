@@ -1,0 +1,67 @@
+import * as THREE from "three";
+import { createAtlasMaterial, createCityMaterial, type CityUniforms } from "@/features/city3d/materials";
+import { ArtAtlas, SignAtlas } from "./atlases";
+
+/**
+ * T-2 — the shared storefront kit (create ONE per scene and pass it to every renderStorefront call).
+ * Every storefront uses only these materials, so the structure can merge all units per material:
+ *   city   — Lane K's city material (vertex colour + aEmit + aPBR): walls, frames, fascia, props, LEDs
+ *   glass  — shopfront + skylight glass
+ *   art    — the room-art atlas (the agent's room = the shop interior)
+ *   sign   — the sign atlas (fascia, blade, badges), Lane K's atlas material (glows at night)
+ *   spill  — additive vertex-coloured light spill (premium units, lit interiors at night)
+ */
+export class StorefrontKit {
+  readonly uniforms: CityUniforms;
+  readonly city: THREE.Material;
+  readonly glass: THREE.Material;
+  readonly art: THREE.MeshBasicMaterial;
+  readonly sign: THREE.Material;
+  readonly spill: THREE.MeshBasicMaterial;
+  readonly signs = new SignAtlas();
+  readonly arts = new ArtAtlas();
+  private ownCity: boolean;
+  private ownNight: boolean;
+  /** called when an atlas changes (logo / room art loaded): request a render */
+  onChange: () => void = () => {};
+
+  private ownGlass: boolean;
+  constructor(opts: { cityMaterial?: THREE.Material; uniforms?: CityUniforms; glass?: THREE.Material } = {}) {
+    this.ownNight = !opts.uniforms;
+    this.uniforms = opts.uniforms ?? { uNight: { value: 1 }, uTime: { value: 0 }, uPulse: { value: 1 } };
+    this.ownCity = !opts.cityMaterial;
+    this.city = opts.cityMaterial ?? createCityMaterial(this.uniforms);
+    this.ownGlass = !opts.glass;
+    this.glass = opts.glass ?? new THREE.MeshStandardMaterial({ color: "#cfe9f1", roughness: 0.05, metalness: 0.05, transparent: true, opacity: 0.14, depthWrite: false, envMapIntensity: 1.2, name: "storefront-glass" });
+    this.art = new THREE.MeshBasicMaterial({ map: this.arts.texture, transparent: true, alphaTest: 0.45 });
+    this.art.name = "storefront-art";
+    this.sign = createAtlasMaterial(this.signs.texture, this.uniforms);
+    this.sign.name = "storefront-sign";
+    this.spill = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+    this.spill.name = "storefront-spill";
+    this.signs.onChange = () => this.onChange();
+    this.arts.onChange = () => this.onChange();
+    this.setDaylight(1 - this.uniforms.uNight.value);
+  }
+
+  /** Interior art is unlit: slightly dimmer by day, full warm at night (lit shops). */
+  setDaylight(d: number) {
+    if (this.ownNight) this.uniforms.uNight.value = 1 - d;
+    this.art.color.setScalar(0.88 + 0.12 * (1 - d));
+    this.spill.opacity = 0.25 + 0.45 * (1 - d);
+  }
+
+  dispose() {
+    if (this.ownCity) this.city.dispose();
+    if (this.ownGlass) this.glass.dispose();
+    this.art.dispose();
+    this.sign.dispose();
+    this.spill.dispose();
+    this.signs.dispose();
+    this.arts.dispose();
+  }
+}
+
+export function createStorefrontKit(opts?: ConstructorParameters<typeof StorefrontKit>[0]) {
+  return new StorefrontKit(opts);
+}
