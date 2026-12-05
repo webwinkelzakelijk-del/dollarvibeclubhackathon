@@ -32,7 +32,7 @@ export const EXAMPLE_AGENT_BRIEF =
 
 export const ROUTES = {
   mcp: "/api/mcp",
-  api: "/api/v1/rooms",
+  api: "/api/v1/drafts",
   upload: "/dashboard/upload",
   dashboard: "/dashboard",
   login: "/login",
@@ -205,9 +205,9 @@ class Writer {
 
   h2(s: string) {
     this.ensure(40);
-    this.y -= 6;
-    this.text(s, M, this.y - 14, { size: 14, font: this.f.bold });
-    this.y -= 24;
+    this.y -= 4;
+    this.text(s, M, this.y - 14, { size: 13.5, font: this.f.bold });
+    this.y -= 22;
   }
 
   /** A URL written in mono and made clickable. */
@@ -302,7 +302,7 @@ function drawCoverWorld(w: Writer, cx: number, cy: number) {
     const right = `${sx + tw / 2} ${sy + th / 2}`;
     const bottom = `${sx} ${sy + th}`;
     const left = `${sx - tw / 2} ${sy + th / 2}`;
-    const o = { x: cx, y: cy };
+    const o = { x: cx, y: cy, scale: 0.78 };
     // slab sides
     p.drawSvgPath(`M${left} L${bottom} L${sx} ${sy + th + d} L${sx - tw / 2} ${sy + th / 2 + d} Z`, { ...o, color: C.panel, borderColor: C.outline, borderWidth: 0.8 });
     p.drawSvgPath(`M${bottom} L${right} L${sx + tw / 2} ${sy + th / 2 + d} L${sx} ${sy + th + d} Z`, { ...o, color: hex("#202A36"), borderColor: C.outline, borderWidth: 0.8 });
@@ -349,17 +349,17 @@ function coverPage(w: Writer, o: BriefOptions) {
   w.text("Vibe Tribe — Room brief", M, w.y - 32, { size: 34, font: f.bold });
   w.y -= 46;
   w.para("A world where any business can open a room. This sheet is everything you — or your AI agent — need to build a room that lines up with its neighbours.", {
-    size: 13,
-    width: 330,
+    size: 12.5,
+    width: 300,
     color: C.outline,
     opacity: 0.85,
     gap: 10,
   });
 
-  drawCoverWorld(w, W - M - 92, H - M - 70);
+  drawCoverWorld(w, W - M - 76, 660);
 
   // what is it
-  w.y = Math.min(w.y, H - 250);
+  w.y = Math.min(w.y, 566);
   w.kicker("What Vibe Tribe is");
   w.para(
     "Vibe Tribe is a full-screen isometric map. The Tribe Center plaza sits in the middle; every business gets one square room that grows the world outward. Visitors pan and zoom, step into a room and tap its mainframe — a computer, terminal or screen — to meet the owner: their story, audience, price, a dated user or sales count, featured work and how to get in touch. Members vote; every 10 net votes stacks another tile under the room.",
@@ -404,12 +404,12 @@ function coverPage(w: Writer, o: BriefOptions) {
     w.text(li, ix, y, { size: 9.5, font: f.monoBold, color: C.screens });
     addLink(p, ix, y - 3, w.width(li, 9.5, f.monoBold), 13, li);
   }
-  w.y = boxTop - boxH - 22;
+  w.y = boxTop - boxH - 18;
 
   // three routes
   w.kicker("Three ways to build — pick one");
   const cardW = (W - 2 * M - 20) / 3;
-  const cardH = 150;
+  const cardH = 124;
   const top = w.y;
   const cards = [
     {
@@ -442,7 +442,7 @@ function coverPage(w: Writer, o: BriefOptions) {
       w.text(line, x + 10, yy, { size: 9, color: C.outline, opacity: 0.88 });
       yy -= 12.5;
     }
-    yy = top - cardH + 30;
+    yy = top - cardH + 24;
     for (const line of wrap(c.code, f.mono, 7.4, cardW - 20)) {
       w.text(line, x + 10, yy, { size: 7.4, font: f.mono, color: C.screens });
       yy -= 10;
@@ -466,18 +466,18 @@ function coverPage(w: Writer, o: BriefOptions) {
       p.drawSvgPath("M0 -3 L4 0 L0 3", { x: ax + 7, y: w.y - 13, borderColor: C.signs, borderWidth: 1.2 });
     }
   });
-  w.y -= 44;
+  w.y -= 38;
   w.para(
-    "Every route creates a PRIVATE DRAFT that only you and the admins can see. You submit it when you are happy; an admin approves it (your room is placed on the map) or sends it back with a note. Visitors only ever see approved rooms.",
+    "Every route creates a PRIVATE DRAFT only you and the admins can see. You submit it; an admin approves it (your room is placed on the map) or sends it back with a note. Visitors only see approved rooms.",
     { size: 9.5, color: C.outline, opacity: 0.8 },
   );
 }
 
 /** Page 2: the 512 x 512 template drawn to scale. */
-function templatePage(w: Writer) {
+function templatePage(w: Writer, origin: string) {
   const { f } = w;
   const p = w.addPage(true);
-  w.h1("The template — 512 x 512 px, to scale", "Page 2 · the art sheet");
+  w.h1("The template — 512 x 512 px, to scale", "The art sheet");
   const s = 0.82;
   const size = ROOM_CANVAS.width * s;
   const ox = (W - size) / 2;
@@ -507,7 +507,7 @@ function templatePage(w: Writer) {
     w.text(lbl, P(v, 0).x - tw / 2, oy + 5, { size: 6.5, font: f.mono, color: C.mutedDark });
     w.text(lbl, ox - tw - 5, P(0, v).y - 2.2, { size: 6.5, font: f.mono, color: C.mutedDark });
   }
-  w.text("x ->", ox + size + 4, oy + 5, { size: 6.5, font: f.mono, color: C.mutedDark });
+  w.text("x", ox + size + 12, oy + 5, { size: 6.5, font: f.mono, color: C.mutedDark });
   w.text("y", ox - 10, oy - size - 10, { size: 6.5, font: f.mono, color: C.mutedDark });
 
   // floor + iso grid
@@ -559,20 +559,20 @@ function templatePage(w: Writer) {
   const a0 = P(58, 58), a1 = P(120, 120);
   p.drawLine({ start: a0, end: a1, thickness: 1.6, color: C.signs });
   svg("M112 120 L120 120 L120 112", { borderColor: C.signs, borderWidth: 1.6 / s });
-  w.text("light from the upper left", P(64, 0).x + 24, P(0, 86).y, { size: 7.5, font: f.bold, color: C.signs });
-  w.text("shadows fall down-right", P(64, 0).x + 24, P(0, 86).y - 10, { size: 7, color: C.outline, opacity: 0.7 });
+  w.text("light from the upper left", P(128, 0).x, P(0, 70).y, { size: 7.5, font: f.bold, color: C.signs });
+  w.text("shadows fall down-right", P(128, 0).x, P(0, 70).y - 10, { size: 7, color: C.outline, opacity: 0.7 });
 
   // labels
   w.text("PROP ZONE", P(170, 0).x, P(0, 150).y, { size: 9, font: f.bold, color: C.screens });
   w.text("props stand on the floor and may rise up to y = 0", P(170, 0).x, P(0, 150).y - 11, { size: 7.5, color: C.outline, opacity: 0.8 });
   w.text("keep transparent", P(8, 0).x, P(0, 492).y, { size: 7, font: f.bold, color: hex("#E58A75") });
   w.text("keep transparent", P(430, 0).x, P(0, 492).y, { size: 7, font: f.bold, color: hex("#E58A75") });
-  w.text("keep edges clear (16 px)", P(70, 0).x, P(0, 396).y, { size: 7, font: f.bold, color: C.signs });
+  w.text("keep edges clear (16 px)", P(150, 0).x, P(0, 446).y, { size: 7, font: f.bold, color: C.signs });
   w.text("FLOOR  2:1 diamond", P(190, 0).x, P(0, 420).y, { size: 8.5, font: f.bold, color: C.outline });
   // slope helper on the bottom-left edge: 2 across, 1 up
-  svg("M64 416 L128 416 L128 384", { borderColor: C.screens, borderWidth: 1 / s, borderDashArray: [2, 2] });
-  w.text("64 across", P(74, 0).x, P(0, 428).y, { size: 6.5, font: f.mono, color: C.screens });
-  w.text("32 up", P(132, 0).x, P(0, 404).y, { size: 6.5, font: f.mono, color: C.screens });
+  svg("M32 368 L96 368 L96 336", { borderColor: C.screens, borderWidth: 1.2 / s, borderDashArray: [3, 2] });
+  w.text("64 across", P(40, 0).x, P(0, 380).y, { size: 7, font: f.monoBold, color: C.screens });
+  w.text("32 up  =  2 : 1", P(100, 0).x, P(0, 354).y, { size: 7, font: f.monoBold, color: C.screens });
 
   // vertices
   const vtx: [string, { x: number; y: number }, number, number][] = [
@@ -597,7 +597,7 @@ function templatePage(w: Writer) {
     { size: 9.5, color: C.outline, opacity: 0.9, gap: 4 },
   );
   w.para(
-    `Download the empty template to draw on top of: ${ROUTES.templatePng} (transparent PNG) or ${ROUTES.templateSvg} (SVG). The mainframe box is the clickable hotspot, declared separately as { x, y, w, h } in canvas pixels (w and h between 24 and 256).`,
+    `Download the empty template to draw on top of: ${origin}${ROUTES.templatePng} (transparent PNG) or ${origin}${ROUTES.templateSvg} (SVG). The mainframe box is the clickable hotspot, declared separately as { x, y, w, h } in canvas pixels (w and h between 24 and 256).`,
     { size: 9.5, color: C.outline, opacity: 0.9 },
   );
 }
@@ -605,12 +605,12 @@ function templatePage(w: Writer) {
 function rulesPage(w: Writer) {
   const { f } = w;
   w.addPage(false);
-  w.h1("Art rules", "Page 3 · how every room is drawn");
-  ART_RULES.forEach((r, i) => w.bullet(r, { marker: `${i + 1}.`, indent: 20, size: 10.2 }));
+  w.h1("Art rules", "How every room is drawn");
+  ART_RULES.forEach((r, i) => w.bullet(r, { marker: `${i + 1}.`, indent: 20, size: 9.8 }));
   w.bullet("Keep the floor diamond's outline and the 16 px band inside its edges free of props, so the room's edges meet its neighbours cleanly.", {
     marker: `${ART_RULES.length + 1}.`,
     indent: 20,
-    size: 10.2,
+    size: 9.8,
   });
 
   w.h2("Palette");
@@ -632,7 +632,7 @@ function rulesPage(w: Writer) {
     const lines = wrap(use, f.reg, 7.5, sw);
     lines.forEach((l, j) => w.text(l, x, top - 92 - j * 9.5, { size: 7.5, color: C.muted }));
   });
-  w.y = top - 122;
+  w.y = top - 112;
 
   w.h2("Example agent brief");
   w.para("Copy this into your agent (or give it to a designer) together with this PDF:", { size: 10, color: C.muted });
@@ -650,8 +650,8 @@ function rulesPage(w: Writer) {
 
   w.h2("Make it yours");
   w.para(
-    "Same footprint, camera and light for everyone — you choose the textures, furniture and branding. Good rooms read at a glance: a clear sign with your name, one or two props that say what you do (a camera for a creator, a dumbbell rack for a gym, shelves of product for a shop) and a mainframe with a lit screen. Motion is a bonus: in SVG, a blinking ON AIR sign or a signal running across the screen brings the room to life.",
-    { size: 10.2 },
+    "Same footprint, camera and light for everyone; you choose textures, furniture and branding. Good rooms read at a glance: a sign with your name, a prop or two that says what you do and a mainframe with a lit screen. In SVG, a blinking ON AIR sign or a signal running across the screen brings it to life.",
+    { size: 9.8 },
   );
 }
 
@@ -684,7 +684,7 @@ const FIELD_HINTS: Record<string, string> = {
 function questionnairePage(w: Writer) {
   const { f } = w;
   w.addPage(false);
-  w.h1("Profile questionnaire", "Page 4 · ask the owner these questions");
+  w.h1("Profile questionnaire", "Ask the owner these questions");
   w.para(
     "Visitors tap the mainframe to open this profile. Agents: ask the owner every question below (required ones first) and send the answers as the profile JSON. Use only facts the owner gives you — never invent numbers or contact details.",
     { size: 10.2, gap: 10 },
@@ -697,23 +697,24 @@ function questionnairePage(w: Writer) {
     if (node.maxLength) meta.push(`max ${node.maxLength} chars`);
     if (node.format === "uri") meta.push("URL");
     if (node.format === "email") meta.push("email");
-    if (node.pattern) meta.push("YYYY-MM-DD");
+    if (path.endsWith("asOf")) meta.push("date, YYYY-MM-DD");
     if (node.type === "array") meta.push(`list, up to ${node.maxItems ?? "?"}`);
     const x = M + depth * 16;
-    const descLines = wrap(desc, f.reg, 9.2, W - M - x - 150);
-    const h = Math.max(1, descLines.length) * 12 + (depth === 0 && node.type !== "object" && node.type !== "array" ? 16 : 6) + 8;
+    const dx = M + 196;
+    const descLines = wrap(desc, f.reg, 9.2, W - M - dx);
+    const h = Math.max(1, descLines.length) * 12 + 18;
     w.ensure(h);
     const y0 = w.y;
-    w.text(path, x, y0 - 10, { size: 9.8, font: f.monoBold, color: required ? C.ink : C.muted });
+    w.text(path, x, y0 - 10, { size: 9.2, font: f.monoBold, color: required ? C.ink : C.muted });
     w.text(meta.join(" · "), x, y0 - 21, { size: 7.4, font: required ? f.bold : f.reg, color: required ? C.signsInk : C.muted });
-    descLines.forEach((l, i) => w.text(l, W - M - (W - M - x - 150), y0 - 10 - i * 12, { size: 9.2 }));
+    descLines.forEach((l, i) => w.text(l, dx, y0 - 10 - i * 12, { size: 9.2 }));
     let yy = y0 - 10 - (descLines.length - 1) * 12 - 8;
-    yy = Math.min(yy, y0 - 26);
+    yy = Math.min(yy, y0 - 23);
     if (node.type !== "object" && node.type !== "array") {
       // a blank answer line for humans filling it in on paper
-      w.page.drawLine({ start: { x: x + 140, y: yy - 4 }, end: { x: W - M, y: yy - 4 }, thickness: 0.5, color: C.rule });
+      w.page.drawLine({ start: { x: dx, y: yy - 4 }, end: { x: W - M, y: yy - 4 }, thickness: 0.5, color: C.rule });
     }
-    w.y = yy - 10;
+    w.y = yy - 7;
   };
 
   const walk = (props: Record<string, JsonSchema>, req: string[], prefix: string, depth: number) => {
@@ -739,7 +740,7 @@ function exportPage(w: Writer, o: BriefOptions) {
   const { f } = w;
   const origin = o.origin;
   w.addPage(false);
-  w.h1("Export + upload", "Page 5 · ship the room");
+  w.h1("Export + upload", "Ship the room");
 
   w.h2("Route 3 — PNG upload checklist");
   const checks: [string, string][] = [
@@ -749,14 +750,10 @@ function exportPage(w: Writer, o: BriefOptions) {
     ["Floor", "the 2:1 diamond at top (256,256), right (512,384), bottom (256,512), left (0,384). Nothing below it."],
     ["File size", "up to 4 MB."],
   ];
-  for (const [k, v] of checks) w.bullet(v, { marker: "[ ]", indent: 22, bold: `${k}:`, size: 10 });
+  for (const [k, v] of checks) w.bullet(v, { marker: "[ ]", indent: 22, bold: `${k}:`, size: 9.6 });
   w.y -= 4;
-  w.para("Upload it here — drag the file in, drag a box over the mainframe, answer the profile questions:", { size: 10 });
+  w.para("Upload it here: drop the file, drag a box over the mainframe, answer the profile questions. It checks the PNG instantly and shows it over the floor diamond.", { size: 9.8, gap: 3 });
   w.url(origin + ROUTES.upload, { size: 11 });
-  w.para("The upload checks your PNG instantly, shows it over the floor diamond so you can see it lines up, and creates a private draft.", {
-    size: 9.5,
-    color: C.muted,
-  });
 
   w.h2("Route 1 — MCP (Claude Code, Codex, Gemini CLI)");
   w.para("Add this remote MCP server, link your Vibe Tribe account when the browser opens, then ask: “Build my Vibe Tribe room.”", { size: 10 });
@@ -764,7 +761,7 @@ function exportPage(w: Writer, o: BriefOptions) {
   w.para(`Claude Code:  claude mcp add --transport http vibe-tribe ${origin}${ROUTES.mcp}`, { size: 8.6, font: f.mono, color: C.muted });
 
   w.h2("Route 2 — API key");
-  w.para("Create a key in your dashboard, then POST the room. SVG art (animated welcome) or a base64 transparent PNG:", { size: 10 });
+  w.para("Create a key in your dashboard, then POST the room as JSON: “svg” (animation welcome) or “pngBase64” (a transparent 512 x 512 PNG), plus “mainframe” and “profile”. Template: GET /api/v1/template.", { size: 10 });
   w.url(origin + ROUTES.api, { size: 11 });
   const sample = [
     `curl -X POST ${origin}${ROUTES.api} \\`,
@@ -823,7 +820,7 @@ export async function buildBriefPdf(opts: BriefOptions): Promise<Uint8Array> {
   const o = { ...opts, origin, now };
 
   coverPage(w, o);
-  templatePage(w);
+  templatePage(w, origin);
   rulesPage(w);
   questionnairePage(w);
   exportPage(w, o);
