@@ -124,6 +124,7 @@ export function HoloBoot({ short, progress, onDone, rooms }: Props) {
     let lastBlocks = 0;
     let chimed = false;
     let lastPct = -1;
+    let tubeShown = false; // the GL tube has drawn its first frame
 
     // ---------- fallback (CSS) path
     const useFallback = weakDevice() || !hasWebGL();
@@ -192,7 +193,8 @@ export function HoloBoot({ short, progress, onDone, rooms }: Props) {
           crt.setAir(content.airRect);
           layout();
           schedulePlot();
-          glRef.current!.style.visibility = "visible";
+          // C-6: the tube becomes visible with its first drawn frame (frame loop below); until then the host's
+          // server-rendered CSS power-off frame shows, never an empty / black WebGL buffer
         });
 
     layout();
@@ -334,7 +336,13 @@ export function HoloBoot({ short, progress, onDone, rooms }: Props) {
         crt?.contentChanged();
         dirty = true;
       }
-      if (crt && (dirty || !reduce)) crt.render(t);
+      if (crt && (dirty || !reduce)) {
+        crt.render(t);
+        if (!tubeShown) {
+          tubeShown = true;
+          glRef.current!.style.visibility = "visible";
+        }
+      }
       dirty = false;
     };
 
