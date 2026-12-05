@@ -55,7 +55,7 @@ export function MilestonesSection({ ctx }: { ctx: Ctx }) {
 
   return (
     <Section id="milestones" title="Milestones" sub="A dated timeline on your profile: shipped v1, 100 users, first customer… Share one and your followers get it as a room update.">
-      <form onSubmit={add} className="grid gap-3 rounded-2xl border border-dashed border-white/15 p-3 sm:grid-cols-[1fr_180px] sm:p-4">
+      <form onSubmit={add} className="grid gap-3 rounded-[3px] border border-dashed border-white/15 p-3 sm:grid-cols-[1fr_180px] sm:p-4">
         <Field label="What happened *">
           <input className={input} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} maxLength={100} required placeholder="First paying customer" />
         </Field>
@@ -68,8 +68,8 @@ export function MilestonesSection({ ctx }: { ctx: Ctx }) {
         <Field label="Link">
           <input className={input} value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} maxLength={600} placeholder="https://…" inputMode="url" />
         </Field>
-        <label className="flex items-end gap-2 pb-3 text-sm text-[#F4F1E9]/80">
-          <input type="checkbox" checked={f.share} onChange={(e) => setF({ ...f, share: e.target.checked })} className="h-4 w-4 accent-[#F2C06B]" disabled={!data.canShareMilestones} />
+        <label className="flex items-end gap-2 pb-3 text-sm text-[#DCE6FF]/80">
+          <input type="checkbox" checked={f.share} onChange={(e) => setF({ ...f, share: e.target.checked })} className="h-4 w-4 accent-[#5FB6FF]" disabled={!data.canShareMilestones} />
           Share with followers
         </label>
         {err && <p className="text-sm text-[#F08A7E] sm:col-span-2">{err}</p>}
@@ -80,17 +80,17 @@ export function MilestonesSection({ ctx }: { ctx: Ctx }) {
         </div>
       </form>
       {data.milestones.length > 0 && (
-        <ol className="mt-4 divide-y divide-white/[0.06] rounded-2xl border border-white/[0.07] bg-[#0F151F]">
+        <ol className="mt-4 divide-y divide-white/[0.06] rounded-[3px] border border-white/[0.07] bg-[#0F151F]">
           {data.milestones.map((m) => (
             <li key={m.id} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center">
-              <span className="w-28 shrink-0 font-mono text-[12.5px] text-[#F4F1E9]/55">{fmtDay(m.date)}</span>
+              <span className="w-28 shrink-0 font-mono text-[12.5px] text-[#DCE6FF]/55">{fmtDay(m.date)}</span>
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-center gap-2 font-semibold">
                   {m.title}
                   {m.isDemo && <Pill tone="muted">Demo</Pill>}
                   {m.shared && <Pill tone="teal">Shared</Pill>}
                 </span>
-                {m.body && <span className="block truncate text-[13px] text-[#F4F1E9]/55">{m.body}</span>}
+                {m.body && <span className="block truncate text-[13px] text-[#DCE6FF]/55">{m.body}</span>}
               </span>
               <span className="flex gap-1.5">
                 {!m.shared && data.canShareMilestones && (

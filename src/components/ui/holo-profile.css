@@ -1,0 +1,232 @@
+/* H-4: HOLO skin for the public profile panel (src/components/world/ProfilePanel.tsx, opened by the mainframe and
+   by /p/<slug>). Pure CSS on top of world.css: no markup, role, aria-label or class changes, so the share-link e2e
+   selectors (dialog "Public profile: …", "Close profile") are untouched. Imported once from the root layout.
+   Every selector starts with `:root .vt-profile` so it outranks world.css regardless of load order. */
+
+:root .vt-profile {
+  background:
+    radial-gradient(ellipse 60% 45% at 85% 0%, rgba(47, 139, 255, 0.16), transparent 70%),
+    radial-gradient(ellipse 45% 35% at 5% 15%, rgba(95, 182, 255, 0.07), transparent 70%),
+    linear-gradient(rgba(120, 170, 255, 0.04) 1px, transparent 1px) 0 0 / 48px 48px,
+    linear-gradient(90deg, rgba(120, 170, 255, 0.04) 1px, transparent 1px) 0 0 / 48px 48px,
+    rgba(2, 8, 20, 0.94);
+  color: var(--holo-ice, #dce6ff);
+  font-family: var(--holo-font-sans, system-ui, sans-serif);
+}
+:root .vt-profile .vt-profile-bar {
+  background: rgba(2, 8, 20, 0.82);
+  border-bottom: 1px solid var(--holo-line, rgba(120, 170, 255, 0.18));
+}
+:root .vt-profile .vt-profile-bar-title {
+  font-family: var(--holo-font-mono, ui-monospace, monospace);
+  font-weight: 500;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--holo-glow-2, #5fb6ff);
+}
+:root .vt-profile .vt-dot {
+  border-radius: 0;
+  width: 7px;
+  height: 7px;
+}
+:root .vt-profile .vt-profile-bar .vt-btn {
+  border-radius: 0;
+  font-family: var(--holo-font-mono, ui-monospace, monospace);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-size: 11px;
+  color: var(--holo-ice, #dce6ff);
+  border: 1px solid var(--holo-line, rgba(120, 170, 255, 0.18));
+  background: rgba(14, 24, 48, 0.6);
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+}
+:root .vt-profile .vt-profile-bar .vt-btn:hover {
+  border-color: var(--holo-glow-2, #5fb6ff);
+  background: rgba(47, 139, 255, 0.14);
+}
+
+/* the card itself: chamfered holographic glass instead of the cream sheet */
+:root .vt-profile .vt-profile-inner {
+  --vt-ink: #dce6ff;
+  --vt-muted: #8e9dc0;
+  --vt-line: rgba(120, 170, 255, 0.18);
+  --vt-gold: #5fb6ff;
+  --vt-teal: #72c6bd;
+  color: var(--vt-ink);
+  border-radius: 0;
+  border: 1px solid rgba(120, 170, 255, 0.28);
+  border-top: 2px solid var(--brand, #5fb6ff);
+  background:
+    radial-gradient(ellipse 70% 40% at 0% 0%, rgba(47, 139, 255, 0.14), transparent 60%),
+    linear-gradient(180deg, rgba(95, 182, 255, 0.06), transparent 30%),
+    #071330;
+  box-shadow:
+    0 40px 90px rgba(0, 0, 0, 0.6),
+    0 0 0 1px rgba(2, 8, 20, 0.9),
+    0 0 50px -20px rgba(47, 139, 255, 0.55);
+  clip-path: polygon(22px 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%, 0 22px);
+}
+:root .vt-profile .vt-profile-inner .vt-eyebrow {
+  color: var(--holo-glow-2, #5fb6ff);
+  font-family: var(--holo-font-mono, ui-monospace, monospace);
+  font-weight: 500;
+  letter-spacing: 0.14em;
+}
+:root .vt-profile .vt-profile-inner .vt-hero-name {
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+  color: #fff;
+  text-shadow: 0 0 22px rgba(47, 139, 255, 0.55);
+}
+:root .vt-profile .vt-profile-inner .vt-chip {
+  border-radius: 0;
+  font-family: var(--holo-font-mono, ui-monospace, monospace);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-size: 10.5px;
+  color: var(--holo-teal, #72c6bd);
+  border-color: rgba(114, 198, 189, 0.45);
+  background: rgba(114, 198, 189, 0.1);
+}
+:root .vt-profile .vt-profile-inner .vt-metric {
+  border-radius: 0;
+  border-color: rgba(95, 182, 255, 0.35);
+  background: rgba(47, 139, 255, 0.08);
+}
+:root .vt-profile .vt-profile-inner .vt-metric strong {
+  color: #8ccbff;
+  font-family: var(--holo-font-mono, ui-monospace, monospace);
+}
+
+/* buttons: chamfered; the main CTA glows blue */
+:root .vt-profile .vt-profile-inner .vt-btn {
+  border-radius: 0;
+  font-family: var(--holo-font-mono, ui-monospace, monospace);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
+}
+:root .vt-profile .vt-profile-inner .vt-btn-gold {
+  color: #fff;
+  background: linear-gradient(180deg, #4aa0ff, #1f6fe0);
+  box-shadow: inset 0 0 0 1px rgba(140, 200, 255, 0.7);
+  text-shadow: 0 0 10px rgba(255, 255, 255, 0.35);
+}
+:root .vt-profile .vt-profile-inner .vt-btn-gold:hover {
+  background: linear-gradient(180deg, #5fb0ff, #2f8bff);
+  filter: drop-shadow(0 0 14px rgba(47, 139, 255, 0.6));
+}
+:root .vt-profile .vt-profile-inner .vt-btn-gold:active {
+  transform: translateY(1px);
+  box-shadow: inset 0 0 0 1px rgba(140, 200, 255, 0.7);
+}
+:root .vt-profile .vt-profile-inner .vt-btn-outline,
+:root .vt-profile .vt-profile-inner .vt-vote-group {
+  color: var(--vt-ink);
+  border-color: rgba(120, 170, 255, 0.32);
+  background: rgba(14, 24, 48, 0.7);
+  box-shadow: none;
+}
+:root .vt-profile .vt-profile-inner .vt-vote-group {
+  border-radius: 0;
+}
+:root .vt-profile .vt-profile-inner .vt-btn-outline:hover {
+  border-color: #5fb6ff;
+  background: rgba(47, 139, 255, 0.14);
+}
+:root .vt-profile .vt-profile-inner .vt-vote:hover {
+  background: rgba(47, 139, 255, 0.12);
+}
+:root .vt-profile .vt-profile-inner .vt-vote.is-on {
+  background: #2f8bff;
+  color: #fff;
+}
+:root .vt-profile .vt-profile-inner .vt-vote.is-down.is-on {
+  background: #6e7fa6;
+  color: #fff;
+}
+:root .vt-profile .vt-profile-inner .vt-tower-stack i {
+  background: linear-gradient(180deg, #8ccbff 0 30%, #2f8bff 30% 60%, #12224a 60%);
+  border-color: rgba(95, 182, 255, 0.5);
+  box-shadow: 0 0 6px rgba(47, 139, 255, 0.5);
+}
+:root .vt-profile .vt-profile-inner .vt-hero-art {
+  border-radius: 0;
+  background:
+    radial-gradient(ellipse at 50% 65%, rgba(47, 139, 255, 0.25), transparent 65%),
+    linear-gradient(180deg, #04112a, #020814);
+  box-shadow: inset 0 0 0 1px rgba(120, 170, 255, 0.22);
+  clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+}
+
+/* tabs: mono HUD tabs with a glowing underline */
+:root .vt-profile .vt-profile-inner .vt-tabs button {
+  font-family: var(--holo-font-mono, ui-monospace, monospace);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 11.5px;
+}
+:root .vt-profile .vt-profile-inner .vt-tabs button.is-on::after {
+  background: #5fb6ff;
+  box-shadow: 0 0 10px #2f8bff;
+}
+
+/* fact tiles, featured work, updates */
+:root .vt-profile .vt-profile-inner .vt-facts > div,
+:root .vt-profile .vt-profile-inner .vt-work li > * {
+  border-radius: 0;
+  background: rgba(14, 24, 48, 0.72);
+  border: 1px solid rgba(120, 170, 255, 0.18);
+  color: var(--vt-ink);
+}
+:root .vt-profile .vt-profile-inner .vt-work a:hover {
+  background: rgba(47, 139, 255, 0.12);
+  border-color: rgba(95, 182, 255, 0.5);
+}
+:root .vt-profile .vt-profile-inner .vt-facts dt,
+:root .vt-profile .vt-profile-inner .vt-work em {
+  color: #5fb6ff;
+  font-family: var(--holo-font-mono, ui-monospace, monospace);
+  letter-spacing: 0.1em;
+}
+:root .vt-profile .vt-profile-inner .vt-facts a,
+:root .vt-profile .vt-profile-inner .vt-story a,
+:root .vt-profile .vt-profile-inner .vt-signin-prompt a {
+  color: #72c6bd;
+}
+:root .vt-profile .vt-profile-inner .vt-updates li::before {
+  background: #5fb6ff;
+  border-radius: 0;
+  box-shadow: 0 0 6px #2f8bff;
+}
+
+@media (max-width: 640px) {
+  :root .vt-profile .vt-profile-inner {
+    clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+  }
+}
+
+/* feature buttons inside the profile that still carry the old gold Tailwind skin (launches "Follow", etc.) */
+:root .vt-profile .vt-profile-inner button[class*="F2C06B"],
+:root .vt-profile .vt-profile-inner a[class*="bg-[#F2C06B]"] {
+  border-radius: 0 !important;
+  color: #dce6ff !important;
+  background: rgba(47, 139, 255, 0.14) !important;
+  border: 1px solid rgba(95, 182, 255, 0.6) !important;
+  box-shadow: 0 0 14px -4px rgba(47, 139, 255, 0.6) !important;
+  font-family: var(--holo-font-mono, ui-monospace, monospace);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-size: 12px;
+}
+:root .vt-profile .vt-profile-inner button[class*="F2C06B"] span[class*="rounded-full"] {
+  border-radius: 0;
+  background: rgba(95, 182, 255, 0.18);
+}
+:root .vt-profile .vt-profile-inner .vt-vote,
+:root .vt-profile .vt-profile-inner .vt-net {
+  font-family: var(--holo-font-mono, ui-monospace, monospace);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 12px;
+}

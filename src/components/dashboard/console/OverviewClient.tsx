@@ -39,16 +39,16 @@ export type OverviewDTO = {
 function Kpi({ label, value, href }: { label: string; value: ReactNode; href?: string }) {
   const body = (
     <>
-      <p className="text-[12.5px] text-[#F4F1E9]/60">{label}</p>
+      <p className="text-[12.5px] text-[#DCE6FF]/60">{label}</p>
       <p className="mt-2 text-3xl font-semibold tabular-nums tracking-tight">{value}</p>
     </>
   );
   return href ? (
-    <Link href={href} className="vt-ink block rounded-2xl bg-[#141C29] p-4 transition-colors hover:border-white/20 sm:p-5">
+    <Link href={href} className="vt-ink block rounded-[3px] bg-[#0A1733] p-4 transition-colors hover:border-white/20 sm:p-5">
       {body}
     </Link>
   ) : (
-    <div className="vt-ink rounded-2xl bg-[#141C29] p-4 sm:p-5">{body}</div>
+    <div className="vt-ink rounded-[3px] bg-[#0A1733] p-4 sm:p-5">{body}</div>
   );
 }
 
@@ -69,29 +69,29 @@ export function OverviewClient({ data }: { data: OverviewDTO }) {
     <main className="mx-auto max-w-6xl px-4 pb-24 pt-6 sm:px-8 sm:pt-10">
       <header className="vt-fade-up mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#F2C06B]">Overview</p>
+          <p className="hp-label text-[#5FB6FF]">Overview</p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">{r ? `Your room in Vibe Tribe` : `Welcome, ${data.name}`}</h1>
-          <p className="mt-1 text-sm text-[#F4F1E9]/60">{next ? `Next: ${next.title.toLowerCase()}.` : "Everything is set up. Keep growing your storefront."}</p>
+          <p className="mt-1 text-sm text-[#DCE6FF]/60">{next ? `Next: ${next.title.toLowerCase()}.` : "Everything is set up. Keep growing your storefront."}</p>
         </div>
         <div className="w-full sm:w-60">
-          <div className="flex justify-between text-[12px] text-[#F4F1E9]/60">
+          <div className="flex justify-between text-[12px] text-[#DCE6FF]/60">
             <span>Setup</span>
-            <span className="font-semibold text-[#F4F1E9]">
+            <span className="font-semibold text-[#DCE6FF]">
               {done} / {data.steps.length}
             </span>
           </div>
           <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/[0.07]">
-            <div className="h-full rounded-full bg-gradient-to-r from-[#F2C06B] to-[#72C6BD] transition-[width] duration-700" style={{ width: `${(done / data.steps.length) * 100}%` }} />
+            <div className="h-full rounded-full bg-gradient-to-r from-[#5FB6FF] to-[#72C6BD] transition-[width] duration-700" style={{ width: `${(done / data.steps.length) * 100}%` }} />
           </div>
         </div>
       </header>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
         {/* Room panel */}
-        <section className="vt-ink relative flex flex-col overflow-hidden rounded-3xl bg-[#121A27]">
+        <section className="vt-ink relative flex flex-col overflow-hidden rounded-[3px] bg-[#121A27]">
           <div
             className="pointer-events-none absolute inset-0"
-            style={{ background: `radial-gradient(ellipse 70% 55% at 50% 45%, ${r?.brand ?? "#F2C06B"}2e, transparent 70%)` }}
+            style={{ background: `radial-gradient(ellipse 70% 55% at 50% 45%, ${r?.brand ?? "#5FB6FF"}2e, transparent 70%)` }}
             aria-hidden
           />
           <div className={cx("relative flex flex-1 items-center justify-center p-6", r ? "min-h-[300px]" : "min-h-[200px] lg:min-h-[340px]")}>
@@ -100,11 +100,11 @@ export function OverviewClient({ data }: { data: OverviewDTO }) {
             ) : (
               <div className="text-center">
                 <svg viewBox="0 0 120 80" className="mx-auto h-24 w-36" aria-hidden>
-                  <path d="M60 12 108 36 60 60 12 36Z" fill="none" stroke="#F4F1E9" strokeOpacity="0.35" strokeWidth="1.5" strokeDasharray="5 5" />
-                  <path d="M60 26v20M50 36h20" stroke="#F2C06B" strokeWidth="2" strokeLinecap="round" />
+                  <path d="M60 12 108 36 60 60 12 36Z" fill="none" stroke="#DCE6FF" strokeOpacity="0.35" strokeWidth="1.5" strokeDasharray="5 5" />
+                  <path d="M60 26v20M50 36h20" stroke="#5FB6FF" strokeWidth="2" strokeLinecap="round" />
                 </svg>
                 <p className="mt-2 font-semibold">No room yet</p>
-                <p className="mx-auto mt-1 max-w-[240px] text-[13px] text-[#F4F1E9]/55">Your agent designs it; a curator places it on the map.</p>
+                <p className="mx-auto mt-1 max-w-[240px] text-[13px] text-[#DCE6FF]/55">Your agent designs it; a curator places it on the map.</p>
               </div>
             )}
           </div>
@@ -116,8 +116,8 @@ export function OverviewClient({ data }: { data: OverviewDTO }) {
                   {r.status.label}
                 </Pill>
               </div>
-              <p className="mt-0.5 line-clamp-1 text-[13px] text-[#F4F1E9]/55">{r.tagline}</p>
-              <p className="mt-1 text-[12.5px] text-[#F4F1E9]/50">
+              <p className="mt-0.5 line-clamp-1 text-[13px] text-[#DCE6FF]/55">{r.tagline}</p>
+              <p className="mt-1 text-[12.5px] text-[#DCE6FF]/50">
                 {r.status.note}
                 {r.plot && ` · plot (${r.plot.x}, ${r.plot.y}) · ${r.plot.tier}`}
               </p>
@@ -151,26 +151,26 @@ export function OverviewClient({ data }: { data: OverviewDTO }) {
                 <Kpi label="New leads" value={data.kpis.newLeads} href="/dashboard/leads" />
               </>
             ) : (
-              <div className="col-span-2 rounded-2xl border border-dashed border-white/12 px-5 py-6 text-center text-[13px] text-[#F4F1E9]/55">
+              <div className="col-span-2 rounded-[3px] border border-dashed border-white/12 px-5 py-6 text-center text-[13px] text-[#DCE6FF]/55">
                 Visitor numbers appear here once your room is live on the map.
-                <Link href="/dashboard/analytics" className="mt-1 block font-semibold text-[#F2C06B] hover:underline">
+                <Link href="/dashboard/analytics" className="mt-1 block font-semibold text-[#5FB6FF] hover:underline">
                   Preview analytics with demo data →
                 </Link>
               </div>
             )}
           </div>
 
-          <section className="vt-ink rounded-2xl bg-[#141C29] p-2 sm:p-3">
-            <p className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#F4F1E9]/45">Getting set up</p>
+          <section className="vt-ink rounded-[3px] bg-[#0A1733] p-2 sm:p-3">
+            <p className="px-3 pb-1 pt-2 hp-label text-[#DCE6FF]/45">Getting set up</p>
             <ol>
               {data.steps.map((s) => {
                 const isNext = next?.key === s.key;
                 return (
-                  <li key={s.key} className={cx("flex items-center gap-3 rounded-xl px-3 py-2.5", isNext && "bg-[#F2C06B]/[0.06]")}>
+                  <li key={s.key} className={cx("flex items-center gap-3 rounded-[3px] px-3 py-2.5", isNext && "bg-[#5FB6FF]/[0.06]")}>
                     <span
                       className={cx(
                         "grid h-7 w-7 shrink-0 place-items-center rounded-full border text-[11px] font-bold",
-                        s.done ? "border-[#72C6BD]/60 bg-[#72C6BD]/15 text-[#72C6BD]" : isNext ? "border-[#F2C06B] text-[#F2C06B]" : "border-white/15 text-[#F4F1E9]/35",
+                        s.done ? "border-[#72C6BD]/60 bg-[#72C6BD]/15 text-[#72C6BD]" : isNext ? "border-[#5FB6FF] text-[#5FB6FF]" : "border-white/15 text-[#DCE6FF]/35",
                       )}
                       aria-hidden
                     >
@@ -183,8 +183,8 @@ export function OverviewClient({ data }: { data: OverviewDTO }) {
                       )}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className={cx("text-[14px]", s.done ? "text-[#F4F1E9]/55 line-through decoration-white/20" : "font-medium")}>{s.title}</p>
-                      {!s.done && <p className="text-[12.5px] text-[#F4F1E9]/50">{s.desc}</p>}
+                      <p className={cx("text-[14px]", s.done ? "text-[#DCE6FF]/55 line-through decoration-white/20" : "font-medium")}>{s.title}</p>
+                      {!s.done && <p className="text-[12.5px] text-[#DCE6FF]/50">{s.desc}</p>}
                     </div>
                     {!s.done &&
                       (s.action === "pay" ? (
@@ -205,10 +205,10 @@ export function OverviewClient({ data }: { data: OverviewDTO }) {
       </div>
 
       {data.shareUrl && r && (
-        <section className="vt-ink mt-4 grid items-center gap-4 rounded-2xl bg-[#141C29] p-4 sm:grid-cols-[1fr_minmax(0,1.4fr)] sm:p-5">
+        <section className="vt-ink mt-4 grid items-center gap-4 rounded-[3px] bg-[#0A1733] p-4 sm:grid-cols-[1fr_minmax(0,1.4fr)] sm:p-5">
           <div>
             <h2 className="font-semibold">Share your room</h2>
-            <p className="text-[13px] text-[#F4F1E9]/55">Visits from this link show up as “share” in your analytics.</p>
+            <p className="text-[13px] text-[#DCE6FF]/55">Visits from this link show up as “share” in your analytics.</p>
           </div>
           <CopyField value={data.shareUrl} onCopy={() => track("share", r.slug)} />
         </section>
@@ -216,13 +216,13 @@ export function OverviewClient({ data }: { data: OverviewDTO }) {
 
       {data.grow.length > 0 && (
         <section className="mt-8">
-          <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#F4F1E9]/45">Grow your business</h2>
+          <h2 className="mb-3 hp-label text-[#DCE6FF]/45">Grow your business</h2>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {data.grow.map((g) => (
-              <Link key={g.key} href={g.href} className="vt-ink group flex flex-col rounded-2xl bg-[#141C29] p-4 transition-colors hover:border-white/20">
+              <Link key={g.key} href={g.href} className="vt-ink group flex flex-col rounded-[3px] bg-[#0A1733] p-4 transition-colors hover:border-white/20">
                 <p className="font-semibold">{g.title}</p>
-                <p className="mt-1 flex-1 text-[13px] text-[#F4F1E9]/55">{g.desc}</p>
-                <p className={cx("mt-3 text-[13px] font-semibold", g.done ? "text-[#72C6BD]" : "text-[#F2C06B]")}>{g.done ? "✓ " : ""}{g.cta} →</p>
+                <p className="mt-1 flex-1 text-[13px] text-[#DCE6FF]/55">{g.desc}</p>
+                <p className={cx("mt-3 text-[13px] font-semibold", g.done ? "text-[#72C6BD]" : "text-[#5FB6FF]")}>{g.done ? "✓ " : ""}{g.cta} →</p>
               </Link>
             ))}
           </div>

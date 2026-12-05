@@ -22,9 +22,9 @@ export function Toasts({ toasts }: { toasts: ToastMsg[] }) {
         <div
           key={t.id}
           className={cx(
-            "vt-fade-up vt-ink-strong pointer-events-auto max-w-md rounded-xl bg-[#151C26] px-4 py-3 text-sm",
+            "vt-fade-up vt-ink-strong pointer-events-auto max-w-md rounded-[3px] bg-[#0A1733] px-4 py-3 text-sm",
             t.tone === "teal" && "border-l-4 !border-l-[#72C6BD]",
-            t.tone === "amber" && "border-l-4 !border-l-[#F2C06B]",
+            t.tone === "amber" && "border-l-4 !border-l-[#5FB6FF]",
             t.tone === "coral" && "border-l-4 !border-l-[#F08A7E]",
           )}
         >

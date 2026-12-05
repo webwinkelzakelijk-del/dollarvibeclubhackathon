@@ -15,32 +15,44 @@ export function Check({ className }: { className?: string }) {
 export function PlanCards({ current, action, className }: { current?: PlanId | null; action: (p: Plan, state: "current" | "upgrade" | "downgrade") => ReactNode; className?: string }) {
   return (
     <div className={cx("grid gap-4 lg:grid-cols-3", className)}>
-      {PLANS.map((p) => {
+      {PLANS.map((p, i) => {
         const state = current === p.id ? "current" : current && PLAN_RANK[current] > PLAN_RANK[p.id] ? "downgrade" : "upgrade";
+        // flagship = premium (gold accent); the recommended plan glows blue
+        const premium = p.id === "flagship";
         return (
           <section
             key={p.id}
-            className={cx(
-              "vt-ink relative flex flex-col rounded-2xl bg-[#141C29] p-6",
-              p.recommended && "!border-[#F2C06B]/70 shadow-[0_0_0_1px_rgba(242,192,107,0.25),0_30px_60px_-30px_rgba(242,192,107,0.35)]",
-            )}
+            data-reveal=""
+            className={cx("vt-ink relative flex flex-col p-6 pt-5", p.recommended && "hp-glow", premium && "hp-gold")}
           >
-            {p.recommended && (
-              <span className="absolute -top-3 right-5 rounded-full bg-[#F2C06B] px-3 py-1 text-[11px] font-bold text-[#10151D]">Recommended</span>
-            )}
-            <div className="flex items-start justify-between gap-3">
-              <h3 className="text-xl font-semibold tracking-tight">{p.name}</h3>
-              {state === "current" && <span className="rounded-full border border-[#72C6BD]/50 bg-[#72C6BD]/10 px-2.5 py-0.5 text-[11px] font-semibold text-[#72C6BD]">Current plan</span>}
+            <div className="flex items-center justify-between gap-3">
+              <span className="hp-tag">{String(i + 1).padStart(3, "0")}</span>
+              <span className="flex gap-1.5">
+                {p.recommended && (
+                  <span className="hp-mono inline-flex items-center gap-1.5 border border-[#5FB6FF]/60 bg-[#2F8BFF]/15 px-2 py-[3px] text-[10px] uppercase tracking-[0.12em] text-[#8CCBFF]">
+                    <span className="hp-sq !h-[5px] !w-[5px]" aria-hidden />
+                    Recommended
+                  </span>
+                )}
+                {state === "current" && (
+                  <span className="hp-mono inline-flex items-center gap-1.5 border border-[#72C6BD]/50 bg-[#72C6BD]/10 px-2 py-[3px] text-[10px] uppercase tracking-[0.12em] text-[#72C6BD]">
+                    <span className="hp-sq !h-[5px] !w-[5px]" aria-hidden />
+                    Current plan
+                  </span>
+                )}
+              </span>
             </div>
-            <p className="mt-3 flex items-baseline gap-1">
-              <span className="text-4xl font-semibold tracking-tight">{p.price}</span>
-              <span className="text-sm text-[#F4F1E9]/55">{p.cadence}</span>
+            <h3 className="mt-3 text-[13px] font-semibold uppercase tracking-[0.16em] text-[#DCE6FF]/85">{p.name}</h3>
+            <p className="mt-2 flex items-baseline gap-1.5">
+              <span className={cx("text-5xl font-bold tracking-tight", premium ? "text-[#F2C06B]" : "hp-glow-text")}>{p.price}</span>
+              <span className="hp-mono text-[11px] uppercase tracking-[0.12em] text-[#6E7FA6]">{p.cadence}</span>
             </p>
-            <p className="mt-1 text-sm text-[#F4F1E9]/60">{p.blurb}</p>
-            <ul className="mt-5 flex-1 space-y-2.5 text-[13.5px] text-[#F4F1E9]/85">
+            <p className="mt-1 text-sm text-[#DCE6FF]/60">{p.blurb}</p>
+            <div className="hp-rule mt-5" aria-hidden />
+            <ul className="mt-5 flex-1 space-y-2.5 text-[13.5px] text-[#DCE6FF]/85">
               {p.features.map((f) => (
-                <li key={f} className="flex gap-2">
-                  <Check className={p.recommended ? "mt-0.5 text-[#F2C06B]" : "mt-0.5 text-[#72C6BD]"} />
+                <li key={f} className="flex items-start gap-2.5">
+                  <span className={cx("hp-sq mt-[6px]", premium ? "text-[#F2C06B]" : p.recommended ? "text-[#5FB6FF]" : "text-[#72C6BD]")} aria-hidden />
                   {f}
                 </li>
               ))}
