@@ -1,90 +1,14 @@
 "use client";
-import { useEffect, useMemo, useRef } from "react";
+import { useMemo } from "react";
 import { createPortal } from "react-dom";
 import { useWorld } from "@/extensions/world-context";
-import type { WorldApi } from "@/extensions/types";
 import type { LiveRoom } from "@/lib/rooms";
 import { alpha, brandColor } from "./looks";
-import { game, safeSet, setUi, useGame } from "./store";
+import { game, setUi, useGame } from "./store";
+import { trailLabel } from "./passport-sync";
 import s from "./game.module.css";
 
-/**
- * "Places you've been": every room you visit (enter, or open its profile) is added to your trail.
- * Guests keep it in localStorage; members in `game_passport_stamps` (merged on sign-in).
- */
-const LS_STAMPS = "vt_passport";
-
-function readLocal(): Record<string, string> {
-  try {
-    const v = JSON.parse(localStorage.getItem(LS_STAMPS) ?? "{}");
-    return v && typeof v === "object" ? v : {};
-  } catch {
-    return {};
-  }
-}
-
-/** One calm label, no ranks: "Explorer · 3 of 10 visited". */
-export function trailLabel(count: number, total: number): string {
-  if (!total) return "No places yet";
-  if (count >= total) return `Every place visited · ${count} of ${total}`;
-  return `Explorer · ${count} of ${total} visited`;
-}
-
-export function usePassportSync(world: WorldApi) {
-  const signedIn = !!world.viewer;
-  const lastSlug = useRef<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    const local = readLocal();
-    if (!signedIn) {
-      setUi({ stamps: local });
-      return;
-    }
-    (async () => {
-      try {
-        const pending = Object.keys(local);
-        const res = await fetch("/api/game/passport", {
-          method: pending.length ? "POST" : "GET",
-          headers: { "content-type": "application/json" },
-          body: pending.length ? JSON.stringify({ slugs: pending }) : undefined,
-        });
-        if (!res.ok) throw new Error(String(res.status));
-        const data = (await res.json()) as { stamps: Array<{ slug: string; stampedAt: string }> };
-        if (cancelled) return;
-        const merged: Record<string, string> = {};
-        for (const st of data.stamps) merged[st.slug] = st.stampedAt;
-        setUi({ stamps: merged });
-        if (pending.length) safeSet(LS_STAMPS, "{}");
-      } catch {
-        if (!cancelled) setUi({ stamps: local });
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [signedIn]);
-
-  const slug = world.enteredSlug ?? world.profileSlug;
-  useEffect(() => {
-    if (!slug || slug === lastSlug.current) return;
-    lastSlug.current = slug;
-    const room = world.roomBySlug(slug);
-    if (!room) return;
-    const { stamps } = game().ui;
-    if (stamps[slug]) return;
-    const live = new Set(world.rooms.map((r) => r.slug));
-    const count = Object.keys(stamps).filter((k) => live.has(k)).length + 1;
-    const next = { ...stamps, [slug]: new Date().toISOString() };
-    setUi({ stamps: next });
-    if (signedIn) {
-      void fetch("/api/game/passport", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ slugs: [slug] }) }).catch(() => {});
-    } else safeSet(LS_STAMPS, JSON.stringify(next));
-    world.toast(`Added to places you've been · ${count} of ${world.rooms.length}`, { tone: "info" });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slug]);
-}
-
+/** "Places you've been" panel — loaded on first open (next/dynamic). */
 function PlaceRow({ room, visited, at, onGo }: { room: LiveRoom; visited: boolean; at?: string; onGo: () => void }) {
   const c = brandColor(room);
   return (

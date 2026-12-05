@@ -26,6 +26,7 @@ export const SEED_BRANDS: SeedBrand[] = [
     y: -1,
     icon: "pillar",
     profile: p({
+      building: { style: "landmark", floors: 2, rooftop: "dome", logoOnFacade: true },
       brand: { primary: "#8C6A43", accent: "#E9DCC3" },
       name: "Vestige",
       tagline: "Read or hear stories of history and myth.",
@@ -43,6 +44,7 @@ export const SEED_BRANDS: SeedBrand[] = [
     y: 0,
     icon: "rocket",
     profile: p({
+      building: { style: "glass-tower", floors: 4, rooftop: "antenna", logoOnFacade: true },
       brand: { primary: "#38A3F1", accent: "#E8F4FD" },
       name: "breezedeploy",
       tagline: "Deploy a web app from a chat command.",
@@ -60,6 +62,7 @@ export const SEED_BRANDS: SeedBrand[] = [
     y: -1,
     icon: "dumbbell",
     profile: p({
+      building: { style: "storefront", floors: 2, rooftop: "garden", logoOnFacade: true },
       brand: { primary: "#22C55E", accent: "#0F172A" },
       name: "VITAL",
       tagline: "Track workouts, food and water together.",
@@ -77,6 +80,7 @@ export const SEED_BRANDS: SeedBrand[] = [
     y: 1,
     icon: "canvas",
     profile: p({
+      building: { style: "brick-loft", floors: 3, rooftop: "terrace", logoOnFacade: true },
       brand: { primary: "#72C6BD", accent: "#F2C06B" },
       name: "CoLateral",
       tagline: "A shared canvas for AI-built tools.",
@@ -100,6 +104,7 @@ export const SEED_BRANDS: SeedBrand[] = [
     y: -1,
     icon: "easel",
     profile: p({
+      building: { style: "studio", floors: 2, rooftop: "garden", logoOnFacade: true },
       brand: { primary: "#7C5CFF", accent: "#F5F3FF" },
       name: "NovaFront",
       tagline: "Portfolio sites and bookings for freelancers.",
@@ -117,6 +122,7 @@ export const SEED_BRANDS: SeedBrand[] = [
     y: 2,
     icon: "phone",
     profile: p({
+      building: { style: "office", floors: 3, rooftop: "antenna", logoOnFacade: true },
       brand: { primary: "#F97316", accent: "#FFF7ED" },
       name: "Hey Quad",
       tagline: "Business phones with an AI receptionist.",
@@ -134,6 +140,7 @@ export const SEED_BRANDS: SeedBrand[] = [
     y: 0,
     icon: "square",
     profile: p({
+      building: { style: "landmark", floors: 2, rooftop: "terrace", logoOnFacade: true },
       brand: { primary: "#F2C06B", accent: "#10151D" },
       name: "DollarVibeClub",
       tagline: "A virtual square for the Vibe Club community.",
@@ -151,6 +158,7 @@ export const SEED_BRANDS: SeedBrand[] = [
     y: 2,
     icon: "camera",
     profile: p({
+      building: { style: "studio", floors: 3, rooftop: "billboard", signText: "TOMMYYIPXYZ", logoOnFacade: true },
       brand: { primary: "#E5322D", accent: "#FFFFFF" },
       name: "TOMMYYIPXYZ",
       tagline: "YouTube channel for people building with AI.",
@@ -174,6 +182,7 @@ export const SEED_BRANDS: SeedBrand[] = [
     y: 1,
     icon: "stopwatch",
     profile: p({
+      building: { style: "storefront", floors: 2, rooftop: "garden", logoOnFacade: true },
       brand: { primary: "#E8604C", accent: "#FDE7D9" },
       name: "B2G Pomodoro",
       tagline: "A focus timer set in painted scenery.",
@@ -191,6 +200,7 @@ export const SEED_BRANDS: SeedBrand[] = [
     y: 2,
     icon: "laptop",
     profile: p({
+      building: { style: "office", floors: 3, rooftop: "flat", logoOnFacade: true },
       brand: { primary: "#2563EB", accent: "#DBEAFE" },
       name: "YipLabs.be",
       tagline: "Hunter builds custom WordPress websites.",

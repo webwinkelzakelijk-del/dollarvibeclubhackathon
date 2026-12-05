@@ -5,6 +5,8 @@ import { getCurrentUser } from "@/lib/auth";
 import { getRoomByOwner } from "@/lib/rooms";
 import { getRoomPoll } from "@/features/community/server/polls";
 import { PollManager } from "@/features/community/ui/PollManager";
+import "@/features/community/core.css";
+import "@/features/community/ui/base.css";
 import "@/features/community/ui/community.css";
 
 export const dynamic = "force-dynamic";

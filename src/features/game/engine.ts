@@ -1,33 +1,26 @@
 "use client";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useWorld } from "@/extensions/world-context";
-import type { WorldApi } from "@/extensions/types";
 import type { WorldEvent } from "@/lib/events";
 import { cellTop, worldToCell, type Pt } from "@/lib/iso";
 import { buildGrid, isPlaza, isWalkable, key, mainframeSpot, planPath, type Grid } from "./grid";
 import { game, setUi, syncActorIds, type Actor } from "./store";
 import { REACTIONS, guestName, isLook, type ReactionId } from "./looks";
 import { heartbeatDue, sendLeave, sendPresence } from "./net";
+import { act, emote, renderHooks, setActWorld } from "./engine-lite";
+export { act, emote, renderHooks };
 import { npcAt, npcLook, pickResidents } from "./npc";
 import { localHour } from "./time";
-import { usePassportSync } from "./Passport";
+import s from "./game.module.css";
+import { usePassportSync } from "./passport-sync";
 
 export const SPEED = 290; // world px / s
 const STALE_MS = 30_000;
 
-/** Mutable input shared with the joystick. */
-export const input = { joyX: 0, joyY: 0, keys: new Set<string>() };
-
-/** Per-frame render hooks registered by ActorsLayer. */
-export const renderHooks = {
-  els: new Map<string, HTMLElement>(),
-  onFrame: null as null | ((now: number) => void),
-  bump: () => {},
-};
+export const input = { keys: new Set<string>() };
 
 let path: Pt[] = [];
 let grid: Grid = { walk: new Set(), roomAt: new Map() };
-let worldRef: WorldApi | null = null;
 export let markerFx: { x: number; y: number; at: number } | null = null;
 
 export function getGrid() {
@@ -45,23 +38,6 @@ export function walkTo(p: Pt, showMarker = true): boolean {
     renderHooks.bump();
   }
   return true;
-}
-
-export function emote(id: ReactionId) {
-  const { me } = game().sim;
-  me.emote = { id, at: Date.now() };
-  sendPresence({ force: true });
-  renderHooks.bump();
-  setTimeout(() => renderHooks.bump(), 2500);
-}
-
-/** Act on the contextual prompt (E key / tap). */
-export function act() {
-  const p = game().ui.prompt;
-  const w = worldRef;
-  if (!p || !w) return;
-  if (p.kind === "enter") w.enterRoom(p.slug);
-  else w.openProfile(p.slug);
 }
 
 function facingFrom(dx: number, dy: number, prev: Actor["facing"]): Actor["facing"] {
@@ -194,7 +170,7 @@ export function useGameEngine(layerRef: React.RefObject<HTMLDivElement | null>) 
   const g = useMemo(() => buildGrid(world.rooms), [world.rooms]);
   useLayoutEffect(() => {
     worldLatest.current = world;
-    worldRef = world;
+    setActWorld(world);
     grid = g;
   });
   usePassportSync(world);
@@ -216,11 +192,33 @@ export function useGameEngine(layerRef: React.RefObject<HTMLDivElement | null>) 
     }
     sendPresence({ hello: true });
     const leave = () => sendLeave();
+    // Hidden tab: stop heartbeats (others drop us after 30 s) and pause animations; say hello on return.
+    const vis = () => {
+      layerRef.current?.classList.toggle(s.paused, document.hidden);
+      if (!document.hidden) sendPresence({ hello: true });
+    };
     window.addEventListener("pagehide", leave);
+    document.addEventListener("visibilitychange", vis);
+    // One-time onboarding, as a quiet host toast.
+    let hintTimer: ReturnType<typeof setTimeout> | undefined;
+    if (!game().ui.hintSeen) {
+      hintTimer = setTimeout(() => {
+        worldLatest.current.toast(
+          window.matchMedia("(pointer: coarse)").matches
+            ? "You're on the map. Tap the plaza to walk; tap a place to visit."
+            : "You're on the map. Click the plaza or double-click to walk · WASD · E to visit · 1–3 reactions",
+          { tone: "info", durationMs: 6500 },
+        );
+        setUi({ hintSeen: true });
+      }, 2500);
+    }
     return () => {
+      clearTimeout(hintTimer);
       window.removeEventListener("pagehide", leave);
+      document.removeEventListener("visibilitychange", vis);
       sendLeave();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Live events (single shared SSE via the host).
@@ -255,7 +253,12 @@ export function useGameEngine(layerRef: React.RefObject<HTMLDivElement | null>) 
   useEffect(() => {
     const apply = (z: number) => {
       const sc = Math.min(1.8, Math.max(1, 0.55 / Math.max(0.05, z)));
-      layerRef.current?.style.setProperty("--game-s", sc.toFixed(3));
+      const el = layerRef.current;
+      if (!el) return;
+      el.style.setProperty("--game-s", sc.toFixed(3));
+      // Far out: hide resident labels and still the stride/breathing animations.
+      el.classList.toggle(s.farOut, z < 0.42);
+      el.classList.toggle(s.quiet, z < 0.9);
     };
     apply(world.camera.get().zoom);
     return world.camera.onChange((c) => apply(c.zoom));
@@ -354,8 +357,6 @@ export function useGameEngine(layerRef: React.RefObject<HTMLDivElement | null>) 
       if (k.has("s") || k.has("arrowdown")) vy += 1;
       if (k.has("a") || k.has("arrowleft")) vx -= 1;
       if (k.has("d") || k.has("arrowright")) vx += 1;
-      vx += input.joyX;
-      vy += input.joyY;
       let moving = false;
       const before = cellTop(me.x, me.y);
       if (vx || vy) {
@@ -393,7 +394,7 @@ export function useGameEngine(layerRef: React.RefObject<HTMLDivElement | null>) 
       me.moving = moving;
       if (moving) sendPresence();
       else if (wasMoving) sendPresence({ force: true });
-      else if (heartbeatDue()) sendPresence({ force: true });
+      else if (heartbeatDue() && !document.hidden) sendPresence({ force: true });
       wasMoving = moving;
 
       // --- remotes: glide toward their latest network position

@@ -1,0 +1,191 @@
+/* Lane J — live room chat (lazy, only inside a room). */
+/* chat */
+.vtc-chat {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.vtc-chat-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 12px;
+  border-bottom: 1px solid rgba(244, 241, 233, 0.1);
+}
+.vtc-chat-title {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vtc-here {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--vtc-screen);
+  white-space: nowrap;
+}
+.vtc-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--vtc-screen);
+  animation: vtc-dot 1.6s ease-in-out infinite;
+}
+@keyframes vtc-dot {
+  50% {
+    transform: scale(0.6);
+    opacity: 0.5;
+  }
+}
+.vtc-chat-list {
+  list-style: none;
+  margin: 0;
+  padding: 8px 10px;
+  height: 240px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  scrollbar-width: thin;
+}
+.vtc-msg {
+  position: relative;
+  max-width: 92%;
+  align-self: flex-start;
+  background: var(--vtc-ink-3);
+  border: 1px solid rgba(244, 241, 233, 0.12);
+  border-radius: 4px 14px 14px 14px;
+  padding: 5px 10px 6px;
+  animation: vtc-msg-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  word-wrap: break-word;
+  overflow-wrap: anywhere;
+}
+.vtc-msg.vtc-mine {
+  align-self: flex-end;
+  background: color-mix(in srgb, var(--vtc-screen) 22%, var(--vtc-ink-2));
+  border-color: color-mix(in srgb, var(--vtc-screen) 60%, transparent);
+  border-radius: 14px 4px 14px 14px;
+}
+@keyframes vtc-msg-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+}
+.vtc-msg-name {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--vtc-sign);
+  margin-right: 6px;
+}
+.vtc-msg-time {
+  font-size: 10px;
+  opacity: 0.55;
+}
+.vtc-msg-del {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid var(--vtc-line);
+  background: var(--vtc-ink);
+  color: var(--vtc-danger);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.vtc-msg:hover .vtc-msg-del,
+.vtc-msg-del:focus-visible {
+  opacity: 1;
+}
+@media (hover: none) {
+  .vtc-msg-del {
+    opacity: 0.8;
+  }
+}
+.vtc-typing {
+  min-height: 20px;
+  padding: 0 12px;
+  font-size: 12px;
+  color: color-mix(in srgb, var(--vtc-line) 65%, transparent);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.vtc-typing i {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: vtc-typing 1s ease-in-out infinite;
+}
+.vtc-typing i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.vtc-typing i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes vtc-typing {
+  50% {
+    transform: translateY(-4px);
+    opacity: 0.4;
+  }
+}
+.vtc-chat-form {
+  display: flex;
+  gap: 6px;
+  padding: 8px;
+  border-top: 1px solid rgba(244, 241, 233, 0.1);
+}
+.vtc-chat-form .vtc-input {
+  padding: 7px 10px;
+}
+.vtc-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  min-height: 44px;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+  color: inherit;
+}
+.vtc-badge {
+  min-width: 20px;
+  height: 20px;
+  border-radius: 10px;
+  padding: 0 6px;
+  font-size: 11px;
+  font-weight: 800;
+  background: var(--vtc-sign);
+  color: var(--vtc-ink);
+  display: inline-grid;
+  place-items: center;
+  animation: vtc-sign-bump 0.6s ease;
+}
+
+@media (max-width: 640px) {
+  .vtc-chat-list {
+    height: 180px;
+  }
+}
+@media (hover: none) {
+  .vtc-msg-del {
+    opacity: 0.45;
+    width: 20px;
+    height: 20px;
+  }
+}

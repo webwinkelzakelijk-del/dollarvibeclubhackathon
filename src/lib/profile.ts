@@ -27,6 +27,24 @@ export const BrandSchema = z.object({
 });
 export type Brand = z.infer<typeof BrandSchema>;
 
+/**
+ * The brand's building on the city map. Vibe Tribe is a business district: each brand owns a
+ * building on its plot (exterior); clicking it enters the room (interior, = the room art).
+ * Floors grow with votes (every 10 net votes adds a floor on top of `floors`).
+ */
+export const BUILDING_STYLES = ["glass-tower", "office", "brick-loft", "storefront", "studio", "landmark"] as const;
+export const ROOFTOPS = ["flat", "garden", "terrace", "antenna", "billboard", "dome"] as const;
+export const BuildingSchema = z.object({
+  style: z.enum(BUILDING_STYLES).describe("glass-tower (tech/finance), office (agency/law/services), brick-loft (creative/maker), storefront (retail/food/beauty), studio (media/creator), landmark (community/culture)"),
+  floors: z.number().int().min(1).max(6).default(2).describe("Base floors before vote growth"),
+  facade: HEX.optional().describe("Facade colour; defaults to brand.primary"),
+  accent: HEX.optional().describe("Trim/awning/window-frame colour; defaults to brand.accent"),
+  signText: z.string().min(1).max(24).optional().describe("Text on the sign above the entrance; defaults to the business name"),
+  rooftop: z.enum(ROOFTOPS).default("flat"),
+  logoOnFacade: z.boolean().default(true).describe("Show brand.logo on the front facade"),
+});
+export type Building = z.infer<typeof BuildingSchema>;
+
 export const ProfileSchema = z.object({
   name: z.string().min(1).max(60).describe("Business or project name, e.g. 'CoLateral'"),
   tagline: z.string().min(1).max(120).describe("One sentence: what it is"),
@@ -61,6 +79,7 @@ export const ProfileSchema = z.object({
   featuredWork: z.array(FeaturedWorkSchema).max(6).default([]),
   website: z.string().url().optional(),
   brand: BrandSchema.optional().describe("Brand kit: the world stays neutral; these colours + logo style the room's sign, glow, plinth edge and profile card"),
+  building: BuildingSchema.optional().describe("The brand's building on the city map (exterior). The room art is its interior."),
 });
 export type Profile = z.infer<typeof ProfileSchema>;
 

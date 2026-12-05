@@ -92,6 +92,16 @@ export type WorldExtension = {
   profileTabs?: ProfileTab[];
   /** Extra buttons in the profile action row (Follow, Bookmark, Donate, ...). */
   ProfileActions?: ComponentType<RoomProps>;
+  /**
+   * CITY MODE. If an extension provides RoomExterior, the host draws it on the map INSTEAD of the
+   * room art (the brand's building on its plot, world space, positioned by the host at the cell
+   * like a room: container = roomArtBox(x, y), 256x256 world px, building may overflow upward).
+   * The room art is then only shown as the INTERIOR when the room is entered.
+   * `zoom` lets the exterior pick a level of detail.
+   */
+  RoomExterior?: ComponentType<RoomProps & { zoom: number; hovered: boolean; selected: boolean }>;
+  /** World space, between ground and buildings: streets, sidewalks, cars, water (city mode). */
+  StreetLayer?: ComponentType;
 };
 
 /**

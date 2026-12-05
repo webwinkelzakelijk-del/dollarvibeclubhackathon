@@ -1,0 +1,218 @@
+/* Lane J — shared UI base for lazy chunks (buttons, inputs, chips). Vars live in ../core.css. */
+.vtc-root,
+.vtc-root * {
+  box-sizing: border-box;
+}
+.vtc-root {
+  color: var(--vtc-line);
+  font-family: var(--font-geist-sans, ui-sans-serif, system-ui, sans-serif);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.vtc-hand {
+  font-family: var(--vtc-hand);
+}
+.vtc-muted {
+  color: color-mix(in srgb, var(--vtc-line) 62%, transparent);
+}
+.vtc-sim {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--vtc-ink);
+  background: var(--vtc-screen);
+  border-radius: 999px;
+  padding: 1px 7px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* ------------------------------- buttons / inputs ------------------------------- */
+.vtc-btn {
+  appearance: none;
+  border: 1px solid rgba(244, 241, 233, 0.45);
+  background: transparent;
+  color: var(--vtc-line);
+  border-radius: 999px;
+  padding: 0 16px;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  line-height: 1;
+  white-space: nowrap;
+  transition:
+    transform 0.18s ease,
+    background-color 0.2s,
+    border-color 0.2s,
+    box-shadow 0.2s;
+  -webkit-tap-highlight-color: transparent;
+  text-decoration: none;
+}
+.vtc-btn:hover {
+  border-color: var(--vtc-line);
+  background: rgba(244, 241, 233, 0.06);
+}
+.vtc-btn:active {
+  transform: translateY(1px) scale(0.98);
+}
+.vtc-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+.vtc-btn:focus-visible,
+.vtc-input:focus-visible,
+.vtc-chip:focus-visible {
+  outline: 2px dashed var(--vtc-screen);
+  outline-offset: 2px;
+}
+.vtc-btn--sign {
+  background: var(--vtc-sign);
+  color: #141a22;
+  border-color: transparent;
+  box-shadow: 0 6px 22px rgba(242, 192, 107, 0.25);
+}
+.vtc-btn--sign:hover {
+  background: #f6cf8a;
+  border-color: transparent;
+  box-shadow: 0 8px 28px rgba(242, 192, 107, 0.4);
+  transform: translateY(-1px);
+}
+.vtc-btn--screen {
+  background: var(--vtc-screen);
+  color: #10151d;
+  border-color: transparent;
+}
+.vtc-btn--screen:hover {
+  background: #8bd4cc;
+  border-color: transparent;
+}
+.vtc-btn--ghost {
+  background: transparent;
+  border-color: rgba(244, 241, 233, 0.14);
+}
+.vtc-btn--sm {
+  min-height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+.vtc-iconbtn {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: inline-grid;
+  place-items: center;
+  font: inherit;
+}
+.vtc-iconbtn:hover {
+  background: color-mix(in srgb, var(--vtc-line) 10%, transparent);
+}
+.vtc-input {
+  width: 100%;
+  background: var(--vtc-ink);
+  color: var(--vtc-line);
+  border: 1px solid rgba(244, 241, 233, 0.22);
+  border-radius: 12px;
+  padding: 9px 11px;
+  font: inherit;
+  font-size: 16px; /* no iOS zoom */
+  outline: none;
+  resize: none;
+}
+.vtc-input:focus {
+  border-color: var(--vtc-line);
+}
+.vtc-input::placeholder {
+  color: color-mix(in srgb, var(--vtc-line) 42%, transparent);
+}
+.vtc-chip {
+  appearance: none;
+  font: inherit;
+  font-weight: 700;
+  border: 1px solid rgba(244, 241, 233, 0.4);
+  background: var(--vtc-ink);
+  color: var(--vtc-line);
+  border-radius: 999px;
+  min-height: 40px;
+  min-width: 56px;
+  padding: 4px 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  transition: transform 0.12s ease;
+}
+.vtc-chip[aria-pressed="true"] {
+  background: var(--vtc-sign);
+  color: var(--vtc-ink);
+  border-color: transparent;
+}
+.vtc-error {
+  color: var(--vtc-danger);
+  font-size: 13px;
+}
+.vtc-link {
+  color: var(--vtc-sign);
+  text-decoration: underline;
+  text-decoration-color: rgba(242, 192, 107, 0.45);
+  text-underline-offset: 3px;
+}
+
+@keyframes vtc-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vtc-root *,
+  .vtc-tile *,
+  .vtc-sky *,
+  .vtc-signpost,
+  .vtc-overlay,
+  .vtc-modal {
+    animation-duration: 0.001s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001s !important;
+  }
+  .vtc-bar-shine,
+  .vtc-sparkle,
+  .vtc-dot,
+  .vtc-rain-coin,
+  .vtc-burst,
+  .vtc-jet,
+  .vtc-fly {
+    display: none !important;
+  }
+  .vtc-fountain-lit {
+    animation: none !important;
+  }
+  .vtc-banner,
+  .vtc-rain-label {
+    animation: vtc-fade 0.001s both !important;
+  }
+}
+/* glass panel — no backdrop-filter: it sits over the panning world and would re-blur every frame */
+.vtc-panel {
+  background: rgba(16, 21, 29, 0.9);
+  border: 1px solid rgba(244, 241, 233, 0.16);
+  border-radius: 18px;
+  box-shadow:
+    0 10px 30px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(244, 241, 233, 0.06);
+  color: var(--vtc-line);
+}
