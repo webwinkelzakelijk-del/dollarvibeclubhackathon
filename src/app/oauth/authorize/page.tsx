@@ -156,7 +156,7 @@ function LoginForm({ p }: { p: AuthorizeParams }) {
       <input type="hidden" name="intent" value="login" />
       <label className="block text-sm text-[#F4F1E9]/75">
         Username
-        <input name="username" required autoComplete="username" autoCapitalize="none" spellCheck={false} className={inputCls} placeholder="judge1" />
+        <input name="username" required autoComplete="username" autoCapitalize="none" spellCheck={false} className={inputCls} placeholder="your username" />
       </label>
       <label className="block text-sm text-[#F4F1E9]/75">
         Password

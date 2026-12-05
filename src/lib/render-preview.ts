@@ -159,6 +159,44 @@ function warningsFor(c: PreviewChecks, mainframe: Mainframe | null): string[] {
   return w;
 }
 
+/** World slab under the floor: stone band + earth layer, left face lit (key light upper-left). */
+function slabSvg(S: number): string {
+  const band = Math.round(S * 0.42);
+  const L = FLOOR.left;
+  const Bm = FLOOR.bottom;
+  const R = FLOOR.right;
+  const face = (a: { x: number; y: number }, b: { x: number; y: number }, d0: number, d1: number, fill: string) =>
+    `<polygon points="${a.x},${a.y + d0} ${b.x},${b.y + d0} ${b.x},${b.y + d1} ${a.x},${a.y + d1}" fill="${fill}"/>`;
+  const joints = (a: { x: number; y: number }, b: { x: number; y: number }, stroke: string) => {
+    const out: string[] = [];
+    for (let i = 1; i < 8; i++) {
+      const t = i / 8 + (i % 2 ? 0.02 : -0.02);
+      const x = a.x + (b.x - a.x) * t;
+      const y = a.y + (b.y - a.y) * t;
+      out.push(`<line x1="${x}" y1="${y + 1}" x2="${x}" y2="${y + band - 1}" stroke="${stroke}" stroke-width="1.2"/>`);
+    }
+    return out.join("");
+  };
+  const rocks = (a: { x: number; y: number }, b: { x: number; y: number }, fill: string) => {
+    const out: string[] = [];
+    for (let i = 0; i < 6; i++) {
+      const t = (i + 0.5) / 6;
+      const x = a.x + (b.x - a.x) * t;
+      const y = a.y + (b.y - a.y) * t + band + (S - band) * (i % 2 ? 0.6 : 0.4);
+      out.push(`<ellipse cx="${x}" cy="${y}" rx="${7 + (i % 3) * 2}" ry="3.2" fill="${fill}"/>`);
+    }
+    return out.join("");
+  };
+  return `<g>
+    ${face(L, Bm, band, S, "#8A6643")}${face(Bm, R, band, S, "#664A30")}
+    ${rocks(L, Bm, "#6E4F33")}${rocks(Bm, R, "#4F3925")}
+    ${face(L, Bm, 0, band, "#8E9DAA")}${face(Bm, R, 0, band, "#677785")}
+    ${joints(L, Bm, "#6B7A87")}${joints(Bm, R, "#4E5C69")}
+    <polyline points="${L.x},${L.y} ${L.x},${L.y + S} ${Bm.x},${Bm.y + S} ${R.x},${R.y + S} ${R.x},${R.y}" fill="none" stroke="#0B0F15" stroke-width="1.6" stroke-linejoin="round"/>
+    <line x1="${Bm.x}" y1="${Bm.y}" x2="${Bm.x}" y2="${Bm.y + S}" stroke="#0B0F15" stroke-opacity="0.5" stroke-width="1.2"/>
+  </g>`;
+}
+
 export type PreviewInput = {
   art: { kind: "svg"; svg: string } | { kind: "png"; png: Buffer };
   mainframe?: Mainframe | null;
@@ -223,9 +261,8 @@ export async function renderRoomPreview(input: PreviewInput): Promise<RoomPrevie
   <rect x="${vb.x}" y="${vb.y}" width="${vb.w}" height="${vb.h}" fill="${PALETTE.canvas}"/>
   ${dots.join("")}
   ${ghost(-256, -128)}${ghost(256, -128)}${ghost(-256, 128)}${ghost(256, 128)}
-  <!-- slab drawn by the world renderer -->
-  <polygon points="${FLOOR.left.x},${FLOOR.left.y} ${FLOOR.bottom.x},${FLOOR.bottom.y} ${FLOOR.bottom.x},${FLOOR.bottom.y + S} ${FLOOR.left.x},${FLOOR.left.y + S}" fill="#2A3542" stroke="${PALETTE.outline}" stroke-width="1.6" stroke-linejoin="round"/>
-  <polygon points="${FLOOR.bottom.x},${FLOOR.bottom.y} ${FLOOR.right.x},${FLOOR.right.y} ${FLOOR.right.x},${FLOOR.right.y + S} ${FLOOR.bottom.x},${FLOOR.bottom.y + S}" fill="#1A222C" stroke="${PALETTE.outline}" stroke-width="1.6" stroke-linejoin="round"/>
+  <!-- slab drawn by the world renderer: blue-grey stone band over brown earth (concept 10) -->
+  ${slabSvg(S)}
   <polygon points="${FLOOR_POLYGON}" fill="#151C25" stroke="${PALETTE.shadows}" stroke-width="1" stroke-dasharray="4 6"/>
   <image x="0" y="0" width="${W}" height="${H}" xlink:href="data:image/png;base64,${roomPng.toString("base64")}"/>
   ${violationsPng ? `<image x="0" y="0" width="${W}" height="${H}" xlink:href="data:image/png;base64,${violationsPng.toString("base64")}"/>` : ""}

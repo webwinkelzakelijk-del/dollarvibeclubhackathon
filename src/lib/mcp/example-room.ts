@@ -10,7 +10,7 @@ import type { Mainframe } from "@/lib/profile";
 const P = (u: number, v: number, h = 0): [number, number] => [256 + 256 * u - 256 * v, 256 + 128 * u + 128 * v - h];
 const pts = (...ps: [number, number][]) => ps.map(([x, y]) => `${Math.round(x * 10) / 10},${Math.round(y * 10) / 10}`).join(" ");
 
-const O = "#F4F1E9";
+const O = "#2A2622"; // soft dark outline on the cream stone floor (concept 10)
 const SH = "#566675";
 
 /** Isometric box: returns top, left-visible (v = v1) and right-visible (u = u1) faces. */
@@ -24,32 +24,34 @@ function box(u0: number, u1: number, v0: number, v1: number, h0: number, h1: num
 
 /** Shadow cast down-right (light from the upper left) on the floor. */
 function shadow(u0: number, u1: number, v0: number, v1: number, len: number) {
-  return `<polygon points="${pts(P(u1, v0), P(u1 + len, v0 + len * 0.15), P(u1 + len, v1 + len * 0.15), P(u1, v1), P(u0, v1), P(u0 + len * 0.6, v1 + len * 0.15))}" fill="${SH}" opacity="0.35"/>`;
+  return `<polygon points="${pts(P(u1, v0), P(u1 + len, v0 + len * 0.15), P(u1 + len, v1 + len * 0.15), P(u1, v1), P(u0, v1), P(u0 + len * 0.6, v1 + len * 0.15))}" fill="${SH}" opacity="0.4"/>`;
 }
 
 function build(): { svg: string; mainframe: Mainframe } {
   const floor = pts(P(0, 0), P(1, 0), P(1, 1), P(0, 1));
-  const planks = [0.2, 0.4, 0.6, 0.8].map((v) => `<line x1="${P(0, v)[0]}" y1="${P(0, v)[1]}" x2="${P(1, v)[0]}" y2="${P(1, v)[1]}"/>`).join("");
+  const planks = [0.25, 0.5, 0.75].map((t) => `<line x1="${P(0, t)[0]}" y1="${P(0, t)[1]}" x2="${P(1, t)[0]}" y2="${P(1, t)[1]}"/><line x1="${P(t, 0)[0]}" y1="${P(t, 0)[1]}" x2="${P(t, 1)[0]}" y2="${P(t, 1)[1]}"/>`).join("");
   const rug = pts(P(0.38, 0.42), P(0.78, 0.42), P(0.78, 0.82), P(0.38, 0.82));
 
   // desk + monitor (the mainframe)
-  const desk = box(0.28, 0.62, 0.14, 0.34, 0, 44, ["#2A3542", "#222C38", "#19212B"]);
+  const WOOD: [string, string, string] = ["#D9B57B", "#B98E55", "#8F6B3D"];
+  const SLATE: [string, string, string] = ["#556472", "#435060", "#323C48"];
+  const desk = box(0.28, 0.62, 0.14, 0.34, 0, 44, WOOD);
   const mon = { u0: 0.34, u1: 0.56, v: 0.2, h0: 50, h1: 118 };
   const monitorBack = pts(P(mon.u0, mon.v, mon.h0), P(mon.u1, mon.v, mon.h0), P(mon.u1, mon.v, mon.h1), P(mon.u0, mon.v, mon.h1));
   const screen = pts(P(mon.u0 + 0.015, mon.v, mon.h0 + 7), P(mon.u1 - 0.015, mon.v, mon.h0 + 7), P(mon.u1 - 0.015, mon.v, mon.h1 - 7), P(mon.u0 + 0.015, mon.v, mon.h1 - 7));
-  const stand = box(0.43, 0.47, 0.19, 0.23, 44, 50, ["#2A3542", "#222C38", "#19212B"]);
+  const stand = box(0.43, 0.47, 0.19, 0.23, 44, 50, SLATE);
   const scan = [P(mon.u0 + 0.03, mon.v, 92), P(mon.u1 - 0.03, mon.v, 92)];
   const scan2 = [P(mon.u0 + 0.03, mon.v, 80), P(mon.u1 - 0.08, mon.v, 80)];
 
   // server tower next to the desk
-  const tower = box(0.66, 0.78, 0.12, 0.24, 0, 96, ["#2A3542", "#222C38", "#19212B"]);
+  const tower = box(0.66, 0.78, 0.12, 0.24, 0, 96, SLATE);
   const leds = [30, 46, 62, 78].map((h, i) => {
     const [x, y] = P(0.78, 0.15 + (i % 2) * 0.03, h);
     return `<circle cx="${x}" cy="${y}" r="2.2" fill="${i % 2 ? "#F2C06B" : "#72C6BD"}"><animate attributeName="opacity" values="1;0.25;1" dur="${1.2 + i * 0.35}s" repeatCount="indefinite"/></circle>`;
   });
 
   // bookshelf on the back-left
-  const shelf = box(0.04, 0.12, 0.42, 0.78, 0, 128, ["#2A3542", "#222C38", "#19212B"]);
+  const shelf = box(0.04, 0.12, 0.42, 0.78, 0, 128, WOOD);
   const shelfLines = [36, 70, 104].map((h) => `<polyline points="${pts(P(0.12, 0.42, h), P(0.12, 0.78, h))}"/>`).join("");
   const books = [0.46, 0.52, 0.57, 0.64, 0.7].map((v, i) => {
     const h = 40 + (i % 3) * 34;
@@ -59,10 +61,10 @@ function build(): { svg: string; mainframe: Mainframe } {
   // plant in the front-left corner
   const [px, py] = P(0.2, 0.86);
   const plant = `<g stroke="${O}" stroke-width="1.6" stroke-linejoin="round">
-    <path d="M${px - 16} ${py - 34} L${px - 12} ${py - 2} Q${px} ${py + 5} ${px + 12} ${py - 2} L${px + 16} ${py - 34} Z" fill="#222C38"/>
-    <ellipse cx="${px}" cy="${py - 34}" rx="16" ry="6" fill="#19212B"/>
-    <path d="M${px} ${py - 36} C ${px - 30} ${py - 60}, ${px - 24} ${py - 90}, ${px - 4} ${py - 96} C ${px - 2} ${py - 70}, ${px - 4} ${py - 52}, ${px} ${py - 36} Z" fill="#72C6BD" fill-opacity="0.55"/>
-    <path d="M${px} ${py - 36} C ${px + 26} ${py - 56}, ${px + 30} ${py - 80}, ${px + 14} ${py - 92} C ${px + 6} ${py - 70}, ${px + 4} ${py - 54}, ${px} ${py - 36} Z" fill="#72C6BD" fill-opacity="0.35"/>
+    <path d="M${px - 16} ${py - 34} L${px - 12} ${py - 2} Q${px} ${py + 5} ${px + 12} ${py - 2} L${px + 16} ${py - 34} Z" fill="#EDE6D6"/>
+    <ellipse cx="${px}" cy="${py - 34}" rx="16" ry="6" fill="#6B4A2E"/>
+    <path d="M${px} ${py - 36} C ${px - 30} ${py - 60}, ${px - 24} ${py - 90}, ${px - 4} ${py - 96} C ${px - 2} ${py - 70}, ${px - 4} ${py - 52}, ${px} ${py - 36} Z" fill="#5FA88E"/>
+    <path d="M${px} ${py - 36} C ${px + 26} ${py - 56}, ${px + 30} ${py - 80}, ${px + 14} ${py - 92} C ${px + 6} ${py - 70}, ${px + 4} ${py - 54}, ${px} ${py - 36} Z" fill="#4C8F78"/>
   </g>`;
 
   // sign on a tall post in the back corner, readable above everything
@@ -76,18 +78,18 @@ function build(): { svg: string; mainframe: Mainframe } {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <style>.scan{animation:scan 2.2s ease-in-out infinite}@keyframes scan{0%,100%{opacity:.35}50%{opacity:1}}</style>
   <!-- floor (fills the diamond exactly; no slab below it) -->
-  <polygon points="${floor}" fill="#1E2834"/>
-  <g stroke="${SH}" stroke-width="1" opacity="0.55">${planks}</g>
-  <polygon points="${rug}" fill="#2A3542" stroke="${SH}" stroke-width="1.2"/>
-  <polygon points="${floor}" fill="none" stroke="${O}" stroke-width="2" stroke-linejoin="round"/>
+  <polygon points="${floor}" fill="#DCD2BF"/>
+  <g stroke="#B4A78F" stroke-width="1.4">${planks}</g>
+  <polygon points="${rug}" fill="#72C6BD" fill-opacity="0.75" stroke="#3E8E85" stroke-width="1.6"/>
+  <polygon points="${floor}" fill="none" stroke="#F4F1E9" stroke-width="2" stroke-linejoin="round"/>
   <!-- shadows fall down-right -->
   ${shadow(0.28, 0.62, 0.14, 0.34, 0.12)}${shadow(0.66, 0.78, 0.12, 0.24, 0.16)}${shadow(0.04, 0.12, 0.42, 0.78, 0.1)}
   ${sign}
-  ${shelf}<g fill="none" stroke="${O}" stroke-width="1.2">${shelfLines}</g>${books.join("")}
+  ${shelf}<g fill="none" stroke="${O}" stroke-width="1.4">${shelfLines}</g>${books.join("")}
   ${tower}${leds.join("")}
   ${desk}${stand}
   <!-- MAINFRAME: the monitor visitors tap -->
-  <polygon points="${monitorBack}" fill="#10151D" stroke="${O}" stroke-width="1.8" stroke-linejoin="round"/>
+  <polygon points="${monitorBack}" fill="#1B2330" stroke="${O}" stroke-width="1.8" stroke-linejoin="round"/>
   <polygon points="${screen}" fill="#72C6BD" opacity="0.9"/>
   <g class="scan" stroke="#10151D" stroke-width="3" stroke-linecap="round">
     <line x1="${scan[0][0]}" y1="${scan[0][1]}" x2="${scan[1][0]}" y2="${scan[1][1]}"/>
