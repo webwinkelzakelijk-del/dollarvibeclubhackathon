@@ -54,7 +54,7 @@ export function glow(x, y, rx, color, { ry, opacity = 0.55, cls = "" } = {}) {
 }
 
 /** Shared CSS: transform-box fix + reduced-motion opt-out. */
-export const BASE_CSS = `*{transform-box:fill-box}
+export const BASE_CSS = `:where([class]:not([transform])){transform-box:fill-box}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}`;
 
 export function esc(s) {
