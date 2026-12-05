@@ -1,4 +1,6 @@
 "use client";
+import "./base.css";
+import "./community.css";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useWorld } from "@/extensions/world-context";

@@ -65,6 +65,16 @@ export type WorldApi = {
    */
   daylight?: number;
   setDaylightOverride?: (value: number | null) => void;
+
+  /**
+   * Render quality tier, owned by the host. Auto-detected (navigator.deviceMemory,
+   * hardwareConcurrency, saveData, prefers-reduced-motion, a 2 s fps probe) and
+   * user-overridable. EVERY plugin must respect it:
+   *  - "low":    static sprites only, 1x images, no ambient traffic/particles, no blur/glow filters.
+   *  - "medium": 1x images, reduced traffic (≤ 1/3), CSS animations only.
+   *  - "high":   2x images, full flying traffic, light trails, particles.
+   */
+  quality?: "low" | "medium" | "high";
 };
 
 export type RoomProps = { room: LiveRoom };

@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentType } from "react";
-import { EXTENSIONS } from "@/extensions/registry";
-import type { RoomProps } from "@/extensions/types";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType } from "react";
+import type { RoomProps, WorldExtension } from "@/extensions/types";
 import type { LiveRoom, VoteState } from "./types";
 import { towerTiles, VOTES_PER_TILE } from "./iso";
 import { SlotBoundary } from "./SlotBoundary";
@@ -10,13 +9,15 @@ import { brandOf } from "./daylight";
 
 type Tab = string;
 type TabDef = { id: string; label: string; Component?: ComponentType<RoomProps>; owner?: string };
+/** Plugin ProfileActions shown inline next to CTA / Contact / vote; all others live in the "More" menu. */
+const INLINE_ACTIONS = new Set(["launches"]);
 const HOST_TABS: TabDef[] = [
   { id: "story", label: "Story" },
   { id: "work", label: "Featured work" },
   { id: "updates", label: "Updates" },
 ];
 /** Host tabs first; a plugin tab with the same id REPLACES the host's (e.g. Lane G's "updates"). */
-function buildTabs(): TabDef[] {
+function buildTabs(EXTENSIONS: WorldExtension[]): TabDef[] {
   const tabs: TabDef[] = HOST_TABS.map((t) => ({ ...t }));
   for (const ext of EXTENSIONS)
     for (const t of ext.profileTabs ?? []) {
@@ -45,29 +46,42 @@ export function ProfilePanel({
   room,
   origin,
   initialTab,
+  tabNonce,
   signedIn,
   onClose,
   onToast,
   onVoted,
+  extensions,
 }: {
   room: LiveRoom;
   /** Screen rect of the mainframe the profile expands from. */
   origin: DOMRect | null;
   initialTab?: string | null;
+  /** Bumped by the host on every openProfile() so the same tab can be re-selected. */
+  tabNonce?: number;
   /** From the host's viewer state; undefined while unknown. */
   signedIn?: boolean;
   onClose: () => void;
   onToast: (text: string) => void;
   onVoted: (slug: string, netVotes: number) => void;
+  /** Plugins (loaded lazily by the host; empty on first paint). */
+  extensions: WorldExtension[];
 }) {
+  const EXTENSIONS = extensions;
   const p = room.profile;
   const ref = useRef<HTMLDivElement>(null);
   const closeBtn = useRef<HTMLButtonElement>(null);
-  const [tabs] = useState(buildTabs);
-  const [tab, setTab] = useState<Tab>(() => (initialTab && tabs.some((t) => t.id === initialTab) ? initialTab : "story"));
+  const tabs = useMemo(() => buildTabs(EXTENSIONS), [EXTENSIONS]);
+  const [tab, setTab] = useState<Tab>(initialTab ?? "story");
+  // openProfile(slug, tab) while already open, or ?tab= once plugin tabs arrive
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- follow the host's requested tab
+    if (initialTab) setTab(initialTab);
+  }, [initialTab, tabNonce]);
   const activeTab = tabs.find((t) => t.id === tab) ?? tabs[0];
   const [vote, setVote] = useState<VoteState | null>(null);
   const [busy, setBusy] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [signInPrompt, setSignInPrompt] = useState(false);
   const [updates, setUpdates] = useState<Update[] | null>(null);
   const closing = useRef(false);
@@ -268,12 +282,32 @@ export function ProfilePanel({
                     ▼ <span>Downvote</span>
                   </button>
                 </div>
-                {EXTENSIONS.map((ext) =>
-                  ext.ProfileActions ? (
+                {/* primary plugin action (Follow) stays inline; everything else goes into one "More" menu */}
+                {EXTENSIONS.filter((ext) => ext.ProfileActions && INLINE_ACTIONS.has(ext.id)).map((ext) => {
+                  const A = ext.ProfileActions!;
+                  return (
                     <SlotBoundary key={ext.id} name={`${ext.id}.ProfileActions`}>
-                      <ext.ProfileActions room={room} />
+                      <A room={room} />
                     </SlotBoundary>
-                  ) : null,
+                  );
+                })}
+                {EXTENSIONS.some((ext) => ext.ProfileActions && !INLINE_ACTIONS.has(ext.id)) && (
+                  <div className={`vt-more${moreOpen ? " is-open" : ""}`}>
+                    <button type="button" className="vt-btn vt-btn-outline vt-more-btn" aria-expanded={moreOpen} onClick={() => setMoreOpen((o) => !o)}>
+                      More <span aria-hidden>▾</span>
+                    </button>
+                    {/* kept mounted (hidden) so plugin modals opened from the menu survive closing it */}
+                    <div className="vt-more-menu" role="menu" hidden={!moreOpen}>
+                      {EXTENSIONS.filter((ext) => ext.ProfileActions && !INLINE_ACTIONS.has(ext.id)).map((ext) => {
+                        const A = ext.ProfileActions!;
+                        return (
+                          <SlotBoundary key={ext.id} name={`${ext.id}.ProfileActions`}>
+                            <A room={room} />
+                          </SlotBoundary>
+                        );
+                      })}
+                    </div>
+                  </div>
                 )}
               </div>
               {signInPrompt && (
@@ -294,7 +328,7 @@ export function ProfilePanel({
             </div>
             <div className="vt-hero-art">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={room.artUrl} alt="" width={512} height={512} decoding="async" />
+              <img src={room.thumbUrl2x ?? room.artUrl} alt="" width={512} height={512} decoding="async" />
             </div>
           </section>
 

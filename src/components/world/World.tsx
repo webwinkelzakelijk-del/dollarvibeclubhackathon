@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { EXTENSIONS } from "@/extensions/registry";
-import type { HudDock, WorldApi } from "@/extensions/types";
+import Link from "next/link";
+import type { HudDock, WorldApi, WorldExtension } from "@/extensions/types";
 import { WorldContext } from "@/extensions/world-context";
 import type { WorldEvent } from "@/lib/events";
 import { CameraController, type CameraState as CamState } from "./camera";
@@ -15,7 +15,10 @@ import {
   plazaArtBox,
   ROOM_HIT_POLY,
   roomArtBox,
-  roomCanvasToWorld,
+  PLOT,
+  PLOT_OFFSET,
+  PLOT_SCALE,
+  plotToWorld,
   SLAB_H,
   TILE_H,
   TILE_W,
@@ -25,11 +28,14 @@ import {
   worldToCell,
   zIndexOf,
 } from "./iso";
+import "./world.css";
 import { PlazaArt, PlazaSlab } from "./Plaza";
+import { Decor, GroundPlane } from "./Ground";
 import { ProfilePanel } from "./ProfilePanel";
 import { BASE_H, RoomTile } from "./RoomTile";
 import { SlotBoundary } from "./SlotBoundary";
 import type { LiveRoom, Toast, ToastTone, Viewer, WorldAssets } from "./types";
+import { fitCamera, roomCamera } from "./boot";
 import { brandOf, daylightAt, daylightFromUrl } from "./daylight";
 
 export { useWorld } from "@/extensions/world-context";
@@ -49,8 +55,17 @@ const PLAZA_HIT: ReadonlyArray<readonly [number, number]> = [
   [1024, 768],
   [512, 1024 + SLAB_H],
 ];
-const PLAZA_SCALE = PLAZA_BOX.width / 1024;
+const PLAZA_SCALE = (PLAZA_BOX.width / 1024) * PLOT;
+/** the plaza is drawn at PLOT size too, centred on its 2x2 block (canvas centre 512,768) */
+const PLAZA_OFF = { x: (1 - PLOT) * 512 * (PLAZA_BOX.width / 1024), y: (1 - PLOT) * 768 * (PLAZA_BOX.width / 1024) };
+const plotBox = (r: { x: number; y: number }) => {
+  const b = roomArtBox(r.x, r.y);
+  return { left: b.left + PLOT_OFFSET.x, top: b.top + PLOT_OFFSET.y };
+};
 const PRESENCE_WINDOW = 30_000;
+/** Name pill anchor inside each room's 256px TileOverlay box (world px): pill spans LABEL_TOP..LABEL_TOP+LABEL_H at zoom 1. */
+const LABEL_TOP = 30;
+const LABEL_H = 22;
 const PRESENCE_EVERY = 10_000;
 
 const TONES: Record<string, ToastTone> = { celebrate: "gold", success: "teal", info: "plain" };
@@ -81,14 +96,30 @@ type Props = {
   initialRooms: LiveRoom[];
   /** Deep link: open the world centred on this room with its profile already open. */
   initialSlug?: string | null;
+  /** Server's guess of the viewer's daylight (district clock), so the right plaza starts downloading with the HTML. */
+  likelyDaylight?: number;
+  /** Deep link `?tab=<id>`: profile tab to open (host or plugin tab id). */
+  initialTab?: string | null;
   /** Lane E world art in public/world/* (feature-detected on the server); vector fallbacks otherwise. */
   assets?: WorldAssets;
   children?: ReactNode;
 };
 
-const NO_ASSETS: WorldAssets = { plazaNight: null, plazaDay: null, plinthNight: null, plinthDay: null, segmentNight: null, segmentDay: null, lot: null };
+const NO_ASSETS: WorldAssets = {
+  plazaNight: null,
+  plazaDay: null,
+  plaza: null,
+  plinthNight: null,
+  plinthDay: null,
+  segmentNight: null,
+  segmentDay: null,
+  lot: null,
+  groundNight: null,
+  groundDay: null,
+  decor: null,
+};
 
-export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, children }: Props) {
+export function World({ initialRooms, initialSlug = null, initialTab = null, assets = NO_ASSETS, likelyDaylight = 0, children }: Props) {
   const slabAssets = useMemo(
     () => ({ baseNight: assets.plinthNight, baseDay: assets.plinthDay, segNight: assets.segmentNight, segDay: assets.segmentDay }),
     [assets.plinthNight, assets.plinthDay, assets.segmentNight, assets.segmentDay],
@@ -102,8 +133,8 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
   const [rooms, setRooms] = useState<LiveRoom[]>(initialRooms);
   const [hover, setHover] = useState<Target>(null);
   const [focused, setFocused] = useState<string | null>(startSlug);
-  const [profile, setProfile] = useState<{ slug: string; origin: DOMRect | null; tab: string | null } | null>(
-    startSlug ? { slug: startSlug, origin: null, tab: null } : null,
+  const [profile, setProfile] = useState<{ slug: string; origin: DOMRect | null; tab: string | null; nonce: number } | null>(
+    startSlug ? { slug: startSlug, origin: null, tab: initialTab, nonce: 0 } : null,
   );
   const [highlighted, setHighlighted] = useState<Set<string> | null>(null);
   const [building, setBuilding] = useState<Record<string, true>>({});
@@ -111,19 +142,49 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
   const [presence, setPresence] = useState<number | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [viewer, setViewer] = useState<Viewer | undefined>(undefined);
-  const [hint, setHint] = useState(true);
-  const [ready, setReady] = useState(false);
-  const [intro, setIntro] = useState(true);
+  const [hint, setHint] = useState(false);
+  const [railCollapsed, setRailCollapsed] = useState(false);
+  // onboarding hint: once per browser, auto-dismissed; the plugin rail starts collapsed on phones
+  useEffect(() => {
+    let seen = false;
+    try {
+      seen = localStorage.getItem("vt_hint_seen") === "1";
+      localStorage.setItem("vt_hint_seen", "1");
+    } catch {}
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- client-only preferences
+    if (!seen) setHint(true);
+    let rail: string | null = null;
+    try {
+      rail = localStorage.getItem("vt_rail");
+    } catch {}
+    setRailCollapsed(rail ? rail === "collapsed" : window.innerWidth < 640);
+    const t = window.setTimeout(() => setHint(false), 7000);
+    return () => clearTimeout(t);
+  }, []);
+  const toggleRail = () =>
+    setRailCollapsed((c) => {
+      try {
+        localStorage.setItem("vt_rail", c ? "open" : "collapsed");
+      } catch {}
+      return !c;
+    });
+  const [clockReady, setClockReady] = useState(false);
+  const [lodTier, setLodTier] = useState<0 | 1 | 2>(0);
+  /** Plugins load after first paint (own lazy chunk) so they never delay the world's LCP. */
+  const [EXTENSIONS, setExtensions] = useState<WorldExtension[]>([]);
   const [daylightAuto, setDaylightAuto] = useState(0);
   const [daylightOverride, setDaylightOverride] = useState<number | null>(null);
   const daylight = daylightOverride ?? daylightAuto;
 
+  // latest-value refs for event handlers (synced before paint)
   const roomsRef = useRef(rooms);
-  roomsRef.current = rooms;
   const focusedRef = useRef(focused);
-  focusedRef.current = focused;
   const profileRef = useRef(profile);
-  profileRef.current = profile;
+  useLayoutEffect(() => {
+    roomsRef.current = rooms;
+    focusedRef.current = focused;
+    profileRef.current = profile;
+  }, [rooms, focused, profile]);
   const returnCam = useRef<CamState | null>(null);
   const eventListeners = useRef(new Set<(e: WorldEvent) => void>());
 
@@ -139,27 +200,9 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
   }, []);
 
   /* ------------------------------------------ camera ------------------------------------------ */
-  const fitCam = useCallback((): CamState => {
-    const b = worldBounds(roomsRef.current);
-    const small = camera.vw < 640;
-    const top = small ? 112 : 96;
-    const bottom = small ? 96 : 72;
-    const fitW = (camera.vw - 32) / b.w;
-    const fitH = (camera.vh - top - bottom) / b.h;
-    // portrait phones: let the city bleed a little past the sides instead of floating tiny in the middle
-    const z = Math.min(camera.vh > camera.vw * 1.3 ? fitW * 1.55 : fitW, fitH, 1.2);
-    return { x: b.cx, y: b.cy - (top - bottom) / 2 / z, z };
-  }, [camera]);
-
+  const fitCam = useCallback((): CamState => fitCamera(worldBounds(roomsRef.current), camera.vw, camera.vh), [camera]);
   const roomCam = useCallback(
-    (r: LiveRoom): CamState => {
-      const box = roomArtBox(r.x, r.y);
-      const raise = towerRaise(r.netVotes) * ART_SCALE;
-      const top = camera.vw < 640 ? 112 : 92;
-      const availH = camera.vh - top - 56;
-      const z = Math.min((camera.vw * 0.92) / (560 * ART_SCALE), availH / ((540 + towerRaise(r.netVotes)) * ART_SCALE), 2.9);
-      return { x: box.left + 256 * ART_SCALE, y: box.top + 300 * ART_SCALE - raise / 2 - (top - 56) / 2 / z, z };
-    },
+    (r: LiveRoom): CamState => roomCamera(plotBox(r), towerRaise(r.netVotes) * PLOT_SCALE, PLOT_SCALE, camera.vw, camera.vh),
     [camera],
   );
 
@@ -173,14 +216,8 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
     camera.attach(vp, st);
     camera.setBounds(worldBounds(roomsRef.current));
     const f = focusedRef.current ? getRoom(focusedRef.current) : undefined;
-    if (f) camera.set(roomCam(f));
-    else {
-      const fit = fitCam();
-      camera.set({ ...fit, z: fit.z * 1.6, y: fit.y - 60 });
-      void camera.flyTo(fit, { duration: 1500 });
-    }
-    setReady(true);
-    const t = window.setTimeout(() => setIntro(false), 2600);
+    // same maths as the inline boot script, so hydration never moves the camera
+    camera.set(f ? roomCam(f) : fitCam());
     let lastSize = `${camera.vw}x${camera.vh}`;
     const ro = new ResizeObserver(() => {
       camera.measure();
@@ -193,7 +230,6 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
     ro.observe(vp);
     return () => {
       ro.disconnect();
-      clearTimeout(t);
       camera.detach();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -234,7 +270,11 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
       const r = getRoom(slug);
       if (!r) return;
       if (focusedRef.current !== slug) void enterRoom(slug, { animate: false });
-      setProfile({ slug, tab: tab ?? null, origin: origin ?? (focusedRef.current === slug ? hotspotRef.current?.getBoundingClientRect() : null) ?? null });
+      setProfile((cur) =>
+        cur && cur.slug === slug
+          ? { ...cur, tab: tab ?? cur.tab, nonce: cur.nonce + 1 } // already open: just switch tab
+          : { slug, tab: tab ?? null, nonce: 0, origin: origin ?? (focusedRef.current === slug ? hotspotRef.current?.getBoundingClientRect() : null) ?? null },
+      );
       syncUrl(slug);
     },
     [enterRoom, getRoom],
@@ -257,8 +297,23 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
   // ?highlight=slug1,slug2 (collections / tours)
   useEffect(() => {
     const h = new URLSearchParams(window.location.search).get("highlight");
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the URL once on mount
     if (h) highlight(h.split(",").map((s) => s.trim()).filter(Boolean));
   }, [highlight]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = () =>
+      import("@/extensions/registry")
+        .then((m) => !cancelled && setExtensions(m.EXTENSIONS))
+        .catch((e) => console.warn("[world] plugins failed to load", e));
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
+    const id = w.requestIdleCallback ? w.requestIdleCallback(load, { timeout: 1500 }) : window.setTimeout(load, 300);
+    return () => {
+      cancelled = true;
+      if (!w.requestIdleCallback) clearTimeout(id);
+    };
+  }, []);
 
   // day/night from the viewer's clock (+ ?time=day|night|dusk / ?daylight=0..1 for demos)
   useEffect(() => {
@@ -266,8 +321,29 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
     tick();
     const fromUrl = daylightFromUrl(window.location.search);
     if (fromUrl != null) setDaylightOverride(fromUrl);
+    setClockReady(true);
     const t = window.setInterval(tick, 60_000);
     return () => clearInterval(t);
+  }, []);
+
+  // daylight is applied imperatively (the boot script already set it before first paint; React never owns --d)
+  const worldRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const w = worldRef.current;
+    if (!w || !clockReady) return;
+    w.style.setProperty("--d", String(daylight));
+    w.toggleAttribute("data-day", daylight >= 0.5);
+    w.querySelectorAll<HTMLImageElement>("img[data-plaza]").forEach((im) => {
+      const v = im.dataset.plaza;
+      if (!im.getAttribute("src") && (v === "single" || (v === "night" && daylight < 1) || (v === "day" && daylight > 0))) im.src = im.dataset.src!;
+    });
+  }, [daylight, clockReady]);
+
+  // pause every CSS animation while the tab is hidden
+  useEffect(() => {
+    const on = () => worldRef.current?.classList.toggle("is-paused", document.hidden);
+    document.addEventListener("visibilitychange", on);
+    return () => document.removeEventListener("visibilitychange", on);
   }, []);
 
   // zoom tier drives label density (CSS): far = hovered only, mid/near = all labels
@@ -276,11 +352,13 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
     if (!vp) return;
     let tier = "";
     const apply = (z: number) => {
-      const next = z < 0.62 ? "far" : z < 1.5 ? "mid" : "near";
+      const narrow = camera.vw < 640;
+      const next = z < (narrow ? 0.95 : 0.62) ? "far" : z < 1.5 ? "mid" : "near";
       if (next !== tier) {
         tier = next;
         vp.dataset.zoom = next;
       }
+      setLodTier(z < 1.3 ? 0 : z < 2.5 ? 1 : 2);
     };
     apply(camera.getCamera().z);
     return camera.onCameraChange((c) => apply(c.z));
@@ -295,7 +373,7 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
     (sx: number, sy: number): Target => {
       const w = camera.screenToWorld(sx, sy);
       let plazaTested = false;
-      const testPlaza = () => inPolygon((w.x - PLAZA_BOX.left) / PLAZA_SCALE, (w.y - PLAZA_BOX.top) / PLAZA_SCALE, PLAZA_HIT);
+      const testPlaza = () => inPolygon((w.x - PLAZA_BOX.left - PLAZA_OFF.x) / PLAZA_SCALE, (w.y - PLAZA_BOX.top - PLAZA_OFF.y) / PLAZA_SCALE, PLAZA_HIT);
       for (const r of sortedForHit) {
         if (!plazaTested && zIndexOf(r.x, r.y) < PLAZA_Z) {
           plazaTested = true;
@@ -303,8 +381,8 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
         }
         const box = roomArtBox(r.x, r.y);
         const tiles = towerTiles(r.netVotes);
-        const lx = (w.x - box.left) / ART_SCALE;
-        const ly = (w.y - box.top) / ART_SCALE + towerRaise(r.netVotes);
+        const lx = (w.x - box.left - PLOT_OFFSET.x) / PLOT_SCALE;
+        const ly = (w.y - box.top - PLOT_OFFSET.y) / PLOT_SCALE + towerRaise(r.netVotes);
         if (inPolygon(lx, ly, ROOM_HIT_POLY)) return { kind: "room", slug: r.slug };
         const s = (tiles - 1) * SLAB_H + BASE_H;
         if (
@@ -629,6 +707,7 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
   const seen = useRef(new Map<string, number>());
   const myId = useRef<string>("");
   const lastPing = useRef(0);
+  const replyTimer = useRef(0);
   const ping = useCallback(() => {
     lastPing.current = Date.now();
     void fetch("/api/presence", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clientId: myId.current }), keepalive: true }).catch(
@@ -673,7 +752,11 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
         seen.current.set(id, Date.now());
         recount();
         // greet newcomers so they see us quickly (jittered, rate-limited)
-        if (isNew && id !== myId.current && Date.now() - lastPing.current > 3000) window.setTimeout(ping, 200 + Math.random() * 1500);
+        if (isNew && id !== myId.current && !replyTimer.current)
+          replyTimer.current = window.setTimeout(() => {
+            replyTimer.current = 0;
+            ping();
+          }, 300 + Math.random() * 1200);
       } else if (evt.type === "room.placed") void onPlaced(typeof evt.payload.slug === "string" ? evt.payload.slug : undefined);
       else if (evt.type === "room.approved") {
         void fetchWorld().then((fresh) => {
@@ -758,6 +841,8 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
   const bounds = worldBounds(rooms);
   const plazaTop = cellTop(1, 1);
 
+  const moteW = Math.round(bounds.w / 512);
+  const moteH = Math.round(bounds.h / 512);
   const motes = useMemo(
     () =>
       Array.from({ length: 22 }, (_, i) => ({
@@ -770,7 +855,7 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
       })),
     // only reshuffle when the city grows noticeably
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [Math.round(bounds.w / 512), Math.round(bounds.h / 512)],
+    [moteW, moteH],
   );
 
   const hasTileOverlay = EXTENSIONS.some((e) => e.TileOverlay);
@@ -788,20 +873,22 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
 
   const labelAt = (r: LiveRoom) => {
     const box = roomArtBox(r.x, r.y);
-    return { x: box.left + box.width / 2, y: box.top + (70 - towerRaise(r.netVotes)) * ART_SCALE };
+    return { x: box.left + box.width / 2, y: box.top + PLOT_OFFSET.y + (70 - towerRaise(r.netVotes)) * PLOT_SCALE };
   };
 
   return (
     <WorldContext.Provider value={api}>
       <div
-        className={`vt-world${focused ? " is-focus" : ""}${profile ? " has-profile" : ""}${intro ? " is-intro" : ""}${highlighted ? " has-highlight" : ""}${daylight >= 0.5 ? " is-day" : " is-night"}`}
-        style={{ ["--d" as string]: daylight }}
+        id="vt-world"
+        ref={worldRef}
+        suppressHydrationWarning
+        className={`vt-world${focused ? " is-focus" : ""}${profile ? " has-profile" : ""}${highlighted ? " has-highlight" : ""}${railCollapsed ? " rail-collapsed" : ""}`}
       >
         <div ref={viewportRef} className="vt-viewport" aria-label="World map. Drag to pan, scroll or pinch to zoom.">
-          <div ref={stageRef} className={`vt-stage${ready ? " is-ready" : ""}`}>
+          <div id="vt-stage" ref={stageRef} className="vt-stage" suppressHydrationWarning>
             {/* ground: grid, plaza glow, open lots, plugin ground layers */}
             <div className="vt-layer vt-layer-ground" aria-hidden>
-              <GroundGrid bounds={bounds} />
+              {assets.groundNight && assets.groundDay ? <GroundPlane bounds={bounds} night={assets.groundNight} day={assets.groundDay} /> : <GroundGrid bounds={bounds} />}
               <div className="vt-plaza-glow" style={{ left: plazaTop.x, top: plazaTop.y }} />
               {lots.map((l) => {
                 const top = cellTop(l.x, l.y);
@@ -848,15 +935,20 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
                 className={`vt-plaza${hover?.kind === "plaza" ? " is-hover" : ""}`}
                 style={{ left: PLAZA_BOX.left, top: PLAZA_BOX.top, width: PLAZA_BOX.width, height: PLAZA_BOX.height, zIndex: PLAZA_Z }}
               >
-                <div className="vt-plaza-canvas" style={{ transform: `scale(${PLAZA_SCALE})` }}>
-                  <PlazaSlab />
+                <div className="vt-plaza-canvas" style={{ transform: `translate(${PLAZA_OFF.x}px, ${PLAZA_OFF.y}px) scale(${PLAZA_SCALE})` }}>
+                  {!assets.plaza && !(assets.plazaNight && assets.plazaDay) && <PlazaSlab />}
                   {assets.plazaNight && assets.plazaDay ? (
                     <>
+                      {/* src is set by the boot script / daylight effect: only the visible variant is downloaded */}
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img className="vt-plaza-img vt-night-img" src={assets.plazaNight} alt="Tribe Center plaza" width={1024} height={1024} decoding="async" draggable={false} />
+                      <img className="vt-plaza-img vt-night-img" suppressHydrationWarning data-plaza="night" data-src={assets.plazaNight} src={likelyDaylight < 1 ? assets.plazaNight : undefined} alt="Tribe Center plaza" width={1024} height={1080} decoding="async" fetchPriority="high" draggable={false} />
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img className="vt-plaza-img vt-day-img" src={assets.plazaDay} alt="" width={1024} height={1024} decoding="async" draggable={false} />
+                      <img className="vt-plaza-img vt-day-img" suppressHydrationWarning data-plaza="day" data-src={assets.plazaDay} src={likelyDaylight > 0 ? assets.plazaDay : undefined} alt="" width={1024} height={1080} decoding="async" fetchPriority="high" draggable={false} />
                     </>
+                  ) : assets.plaza ? (
+                    // Lane E plaza: 1024x1080 canvas, diamond unchanged, includes its own plinth sides
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img className="vt-plaza-img" suppressHydrationWarning data-plaza="single" data-src={assets.plaza} alt="Tribe Center plaza" width={1024} height={1080} decoding="async" fetchPriority="high" draggable={false} />
                   ) : (
                     <PlazaArt />
                   )}
@@ -875,37 +967,60 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
                     growing={!!growing[r.slug]}
                     highlighted={!!highlighted?.has(r.slug)}
                     eager={dist < 4}
+                    priority={dist < 1.8}
+                    lod={focused === r.slug ? (profile ? 1 : 2) : lodTier}
                     revealDelay={Math.round(dist * 110)}
                     assets={slabAssets}
                   />
                 );
               })}
+              <Decor rooms={rooms} lots={lots} sheet={assets.decor} />
             </div>
 
-            {/* per-room plugin overlays, above all art (follow the tower height) */}
-            {hasTileOverlay && (
-              <div className="vt-layer vt-layer-tiles">
-                {rooms.map((r) => {
-                  const box = roomArtBox(r.x, r.y);
-                  return (
-                    <div
-                      key={r.id}
-                      className={`vt-tile-overlay${focused && focused !== r.slug ? " is-dimmed" : ""}`}
-                      data-slug={r.slug}
-                      style={{ left: box.left, top: box.top, width: box.width, height: box.height, transform: `translateY(${-towerRaise(r.netVotes) * ART_SCALE}px)` }}
-                    >
-                      {EXTENSIONS.map((e) =>
-                        e.TileOverlay ? (
-                          <SlotBoundary key={e.id} name={`${e.id}.TileOverlay`}>
-                            <e.TileOverlay room={r} />
-                          </SlotBoundary>
-                        ) : null,
-                      )}
+            {/* per-room overlays above all art, following the tower height: the host's name pill + plugin TileOverlays.
+                Container = roomArtBox (256 world px square); --vt-label-top is where the pill's top sits, so plugins can
+                anchor above it. When a plugin renders something, the pill drops below the plugin's sign (CSS :has). */}
+            <div className="vt-layer vt-layer-tiles">
+              {rooms.map((r) => {
+                const box = roomArtBox(r.x, r.y);
+                return (
+                  <div
+                    key={r.id}
+                    className={`vt-tile-overlay${focused && focused !== r.slug ? " is-dimmed" : ""}${focused ? " is-focus" : ""}${hoverRoom?.id === r.id ? " is-hover" : ""}${highlighted && !highlighted.has(r.slug) ? " is-faded" : ""}${highlighted?.has(r.slug) ? " is-on" : ""}`}
+                    data-slug={r.slug}
+                    style={
+                      {
+                        left: box.left,
+                        top: box.top,
+                        width: box.width,
+                        height: box.height,
+                        transform: `translateY(${-towerRaise(r.netVotes) * PLOT_SCALE}px)`,
+                        "--brand": brandOf(r.profile),
+                        "--vt-label-top": `${LABEL_TOP}px`,
+                      } as React.CSSProperties
+                    }
+                  >
+                    <div className="vt-pill" style={{ left: box.width / 2, top: LABEL_TOP + LABEL_H }}>
+                      <button type="button" className="vt-pill-btn" onClick={() => void enterRoom(r.slug)} aria-label={`Visit ${r.profile.name}`}>
+                        <i />
+                        {r.profile.name}
+                      </button>
                     </div>
-                  );
-                })}
-              </div>
-            )}
+                    {hasTileOverlay && (
+                      <div className="vt-tile-plugins">
+                        {EXTENSIONS.map((e) =>
+                          e.TileOverlay ? (
+                            <SlotBoundary key={e.id} name={`${e.id}.TileOverlay`}>
+                              <e.TileOverlay room={r} />
+                            </SlotBoundary>
+                          ) : null,
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
 
             {/* actors (avatars, visitors) */}
             <div className="vt-layer vt-layer-actors">
@@ -927,21 +1042,6 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
                   style={{ left: m.x, top: m.y, ["--s" as string]: m.s, animationDuration: `${m.d}s`, animationDelay: `${m.delay}s` }}
                 />
               ))}
-              {!focused &&
-                rooms.map((r) =>
-                  hoverRoom?.id === r.id ? null : (
-                    <div
-                      key={r.id}
-                      className={`vt-pill${highlighted && !highlighted.has(r.slug) ? " is-dimmed" : ""}${highlighted?.has(r.slug) ? " is-on" : ""}`}
-                      style={{ left: labelAt(r).x, top: labelAt(r).y, ["--brand" as string]: brandOf(r.profile) } as React.CSSProperties}
-                    >
-                      <span>
-                        <i />
-                        {r.profile.name}
-                      </span>
-                    </div>
-                  ),
-                )}
               {hoverRoom && !profile && (
                 <HoverLabel
                   key={hoverRoom.slug}
@@ -988,7 +1088,7 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
         {/* ------------------------------------------- HUD ------------------------------------------- */}
         <div className="vt-dock vt-dock-top-left">
           <header className="vt-hud-left">
-            <a
+            <Link
               href="/"
               className="vt-wordmark"
               onClick={(e) => {
@@ -998,7 +1098,7 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
               }}
             >
               <ArchGlyph /> Vibe Tribe
-            </a>
+            </Link>
             {focusedRoom ? (
               <div className="vt-title-row">
                 <button className="vt-back" onClick={() => void exitRoom()}>
@@ -1045,6 +1145,11 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
         <div className="vt-dock vt-dock-right">{hudFor("right")}</div>
 
         <div className="vt-dock vt-dock-bottom-right">
+          {EXTENSIONS.some((e) => e.Hud) && (
+            <button className="vt-rail-toggle" onClick={toggleRail} aria-expanded={!railCollapsed} aria-label={railCollapsed ? "Show tools" : "Hide tools"} title={railCollapsed ? "Show tools" : "Hide tools"}>
+              <RailGlyph open={!railCollapsed} />
+            </button>
+          )}
           {hudFor("bottom-right")}
           <button
             className="vt-daylight"
@@ -1121,10 +1226,12 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
             room={profileRoom}
             origin={profile?.origin ?? null}
             initialTab={profile?.tab}
+            tabNonce={profile?.nonce}
             signedIn={viewer === undefined ? undefined : !!viewer}
             onClose={closeProfile}
             onToast={(t) => toast(t)}
             onVoted={(slug, net) => applyNet((r) => r.slug === slug, net)}
+            extensions={EXTENSIONS}
           />
         )}
       </div>
@@ -1154,12 +1261,12 @@ type HotspotProps = { room: LiveRoom; active: boolean; onOpen: (rect: DOMRect) =
 function MainframeHotspot({ room, active, onOpen, ref }: HotspotProps) {
   const m = room.mainframe;
   const raise = towerRaise(room.netVotes);
-  const p = roomCanvasToWorld(room.x, room.y, m.x, m.y - raise);
+  const p = plotToWorld(room.x, room.y, m.x, m.y - raise);
   return (
     <button
       ref={ref}
       className={`vt-hotspot${active ? "" : " is-idle"}`}
-      style={{ left: p.x, top: p.y, width: m.w * ART_SCALE, height: m.h * ART_SCALE }}
+      style={{ left: p.x, top: p.y, width: m.w * PLOT_SCALE, height: m.h * PLOT_SCALE }}
       onPointerDown={(e) => e.stopPropagation()}
       onPointerUp={(e) => e.stopPropagation()}
       onClick={(e) => {
@@ -1203,6 +1310,15 @@ function GroundGrid({ bounds }: { bounds: ReturnType<typeof worldBounds> }) {
   );
 }
 
+function RailGlyph({ open }: { open: boolean }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="3" />
+      <path d="M14.5 4.5v15" />
+      <path d={open ? "M8 10l2 2-2 2" : "M10 10l-2 2 2 2"} />
+    </svg>
+  );
+}
 function SunGlyph() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>

@@ -5,9 +5,8 @@ import { cellTop } from "@/lib/iso";
 import { api, fmt } from "../client";
 import { SignInLink } from "./SignInLink";
 import type { Goal } from "../shared";
-import { loadSummary, loadWallet, setGoal, setWalletBalance, useCommunity } from "../store";
+import { celebrate, loadSummary, loadWallet, setGoal, setWalletBalance, useCommunity } from "../store";
 import { Coin } from "./Coin";
-import { CELEBRATE_EVENT } from "./SkyLayer";
 
 const AMOUNTS = [5, 10, 25, 50];
 
@@ -39,7 +38,7 @@ export function GoalBar() {
     api<{ top: { name: string; total: number }[] }>("/api/community/goal")
       .then((r) => setTop(r.top))
       .catch(() => {});
-  }, [open, goal?.id, goal?.raised]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, goal?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!goal) return null;
   const pct = Math.min(1, goal.raised / goal.target);
@@ -63,7 +62,7 @@ export function GoalBar() {
   function seeFountain() {
     const c = cellTop(1, 1);
     world.camera.panTo(c.x, c.y, { animate: true });
-    window.dispatchEvent(new CustomEvent(CELEBRATE_EVENT, { detail: { title: goal!.title, target: goal!.target } }));
+    celebrate(goal!.title, goal!.target);
   }
 
   return (
