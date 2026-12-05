@@ -425,18 +425,21 @@
       },
       "plaza": {
         "file": "library-plaza.glb",
-        "bytes": 21808,
+        "bytes": 77364,
         "nodes": [
           "sculpture__statue_obelisk",
           "sculpture__statue_ring",
           "sculpture__statue_column",
           "sculpture__statue_block",
-          "sculpture__statue_head"
+          "sculpture__statue_head",
+          "sculpture__bronze_whale_statue",
+          "sculpture__bronze_ray_statue",
+          "sculpture__bronze_shark_statue"
         ]
       },
       "street": {
         "file": "library-street.glb",
-        "bytes": 150540,
+        "bytes": 304432,
         "nodes": [
           "street__light_curved",
           "street__light_curved_double",
@@ -467,7 +470,16 @@
           "tech__rocket_fuela",
           "tech__rocket_topa",
           "tech__desk_computerscreen",
-          "tech__barrels"
+          "tech__barrels",
+          "ph__street_lamp_01",
+          "ph__street_lamp_02",
+          "ph__modular_street_seating",
+          "ph__planter_box_01",
+          "ph__planter_box_02",
+          "ph__planter_box_03",
+          "ph__wooden_picnic_table",
+          "ph__outdoor_table_chair_set_01",
+          "ph__potted_plant_02"
         ]
       },
       "styles": {
@@ -1420,426 +1432,6 @@
           0.193,
           0.0639,
           0.2497
-        ],
-        "origin": "foot",
-        "source": "kenney/nature-kit"
-      },
-      "street__light_curved": {
-        "category": "street",
-        "pack": "library-street.glb",
-        "tris": 92,
-        "size": [
-          0.04,
-          0.54,
-          0.18
-        ],
-        "origin": "foot",
-        "source": "kenney/city-kit-roads"
-      },
-      "street__light_curved_double": {
-        "category": "street",
-        "pack": "library-street.glb",
-        "tris": 152,
-        "size": [
-          0.04,
-          0.54,
-          0.32
-        ],
-        "origin": "foot",
-        "source": "kenney/city-kit-roads"
-      },
-      "street__light_square": {
-        "category": "street",
-        "pack": "library-street.glb",
-        "tris": 60,
-        "size": [
-          0.04,
-          0.48,
-          0.19
-        ],
-        "origin": "foot",
-        "source": "kenney/city-kit-roads"
-      },
-      "street__light_square_double": {
-        "category": "street",
-        "pack": "library-street.glb",
-        "tris": 88,
-        "size": [
-          0.04,
-          0.48,
-          0.34
-        ],
-        "origin": "foot",
-        "source": "kenney/city-kit-roads"
-      },
-      "street__light_curved_cross": {
-        "category": "street",
-        "pack": "library-street.glb",
-        "tris": 270,
-        "size": [
-          0.32,
-          0.54,
-          0.32
-        ],
-        "origin": "foot",
-        "source": "kenney/city-kit-roads"
-      },
-      "street__traffic_light": {
-        "category": "street",
-        "pack": "library-street.glb",
-        "tris": 212,
-        "size": [
-          0.0941,
-          0.412,
-          0.072
-        ],
-        "origin": "foot",
-        "source": "kenney/city-kit-roads"
-      },
-      "street__traffic_light_hanging": {
-        "category": "street",
-        "pack": "library-street.glb",
-        "tris": 230,
-        "size": [
-          0.0941,
-          0.4073,
-          0.236
-        ],
-        "origin": "foot",
-        "source": "kenney/city-kit-roads"
-      },
-      "street__road_sign_empty": {
-        "category": "street",
-        "pack": "library-street.glb",
-        "tris": 42,
-        "size": [
-          0.04,
-          0.38,
-          0.04
-        ],
-        "origin": "foot",
-        "source": "kenney/city-kit-roads"
-      },
-      "street__road_sign_empty_hanging": {
-        "category": "street",
-        "pack": "library-street.glb",
-        "tris": 112,
-        "size": [
-          0.072,
-          0.38,
-          0.236
-        ],
-        "origin": "foot",
-        "source": "kenney/city-kit-roads"
-      },
-      "street__sign_highway": {
-        "category": "street",
-        "pack": "library-street.glb",
-        "tris": 180,
-        "size": [
-          0.1059,
-          0.5659,
-          0.8
-        ],
-        "origin": "foot",
-        "source": "kenney/city-kit-roads"
-      },
-      "street__sign_highway_wide": {
-        "category": "street",
-        "pack": "library-street.glb",
-        "tris": 144,
-        "size": [
-          0.1059,
-          0.5659,
-          0.8
-        ],
-        "origin": "foot",
-        "source": "kenney/city-kit-roads"
-      },
-      "street__construction_barrier": {
-        "category": "street",
-        "pack": "library-street.glb",
-        "tris": 60,
-        "size": [
-          0.1084,
-          0.104,
-          0.18
-        ],
-        "origin": "foot",
-        "source": "kenney/city-kit-roads"
-      },
-      "street__construction_cone": {
-        "category": "street",
-        "pack": "library-street.glb",
-        "tris": 66,
-        "size": [
-          0.06,
-          0.075,
-          0.06
-        ],
-        "origin": "foot",
-        "source": "kenney/city-kit-roads"
-      },
-      "street__construction_light": {
-        "category": "street",
-        "pack": "library-street.glb",
-        "tris": 144,
-        "size": [
-          0.06,
-          0.187,
-          0.06
-        ],
-        "origin": "foot",
-        "source": "kenney/city-kit-roads"
-      },
-      "street__dumpster": {
-        "category": "street",
-        "pack": "library-street.glb",
-        "tris": 234,
-        "size": [
-          0.22,
-          0.1676,
-          0.296
-        ],
-        "origin": "foot",
-        "source": "kenney/city-kit-roads"
-      },
-      "street__planter": {
-        "category": "street",
-        "pack": "library-street.glb",
-        "tris": 204,
-        "size": [
-          0.2,
-          0.0886,
-          0.15
-        ],
-        "origin": "foot",
-        "source": "kenney/city-kit-suburban"
-      },
-      "street__fence_low": {
-        "category": "street",
-        "pack": "library-street.glb",
-        "tris": 180,
-        "size": [
-          0.6375,
-          0.085,
-          0.4187
-        ],
-        "origin": "foot",
-        "source": "kenney/city-kit-suburban"
-      },
-      "street__fence": {
-        "category": "street",
-        "pack": "library-street.glb",
-        "tris": 88,
-        "size": [
-          0.2375,
-          0.135,
-          0.0375
-        ],
-        "origin": "foot",
-        "source": "kenney/city-kit-suburban"
-      },
-      "street__path_stones_short": {
-        "category": "street",
-        "pack": "library-street.glb",
-        "tris": 24,
-        "size": [
-          0.07,
-          0.005,
-          0.1
-        ],
-        "origin": "foot",
-        "source": "kenney/city-kit-suburban"
-      },
-      "tech__satellitedish": {
-        "category": "street",
-        "pack": "library-street.glb",
-        "tris": 274,
-        "size": [
-          0.3442,
-          0.3082,
-          0.2832
-        ],
-        "origin": "foot",
-        "source": "kenney/space-kit"
-      },
-      "tech__satellitedish_large": {
-        "category": "street",
-        "pack": "library-street.glb",
-        "tris": 186,
-        "size": [
-          0.4244,
-          0.4071,
-          0.3684
-        ],
-        "origin": "foot",
-        "source": "kenney/space-kit"
-      },
-      "tech__machine_wireless": {
-        "category": "street",
-        "pack": "library-street.glb",
-        "tris": 174,
-        "size": [
-          0.375,
-          0.3,
-          0.25
-        ],
-        "origin": "foot",
-        "source": "kenney/space-kit"
-      },
-      "tech__machine_generator": {
-        "category": "street",
-        "pack": "library-street.glb",
-        "tris": 406,
-        "size": [
-          0.35,
-          0.2,
-          0.2625
-        ],
-        "origin": "foot",
-        "source": "kenney/space-kit"
-      },
-      "tech__platform_small": {
-        "category": "street",
-        "pack": "library-street.glb",
-        "tris": 76,
-        "size": [
-          0.5,
-          0.05,
-          0.5
-        ],
-        "origin": "foot",
-        "source": "kenney/space-kit"
-      },
-      "tech__platform_large": {
-        "category": "street",
-        "pack": "library-street.glb",
-        "tris": 76,
-        "size": [
-          1,
-          0.05,
-          1
-        ],
-        "origin": "foot",
-        "source": "kenney/space-kit"
-      },
-      "tech__rocket_basea": {
-        "category": "street",
-        "pack": "library-street.glb",
-        "tris": 300,
-        "size": [
-          0.9,
-          0.8,
-          0.9
-        ],
-        "origin": "foot",
-        "source": "kenney/space-kit"
-      },
-      "tech__rocket_fuela": {
-        "category": "street",
-        "pack": "library-street.glb",
-        "tris": 94,
-        "size": [
-          0.5,
-          0.25,
-          0.5
-        ],
-        "origin": "foot",
-        "source": "kenney/space-kit"
-      },
-      "tech__rocket_topa": {
-        "category": "street",
-        "pack": "library-street.glb",
-        "tris": 50,
-        "size": [
-          0.5,
-          0.4,
-          0.5
-        ],
-        "origin": "foot",
-        "source": "kenney/space-kit"
-      },
-      "tech__desk_computerscreen": {
-        "category": "street",
-        "pack": "library-street.glb",
-        "tris": 108,
-        "size": [
-          0.2625,
-          0.3187,
-          0.1125
-        ],
-        "origin": "foot",
-        "source": "kenney/space-kit"
-      },
-      "tech__barrels": {
-        "category": "street",
-        "pack": "library-street.glb",
-        "tris": 268,
-        "size": [
-          0.275,
-          0.175,
-          0.2482
-        ],
-        "origin": "foot",
-        "source": "kenney/space-kit"
-      },
-      "sculpture__statue_obelisk": {
-        "category": "plaza",
-        "pack": "library-plaza.glb",
-        "tris": 38,
-        "size": [
-          0.1929,
-          0.55,
-          0.1929
-        ],
-        "origin": "foot",
-        "source": "kenney/nature-kit"
-      },
-      "sculpture__statue_ring": {
-        "category": "plaza",
-        "pack": "library-plaza.glb",
-        "tris": 76,
-        "size": [
-          0.377,
-          0.5004,
-          0.2513
-        ],
-        "origin": "foot",
-        "source": "kenney/nature-kit"
-      },
-      "sculpture__statue_column": {
-        "category": "plaza",
-        "pack": "library-plaza.glb",
-        "tris": 122,
-        "size": [
-          0.1885,
-          0.6283,
-          0.1885
-        ],
-        "origin": "foot",
-        "source": "kenney/nature-kit"
-      },
-      "sculpture__statue_block": {
-        "category": "plaza",
-        "pack": "library-plaza.glb",
-        "tris": 140,
-        "size": [
-          0.2513,
-          0.2513,
-          0.2513
-        ],
-        "origin": "foot",
-        "source": "kenney/nature-kit"
-      },
-      "sculpture__statue_head": {
-        "category": "plaza",
-        "pack": "library-plaza.glb",
-        "tris": 196,
-        "size": [
-          0.4561,
-          0.6283,
-          0.3483
         ],
         "origin": "foot",
         "source": "kenney/nature-kit"
@@ -3187,6 +2779,570 @@
         ],
         "origin": "centre",
         "source": "procedural/vibe-tribe"
+      },
+      "street__light_curved": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 92,
+        "size": [
+          0.04,
+          0.54,
+          0.18
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-roads"
+      },
+      "street__light_curved_double": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 152,
+        "size": [
+          0.04,
+          0.54,
+          0.32
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-roads"
+      },
+      "street__light_square": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 60,
+        "size": [
+          0.04,
+          0.48,
+          0.19
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-roads"
+      },
+      "street__light_square_double": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 88,
+        "size": [
+          0.04,
+          0.48,
+          0.34
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-roads"
+      },
+      "street__light_curved_cross": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 270,
+        "size": [
+          0.32,
+          0.54,
+          0.32
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-roads"
+      },
+      "street__traffic_light": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 212,
+        "size": [
+          0.0941,
+          0.412,
+          0.072
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-roads"
+      },
+      "street__traffic_light_hanging": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 230,
+        "size": [
+          0.0941,
+          0.4073,
+          0.236
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-roads"
+      },
+      "street__road_sign_empty": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 42,
+        "size": [
+          0.04,
+          0.38,
+          0.04
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-roads"
+      },
+      "street__road_sign_empty_hanging": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 112,
+        "size": [
+          0.072,
+          0.38,
+          0.236
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-roads"
+      },
+      "street__sign_highway": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 180,
+        "size": [
+          0.1059,
+          0.5659,
+          0.8
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-roads"
+      },
+      "street__sign_highway_wide": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 144,
+        "size": [
+          0.1059,
+          0.5659,
+          0.8
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-roads"
+      },
+      "street__construction_barrier": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 60,
+        "size": [
+          0.1084,
+          0.104,
+          0.18
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-roads"
+      },
+      "street__construction_cone": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 66,
+        "size": [
+          0.06,
+          0.075,
+          0.06
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-roads"
+      },
+      "street__construction_light": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 144,
+        "size": [
+          0.06,
+          0.187,
+          0.06
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-roads"
+      },
+      "street__dumpster": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 234,
+        "size": [
+          0.22,
+          0.1676,
+          0.296
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-roads"
+      },
+      "street__planter": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 204,
+        "size": [
+          0.2,
+          0.0886,
+          0.15
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-suburban"
+      },
+      "street__fence_low": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 180,
+        "size": [
+          0.6375,
+          0.085,
+          0.4187
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-suburban"
+      },
+      "street__fence": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 88,
+        "size": [
+          0.2375,
+          0.135,
+          0.0375
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-suburban"
+      },
+      "street__path_stones_short": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 24,
+        "size": [
+          0.07,
+          0.005,
+          0.1
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-suburban"
+      },
+      "tech__satellitedish": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 274,
+        "size": [
+          0.3442,
+          0.3082,
+          0.2832
+        ],
+        "origin": "foot",
+        "source": "kenney/space-kit"
+      },
+      "tech__satellitedish_large": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 186,
+        "size": [
+          0.4244,
+          0.4071,
+          0.3684
+        ],
+        "origin": "foot",
+        "source": "kenney/space-kit"
+      },
+      "tech__machine_wireless": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 174,
+        "size": [
+          0.375,
+          0.3,
+          0.25
+        ],
+        "origin": "foot",
+        "source": "kenney/space-kit"
+      },
+      "tech__machine_generator": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 406,
+        "size": [
+          0.35,
+          0.2,
+          0.2625
+        ],
+        "origin": "foot",
+        "source": "kenney/space-kit"
+      },
+      "tech__platform_small": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 76,
+        "size": [
+          0.5,
+          0.05,
+          0.5
+        ],
+        "origin": "foot",
+        "source": "kenney/space-kit"
+      },
+      "tech__platform_large": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 76,
+        "size": [
+          1,
+          0.05,
+          1
+        ],
+        "origin": "foot",
+        "source": "kenney/space-kit"
+      },
+      "tech__rocket_basea": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 300,
+        "size": [
+          0.9,
+          0.8,
+          0.9
+        ],
+        "origin": "foot",
+        "source": "kenney/space-kit"
+      },
+      "tech__rocket_fuela": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 94,
+        "size": [
+          0.5,
+          0.25,
+          0.5
+        ],
+        "origin": "foot",
+        "source": "kenney/space-kit"
+      },
+      "tech__rocket_topa": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 50,
+        "size": [
+          0.5,
+          0.4,
+          0.5
+        ],
+        "origin": "foot",
+        "source": "kenney/space-kit"
+      },
+      "tech__desk_computerscreen": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 108,
+        "size": [
+          0.2625,
+          0.3187,
+          0.1125
+        ],
+        "origin": "foot",
+        "source": "kenney/space-kit"
+      },
+      "tech__barrels": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 268,
+        "size": [
+          0.275,
+          0.175,
+          0.2482
+        ],
+        "origin": "foot",
+        "source": "kenney/space-kit"
+      },
+      "sculpture__statue_obelisk": {
+        "category": "plaza",
+        "pack": "library-plaza.glb",
+        "tris": 38,
+        "size": [
+          0.1929,
+          0.55,
+          0.1929
+        ],
+        "origin": "foot",
+        "source": "kenney/nature-kit"
+      },
+      "sculpture__statue_ring": {
+        "category": "plaza",
+        "pack": "library-plaza.glb",
+        "tris": 76,
+        "size": [
+          0.377,
+          0.5004,
+          0.2513
+        ],
+        "origin": "foot",
+        "source": "kenney/nature-kit"
+      },
+      "sculpture__statue_column": {
+        "category": "plaza",
+        "pack": "library-plaza.glb",
+        "tris": 122,
+        "size": [
+          0.1885,
+          0.6283,
+          0.1885
+        ],
+        "origin": "foot",
+        "source": "kenney/nature-kit"
+      },
+      "sculpture__statue_block": {
+        "category": "plaza",
+        "pack": "library-plaza.glb",
+        "tris": 140,
+        "size": [
+          0.2513,
+          0.2513,
+          0.2513
+        ],
+        "origin": "foot",
+        "source": "kenney/nature-kit"
+      },
+      "sculpture__statue_head": {
+        "category": "plaza",
+        "pack": "library-plaza.glb",
+        "tris": 196,
+        "size": [
+          0.4561,
+          0.6283,
+          0.3483
+        ],
+        "origin": "foot",
+        "source": "kenney/nature-kit"
+      },
+      "ph__street_lamp_01": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 719,
+        "size": [
+          0.0911,
+          0.5,
+          0.0492
+        ],
+        "origin": "foot",
+        "source": "polyhaven/street_lamp_01"
+      },
+      "ph__street_lamp_02": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 719,
+        "size": [
+          0.0494,
+          0.2166,
+          0.1043
+        ],
+        "origin": "foot",
+        "source": "polyhaven/street_lamp_02"
+      },
+      "ph__modular_street_seating": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 720,
+        "size": [
+          0.5608,
+          0.1276,
+          0.0996
+        ],
+        "origin": "foot",
+        "source": "polyhaven/modular_street_seating"
+      },
+      "ph__planter_box_01": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 720,
+        "size": [
+          0.1191,
+          0.0558,
+          0.0548
+        ],
+        "origin": "foot",
+        "source": "polyhaven/planter_box_01"
+      },
+      "ph__planter_box_02": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 720,
+        "size": [
+          0.1641,
+          0.0588,
+          0.0623
+        ],
+        "origin": "foot",
+        "source": "polyhaven/planter_box_02"
+      },
+      "ph__planter_box_03": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 720,
+        "size": [
+          0.1197,
+          0.111,
+          0.0868
+        ],
+        "origin": "foot",
+        "source": "polyhaven/planter_box_03"
+      },
+      "ph__wooden_picnic_table": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 720,
+        "size": [
+          0.2892,
+          0.0963,
+          0.3904
+        ],
+        "origin": "foot",
+        "source": "polyhaven/wooden_picnic_table"
+      },
+      "ph__outdoor_table_chair_set_01": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 720,
+        "size": [
+          0.0958,
+          0.1105,
+          0.2221
+        ],
+        "origin": "foot",
+        "source": "polyhaven/outdoor_table_chair_set_01"
+      },
+      "ph__potted_plant_02": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 719,
+        "size": [
+          0.0901,
+          0.1101,
+          0.0851
+        ],
+        "origin": "foot",
+        "source": "polyhaven/potted_plant_02"
+      },
+      "sculpture__bronze_whale_statue": {
+        "category": "plaza",
+        "pack": "library-plaza.glb",
+        "tris": 719,
+        "size": [
+          0.3073,
+          0.3545,
+          0.4491
+        ],
+        "origin": "foot",
+        "source": "polyhaven/bronze_whale_statue"
+      },
+      "sculpture__bronze_ray_statue": {
+        "category": "plaza",
+        "pack": "library-plaza.glb",
+        "tris": 720,
+        "size": [
+          0.2333,
+          0.1947,
+          0.1773
+        ],
+        "origin": "foot",
+        "source": "polyhaven/bronze_ray_statue"
+      },
+      "sculpture__bronze_shark_statue": {
+        "category": "plaza",
+        "pack": "library-plaza.glb",
+        "tris": 720,
+        "size": [
+          0.1164,
+          0.1422,
+          0.2505
+        ],
+        "origin": "foot",
+        "source": "polyhaven/bronze_shark_statue"
       }
     },
     "sources": [
@@ -3243,6 +3399,78 @@
         "title": "Space Kit",
         "license": "CC0 1.0 Universal (public domain dedication)",
         "url": "https://kenney.nl/assets/space-kit"
+      },
+      {
+        "id": "polyhaven/street_lamp_01",
+        "title": "Poly Haven — Street Lamp 01",
+        "license": "CC0 1.0 Universal (public domain dedication)",
+        "url": "https://polyhaven.com/a/street_lamp_01"
+      },
+      {
+        "id": "polyhaven/street_lamp_02",
+        "title": "Poly Haven — Street Lamp 02",
+        "license": "CC0 1.0 Universal (public domain dedication)",
+        "url": "https://polyhaven.com/a/street_lamp_02"
+      },
+      {
+        "id": "polyhaven/modular_street_seating",
+        "title": "Poly Haven — Modular Street Seating",
+        "license": "CC0 1.0 Universal (public domain dedication)",
+        "url": "https://polyhaven.com/a/modular_street_seating"
+      },
+      {
+        "id": "polyhaven/planter_box_01",
+        "title": "Poly Haven — Planter Box 01",
+        "license": "CC0 1.0 Universal (public domain dedication)",
+        "url": "https://polyhaven.com/a/planter_box_01"
+      },
+      {
+        "id": "polyhaven/planter_box_02",
+        "title": "Poly Haven — Planter Box 02",
+        "license": "CC0 1.0 Universal (public domain dedication)",
+        "url": "https://polyhaven.com/a/planter_box_02"
+      },
+      {
+        "id": "polyhaven/planter_box_03",
+        "title": "Poly Haven — Planter Box 03",
+        "license": "CC0 1.0 Universal (public domain dedication)",
+        "url": "https://polyhaven.com/a/planter_box_03"
+      },
+      {
+        "id": "polyhaven/bronze_whale_statue",
+        "title": "Poly Haven — Bronze Whale Statue",
+        "license": "CC0 1.0 Universal (public domain dedication)",
+        "url": "https://polyhaven.com/a/bronze_whale_statue"
+      },
+      {
+        "id": "polyhaven/bronze_ray_statue",
+        "title": "Poly Haven — Bronze Ray Statue",
+        "license": "CC0 1.0 Universal (public domain dedication)",
+        "url": "https://polyhaven.com/a/bronze_ray_statue"
+      },
+      {
+        "id": "polyhaven/bronze_shark_statue",
+        "title": "Poly Haven — Bronze Shark Statue",
+        "license": "CC0 1.0 Universal (public domain dedication)",
+        "url": "https://polyhaven.com/a/bronze_shark_statue"
+      },
+      {
+        "id": "polyhaven/wooden_picnic_table",
+        "title": "Poly Haven — Wooden Picnic Table",
+        "license": "CC0 1.0 Universal (public domain dedication)",
+        "url": "https://polyhaven.com/a/wooden_picnic_table"
+      },
+      {
+        "id": "polyhaven/outdoor_table_chair_set_01",
+        "title": "Poly Haven — Outdoor Table Chair Set 01",
+        "license": "CC0 1.0 Universal (public domain dedication)",
+        "url": "https://polyhaven.com/a/outdoor_table_chair_set_01"
+      },
+      {
+        "id": "polyhaven/potted_plant_02",
+        "title": "Poly Haven — Potted Plant 02",
+        "license": "CC0 1.0 Universal (public domain dedication)",
+        "url": "https://polyhaven.com/a/potted_plant_02"
       }
     ]
   }
