@@ -6,12 +6,26 @@ import { api } from "@/features/launches/client/store";
 import type { SponsorKindT, SponsorsAdmin as Data } from "@/features/launches/sponsor-types";
 import { formatPrice } from "@/features/launches/types";
 
-const RATE: Record<SponsorKindT, number> = { billboard: 4900, district: 9900, tour_stop: 2900 };
-const KIND_LABEL: Record<SponsorKindT, string> = { billboard: "Plaza billboard", district: "District naming", tour_stop: "Guided-tour stop" };
+const RATE: Record<SponsorKindT, number> = { billboard: 4900, district: 9900, tour_stop: 2900, fascia_led: 3900, atrium_banner: 5900, totem: 1900, stage_wall: 7900, column_wrap: 2400 };
+const KIND_LABEL: Record<SponsorKindT, string> = {
+  billboard: "Plaza billboard",
+  district: "District naming",
+  tour_stop: "Guided-tour stop",
+  fascia_led: "Mall: fascia LED banner",
+  atrium_banner: "Mall: atrium banner",
+  totem: "Mall: digital totem",
+  stage_wall: "Mall: stage media wall",
+  column_wrap: "Mall: column wrap",
+};
 const KIND_HINT: Record<SponsorKindT, string> = {
   billboard: "Rotates on the Tribe Center LED screen every 8 seconds.",
   district: "Pairs with a named district below (presented by…).",
   tour_stop: "Adds the room to the guided tour as a sponsored stop.",
+  fascia_led: "Long LED banners along every terrace's slab edge in the mall; rotates every 8 seconds. Click flies to the store.",
+  atrium_banner: "Tall LED banners hanging from the glass dome on both sides of the mall.",
+  totem: "Freestanding digital totems at the walkway junctions by the glass lifts.",
+  stage_wall: "The big media wall on the Tribe Center stage (shared with the plaza billboard rotation).",
+  column_wrap: "LED wraps around the dome's support columns.",
 };
 
 const input = "h-10 w-full min-w-0 rounded-lg border border-white/15 bg-[#0d121a] px-3 text-sm text-[#F4F1E9] focus:border-[#F2C06B] focus:outline-none";
