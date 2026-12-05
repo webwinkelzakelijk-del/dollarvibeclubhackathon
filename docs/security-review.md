@@ -9,6 +9,7 @@ Every fix is small and marked in the code with a `SECURITY (lane S)` comment. Li
 | # | Severity | Finding | Status |
 |---|---|---|---|
 | 1 | **High** | Untrusted SVG logos rasterised by resvg can read local files (and `/dev/zero`), reachable **without auth** | Fixed |
+| 1b | **High** | `GET /api/city/preview` (public) interpolated unvalidated spec colours into SVG rendered by resvg (same local-file read / DoS) | Fixed |
 | 2 | **Medium** | CSRF from sibling `*.apps.breezedeploy.dev` apps (SameSite=Lax does not cover same-site), plus login CSRF | Fixed |
 | 3 | **Medium** | No brute-force limit on password login (two endpoints) and no sign-up throttle | Fixed |
 | 4 | **Medium** | Profile URLs accept `javascript:` / `data:` and are rendered into raw HTML (`/embed/<slug>`) | Fixed |
@@ -35,6 +36,16 @@ The items checked and found sound are listed at the end, with the verification e
 **Exploit:** `curl -X POST /api/v1/kits/office/render -d '{"brand":{"primary":"#E5322D","logo":"data:image/svg+xml;base64,<svg><image href=\"/dev/zero\"/></svg>"}}'` makes the process read an endless file into memory, which crashes the 512 MiB container. That is an unauthenticated one-request DoS. The same request with an image path returns any image on the server inside the kit SVG. A hostile website does the same through brand import.
 
 **Fix:** new `svgHasExternalRefs()` (`src/lib/svg-sanitize.ts:326`). It rejects any SVG with a DOCTYPE/ENTITY, or any `href`/`*:href` that is not a `#fragment` or an embedded `data:image/png|jpeg|gif|webp`. It is enforced before every resvg call on untrusted SVG: `room-kits/index.ts:62`, `brand-import/index.ts:55` and `share/server/resvg.ts:172`. Room art itself already goes through `sanitizeSvg()` (only `#id` and raster data URIs survive). The public kit endpoints are also throttled (see 7).
+
+## 1b. High: SVG injection in the public building preview (`/api/city/preview`)
+
+**Where:** `src/app/api/city/preview/route.ts`, merged into main after the first review pass. It feeds `src/features/city/server/building.ts` `buildingPreviewPng()`.
+
+**Problem:** `?spec=` is base64url JSON from an unauthenticated URL. It was only checked for `name`, then `building.facade` and `building.accent` (and `brand.*`) were written into SVG attributes without escaping, and the result was rendered by resvg. When the hex parse fails, `styleColours()` falls back and passes the raw string through. Verified: `facade = '#ffffff"/><image href="/dev/zero"/><rect fill="'` injects a real `<image>` element into the SVG.
+
+**Exploit:** a single unauthenticated GET reads `/dev/zero` (DoS), or returns any image on the server's disk inside the public, 24-hour-cacheable PNG.
+
+**Fix:** the spec is now parsed with the profile schemas (`BrandSchema` without `logo`, `BuildingSchema.partial()`: hex colours, enum style and rooftop, length caps). It is throttled to 120/min per client. `buildingPreviewPng()` also refuses any composed SVG that fails `svgHasExternalRefs()`. Verified: the injected spec returns `400 Invalid spec: building.facade Use a #RRGGBB hex colour`, and a valid spec (as built by MCP `design_building`) still returns a 35 KB PNG.
 
 ## 2. Medium: CSRF from sibling apps, and login CSRF
 
@@ -146,4 +157,4 @@ All in-memory limiters (the existing leads and analytics ones and the new ones) 
 
 ## Files touched
 
-`next.config.ts`, `src/proxy.ts` (new), `src/lib/rate-limit.ts` (new), `src/lib/svg-sanitize.ts`, `src/lib/svg-sanitize.test.ts` (new), `src/lib/profile.ts`, `src/lib/oauth.ts`, `src/lib/rooms.ts`, `src/lib/room-kits/index.ts`, `src/lib/brand-import/index.ts`, `src/features/share/server/resvg.ts`, `src/features/share/server/embed-html.ts`, `src/app/api/auth/[action]/route.ts`, `src/app/oauth/authorize/session/route.ts`, `src/app/oauth/register/route.ts`, `src/app/api/events/route.ts`, `src/app/api/presence/route.ts`, `src/app/api/community/presence/route.ts`, `src/app/api/game/presence/route.ts`, `src/app/api/v1/kits/[id]/render/route.ts`, `src/app/api/v1/kits/[id]/preview.png/route.ts`, `src/app/api/business/leads/export/route.ts`, `docs/security-review.md`, `docs/screenshots/s/*`.
+`next.config.ts`, `src/proxy.ts` (new), `src/lib/rate-limit.ts` (new), `src/lib/svg-sanitize.ts`, `src/lib/svg-sanitize.test.ts` (new), `src/lib/profile.ts`, `src/lib/oauth.ts`, `src/lib/rooms.ts`, `src/lib/room-kits/index.ts`, `src/lib/brand-import/index.ts`, `src/features/share/server/resvg.ts`, `src/features/share/server/embed-html.ts`, `src/app/api/auth/[action]/route.ts`, `src/app/oauth/authorize/session/route.ts`, `src/app/oauth/register/route.ts`, `src/app/api/events/route.ts`, `src/app/api/presence/route.ts`, `src/app/api/community/presence/route.ts`, `src/app/api/game/presence/route.ts`, `src/app/api/v1/kits/[id]/render/route.ts`, `src/app/api/v1/kits/[id]/preview.png/route.ts`, `src/app/api/business/leads/export/route.ts`, `src/app/api/city/preview/route.ts`, `src/features/city/server/building.ts`, `docs/security-review.md`, `docs/screenshots/s/*`.
