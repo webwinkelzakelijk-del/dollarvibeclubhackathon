@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { loginGate, loginResult, signupGate } from "@/lib/rate-limit";
 import { authenticate, createSession, createUser, destroySession, errorResponse, getCurrentUser, HttpError, simulateListingPayment, requireUser } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -7,9 +8,10 @@ const SignupSchema = z.object({
   username: z.string().regex(/^[a-z0-9-]{3,24}$/i, "3-24 letters, numbers or dashes"),
   email: z.string().email(),
   displayName: z.string().min(1).max(60),
-  password: z.string().min(8),
+  // SECURITY (lane S): cap length so a multi-MB password can't burn scrypt CPU.
+  password: z.string().min(8).max(200),
 });
-const LoginSchema = z.object({ username: z.string().min(1), password: z.string().min(1) });
+const LoginSchema = z.object({ username: z.string().min(1).max(100), password: z.string().min(1).max(200) });
 
 async function body(req: Request): Promise<unknown> {
   const ct = req.headers.get("content-type") ?? "";
@@ -29,6 +31,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
   try {
     switch (action) {
       case "signup": {
+        signupGate(req); // SECURITY (lane S): no unlimited account farming (votes, guestbook, chat)
         const input = SignupSchema.parse(await body(req));
         const user = await createUser(input).catch((e) => {
           if (String(e?.message ?? e).includes("unique") || String(e?.cause ?? "").includes("unique")) throw new HttpError(409, "Username taken");
@@ -39,7 +42,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
       }
       case "login": {
         const { username, password } = LoginSchema.parse(await body(req));
+        loginGate(req, username); // SECURITY (lane S): per-username + per-client brute-force limits
         const user = await authenticate(username, password);
+        loginResult(username, !!user);
         if (!user) throw new HttpError(401, "Wrong username or password");
         await createSession(user.id);
         return Response.json({ user: publicUser(user) });

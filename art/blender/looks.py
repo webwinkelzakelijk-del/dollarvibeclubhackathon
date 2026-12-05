@@ -22,8 +22,13 @@ def is_octane():
     return LOOK["name"] == "octane"
 
 
+def is_gltf():
+    """glTF export: plain Principled materials (base colour / metal / rough / emission) only."""
+    return LOOK["name"] == "gltf"
+
+
 def set_look(name):
-    LOOK["name"] = name if name in ("octane", "flat") else "octane"
+    LOOK["name"] = name if name in ("octane", "flat", "gltf") else "octane"
 
 
 def _hex(h):

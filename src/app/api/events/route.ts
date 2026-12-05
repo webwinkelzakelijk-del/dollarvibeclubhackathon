@@ -24,7 +24,7 @@ export async function GET(req: Request) {
           controller.enqueue(encoder.encode(s));
         } catch {}
       };
-      const send = (evt: WorldEvent) => write(`${evt.id ? `id: ${evt.id}\n` : ""}event: world\ndata: ${JSON.stringify(evt)}\n\n`);
+      const send = (evt: WorldEvent) => write(`${evt.id ? `id: ${evt.id}\n` : ""}event: world\ndata: ${JSON.stringify(redact(evt))}\n\n`);
       write(`retry: 2000\n\n`);
       bus.on("event", send);
       const ping = setInterval(() => write(`: ping\n\n`), 15000);
@@ -47,4 +47,15 @@ export async function GET(req: Request) {
   return new Response(stream, {
     headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive", "X-Accel-Buffering": "no" },
   });
+}
+
+/**
+ * SECURITY (lane S): this stream is public. Older persisted events carried the curator's private
+ * note (room.changes_requested) and an unapproved draft's name (room.submitted); strip them on replay.
+ */
+function redact(evt: WorldEvent): WorldEvent {
+  if (evt.type !== "room.changes_requested" && evt.type !== "room.submitted") return evt;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { note, name, ...payload } = evt.payload ?? {};
+  return { ...evt, payload };
 }

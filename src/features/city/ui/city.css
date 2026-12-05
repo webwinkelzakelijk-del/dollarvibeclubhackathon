@@ -1,0 +1,63 @@
+/* Lane K — city mode. Classes prefixed `vtk-`. Day/night follows the host's --d (0 night .. 1 day). */
+.vtk-building {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.vtk-building > svg {
+  position: absolute;
+  left: -24px;
+  top: -340px;
+  width: 304px;
+  height: 640px;
+  overflow: visible;
+}
+.vtk-building.is-hover {
+  transform: translateY(-4px);
+}
+.vtk-building.is-hover > svg {
+  filter: drop-shadow(0 0 6px var(--brand, #f2c06b));
+}
+.vtk-building.is-selected {
+  transform: translateY(-6px);
+}
+.vtk-building.is-selected > svg {
+  filter: drop-shadow(0 0 10px var(--brand, #f2c06b)) drop-shadow(0 0 2px #fff);
+}
+.vtk-lights {
+  opacity: calc(1 - var(--d, 0));
+}
+.vtk-night {
+  opacity: calc((1 - var(--d, 0)) * var(--k, 0.5));
+}
+.vtk-glow {
+  opacity: calc(0.35 + 0.65 * (1 - var(--d, 0)));
+}
+.vtk-blink {
+  animation: vtk-blink 1.6s steps(2, jump-none) infinite;
+}
+@keyframes vtk-blink {
+  50% {
+    opacity: 0.2;
+  }
+}
+.vtk-grow {
+  transform-box: view-box;
+  animation: vtk-grow 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes vtk-grow {
+  from {
+    transform: scaleY(var(--g, 0.8));
+  }
+}
+
+[data-vtk-paused] .vtk-blink {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vtk-grow,
+  .vtk-blink {
+    animation: none !important;
+  }
+}

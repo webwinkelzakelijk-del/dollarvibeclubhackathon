@@ -187,6 +187,9 @@ function sanitizeAttrs(tag: string, attrs: Record<string, string | boolean> | un
 
     const isData = lname.startsWith("data-") || lname.startsWith("aria-");
     if (!isData && !ALLOWED_ATTRS.has(name)) continue;
+    // SECURITY (lane S): never let a subtree switch into another namespace (e.g. XHTML).
+    if (lname === "xmlns" && value.trim() !== "http://www.w3.org/2000/svg") continue;
+    if (lname === "xmlns:xlink" && value.trim() !== "http://www.w3.org/1999/xlink") continue;
 
     let v = value;
     if (lname === "href" || lname === "xlink:href") {
@@ -306,4 +309,31 @@ export function sanitizeSvg(input: string): string {
   const xlink = /\sxmlns:xlink=/.test(attrs) || !/xlink:/.test(svg) ? "" : ' xmlns:xlink="http://www.w3.org/1999/xlink"';
   const inner = walk((root.svg as XNode[]) ?? [], 1);
   return `<svg xmlns="http://www.w3.org/2000/svg"${xlink}${attrs} width="512" height="512" viewBox="0 0 512 512">${inner}</svg>`;
+}
+
+/* ------------------------- raster-only safety check -------------------------- */
+
+/**
+ * SECURITY (lane S): resvg resolves `<image href="/abs/path.png">` (and nested SVG/feImage
+ * refs) against the LOCAL FILESYSTEM. Untrusted SVG that is rasterised without going through
+ * sanitizeSvg() (brand logos from profiles, the public kit renderer, brand import) could read
+ * image files from the server or point at `/dev/zero` / `/dev/urandom` and exhaust memory.
+ *
+ * True when the SVG references anything other than `#fragment` or an embedded raster
+ * (`data:image/png|jpeg|gif|webp`), or declares a DOCTYPE/ENTITY (entity-expanded hrefs).
+ * Callers must refuse to rasterise such SVG. Deliberately conservative: unknown == unsafe.
+ */
+export function svgHasExternalRefs(svg: string): boolean {
+  if (/<!DOCTYPE|<!ENTITY/i.test(svg)) return true;
+  // Any attribute whose local name is href (href, xlink:href, foo:href), quoted either way.
+  const ATTR = /(?:^|[\s"'/])(?:[\w.-]+:)?href\s*=\s*(?:"([^"]*)"|'([^']*)')/gi;
+  for (const m of svg.matchAll(ATTR)) {
+    const v = (m[1] ?? m[2] ?? "").trim();
+    if (v.startsWith("#") && !/[&\\]/.test(v)) continue;
+    if (/^data:image\/(png|jpe?g|gif|webp);base64,[a-z0-9+/=\s]*$/i.test(v)) continue;
+    return true;
+  }
+  // Unquoted attribute values are not valid XML, but refuse them rather than guess.
+  if (/(?:^|[\s"'/])(?:[\w.-]+:)?href\s*=\s*[^\s"']/i.test(svg)) return true;
+  return false;
 }

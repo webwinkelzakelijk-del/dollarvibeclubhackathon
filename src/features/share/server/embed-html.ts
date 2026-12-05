@@ -70,6 +70,8 @@ export function embedHtml(room: ShareRoom, origin: string): string {
   const tone = brandTone(p);
   const logo = tone.logo && /^data:image\/(png|webp|svg\+xml);base64,/.test(tone.logo) ? tone.logo : null;
   const profileUrl = `${origin}/p/${encodeURIComponent(room.slug)}`;
+  // SECURITY (lane S): raw HTML, so never emit a non-http(s) CTA href (rooms approved before the
+  // ProfileSchema tightening may still hold javascript:/data: URLs). Falls back to the profile.
   const where = [p.region, p.country].filter(Boolean).join(", ");
   const metric = p.metric ? `<span><b>${e(p.metric.value)}</b> ${e(p.metric.label)}</span>` : "";
   const votes = `<span class="votes"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.5 L11 10 H1 Z" fill="#F2C06B"/></svg><b>${room.netVotes}</b> upvote${room.netVotes === 1 ? "" : "s"}</span>`;
@@ -94,7 +96,7 @@ export function embedHtml(room: ShareRoom, origin: string): string {
     <p>${e(p.tagline)}</p>
     <div class="meta">${votes}${metric}</div>
     <div class="ctas">
-      <a class="btn primary" href="${e(p.cta.url)}" target="_blank" rel="noopener nofollow">${e(p.cta.label)}</a>
+      <a class="btn primary" href="${e(/^https?:\/\//i.test(p.cta.url) ? p.cta.url : profileUrl)}" target="_blank" rel="noopener nofollow">${e(p.cta.label)}</a>
       <a class="btn ghost" href="${e(profileUrl)}" target="_blank" rel="noopener">Visit in Vibe Tribe&nbsp;<span>→</span></a>
     </div>
   </div>

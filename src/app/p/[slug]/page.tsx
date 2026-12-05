@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { World } from "@/components/world/World";
-import { likelyDaylight, loadWorld, siteOrigin, worldBootScript } from "@/components/world/server";
+import { engine3dHint, likelyDaylight, loadWorld, siteOrigin, worldBootScript } from "@/components/world/server";
 import { listLiveRooms } from "@/lib/rooms";
 
 export const dynamic = "force-dynamic";
@@ -36,11 +36,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /** Opens the world centred on this room with its public profile already open (no sign-in needed). */
 export default async function SharedProfile({ params, searchParams }: Props) {
   const { slug } = await params;
-  const tab = (await searchParams).tab;
+  const sp = await searchParams;
+  const tab = sp.tab;
+  const engine3d = await engine3dHint(sp);
   const { rooms, assets } = await loadWorld();
   return (
     <>
-      <World initialRooms={rooms} initialSlug={slug} initialTab={typeof tab === "string" ? tab.slice(0, 40) : null} assets={assets} likelyDaylight={likelyDaylight()} />
+      <World initialRooms={rooms} initialSlug={slug} initialTab={typeof tab === "string" ? tab.slice(0, 40) : null} assets={assets} likelyDaylight={likelyDaylight()} engine3dHint={engine3d} />
       {/* places the camera + day/night before first paint (see components/world/boot.ts) */}
       <script dangerouslySetInnerHTML={{ __html: worldBootScript(rooms, slug) }} />
     </>

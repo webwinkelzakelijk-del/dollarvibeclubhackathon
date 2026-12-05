@@ -1,0 +1,131 @@
+{
+  "note": "Third-party sources of the 3D city library. Only CC0 / public-domain assets are shipped.",
+  "sources": [
+    {
+      "id": "kenney/city-kit-commercial",
+      "title": "City Kit (Commercial)",
+      "author": "Kenney (kenney.nl)",
+      "url": "https://kenney.nl/assets/city-kit-commercial",
+      "license": "CC0 1.0 Universal (public domain dedication)",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "evidence": [
+        "https://kenney.nl/assets/city-kit-commercial — \"CC0 licensed\"",
+        "kenney\\city-kit-commercial\\License.txt — License: (Creative Commons Zero, CC0)"
+      ],
+      "retrieved": "2026-12-05",
+      "bytes": 4096974
+    },
+    {
+      "id": "kenney/city-kit-suburban",
+      "title": "City Kit (Suburban)",
+      "author": "Kenney (kenney.nl)",
+      "url": "https://kenney.nl/assets/city-kit-suburban",
+      "license": "CC0 1.0 Universal (public domain dedication)",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "evidence": [
+        "https://kenney.nl/assets/city-kit-suburban — \"CC0 licensed\"",
+        "kenney\\city-kit-suburban\\License.txt — License: (Creative Commons Zero, CC0)"
+      ],
+      "retrieved": "2026-12-05",
+      "bytes": 3038740
+    },
+    {
+      "id": "kenney/city-kit-industrial",
+      "title": "City Kit (Industrial)",
+      "author": "Kenney (kenney.nl)",
+      "url": "https://kenney.nl/assets/city-kit-industrial",
+      "license": "CC0 1.0 Universal (public domain dedication)",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "evidence": [
+        "https://kenney.nl/assets/city-kit-industrial — \"CC0 licensed\"",
+        "kenney\\city-kit-industrial\\License.txt — License: (Creative Commons Zero, CC0)"
+      ],
+      "retrieved": "2026-12-05",
+      "bytes": 5045077
+    },
+    {
+      "id": "kenney/city-kit-roads",
+      "title": "City Kit (Roads)",
+      "author": "Kenney (kenney.nl)",
+      "url": "https://kenney.nl/assets/city-kit-roads",
+      "license": "CC0 1.0 Universal (public domain dedication)",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "evidence": [
+        "https://kenney.nl/assets/city-kit-roads — \"CC0 licensed\"",
+        "kenney\\city-kit-roads\\License.txt — License: (Creative Commons Zero, CC0)"
+      ],
+      "retrieved": "2026-12-05",
+      "bytes": 2852289
+    },
+    {
+      "id": "kenney/car-kit",
+      "title": "Car Kit",
+      "author": "Kenney (kenney.nl)",
+      "url": "https://kenney.nl/assets/car-kit",
+      "license": "CC0 1.0 Universal (public domain dedication)",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "evidence": [
+        "https://kenney.nl/assets/car-kit — \"CC0 licensed\"",
+        "kenney\\car-kit\\License.txt — License: (Creative Commons Zero, CC0)"
+      ],
+      "retrieved": "2026-12-05",
+      "bytes": 4814237
+    },
+    {
+      "id": "kenney/nature-kit",
+      "title": "Nature Kit",
+      "author": "Kenney (kenney.nl)",
+      "url": "https://kenney.nl/assets/nature-kit",
+      "license": "CC0 1.0 Universal (public domain dedication)",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "evidence": [
+        "https://kenney.nl/assets/nature-kit — \"CC0 licensed\"",
+        "kenney\\nature-kit\\License.txt — License: (Creative Commons Zero, CC0)"
+      ],
+      "retrieved": "2026-12-05",
+      "bytes": 10537521
+    },
+    {
+      "id": "kenney/watercraft-kit",
+      "title": "Watercraft Kit",
+      "author": "Kenney (kenney.nl)",
+      "url": "https://kenney.nl/assets/watercraft-kit",
+      "license": "CC0 1.0 Universal (public domain dedication)",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "evidence": [
+        "https://kenney.nl/assets/watercraft-kit — \"CC0 licensed\"",
+        "kenney\\watercraft-kit\\License.txt — License: (Creative Commons Zero, CC0)"
+      ],
+      "retrieved": "2026-12-05",
+      "bytes": 1870991
+    },
+    {
+      "id": "kenney/mini-characters",
+      "title": "Mini Characters",
+      "author": "Kenney (kenney.nl)",
+      "url": "https://kenney.nl/assets/mini-characters",
+      "license": "CC0 1.0 Universal (public domain dedication)",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "evidence": [
+        "https://kenney.nl/assets/mini-characters — \"CC0 licensed\"",
+        "kenney\\mini-characters\\License.txt — License: (Creative Commons Zero, CC0)"
+      ],
+      "retrieved": "2026-12-05",
+      "bytes": 4024187
+    },
+    {
+      "id": "kenney/space-kit",
+      "title": "Space Kit",
+      "author": "Kenney (kenney.nl)",
+      "url": "https://kenney.nl/assets/space-kit",
+      "license": "CC0 1.0 Universal (public domain dedication)",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "evidence": [
+        "https://kenney.nl/assets/space-kit — \"CC0 licensed\"",
+        "kenney\\space-kit\\License.txt — License: (Creative Commons Zero, CC0)"
+      ],
+      "retrieved": "2026-12-05",
+      "bytes": 6677531
+    }
+  ]
+}

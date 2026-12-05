@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import type { HudDock, WorldApi, WorldExtension } from "@/extensions/types";
 import { WorldContext } from "@/extensions/world-context";
@@ -35,6 +35,12 @@ import { BASE_H, RoomTile, type ExteriorComponent } from "./RoomTile";
 import { SlotBoundary } from "./SlotBoundary";
 import type { LiveRoom, Toast, ToastTone, Viewer, WorldAssets } from "./types";
 import { fitCamera, roomCamera } from "./boot";
+import { engineFailedThisSession, hasWebGL2, markEngineFailed, wantedEngine, type EngineMode } from "./engine3d/mode";
+import type { EngineApi } from "./engine3d/types";
+import { worldToStagePx } from "@/lib/city3d";
+
+/** engine=3d: three.js + the shell load only when the 3D engine is switched on. */
+const Engine3DHost = lazy(() => import("./engine3d/Engine3DHost"));
 import { brandOf, daylightAt, daylightFromUrl } from "./daylight";
 
 export { useWorld } from "@/extensions/world-context";
@@ -57,6 +63,23 @@ const PLAZA_HIT: ReadonlyArray<readonly [number, number]> = [
 const PLAZA_SCALE = (PLAZA_BOX.width / 1024) * PLOT;
 /** the plaza is drawn at PLOT size too, centred on its 2x2 block (canvas centre 512,768) */
 const PLAZA_OFF = { x: (1 - PLOT) * 512 * (PLAZA_BOX.width / 1024), y: (1 - PLOT) * 768 * (PLAZA_BOX.width / 1024) };
+/** Geometric hit test of a room drawn as plinth + art (the interior view), in world px. */
+function hitInterior(r: LiveRoom, w: { x: number; y: number }): boolean {
+  const box = roomArtBox(r.x, r.y);
+  const lx = (w.x - box.left - PLOT_OFFSET.x) / PLOT_SCALE;
+  const ly = (w.y - box.top - PLOT_OFFSET.y) / PLOT_SCALE + towerRaise(r.netVotes);
+  if (inPolygon(lx, ly, ROOM_HIT_POLY)) return true;
+  const s = (towerTiles(r.netVotes) - 1) * SLAB_H + BASE_H;
+  return inPolygon(lx, ly, [
+    [0, 384],
+    [256, 512],
+    [512, 384],
+    [512, 384 + s],
+    [256, 512 + s],
+    [0, 384 + s],
+  ]);
+}
+
 type Quality = "low" | "medium" | "high";
 type QualityPref = Quality | "auto";
 /** First guess from the device; refined by a 2 s fps probe. */
@@ -117,6 +140,8 @@ type Props = {
   initialRooms: LiveRoom[];
   /** Deep link: open the world centred on this room with its profile already open. */
   initialSlug?: string | null;
+  /** Server-side engine hint (cookie / ?engine=3d): render no 2D art so 3D mode never downloads it. */
+  engine3dHint?: boolean;
   /** Server's guess of the viewer's daylight (district clock), so the right plaza starts downloading with the HTML. */
   likelyDaylight?: number;
   /** Deep link `?tab=<id>`: profile tab to open (host or plugin tab id). */
@@ -140,7 +165,7 @@ const NO_ASSETS: WorldAssets = {
   decor: null,
 };
 
-export function World({ initialRooms, initialSlug = null, initialTab = null, assets = NO_ASSETS, likelyDaylight = 0, children }: Props) {
+export function World({ initialRooms, initialSlug = null, initialTab = null, assets = NO_ASSETS, likelyDaylight = 0, engine3dHint = false, children }: Props) {
   const slabAssets = useMemo(
     () => ({ baseNight: assets.plinthNight, baseDay: assets.plinthDay, segNight: assets.segmentNight, segDay: assets.segmentDay }),
     [assets.plinthNight, assets.plinthDay, assets.segmentNight, assets.segmentDay],
@@ -195,6 +220,11 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
   const [cityZoom, setCityZoom] = useState(1);
   /** Plugins load after first paint (own lazy chunk) so they never delay the world's LCP. */
   const [EXTENSIONS, setExtensions] = useState<WorldExtension[]>([]);
+  /* ------------------------------ engine (2D DOM map / 3D three.js) ------------------------------ */
+  const [engineMode, setEngineMode] = useState<EngineMode>(engine3dHint ? "3d" : "2d");
+  const [engineApi, setEngineApi] = useState<EngineApi | null>(null);
+  const engineApiRef = useRef<EngineApi | null>(null);
+  const is3d = engineMode === "3d";
   /** CITY MODE: an extension draws each brand's building instead of plinth + room art. */
   const Exterior = useMemo(() => (EXTENSIONS.find((e) => e.RoomExterior)?.RoomExterior ?? null) as ExteriorComponent | null, [EXTENSIONS]);
   const cityMode = !!Exterior;
@@ -385,6 +415,31 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
     };
   }, []);
 
+  useEffect(() => {
+    const want = wantedEngine();
+    let next: EngineMode = want;
+    if (want === "3d" && !hasWebGL2()) {
+      next = "2d";
+      toast("3D view needs WebGL2 — showing the 2D map.", { tone: "plain" });
+    } else if (want === "3d" && engineFailedThisSession()) next = "2d";
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- client capability check
+    setEngineMode(next);
+  }, [toast]);
+  const onEngineApi = useCallback((a: EngineApi | null) => {
+    engineApiRef.current = a;
+    setEngineApi(a);
+  }, []);
+  const onEngineFail = useCallback(
+    (reason: string) => {
+      markEngineFailed(reason);
+      engineApiRef.current = null;
+      setEngineApi(null);
+      setEngineMode("2d");
+      toast("3D view unavailable on this device — showing the 2D map.", { tone: "plain" });
+    },
+    [toast],
+  );
+
   // day/night from the viewer's clock (+ ?time=day|night|dusk / ?daylight=0..1 for demos)
   useEffect(() => {
     const tick = () => setDaylightAuto(daylightAt(new Date()));
@@ -450,6 +505,18 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
       const w = camera.screenToWorld(sx, sy);
       let plazaTested = false;
       const testPlaza = () => inPolygon((w.x - PLAZA_BOX.left - PLAZA_OFF.x) / PLAZA_SCALE, (w.y - PLAZA_BOX.top - PLAZA_OFF.y) / PLAZA_SCALE, PLAZA_HIT);
+      const eng = engineApiRef.current;
+      if (eng) {
+        // 3D: the entered room's interior (DOM, on top) first, then the 3D scene's picking
+        const f = focusedRef.current ? getRoom(focusedRef.current) : undefined;
+        if (f && hitInterior(f, w)) return { kind: "room", slug: f.slug };
+        const slug = eng.pick((sx / camera.vw) * 2 - 1, -((sy / camera.vh) * 2 - 1));
+        if (slug && getRoom(slug)) return { kind: "room", slug };
+        if (testPlaza()) return { kind: "plaza" };
+        const c = worldToCell(w.x, w.y);
+        if (lotSet.has(`${Math.floor(c.x)},${Math.floor(c.y)}`)) return { kind: "lot", x: Math.floor(c.x), y: Math.floor(c.y) };
+        return null;
+      }
       for (const r of sortedForHit) {
         if (!plazaTested && zIndexOf(r.x, r.y) < PLAZA_Z) {
           plazaTested = true;
@@ -498,7 +565,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
       if (lotSet.has(`${cx},${cy}`)) return { kind: "lot", x: cx, y: cy };
       return null;
     },
-    [camera, sortedForHit, lotSet],
+    [camera, sortedForHit, lotSet, getRoom],
   );
 
   const activate = useCallback(
@@ -648,6 +715,8 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
       }
       const t = hitTest(p.x, p.y);
       if (d.touch) setHoverIfChanged(null); // mobile: release enters
+      // tell world-space plugins (e.g. tap-to-walk) that this tap was a building/room tap
+      if (t?.kind === "room") vp.dataset.tapRoom = String(Math.round(performance.now()));
       activate(t);
     };
 
@@ -925,8 +994,9 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
       daylight,
       setDaylightOverride,
       quality,
+      engine: engineApi ? "3d" : "2d",
     }),
-    [rooms, bySlug, viewer, refresh, cameraApi, focused, profile, enterRoom, exitRoom, openProfile, closeProfile, toast, highlight, daylight, quality],
+    [rooms, bySlug, viewer, refresh, cameraApi, focused, profile, enterRoom, exitRoom, openProfile, closeProfile, toast, highlight, daylight, quality, engineApi],
   );
 
   /* ---------------------------------------------- render ---------------------------------------------- */
@@ -966,8 +1036,10 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
       );
     });
 
+  const roofPx = (r: LiveRoom) => worldToStagePx(r.x + 0.5, (engineApi?.buildingTopY(r.slug) ?? 0.3) + 0.05, r.y + 0.5);
   const labelAt = (r: LiveRoom) => {
     const box = roomArtBox(r.x, r.y);
+    if (engineApi && focused !== r.slug) return roofPx(r);
     if (cityMode && focused !== r.slug) return { x: box.left + box.width / 2, y: box.top + 128 - buildingHeight(r) - 6 };
     return { x: box.left + box.width / 2, y: box.top + PLOT_OFFSET.y + (70 - towerRaise(r.netVotes)) * PLOT_SCALE };
   };
@@ -978,13 +1050,37 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
         id="vt-world"
         ref={worldRef}
         suppressHydrationWarning
-        className={`vt-world${focused ? " is-focus" : ""}${profile ? " has-profile" : ""}${highlighted ? " has-highlight" : ""}${railCollapsed ? " rail-collapsed" : ""}`}
+        className={`vt-world${focused ? " is-focus" : ""}${profile ? " has-profile" : ""}${highlighted ? " has-highlight" : ""}${railCollapsed ? " rail-collapsed" : ""}${is3d ? " engine-3d" : ""}${engineApi ? " engine-3d-ready" : ""}`}
       >
         <div ref={viewportRef} className="vt-viewport" aria-label="World map. Drag to pan, scroll or pinch to zoom.">
+          {is3d && (
+            <SlotBoundary name="engine3d" onError={(e) => onEngineFail(e instanceof Error ? e.message : "crash")}>
+              <Suspense fallback={null}>
+                <Engine3DHost
+                  camera={camera}
+                  rooms={rooms}
+                  quality={quality}
+                  daylight={daylight}
+                  focused={focused}
+                  hovered={hover?.kind === "room" ? hover.slug : null}
+                  onApi={onEngineApi}
+                  onFail={onEngineFail}
+                />
+              </Suspense>
+              {focused && <div className="vt-3d-dim" />}
+              {!engineApi && (
+                <div className="vt-3d-loading" role="status">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/brand/vibe-tribe-mark.svg" alt="" width={44} height={44} />
+                  <span>Building the city…</span>
+                </div>
+              )}
+            </SlotBoundary>
+          )}
           <div id="vt-stage" ref={stageRef} className="vt-stage" suppressHydrationWarning>
             {/* ground: grid, plaza glow, open lots, plugin ground layers */}
             <div className="vt-layer vt-layer-ground" aria-hidden>
-              {assets.groundNight && assets.groundDay ? <GroundPlane bounds={bounds} night={assets.groundNight} day={assets.groundDay} /> : <GroundGrid bounds={bounds} />}
+              {is3d ? null : assets.groundNight && assets.groundDay ? <GroundPlane bounds={bounds} night={assets.groundNight} day={assets.groundDay} /> : <GroundGrid bounds={bounds} />}
               <div className="vt-plaza-glow" style={{ left: plazaTop.x, top: plazaTop.y }} />
               {lots.map((l) => {
                 const top = cellTop(l.x, l.y);
@@ -1034,6 +1130,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
 
             {/* depth: plaza + rooms in painter's order */}
             <div className="vt-layer vt-layer-depth">
+              {!is3d && (
               <div
                 className={`vt-plaza${hover?.kind === "plaza" ? " is-hover" : ""}`}
                 style={{ left: PLAZA_BOX.left, top: PLAZA_BOX.top, width: PLAZA_BOX.width, height: PLAZA_BOX.height, zIndex: PLAZA_Z }}
@@ -1057,7 +1154,10 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
                   )}
                 </div>
               </div>
+              )}
               {rooms.map((r) => {
+                // engine=3d: the 3D scene draws the city; the DOM only shows the entered room's interior
+                if (is3d && focused !== r.slug) return null;
                 const dist = Math.hypot(r.x - 0.5, r.y - 0.5);
                 return (
                   <RoomTile
@@ -1080,7 +1180,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
                   />
                 );
               })}
-              {!cityMode && <Decor rooms={rooms} lots={lots} sheet={assets.decor} quality={quality} />}
+              {!cityMode && !is3d && <Decor rooms={rooms} lots={lots} sheet={assets.decor} quality={quality} />}
             </div>
 
             {/* per-room overlays above all art, following the tower height: the host's name pill + plugin TileOverlays.
@@ -1100,13 +1200,24 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
                         top: box.top,
                         width: box.width,
                         height: box.height,
-                        transform: `translateY(${-towerRaise(r.netVotes) * PLOT_SCALE}px)`,
+                        transform: engineApi && focused !== r.slug ? undefined : `translateY(${-towerRaise(r.netVotes) * PLOT_SCALE}px)`,
                         "--brand": brandOf(r.profile),
                         "--vt-label-top": `${LABEL_TOP}px`,
                       } as React.CSSProperties
                     }
                   >
-                    <div className="vt-pill" style={{ left: box.width / 2, top: cityMode && focused !== r.slug ? 128 - buildingHeight(r) - 6 : LABEL_TOP + LABEL_H }}>
+                    <div
+                      className="vt-pill"
+                      style={{
+                        left: box.width / 2,
+                        top:
+                          engineApi && focused !== r.slug
+                            ? roofPx(r).y - box.top
+                            : cityMode && focused !== r.slug
+                              ? 128 - buildingHeight(r) - 6
+                              : LABEL_TOP + LABEL_H,
+                      }}
+                    >
                       <button type="button" className="vt-pill-btn" onClick={() => void enterRoom(r.slug)} aria-label={`Visit ${r.profile.name}`}>
                         <i />
                         {r.profile.name}
@@ -1164,6 +1275,25 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
               {hover?.kind === "lot" && (
                 <HoverLabel key={`lot${hover.x},${hover.y}`} at={{ ...cellCenter(hover.x, hover.y), y: cellCenter(hover.x, hover.y).y - 16 }} title="Open lot" sub="Your room could be here" gold />
               )}
+              {focusedRoom &&
+                EXTENSIONS.map((e) => {
+                  if (!e.InteriorOverlay) return null;
+                  const IO = e.InteriorOverlay;
+                  const rb = roomArtBox(focusedRoom.x, focusedRoom.y);
+                  const box = {
+                    left: rb.left + PLOT_OFFSET.x,
+                    top: rb.top + PLOT_OFFSET.y - towerRaise(focusedRoom.netVotes) * PLOT_SCALE,
+                    width: 512 * PLOT_SCALE,
+                    height: 512 * PLOT_SCALE,
+                  };
+                  return (
+                    <div key={e.id} className="vt-interior-overlay" data-plugin={e.id}>
+                      <SlotBoundary name={`${e.id}.InteriorOverlay`}>
+                        <IO room={focusedRoom} box={box} />
+                      </SlotBoundary>
+                    </div>
+                  );
+                })}
               {focusedRoom && <MainframeHotspot ref={hotspotRef} room={focusedRoom} active={!profile} onOpen={(rect) => openProfile(focusedRoom.slug, null, rect)} />}
             </div>
 
