@@ -1,0 +1,41 @@
+import type { Metadata } from "next";
+import { World } from "@/components/world/World";
+import { loadWorld, siteOrigin } from "@/components/world/server";
+import { listLiveRooms } from "@/lib/rooms";
+
+export const dynamic = "force-dynamic";
+
+type Props = { params: Promise<{ slug: string }> };
+
+/** Share links: rich previews for /p/<slug>. */
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { slug } = await params;
+  const room = (await listLiveRooms().catch(() => [])).find((r) => r.slug === slug);
+  if (!room) return { title: "Vibe Tribe — World map" };
+  const p = room.profile;
+  const title = `${p.name} — ${p.tagline}`;
+  const description = [
+    `${p.ownerName}${p.region ? ` · ${p.region}` : ""}, ${p.country}.`,
+    p.metric ? `${p.metric.value} ${p.metric.label}.` : "",
+    p.story,
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .slice(0, 280);
+  const image = { url: `/api/og/${encodeURIComponent(slug)}`, width: 1200, height: 630, alt: `${p.name} on Vibe Tribe` };
+  return {
+    metadataBase: await siteOrigin(),
+    title: `${p.name} · Vibe Tribe`,
+    description,
+    alternates: { canonical: `/p/${slug}` },
+    openGraph: { title, description, url: `/p/${slug}`, siteName: "Vibe Tribe", type: "profile", images: [image] },
+    twitter: { card: "summary_large_image", title, description, images: [image.url] },
+  };
+}
+
+/** Opens the world centred on this room with its public profile already open (no sign-in needed). */
+export default async function SharedProfile({ params }: Props) {
+  const { slug } = await params;
+  const { rooms, assets } = await loadWorld();
+  return <World initialRooms={rooms} initialSlug={slug} assets={assets} />;
+}

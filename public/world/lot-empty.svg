@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<title>Open lot — Vibe Tribe</title>
+<style>.d{animation:march 1.6s linear infinite}.g{animation:glow 3s ease-in-out infinite}
+@keyframes march{to{stroke-dashoffset:-36}}@keyframes glow{0%,100%{opacity:.55}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.d,.g{animation:none}}</style>
+<defs><radialGradient id="f" cx=".5" cy=".5" r=".6"><stop offset="0" stop-color="#F2C06B" stop-opacity=".10"/><stop offset="1" stop-color="#F2C06B" stop-opacity="0"/></radialGradient>
+<filter id="b" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="5"/></filter></defs>
+<polygon points="256,256 512,384 256,512 0,384" fill="#0C1118" fill-opacity=".55"/>
+<polygon points="256,256 512,384 256,512 0,384" fill="url(#f)"/>
+<g class="g"><polygon points="256,272 480,384 256,496 32,384" fill="none" stroke="#F2C06B" stroke-width="7" stroke-opacity=".55" filter="url(#b)"/></g>
+<polygon class="d" points="256,272 480,384 256,496 32,384" fill="none" stroke="#F4F1E9" stroke-width="3.5" stroke-dasharray="22 14" stroke-linecap="round" stroke-linejoin="round"/>
+<g stroke="#F4F1E9" stroke-opacity=".55" stroke-width="3" stroke-linecap="round"><path d="M256 370v28M242 384h28"/></g>
+</svg>
