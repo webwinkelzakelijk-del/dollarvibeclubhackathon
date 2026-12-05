@@ -11,3 +11,5 @@ export { boxUV, planarUV, meshBoxUV } from "./uv";
 export type { BoxUVOptions } from "./uv";
 export { applyMallLighting } from "./lighting";
 export type { MallLighting, MallLightingOptions } from "./lighting";
+export { MallParts, mallGlass, ROUTE as MALL_ROUTE } from "./mall-structure";
+export type { MallSurface } from "./mall-structure";

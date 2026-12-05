@@ -25,7 +25,8 @@ import type { MallQuality } from "./library";
 export type MallLightingOptions = {
   /** add the sun + hemisphere (default true) */
   lights?: boolean;
-  /** set scene.environment from a PMREM RoomEnvironment (default true; skipped if one is already set) */
+  /** set scene.environment from a PMREM RoomEnvironment (default true; an existing one is reused) and drive
+   *  scene.environmentIntensity with daylight */
   environment?: boolean;
   /** tone mapping + exposure on the renderer (default true) */
   toneMapping?: boolean;
@@ -162,9 +163,14 @@ export function applyMallLighting(scene: THREE.Scene, renderer: THREE.WebGLRende
     daylight = THREE.MathUtils.clamp(d, 0, 1);
     sun.intensity = 0.15 + 2.15 * daylight;
     sun.color.set(daylight > 0.5 ? "#fff1dc" : "#9fb4ff");
-    hemi.intensity = 0.12 + 0.43 * daylight;
-    if (envTarget) scene.environmentIntensity = 0.12 + 0.73 * daylight;
-    for (const l of practicals.children as THREE.PointLight[]) l.visible = daylight < 0.95 || quality === "high";
+    hemi.intensity = 0.22 + 0.33 * daylight;
+    hemi.color.set(daylight > 0.5 ? "#cfe0ff" : "#7d93c8");
+    if (opts.environment !== false) scene.environmentIntensity = 0.2 + 0.6 * daylight;
+    for (const l of practicals.children as THREE.PointLight[]) {
+      const base = (l.userData.base as number | undefined) ?? (l.userData.base = l.intensity);
+      // never toggle visibility: a changing light count recompiles every lit program (day/night hitch)
+      l.intensity = base * (1 - daylight);
+    }
     if (bloom) bloom.strength = 0.25 + 0.4 * (1 - daylight);
     if (grade) grade.uniforms.uVignette.value = 0.24 + 0.14 * (1 - daylight);
   };
@@ -233,4 +239,24 @@ export function applyMallLighting(scene: THREE.Scene, renderer: THREE.WebGLRende
       for (const o of owned) o.dispose();
     },
   };
+}
+
+/**
+ * Warm practicals for the terrace mall: spread the quality budget over the walkway light pools
+ * (T-1's instanced "light-pools" mesh), hanging just under the slab above each pool.
+ */
+export function mallPracticals(L: MallLighting, scene: THREE.Scene): number {
+  const pools = scene.getObjectByName("light-pools") as THREE.InstancedMesh | undefined;
+  if (!pools || !pools.isInstancedMesh || L.practicalBudget === 0) return 0;
+  const n = pools.count;
+  const k = Math.min(L.practicalBudget, n);
+  const m = new THREE.Matrix4();
+  const p = new THREE.Vector3();
+  for (let i = 0; i < k; i++) {
+    pools.getMatrixAt(Math.floor(((i + 0.5) * n) / k), m);
+    p.setFromMatrixPosition(m).applyMatrix4(pools.matrixWorld);
+    p.y += 1.0; // just under the slab above (ceiling 1.35): soft pool, no hot spot on the railing
+    L.addPractical(p, { color: "#ffc483", intensity: 0.45, distance: 2.4 });
+  }
+  return k;
 }
