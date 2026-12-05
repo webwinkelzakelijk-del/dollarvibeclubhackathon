@@ -3,7 +3,8 @@ import { TILE_W, TILE_H, cellTop, roomArtBox, worldToCell } from "@/lib/iso";
 import { PALETTE, PLAZA_CELLS, SLAB_HEIGHT } from "@/lib/room-template";
 import { brandTone } from "../brand";
 import type { RoomArt, ShareRoom } from "./data";
-import { esc, fitText, logoDataUri, roomArtDataUri, textWidth, wrap } from "./resvg";
+import { cacheKey, cachedRaster } from "./cache";
+import { esc, fitText, logoDataUri, roomArtDataUri, roomArtPng, textWidth, wrap } from "./resvg";
 
 /**
  * Night look ("expo pavilions"): calm navy ground, identical dark-glass plinths with a thin light
@@ -274,7 +275,10 @@ export async function mapLayer(rooms: ShareRoom[], art: Map<string, RoomArt>, vi
   const behind = visible.filter((r) => r.x + r.y < 1);
   const front = visible.filter((r) => r.x + r.y >= 1);
   const drawRoom = async (r: ShareRoom) => {
-    const uri = await roomArtDataUri(art.get(r.versionId), px);
+    // map tiles come in 3 sizes and are cached per version: later snapshots reuse them
+    const bucket = px <= 128 ? 128 : px <= 256 ? 256 : 512;
+    const png = await cachedRaster(cacheKey("tile", r.versionId, bucket), () => roomArtPng(art.get(r.versionId), bucket));
+    const uri = png ? `data:image/png;base64,${png.toString("base64")}` : null;
     const b = roomArtBox(r.x, r.y);
     let s = roomPlinth(r, sw);
     if (uri) s += `<image href="${uri}" x="${b.left}" y="${b.top}" width="${b.width}" height="${b.height}" preserveAspectRatio="none"/>`;
@@ -384,7 +388,7 @@ export async function roomCardSvg(room: ShareRoom, art: RoomArt | undefined, hos
 /** 1200x630 card of the whole district. */
 export async function worldCardSvg(rooms: ShareRoom[], art: Map<string, RoomArt>, host: string): Promise<string> {
   const b = worldBounds(rooms);
-  const area = { x: 30, y: 64, w: OG_W - 60, h: OG_H - 76 };
+  const area = { x: 30, y: 118, w: OG_W - 60, h: OG_H - 124 };
   const scale = Math.min(area.w / b.w, area.h / b.h);
   const ox = area.x + (area.w - b.w * scale) / 2 - b.x * scale;
   const oy = area.y + (area.h - b.h * scale) / 2 - b.y * scale;
