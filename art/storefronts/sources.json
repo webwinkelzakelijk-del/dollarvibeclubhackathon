@@ -1,0 +1,28 @@
+{
+  "sources": [
+    {
+      "id": "ambientcg/WoodFloor051",
+      "use": "R: interior wood floors",
+      "url": "https://ambientcg.com/view?id=WoodFloor051",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://ambientcg.com/license",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "id": "ambientcg/Concrete034",
+      "use": "G: charcoal cladding / plaster walls",
+      "url": "https://ambientcg.com/view?id=Concrete034",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://ambientcg.com/license",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "id": "ambientcg/Metal009",
+      "use": "B: brushed metal frames, shutters",
+      "url": "https://ambientcg.com/view?id=Metal009",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://ambientcg.com/license",
+      "retrieved": "2026-12-05"
+    }
+  ]
+}

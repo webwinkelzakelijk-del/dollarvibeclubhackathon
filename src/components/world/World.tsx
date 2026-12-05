@@ -936,6 +936,8 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
         setHoverIfChanged(null);
         return;
       }
+      // 3D click-only actions first (mall "Advertise here" screens)
+      if (engineApiRef.current?.click?.((p.x / camera.vw) * 2 - 1, -((p.y / camera.vh) * 2 - 1))) return;
       const t = hitTest(p.x, p.y);
       if (d.touch) setHoverIfChanged(null); // mobile: release enters
       // tell world-space plugins (e.g. tap-to-walk) that this tap was a building/room tap

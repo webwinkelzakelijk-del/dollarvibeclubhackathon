@@ -415,6 +415,14 @@ export function refreshSponsors(): Promise<void> {
 }
 export const refreshSponsorsSoon = debounce(() => void refreshSponsors(), 300);
 
+/** Non-React subscription (the 3D mall's ad screens): cb(payload) now and after every refresh (fetch, launch.sponsors_changed). */
+export function subscribeSponsors(cb: (d: SponsorsPayload | null) => void): () => void {
+  const fire = () => cb(sponsorStore.get().data);
+  if (!sponsorStore.get().loaded && !sponsorInflight) void refreshSponsors();
+  fire();
+  return sponsorStore.subscribe(fire);
+}
+
 export function useSponsors(): { loaded: boolean; data: SponsorsPayload | null } {
   const s = useSyncExternalStore(sponsorStore.subscribe, sponsorStore.get, sponsorStore.get);
   useEffect(() => {

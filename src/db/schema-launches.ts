@@ -70,7 +70,8 @@ export const launchInboxSeen = pgTable("launch_inbox_seen", {
   lastSeenAt: ts("last_seen_at").notNull().defaultNow(),
 });
 
-export type SponsorKind = "billboard" | "district" | "tour_stop";
+/** T-6 terrace-mall ad locations: fascia_led, atrium_banner, totem, stage_wall, column_wrap */
+export type SponsorKind = "billboard" | "district" | "tour_stop" | "fascia_led" | "atrium_banner" | "totem" | "stage_wall" | "column_wrap";
 
 export const sponsorSlots = pgTable("sponsor_slots", {
   id: text("id").primaryKey(),

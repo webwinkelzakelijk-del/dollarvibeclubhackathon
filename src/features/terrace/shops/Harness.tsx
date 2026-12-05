@@ -16,7 +16,8 @@ export function TerraceShopsHarness() {
     let handle: Handle | null = null;
     Promise.all([fetch("/api/world").then((r) => r.json()), import("./preview")]).then(([w, m]) => {
       if (dead || !host.current) return;
-      const list: LiveRoom[] = Array.isArray(w) ? w : (w.rooms ?? []);
+      // only the brief's 10 seeded brands (no local test rooms)
+      const list: LiveRoom[] = (Array.isArray(w) ? w : (w.rooms ?? [])).filter((r: LiveRoom) => r.isSeed);
       setRooms(list);
       setSlug(list[0]?.slug ?? "");
       handle = m.mountTerracePreview(host.current, list);

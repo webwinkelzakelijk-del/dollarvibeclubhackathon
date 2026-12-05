@@ -239,6 +239,7 @@ function withSynthetic(rooms: LiveRoom[]): LiveRoom[] {
 function apiOf(e: Engine): EngineApi {
   return {
     pick: e.pick,
+    click: e.click,
     buildingTopY: e.buildingTopY,
     construct: e.construct,
     anchorOf: e.hasAnchors() ? e.anchorOf : undefined,

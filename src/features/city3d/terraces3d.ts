@@ -6,6 +6,8 @@ import type { Kit } from "./kit";
 import { kitClone } from "./kitprops";
 import { plazaProps, stairProps, type Prop } from "./terrace-props";
 import { emitOf, KIND, Parts, T, type PBR } from "./parts";
+// T-7: structure surfaces on the realistic material library (routed by palette colour, see ROUTE there)
+import { MallParts, mallGlass } from "@/features/terrace/materials/mall-structure";
 
 /**
  * T-1 — the TERRACE MALL structure, matching Kevin's reference
@@ -55,7 +57,7 @@ type DomeUniforms = { uNight: { value: number } };
 export function buildTerraces(rooms: Pick<LiveRoom, "x" | "y">[], L: Layout, cityMat: THREE.Material, kit: Kit | null, uniforms?: DomeUniforms, quality: "low" | "medium" | "high" = "high"): Ground {
   const group = new THREE.Group();
   group.name = "terrace-mall";
-  const p = new Parts();
+  const p = new MallParts();
   const glass = new Parts();
   const levels = levelCount(rooms);
   const fp = footprint(rooms);
@@ -194,13 +196,16 @@ export function buildTerraces(rooms: Pick<LiveRoom, "x" | "y">[], L: Layout, cit
     }
   }
 
+  // T-7: walkways, plaza, cladding, columns, steel, treads -> one merged mesh per library material
+  const surfaces = p.surfaces(quality);
+  group.add(surfaces);
   const mesh = new THREE.Mesh(p.build(), cityMat);
   mesh.name = "terraces";
   mesh.receiveShadow = true;
   mesh.castShadow = true;
   mesh.matrixAutoUpdate = false;
   group.add(mesh);
-  const glassMat = new THREE.MeshStandardMaterial({ color: "#d6eef2", transparent: true, opacity: 0.3, roughness: 0.05, metalness: 0.1, depthWrite: false });
+  const glassMat = mallGlass(quality);
   const gmesh = new THREE.Mesh(glass.build(), glassMat);
   gmesh.name = "terrace-glass";
   gmesh.renderOrder = 3;
@@ -263,7 +268,7 @@ export function buildTerraces(rooms: Pick<LiveRoom, "x" | "y">[], L: Layout, cit
     dispose: () => {
       mesh.geometry.dispose();
       gmesh.geometry.dispose();
-      glassMat.dispose();
+      surfaces.traverse((o) => (o as THREE.Mesh).isMesh && (o as THREE.Mesh).geometry.dispose());
       wgeo.dispose();
       waterMat.dispose();
       disposers.forEach((d) => d());
