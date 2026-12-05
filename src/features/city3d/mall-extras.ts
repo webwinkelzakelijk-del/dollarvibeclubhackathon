@@ -33,6 +33,16 @@ export type MallExtras = {
 
 type Opts = { quality: Quality; daylight: number; camera: THREE.Camera; renderer: THREE.WebGLRenderer; requestRender: () => void; wake: () => void };
 
+/** entrance parts cast shadows only at full reveal (a fading portal must not shade the mall) */
+function shadows(e: EntranceHandle, reveal: number) {
+  e.group.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    if (m.userData.castShadow0 === undefined) m.userData.castShadow0 = m.castShadow;
+    m.castShadow = reveal >= 0.999 && (m.userData.castShadow0 as boolean);
+  });
+}
+
 async function advertise() {
   let href = "/pricing";
   try {
@@ -66,6 +76,7 @@ export function mountMallExtras(root: THREE.Object3D, rooms: LiveRoom[], o: Opts
     // reveal 0 = inside view: the WHOLE entrance (portal, forecourt, bridge, trees) is hidden from the default
     // camera and casts no shadow; the arrival flow shows it with setReveal(r > 0)
     e.group.visible = reveal > 0.001;
+    shadows(e, reveal);
     return e;
   };
   // on-demand rendering: T-7's textures stream in after the first frames; draw once more when they land
@@ -139,6 +150,7 @@ export function mountMallExtras(root: THREE.Object3D, rooms: LiveRoom[], o: Opts
     setReveal(r) {
       reveal = r;
       entrance.group.visible = r > 0.001;
+      shadows(entrance, r);
       entrance.setReveal(r);
       o.requestRender();
     },
