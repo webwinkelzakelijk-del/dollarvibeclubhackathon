@@ -37,6 +37,7 @@ export function HoloMotion() {
       gsap.ticker.add(tick);
       gsap.ticker.lagSmoothing(0);
 
+      const counters: [HTMLElement, string][] = [];
       const ctx = gsap.context(() => {
         // SplitText headings: masked line rise + a quick char flicker
         const splits: SplitText[] = [];
@@ -78,12 +79,29 @@ export function HoloMotion() {
               onComplete: () => batch.forEach((b) => b.classList.add("hp-in")),
             }),
         });
+        // HUD counters: numbers count up from 0 the first time they scroll into view
+        document.querySelectorAll<HTMLElement>("[data-count]").forEach((el) => {
+          const target = Number(el.textContent?.replace(/[^0-9.]/g, ""));
+          if (!Number.isFinite(target) || target <= 0) return;
+          counters.push([el, el.textContent ?? ""]);
+          const o = { v: 0 };
+          gsap.to(o, {
+            v: target,
+            duration: 1.4,
+            ease: "expo.out",
+            scrollTrigger: { trigger: el, start: "top 95%", once: true },
+            onUpdate: () => void (el.textContent = String(Math.round(o.v))),
+            onComplete: () => void (el.textContent = String(target)),
+          });
+        });
+
         // anything already above the fold when the trigger can't fire
         requestAnimationFrame(() => ScrollTrigger.refresh());
       });
 
       cleanup = () => {
         ctx.revert();
+        counters.forEach(([el, text]) => (el.textContent = text));
         gsap.ticker.remove(tick);
         lenis.destroy();
         root.classList.remove("hp-motion");

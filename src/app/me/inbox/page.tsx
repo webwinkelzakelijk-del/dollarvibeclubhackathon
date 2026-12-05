@@ -20,7 +20,7 @@ export default async function Page({ searchParams }: Props) {
     redirect(`/login?next=${encodeURIComponent(`/me/inbox${qs ? `?${qs}` : ""}`)}`);
   }
   return (
-    <div className="vt-page">
+    <div className="vt-page hp-vtm">
       <SiteHeader user={user} />
       <InboxPage displayName={user.displayName} initial={{ c: one("c"), group: one("group"), tab: one("tab") }} />
     </div>
