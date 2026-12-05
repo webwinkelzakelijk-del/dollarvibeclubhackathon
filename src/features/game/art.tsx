@@ -75,11 +75,17 @@ function HatArt({ hat, color, back }: { hat: Hat; color: string; back: boolean }
 }
 
 /** Tiny line-art visitor. Feet at the bottom centre of a 64x92 box. */
-export function AvatarArt({ look, back = false, npc = false, size = 1 }: { look: Look; back?: boolean; npc?: boolean; size?: number }) {
+export function AvatarArt({ look, back = false, npc = false, size = 1, headOnly = false }: { look: Look; back?: boolean; npc?: boolean; size?: number; headOnly?: boolean }) {
   const color = AVATAR_COLORS[look.color] ?? AVATAR_COLORS[0];
   const outline = npc ? "#566675" : OUT;
   return (
-    <svg className={s.avatarSvg} width={52 * size} height={75 * size} viewBox="0 -6 64 98" aria-hidden>
+    <svg
+      className={s.avatarSvg}
+      width={(headOnly ? 40 : 52) * size}
+      height={(headOnly ? 40 : 75) * size}
+      viewBox={headOnly ? "6 -4 52 52" : "0 -6 64 98"}
+      aria-hidden
+    >
       <ellipse className={s.shadow} cx="32" cy="88" rx="15" ry="5" fill="#000" opacity="0.38" />
       <g className={s.bob}>
         <g className={s.flip}>

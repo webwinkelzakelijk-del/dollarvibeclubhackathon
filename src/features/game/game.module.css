@@ -179,7 +179,7 @@
 /* emote floating above the head */
 .emote {
   position: absolute;
-  bottom: 100%;
+  bottom: calc(100% - 14px);
   left: 50%;
   width: 40px;
   height: 40px;
@@ -402,6 +402,8 @@
   transition: opacity 1s ease;
 }
 .glowPulse {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
   animation: glowPulse 5s ease-in-out infinite;
 }
 @keyframes glowPulse {

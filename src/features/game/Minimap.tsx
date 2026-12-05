@@ -92,12 +92,10 @@ export function Minimap() {
         ×
       </button>
       <svg
-        width={W}
-        height={H}
         viewBox={`${bounds.x} ${bounds.y} ${bounds.w} ${bounds.h}`}
         onClick={onClick}
         onPointerDown={(e) => e.stopPropagation()}
-        style={{ cursor: "pointer", display: "block", maxWidth: "40vw", height: "auto" }}
+        style={{ cursor: "pointer", display: "block", width: `min(${W}px, 38vw)`, aspectRatio: `${W} / ${H}` }}
         role="img"
         aria-label="Minimap: click to move the camera"
       >

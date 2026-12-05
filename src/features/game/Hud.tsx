@@ -155,13 +155,13 @@ function AvatarPanel() {
 }
 
 function EmoteRadial() {
-  const R = 64;
+  const R = 78;
   return (
     <div className="pointer-events-none absolute bottom-1/2 left-1/2 h-0 w-0">
       {EMOTES.map((id, i) => {
-        const ang = Math.PI + (i / (EMOTES.length - 1)) * Math.PI; // left -> over the top -> right
+        const ang = Math.PI * (1.12 + (i / (EMOTES.length - 1)) * 0.76); // fan over the top
         const x = Math.cos(ang) * R;
-        const y = Math.sin(ang) * R - 6;
+        const y = Math.sin(ang) * R - 14;
         return (
           <button
             key={id}
@@ -213,7 +213,7 @@ function Joystick() {
       data-game-ui
       role="application"
       aria-label="Joystick: drag to walk"
-      className="fixed bottom-[120px] left-4 z-[45] grid h-[124px] w-[124px] touch-none select-none place-items-center rounded-full border-2 border-[#F4F1E9]/30 bg-[#121a2c]/60 backdrop-blur-sm"
+      className="fixed bottom-[236px] left-3 z-[45] grid h-[112px] w-[112px] sm:bottom-[120px] sm:left-4 touch-none select-none place-items-center rounded-full border-2 border-[#F4F1E9]/30 bg-[#121a2c]/60 backdrop-blur-sm"
       onPointerDown={(e) => {
         e.stopPropagation();
         e.currentTarget.setPointerCapture(e.pointerId);
@@ -224,7 +224,7 @@ function Joystick() {
       onPointerUp={end}
       onPointerCancel={end}
     >
-      <svg className="pointer-events-none absolute inset-0" viewBox="0 0 124 124" aria-hidden>
+      <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 124 124" aria-hidden>
         <path d="M62 14 l-6 7 h12 Z M62 110 l-6 -7 h12 Z M14 62 l7 -6 v12 Z M110 62 l-7 -6 v12 Z" fill="#F4F1E9" opacity="0.55" />
       </svg>
       <div ref={knob} className="h-14 w-14 rounded-full border-2 border-[#10151D] bg-[#F4F1E9] shadow-[0_4px_0_#566675]" style={{ transition: active ? "none" : "transform .18s ease-out" }} />
@@ -309,9 +309,7 @@ export function Hud() {
           </button>
         </div>
         <button type="button" onClick={() => togglePanel("avatar")} aria-label="Change your avatar" title="Your avatar" className={`${iconBtn} overflow-hidden ${panel === "avatar" ? "bg-white/10" : ""}`}>
-          <div style={{ marginTop: 22 }}>
-            <AvatarArt look={look} size={0.62} />
-          </div>
+          <AvatarArt look={look} size={0.8} headOnly />
         </button>
         <button
           type="button"

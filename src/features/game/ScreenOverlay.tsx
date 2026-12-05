@@ -37,9 +37,9 @@ export function ScreenOverlay() {
           ))}
         </div>
       ) : null}
-      <div className={s.moon} style={{ left: `${bodyX}vw`, top: `${bodyY}vh`, opacity: night ? Math.max(0.25, sky.stars) : 0.55 * (1 - sky.stars) }}>
-        <div className={s.moonFloat}>
-          {night ? (
+      {night ? (
+        <div className={s.moon} style={{ left: `${bodyX}vw`, top: `${bodyY}vh`, opacity: Math.max(0.25, sky.stars) }}>
+          <div className={s.moonFloat}>
             <svg width="64" height="64" viewBox="0 0 64 64" style={{ overflow: "visible" }}>
               <circle cx="32" cy="32" r="34" fill="#9DB4FF" opacity="0.12" />
               <circle cx="32" cy="32" r="22" fill="#9DB4FF" opacity="0.12" />
@@ -47,15 +47,9 @@ export function ScreenOverlay() {
               <circle cx="28" cy="34" r="2.6" fill="#C9C4B6" />
               <circle cx="34" cy="44" r="1.8" fill="#C9C4B6" />
             </svg>
-          ) : (
-            <svg width="72" height="72" viewBox="0 0 72 72" style={{ overflow: "visible", mixBlendMode: "screen" }}>
-              <circle cx="36" cy="36" r="46" fill="#FFD58A" opacity="0.05" />
-              <circle cx="36" cy="36" r="26" fill="#FFD58A" opacity="0.09" />
-              <circle cx="36" cy="36" r="12" fill="#F2C06B" opacity="0.4" />
-            </svg>
-          )}
+          </div>
         </div>
-      </div>
+      ) : null}
       <StampFx />
     </div>
   );

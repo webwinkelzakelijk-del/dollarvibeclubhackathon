@@ -252,7 +252,7 @@ export function useGameEngine(layerRef: React.RefObject<HTMLDivElement | null>) 
   // Counter-scale actors so they stay legible when zoomed out.
   useEffect(() => {
     const apply = (z: number) => {
-      const sc = Math.min(2.4, Math.max(1, 0.8 / Math.max(0.05, z)));
+      const sc = Math.min(1.8, Math.max(1, 0.55 / Math.max(0.05, z)));
       layerRef.current?.style.setProperty("--game-s", sc.toFixed(3));
     };
     apply(world.camera.get().zoom);

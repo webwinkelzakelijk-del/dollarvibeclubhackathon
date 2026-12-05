@@ -247,18 +247,29 @@ export default function Harness() {
                     src={r.artUrl}
                     alt={r.profile.name}
                     draggable={false}
-                    onClick={() => api.enterRoom(r.slug)}
                     style={{
+                      pointerEvents: "none",
                       position: "absolute",
                       left: b.left,
                       top: b.top,
                       width: b.width,
                       height: b.height,
-                      cursor: "pointer",
                       maxWidth: "none",
                       filter: hl?.includes(r.slug) ? "drop-shadow(0 0 12px #F2C06B)" : undefined,
                     }}
                   />
+                  <svg style={{ position: "absolute", left: 0, top: 0, overflow: "visible" }} width="1" height="1">
+                    <polygon
+                      data-room-hit={r.slug}
+                      points={(() => {
+                        const t = cellTop(r.x, r.y);
+                        return `${t.x},${t.y} ${t.x + TILE_W / 2},${t.y + TILE_H / 2} ${t.x},${t.y + TILE_H} ${t.x - TILE_W / 2},${t.y + TILE_H / 2}`;
+                      })()}
+                      fill="transparent"
+                      style={{ cursor: "pointer", pointerEvents: "all" }}
+                      onClick={() => api.enterRoom(r.slug)}
+                    />
+                  </svg>
                   {entered === r.slug ? (
                     <button
                       aria-label={`Meet ${r.profile.ownerName}`}
