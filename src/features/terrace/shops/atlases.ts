@@ -392,7 +392,7 @@ function roundRect(x: CanvasRenderingContext2D, px: number, py: number, w: numbe
 }
 
 /* ---------------------------------------------------------------- room-art atlas */
-const AW = 2048;
+const AW = 1024; // 16 cells of 256 px: one per dressed brand store (render rules: <= 1024 for big surfaces)
 const CELL = 256;
 
 export class ArtAtlas {
