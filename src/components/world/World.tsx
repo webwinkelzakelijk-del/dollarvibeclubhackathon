@@ -629,6 +629,7 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
   const seen = useRef(new Map<string, number>());
   const myId = useRef<string>("");
   const lastPing = useRef(0);
+  const replyTimer = useRef(0);
   const ping = useCallback(() => {
     lastPing.current = Date.now();
     void fetch("/api/presence", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clientId: myId.current }), keepalive: true }).catch(
@@ -673,7 +674,11 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
         seen.current.set(id, Date.now());
         recount();
         // greet newcomers so they see us quickly (jittered, rate-limited)
-        if (isNew && id !== myId.current && Date.now() - lastPing.current > 3000) window.setTimeout(ping, 200 + Math.random() * 1500);
+        if (isNew && id !== myId.current && !replyTimer.current)
+          replyTimer.current = window.setTimeout(() => {
+            replyTimer.current = 0;
+            ping();
+          }, 300 + Math.random() * 1200);
       } else if (evt.type === "room.placed") void onPlaced(typeof evt.payload.slug === "string" ? evt.payload.slug : undefined);
       else if (evt.type === "room.approved") {
         void fetchWorld().then((fresh) => {
