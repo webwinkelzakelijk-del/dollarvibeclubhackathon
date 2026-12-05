@@ -262,7 +262,7 @@
 .vts-avail.is-hiring .vts-avail-status i,
 .vts-hire.is-hiring i {
   background: #5b7cf0;
-  box-shadow: 0 0 0 3px rgba(157, 180, 255, 0.35);
+  box-shadow: 0 0 0 3px rgba(114, 198, 189, 0.35);
 }
 .vts-avail-facts {
   display: flex;

@@ -13,7 +13,7 @@ import { cx } from "@/components/ui/cx";
 export function LeadForm({
   slug,
   ownerName,
-  brand = "#5FB6FF",
+  brand = "#9FD8D1",
   tone = "dark",
   className,
 }: {
@@ -30,7 +30,7 @@ export function LeadForm({
   const light = tone === "light";
   const input = cx(
     "w-full rounded-[3px] border px-3 py-2.5 text-[14px] outline-none transition-colors",
-    light ? "border-[#020814]/15 bg-white text-[#020814] placeholder:text-[#020814]/35 focus:border-[#020814]/45" : "border-white/12 bg-[#030B1C] text-[#DCE6FF] placeholder:text-[#DCE6FF]/30 focus:border-white/40",
+    light ? "border-[#10151d]/15 bg-white text-[#10151d] placeholder:text-[#10151d]/35 focus:border-[#10151d]/45" : "border-white/12 bg-[#0C1017] text-[#F4F1E9] placeholder:text-[#F4F1E9]/30 focus:border-white/40",
   );
 
   async function submit(e: FormEvent) {
@@ -51,9 +51,9 @@ export function LeadForm({
 
   if (state === "sent")
     return (
-      <div className={cx("rounded-[3px] border px-4 py-5 text-center", light ? "border-[#020814]/10 bg-white text-[#020814]" : "border-white/10 bg-white/[0.03] text-[#DCE6FF]", className)} role="status">
+      <div className={cx("rounded-[3px] border px-4 py-5 text-center", light ? "border-[#10151d]/10 bg-white text-[#10151d]" : "border-white/10 bg-white/[0.03] text-[#F4F1E9]", className)} role="status">
         <p className="font-semibold">Message sent</p>
-        <p className={cx("mt-1 text-[13px]", light ? "text-[#020814]/60" : "text-[#DCE6FF]/60")}>
+        <p className={cx("mt-1 text-[13px]", light ? "text-[#10151d]/60" : "text-[#F4F1E9]/60")}>
           {ownerName ? `${ownerName} is` : "The owner is"} notified in their dashboard and will reply to {f.email}.
         </p>
       </div>
@@ -61,7 +61,7 @@ export function LeadForm({
 
   return (
     <form onSubmit={submit} className={cx("space-y-2.5", className)} noValidate aria-labelledby={`${id}-t`}>
-      <p id={`${id}-t`} className={cx("text-[13px] font-semibold", light ? "text-[#020814]" : "text-[#DCE6FF]")}>
+      <p id={`${id}-t`} className={cx("text-[13px] font-semibold", light ? "text-[#10151d]" : "text-[#F4F1E9]")}>
         {ownerName ? `Message ${ownerName}` : "Get in touch"}
       </p>
       <div className="grid gap-2.5 sm:grid-cols-2">
@@ -88,16 +88,16 @@ export function LeadForm({
       >
         {state === "sending" ? "Sending…" : "Send message"}
       </button>
-      <p className={cx("text-center text-[11px]", light ? "text-[#020814]/45" : "text-[#DCE6FF]/40")}>Only the owner sees your message.</p>
+      <p className={cx("text-center text-[11px]", light ? "text-[#10151d]/45" : "text-[#F4F1E9]/40")}>Only the owner sees your message.</p>
     </form>
   );
 }
 
 function inkOn(hex: string): string {
   const n = parseInt(hex.replace("#", "").slice(0, 6), 16);
-  if (Number.isNaN(n)) return "#020814";
+  if (Number.isNaN(n)) return "#10151d";
   const lum = (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
-  return lum > 0.55 ? "#020814" : "#FFFFFF";
+  return lum > 0.55 ? "#10151d" : "#FFFFFF";
 }
 
 export default LeadForm;

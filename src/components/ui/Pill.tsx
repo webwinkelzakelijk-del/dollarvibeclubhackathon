@@ -5,11 +5,11 @@ import { cx } from "./cx";
 export type PillTone = "neutral" | "amber" | "teal" | "coral" | "muted";
 
 const TONE: Record<PillTone, string> = {
-  neutral: "border-[#DCE6FF]/25 text-[#DCE6FF]/85 bg-[#DCE6FF]/[0.04]",
-  amber: "border-[#5FB6FF]/50 text-[#5FB6FF] bg-[#2F8BFF]/10",
+  neutral: "border-[#F4F1E9]/25 text-[#F4F1E9]/85 bg-[#F4F1E9]/[0.04]",
+  amber: "border-[#9FD8D1]/50 text-[#9FD8D1] bg-[#72C6BD]/10",
   teal: "border-[#72C6BD]/50 text-[#72C6BD] bg-[#72C6BD]/10",
   coral: "border-[#F08A7E]/50 text-[#F08A7E] bg-[#F08A7E]/10",
-  muted: "border-[#6E7FA6]/50 text-[#8E9DC0] bg-[#6E7FA6]/10",
+  muted: "border-[#8593A1]/50 text-[#8E9DC0] bg-[#8593A1]/10",
 };
 
 /** HUD tag: square bullet + uppercase mono label. */
