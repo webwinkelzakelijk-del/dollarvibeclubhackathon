@@ -1,5 +1,5 @@
-import { box, chair, cyl, LINE, mix, P, person, plant, pts, quadH, quadU, quadV, r1, roundTable, screenU, screenV, seg, shade, shadow, textV } from "./iso";
-import { IN_U, IN_V, type FloorStyle, type Item, type KitCtx, type KitDraw, type RightWall } from "./shell";
+import { box, chair, cyl, LINE, luminance, mix, P, person, plant, pts, quadH, quadU, quadV, r1, roundTable, screenU, screenV, seg, shade, shadow, textV } from "./iso";
+import { IN_V, type FloorStyle, type Item, type KitCtx, type KitDraw, type RightWall } from "./shell";
 
 export type KitDef = {
   id: string;
@@ -13,7 +13,6 @@ export type KitDef = {
 };
 
 const item = (d: number, svg: string): Item => ({ d, svg });
-const WOOD = "#9A7350";
 const WALNUT = "#6E5039";
 const WHITE = "#F4F1E9";
 const STEEL = "#C9CED4";
@@ -181,7 +180,7 @@ const studio: KitDef = {
         const h0 = 26 + j * 46;
         panels.push(`<polygon points="${quadV(IN_V + 0.001, u0, u0 + 0.1, h0, h0 + 40)}" fill="${(i + j) % 2 ? shade(c.B, -0.45) : "#323A45"}" stroke="${LINE}" stroke-width="0.8"/>`);
       }
-    const onair = `<polygon class="k-onair" points="${quadV(IN_V + 0.002, 0.42, 0.66, 108, 132)}" fill="${c.B === "#FFFFFF" ? "#E0302F" : c.B}" stroke="#FFFFFF" stroke-opacity="0.8" stroke-width="1"/>${textV("ON AIR", 0.54, IN_V + 0.003, 115, 13, "#FFFFFF", { weight: 800, spacing: 2 })}`;
+    const onair = `<polygon class="k-onair" points="${quadV(IN_V + 0.002, 0.42, 0.66, 108, 132)}" fill="${luminance(c.B) > 0.45 ? "#E0302F" : c.B}" stroke="#FFFFFF" stroke-opacity="0.8" stroke-width="1"/>${textV("ON AIR", 0.54, IN_V + 0.003, 115, 13, "#FFFFFF", { weight: 800, spacing: 2 })}`;
     const glow = `<ellipse cx="${r1(P(0.54, IN_V, 120)[0])}" cy="${r1(P(0.54, IN_V, 120)[1])}" rx="52" ry="20" fill="${c.B}" opacity="0.18" class="k-onair"/>`;
     const desk = `${shadow(0.32, 0.66, 0.24, 0.36, 0.06)}${box(0.33, 0.65, 0.25, 0.35, 0, 30, "#232A33")}${box(0.32, 0.66, 0.24, 0.36, 30, 33, "#3A434F")}<polygon points="${quadV(0.36 + 0.0008, 0.33, 0.65, 24, 27)}" fill="${c.B}" class="k-glow"/>`;
     const mon = monitor(0.36, 0.52, 0.28, 33, 76, mix(c.B, "#10151D", 0.15), 0);
@@ -219,7 +218,7 @@ const clinic: KitDef = {
     const sinkTap = cyl(0.3, IN_V + 0.03, 0.006, 40, 52, STEEL);
     const cross = (() => {
       const [x, y] = P(0.74, IN_V + 0.002, 92);
-      return `<g transform="matrix(1,0.5,0,1,${r1(x)},${r1(y)})"><rect x="-14" y="-14" width="28" height="28" rx="7" fill="${c.B}"/><rect x="-3" y="-9" width="6" height="18" rx="1.5" fill="#FFFFFF"/><rect x="-9" y="-3" width="18" height="6" rx="1.5" fill="#FFFFFF"/></g>`;
+      return `<g transform="matrix(1,0.5,0,1,${r1(x)},${r1(y)})"><rect x="-14" y="-14" width="28" height="28" rx="7" fill="${luminance(c.B) > 0.5 ? shade(c.B, -0.6) : c.B}"/><rect x="-3" y="-9" width="6" height="18" rx="1.5" fill="#FFFFFF"/><rect x="-9" y="-3" width="18" height="6" rx="1.5" fill="#FFFFFF"/></g>`;
     })();
     // treatment chair (reclined), facing the viewer-right
     const chairBase = cyl(0.48, 0.44, 0.04, 0, 14, "#E2DDD4");

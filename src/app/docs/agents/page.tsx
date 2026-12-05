@@ -41,8 +41,8 @@ codex mcp add vibetribe --url ${mcp} --bearer-token-env-var VIBETRIBE_API_KEY`;
 }`;
 
   const kits = listKits();
-  const kitCurl = `curl -s -X POST ${origin}/api/v1/drafts \
-  -H "Authorization: Bearer $VT" -H "Content-Type: application/json" \
+  const kitCurl = `curl -s -X POST ${origin}/api/v1/drafts \\
+  -H "Authorization: Bearer $VT" -H "Content-Type: application/json" \\
   -d '{"kit": "cafe", "profile": {"name": "Bean & Byte", "tagline": "Specialty coffee, fast wifi.",
        "ownerName": "Sam", "category": "Coffee", "country": "Belgium",
        "story": "A neighbourhood coffee bar for people who build things.",

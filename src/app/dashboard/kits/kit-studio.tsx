@@ -65,10 +65,12 @@ export function KitStudio(props: {
   const thumbs = useDebounced({ B, A, name: form.name.trim() }, 500);
 
   const [art, setArt] = useState<{ href: string; mainframe: Mainframe } | null>(null);
-  const [rendering, setRendering] = useState(false);
+  const liveKey = JSON.stringify(live);
+  const [doneKey, setDoneKey] = useState("");
+  const rendering = doneKey !== liveKey;
   useEffect(() => {
     const ctl = new AbortController();
-    setRendering(true);
+    const key = JSON.stringify(live);
     fetch(`/api/v1/kits/${live.kit}/render`, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -78,9 +80,11 @@ export function KitStudio(props: {
       .then((r) => (r.ok ? r.json() : Promise.reject(r)))
       .then((j: { svg: string; mainframe: Mainframe }) => {
         setArt({ href: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(j.svg)}`, mainframe: j.mainframe });
-        setRendering(false);
+        setDoneKey(key);
       })
-      .catch(() => setRendering(false));
+      .catch((e) => {
+        if ((e as { name?: string })?.name !== "AbortError") setDoneKey(key);
+      });
     return () => ctl.abort();
   }, [live]);
 
@@ -274,7 +278,7 @@ export function KitStudio(props: {
               ) : result && !result.ok ? (
                 <span className="text-[#F08A7E]">{result.error}</span>
               ) : (
-                <span className="text-[#F4F1E9]/55">Saves a private draft. You can make as many as you like.</span>
+                <span className="hidden text-[#F4F1E9]/55 sm:inline">Saves a private draft. You can make as many as you like.</span>
               )}
             </div>
             <div className="flex shrink-0 gap-2">

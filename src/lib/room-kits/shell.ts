@@ -85,7 +85,7 @@ function signSvg(ctx: KitCtx): string {
   const logoW = ctx.logoPng ? 26 : 0;
   const gap = ctx.logoPng ? 8 : 0;
   let name = ctx.name.trim() || "Your business";
-  let size = Math.max(11, Math.min(24, (avail - logoW - gap) / (name.length * 0.58)));
+  const size = Math.max(11, Math.min(24, (avail - logoW - gap) / (name.length * 0.58)));
   while (name.length > 4 && name.length * 0.58 * size > avail - logoW - gap) name = name.slice(0, -2).trimEnd() + "…";
   const textW = Math.min(avail - logoW - gap, name.length * 0.58 * size);
   const total = logoW + gap + textW;
