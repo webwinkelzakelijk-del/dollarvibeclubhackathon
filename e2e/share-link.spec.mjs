@@ -1,0 +1,115 @@
+// Judge step 7: share link -> profile -> close -> map -> click room -> click mainframe -> profile.
+// Env: BASE_URL, ROOM_SLUG (required), ROOM_NAME (optional, for stricter assertions).
+import { test, expect } from "@playwright/test";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const SLUG = process.env.ROOM_SLUG;
+const NAME = process.env.ROOM_NAME || "";
+const ART = path.join(path.dirname(fileURLToPath(import.meta.url)), "artifacts");
+
+/** Let fonts load and camera / panel transitions finish before a screenshot. */
+async function settle(page) {
+  await page.evaluate(() => (document.fonts ? document.fonts.ready.then(() => true) : true)).catch(() => {});
+  await page.waitForTimeout(1400);
+}
+
+/** Leave a focused room (if any) and return to the whole world map. */
+async function backToMap(page) {
+  for (let i = 0; i < 3; i++) {
+    const back = page.getByRole("button", { name: /world map/i }).first();
+    if (!(await back.isVisible().catch(() => false))) break;
+    await back.click().catch(() => {});
+    await page.waitForTimeout(900);
+    if (await back.isVisible().catch(() => false)) await page.keyboard.press("Escape");
+  }
+  await settle(page);
+}
+
+const profileDialog = (page) => page.locator('[role="dialog"][aria-label*="profile" i]').first();
+
+test("share link -> profile -> map -> room -> mainframe -> profile", async ({ page }, info) => {
+  test.skip(!SLUG, "ROOM_SLUG not set");
+  const shot = (n) => page.screenshot({ path: path.join(ART, `${info.project.name}-${n}.png`) });
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+
+  // 1. open the share link: the public profile is open, no sign-in needed
+  await page.goto(`/p/${encodeURIComponent(SLUG)}`, { waitUntil: "domcontentloaded" });
+  const dialog = profileDialog(page);
+  await expect(dialog, "profile dialog visible on /p/<slug>").toBeVisible();
+  if (NAME) await expect(dialog).toContainText(NAME);
+  await settle(page);
+  await shot("1-share-link-profile");
+
+  // 2. close it: the map is visible and the URL is back to /
+  const close = page.getByRole("button", { name: /close profile/i }).first();
+  // the share link flies the camera in while the panel opens; retry the close until it sticks
+  for (let i = 0; i < 4 && (await dialog.isVisible()); i++) {
+    await close.click().catch(() => {});
+    if (await dialog.waitFor({ state: "hidden", timeout: 2500 }).then(() => true, () => false)) break;
+    await page.keyboard.press("Escape");
+  }
+  await expect(dialog, "profile closes").toBeHidden();
+  await expect.poll(() => new URL(page.url()).pathname, { message: "URL back to / after closing" }).toBe("/");
+  await expect(page.locator(".vt-viewport, [aria-label*='World map' i]").first(), "world map visible").toBeVisible();
+  // if the camera is still inside the room, step back out to the world map first
+  await backToMap(page);
+  await shot("2-map");
+
+  // 3. click the room on the map, then its mainframe hotspot
+  const hotspot = page.locator(NAME ? `button[aria-label="Meet the owner of ${NAME.replace(/"/g, '\\"')}"]` : "button.vt-hotspot").first();
+  {
+    const roomTile = page.locator(`.vt-room[data-slug="${SLUG}"]`).first();
+    const tile = (await roomTile.count()) ? roomTile : page.locator(`[data-slug="${SLUG}"]`).first();
+    await expect(tile, "room tile rendered").toBeAttached();
+    const vp = page.viewportSize();
+    // Points on the room's floor diamond (512x512 canvas coords). Rooms in front can cover parts
+    // of the floor with their props (isometric overlap), so try several until our room opens.
+    const points = [[256, 384], [256, 450], [150, 384], [362, 384], [256, 320], [200, 420], [312, 420], [256, 290], [120, 360], [392, 360]];
+    // pan (drag the map) until the room's floor is near the middle of the screen, like a visitor would
+    for (let i = 0; i < 6; i++) {
+      const box = await tile.boundingBox();
+      if (!box) break;
+      const fx = box.x + box.width / 2;
+      const fy = box.y + box.height * 0.75;
+      let dx = vp.width / 2 - fx;
+      let dy = vp.height / 2 - fy;
+      if (Math.abs(dx) < vp.width * 0.2 && Math.abs(dy) < vp.height * 0.2) break;
+      dx = Math.max(-vp.width * 0.4, Math.min(vp.width * 0.4, dx));
+      dy = Math.max(-vp.height * 0.4, Math.min(vp.height * 0.4, dy));
+      const sx = vp.width / 2 - dx / 2;
+      const sy = vp.height / 2 - dy / 2;
+      await page.mouse.move(sx, sy);
+      await page.mouse.down();
+      await page.mouse.move(sx + dx, sy + dy, { steps: 12 });
+      await page.mouse.up();
+      await page.waitForTimeout(500);
+    }
+    let entered = false;
+    for (const [cx, cy] of points) {
+      const box = await tile.boundingBox();
+      if (!box) throw new Error("room tile has no bounding box");
+      const x = box.x + (cx / 512) * box.width;
+      const y = box.y + (cy / 512) * box.height;
+      if (x < 4 || y < 4 || x > vp.width - 4 || y > vp.height - 4) continue;
+      await page.mouse.click(x, y);
+      entered = await hotspot.waitFor({ state: "visible", timeout: 3500 }).then(() => true, () => false);
+      if (entered) break;
+      // wrong room or nothing: back to the map and try the next point
+      await backToMap(page);
+    }
+    if (!entered) throw new Error(`could not enter room ${SLUG} by clicking its floor`);
+  }
+  await expect(hotspot, "mainframe hotspot visible after entering the room").toBeVisible();
+  await settle(page);
+  await shot("3-room");
+  await hotspot.click();
+  await expect(profileDialog(page), "profile visible again after clicking the mainframe").toBeVisible();
+  if (NAME) await expect(profileDialog(page)).toContainText(NAME);
+  await settle(page);
+  await shot("4-mainframe-profile");
+
+  if (errors.length) info.annotations.push({ type: "console-errors", description: errors.slice(0, 5).join(" | ") });
+});
