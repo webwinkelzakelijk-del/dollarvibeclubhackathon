@@ -25,6 +25,7 @@ export type Engine = {
   pick: (ndcX: number, ndcY: number) => string | null;
   buildingTopY: (slug: string) => number;
   isDetailed: () => boolean;
+  renderNow: () => void;
   stats: EngineStats;
   dispose: () => void;
 };
@@ -122,6 +123,12 @@ export async function createEngine(
     needs = false;
     if (animating > 0 || needs) schedule();
     else last = 0;
+  };
+  /** Draw a frame right now (synchronously) — used for the very first frame so it never waits on a busy main thread. */
+  const renderNow = () => {
+    cancelAnimationFrame(raf);
+    raf = 0;
+    frame(performance.now());
   };
   const schedule = () => {
     if (!raf && !hidden) raf = requestAnimationFrame(frame);
@@ -392,6 +399,7 @@ export async function createEngine(
     pick: (x, y) => city.pick(x, y) ?? null,
     buildingTopY: (slug) => city.buildingTopY(slug) ?? 0.3,
     isDetailed: () => detailed,
+    renderNow,
     dispose() {
       disposed = true;
       hlEdges.geometry.dispose();

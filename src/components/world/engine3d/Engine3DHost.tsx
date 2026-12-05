@@ -58,7 +58,9 @@ export default function Engine3DHost({
     const t0 = performance.now();
     (async () => {
       try {
+        performance.mark("vt3d:host-effect");
         const { createEngine } = await import("./shell");
+        performance.mark("vt3d:shell-loaded");
         const { w, h } = size();
         const L = latest.current;
         const engine = await createEngine(canvas, {
@@ -73,10 +75,12 @@ export default function Engine3DHost({
             if (e) onApi({ pick: e.pick, buildingTopY: e.buildingTopY, version: Date.now() });
           },
         });
+        performance.mark("vt3d:engine-created");
         if (disposed) return engine.dispose();
         engineRef.current = engine;
         const c = camera.getCamera();
         engine.setCamera(c.x, c.y, c.z);
+        engine.renderNow();
         engine.setFocused(L.focused);
         offCam = camera.onCameraChange((s) => engine.setCamera(s.x, s.y, s.z));
         onApi({ pick: engine.pick, buildingTopY: engine.buildingTopY, version: Date.now() });

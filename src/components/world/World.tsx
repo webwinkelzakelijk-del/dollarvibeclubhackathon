@@ -40,7 +40,17 @@ import type { EngineApi } from "./engine3d/types";
 import { worldToStagePx } from "@/lib/city3d";
 
 /** engine=3d: three.js + the shell load only when the 3D engine is switched on. */
-const Engine3DHost = lazy(() => import("./engine3d/Engine3DHost"));
+const loadEngineHost = () => import("./engine3d/Engine3DHost");
+const Engine3DHost = lazy(loadEngineHost);
+let preloaded3d = false;
+/** Start downloading the 3D host + three.js shell + placeholder in parallel (called during the first render). */
+function preload3d() {
+  if (preloaded3d || typeof window === "undefined") return;
+  preloaded3d = true;
+  void loadEngineHost();
+  void import("./engine3d/shell");
+  void import("./engine3d/placeholder");
+}
 import { brandOf, daylightAt, daylightFromUrl } from "./daylight";
 
 export { useWorld } from "@/extensions/world-context";
@@ -222,6 +232,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
   const [EXTENSIONS, setExtensions] = useState<WorldExtension[]>([]);
   /* ------------------------------ engine (2D DOM map / 3D three.js) ------------------------------ */
   const [engineMode, setEngineMode] = useState<EngineMode>(engine3dHint ? "3d" : "2d");
+  if (engine3dHint) preload3d();
   const [engineApi, setEngineApi] = useState<EngineApi | null>(null);
   const engineApiRef = useRef<EngineApi | null>(null);
   const is3d = engineMode === "3d";
@@ -412,19 +423,40 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
         .then((m) => !cancelled && setExtensions(m.EXTENSIONS))
         .catch((e) => console.warn("[world] plugins failed to load", e));
     const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
-    const id = w.requestIdleCallback ? w.requestIdleCallback(load, { timeout: 1500 }) : window.setTimeout(load, 300);
+    // engine=3d: plugins wait for the first 3D frame (the host flags it on <html>) so they never delay it
+    const delay3d = engine3dHint ? 2500 : 0;
+    let started = false;
+    const go = () => {
+      if (started) return 0;
+      started = true;
+      return w.requestIdleCallback ? w.requestIdleCallback(load, { timeout: 1500 }) : window.setTimeout(load, 300);
+    };
+    let id = 0;
+    const t3 = window.setTimeout(() => (id = go()), delay3d);
+    const poll = engine3dHint
+      ? window.setInterval(() => {
+          if (document.querySelector(".vt-world.engine-3d-ready")) {
+            clearTimeout(t3);
+            clearInterval(poll);
+            id = go();
+          }
+        }, 100)
+      : 0;
     return () => {
       cancelled = true;
+      clearTimeout(t3);
+      clearInterval(poll);
       if (!w.requestIdleCallback) clearTimeout(id);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- engine3dHint is a server prop (stable)
   }, []);
 
-  const engineExplicit = useRef(false);
+  const [engineExplicit, setEngineExplicit] = useState(false);
   useEffect(() => {
     const c = chooseEngine();
-    engineExplicit.current = c.explicit;
-    if (c.reason && (c.explicit || engine3dHint)) toast(`${c.reason} — showing the 2D map.`, { tone: "plain" });
     // eslint-disable-next-line react-hooks/set-state-in-effect -- client capability check
+    setEngineExplicit(c.explicit);
+    if (c.reason && (c.explicit || engine3dHint)) toast(`${c.reason} — showing the 2D map.`, { tone: "plain" });
     setEngineMode(c.mode);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [toast]);
@@ -463,7 +495,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
       return;
     }
     setExplicitEngine(next);
-    engineExplicit.current = true;
+    setEngineExplicit(true);
     if (next === "2d") {
       engineApiRef.current = null;
       setEngineApi(null);
@@ -1107,7 +1139,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
                   hovered={hover?.kind === "room" ? hover.slug : null}
                   onApi={onEngineApi}
                   onFail={onEngineFail}
-                  probe={!engineExplicit.current}
+                  probe={!engineExplicit}
                   onProbe={onProbe}
                 />
               </Suspense>
