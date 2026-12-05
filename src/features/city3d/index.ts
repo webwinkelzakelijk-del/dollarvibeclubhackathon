@@ -71,6 +71,8 @@ export type CityHandle = {
   /** terrace mall: the plaza stage LED wall (world rect facing +Z) for in-world billboard content */
   stageScreen?: () => { center: { x: number; y: number; z: number }; width: number; height: number };
   setSponsored?: (slugs: string[]) => void;
+  /** play the live construction for a room's storefront; returns its duration in ms */
+  construct?: (slug: string) => number;
   slotOf?: (slug: string) => TerraceSlot | null;
   update: (rooms: LiveRoom[]) => void;
   pick: (ndcX: number, ndcY: number) => string | null;
@@ -463,7 +465,21 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
 
   // ---------------------------------------------------------------- terrace mall storefronts
   const sfKit = createStorefrontKit(cityMat, ctx.requestRender, ctx.renderer.capabilities.getMaxAnisotropy());
-  const storefronts = new Map<number, { out: StorefrontOutput; key: string; slug: string | null; slot: TerraceSlot }>();
+  const storefronts = new Map<number, { out: StorefrontOutput; key: string; slug: string | null; slot: TerraceSlot; tier?: number }>();
+  /** run the construction / growth sequence on a storefront (clip reveal, beam, sparks); returns ms */
+  function startStorefrontFx(slug: string, mode: "build" | "grow", from?: number): number {
+    const s = [...storefronts.values()].find((x) => x.slug === slug);
+    if (!s) return 0;
+    const obj = s.out.object as THREE.Object3D;
+    const brand = rooms.find((r) => r.slug === slug)?.profile.brand?.primary ?? "#F2C06B";
+    storefrontLayer.remove(obj);
+    fx.get(slug)?.c.dispose();
+    const c = new Construction(obj, s.slot.position.x, (s.slot.box.z0 + s.slot.box.z1) / 2, s.out.topY, Math.max(1, Math.round((s.out.topY - s.slot.position.y) / 0.3)), brand, editor ? "low" : quality, from ?? s.slot.position.y, mode);
+    fx.set(slug, { c, owned: [] });
+    root.add(c.group);
+    startAnim();
+    return Math.round((editor || quality === "low" ? (mode === "grow" ? 1.1 : 0.8) : mode === "grow" ? 1.1 : 3.5) * 1000);
+  }
   const storefrontLayer = new THREE.Group();
   storefrontLayer.name = "storefronts";
   root.add(storefrontLayer);
@@ -480,6 +496,9 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
       const key = JSON.stringify([slot.premium, slug, tier, room?.profile.name, room?.profile.brand, room?.profile.building?.signText, room?.artUrl, quality, slug === hidden]);
       const prev = storefronts.get(slot.order);
       if (prev?.key === key) continue;
+      // live construction: a new neighbour moved in (available -> room), or the storefront grew a tier
+      const fxMode: "build" | "grow" | null = !mountedReady || !slug ? null : !prev || !prev.slug ? "build" : prev.slug === slug && tier > (prev.tier ?? 1) ? "grow" : null;
+      const fromY = prev && fxMode === "grow" ? prev.out.topY : slot.position.y;
       if (prev) {
         storefrontLayer.remove(prev.out.object as THREE.Object3D);
         prev.out.dispose();
@@ -494,7 +513,8 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
       const obj = out.object as THREE.Object3D;
       obj.visible = !slug || slug !== hidden;
       storefrontLayer.add(obj);
-      storefronts.set(slot.order, { out, key, slug, slot });
+      storefronts.set(slot.order, { out, key, slug, slot, tier });
+      if (fxMode && slug) startStorefrontFx(slug, fxMode, fromY);
     }
     for (const [k, s] of storefronts)
       if (!seen.has(k)) {
@@ -543,6 +563,21 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
   function finishFx(slug: string) {
     const f = fx.get(slug);
     if (!f) return;
+    if (mall) {
+      root.remove(f.c.group);
+      f.c.dispose();
+      fx.delete(slug);
+      const s = [...storefronts.values()].find((x) => x.slug === slug);
+      if (s) {
+        s.out.dispose();
+        storefronts.delete(s.slot.order);
+      }
+      const ready = mountedReady;
+      mountedReady = false; // re-render without re-triggering the sequence
+      rebuildStorefronts();
+      mountedReady = ready;
+      return;
+    }
     root.remove(f.c.group);
     f.c.group.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
     f.c.dispose();
@@ -788,6 +823,10 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
       if (!kit) e.group.visible = false;
       root.add(rig.group);
       ctx.requestRender();
+    },
+    construct(slug) {
+      if (!mall) return 0;
+      return startStorefrontFx(slug, "build");
     },
     skipConstruction() {
       for (const f of fx.values()) f.c.skip();
