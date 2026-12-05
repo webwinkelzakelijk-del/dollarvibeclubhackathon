@@ -6,7 +6,7 @@ import { cellTop, roomArtBox, TILE_H, TILE_W, worldToCell } from "@/lib/iso";
 import type { LiveRoom } from "@/lib/rooms";
 import { ago, graphEdges, isNewArrival, type Match } from "./match";
 import { routeBetween, type Route } from "./routing";
-import { ensureMatches, hoverStore, matchesStore, tourStore, useStore } from "./store";
+import { ensureMatches, hoverStore, matchesStore, tourStore, useNow, useReducedMotion, useStore } from "./store";
 import { DiscoveryStyles } from "./styles";
 
 /* ---------------------------------- model ----------------------------------- */
@@ -14,7 +14,15 @@ import { DiscoveryStyles } from "./styles";
 type Walk = { a: string; b: string; score: number; intro: string; route: Route };
 type Model = { walks: Walk[]; bounds: { left: number; top: number; width: number; height: number } };
 
-const modelCache = { key: "", model: null as Model | null };
+const modelCache = new Map<string, Model>();
+function cachedModel(key: string, build: () => Model): Model {
+  const hit = modelCache.get(key);
+  if (hit) return hit;
+  const m = build();
+  modelCache.clear();
+  modelCache.set(key, m);
+  return m;
+}
 
 /** Routed walkways for the current match graph; memoised module-wide so Ground + Sky share one computation. */
 function useWalkways(): Model | null {
@@ -25,7 +33,7 @@ function useWalkways(): Model | null {
   return useMemo(() => {
     if (!data || !rooms.length) return null;
     const key = `${worldKey}#${data.sig}#${data.source}#${Object.values(data.matches).flat().length}`;
-    if (modelCache.key === key && modelCache.model) return modelCache.model;
+    return cachedModel(key, () => {
     const by = new Map(rooms.map((r) => [r.slug, r]));
     const xs = rooms.map((r) => r.x).concat([0, 1]);
     const ys = rooms.map((r) => r.y).concat([0, 1]);
@@ -45,9 +53,8 @@ function useWalkways(): Model | null {
       walks,
       bounds: { left, top, width: Math.max(...corners.map((c) => c.x)) - left, height: Math.max(...corners.map((c) => c.y)) - top },
     };
-    modelCache.key = key;
-    modelCache.model = model;
     return model;
+    });
   }, [data, rooms, worldKey]);
 }
 
@@ -62,19 +69,6 @@ function useActiveSlug(): { slug: string | null; why: "hover" | "tour" | "entere
   if (enteredSlug) return { slug: enteredSlug, why: "entered" };
   if (profileSlug) return { slug: profileSlug, why: "profile" };
   return { slug: null, why: null };
-}
-
-function useReducedMotion(): boolean {
-  const [r, setR] = useState(false);
-  useEffect(() => {
-    const mq = window.matchMedia?.("(prefers-reduced-motion: reduce)");
-    if (!mq) return;
-    setR(mq.matches);
-    const on = () => setR(mq.matches);
-    mq.addEventListener("change", on);
-    return () => mq.removeEventListener("change", on);
-  }, []);
-  return r;
 }
 
 /** Room silhouette in 512-canvas units: floor diamond + props rising above it. */
@@ -194,7 +188,7 @@ export function WalkwaysGround() {
         </defs>
         <g className="vtd-net" fill="none" strokeLinecap="round" strokeLinejoin="round">
           {model.walks.map((w) => (
-            <path key={w.a + w.b} d={w.route.d} stroke={`url(#${gid(w, "g")})`} strokeOpacity={0.18} strokeWidth={24} />
+            <path key={w.a + w.b} d={w.route.d} stroke={`url(#${gid(w, "g")})`} strokeOpacity={0.14} strokeWidth={14} vectorEffect="non-scaling-stroke" />
           ))}
         </g>
       </svg>
@@ -219,8 +213,10 @@ export function WalkwaysSky() {
   const active = slug ? model.walks.filter((w) => isMine(w, slug, data?.matches[slug])) : [];
   const activeKeys = new Set(active.map((w) => w.a + "|" + w.b));
   const { left, top, width, height } = model.bounds;
-  const labelScale = Math.min(2.2, Math.max(0.7, 0.9 / zoom));
-  const showLabels = Boolean(slug) && (why === "hover" || why === "entered");
+  // labels and dots keep a constant on-screen size at every zoom level
+  const labelScale = 0.95 / zoom;
+  const px = (n: number) => n / zoom;
+  const showLabels = Boolean(slug) && why === "hover";
   const ends = new Map<string, { x: number; y: number; c: string }>();
   for (const w of model.walks) {
     const p0 = w.route.points[0];
@@ -242,10 +238,10 @@ export function WalkwaysSky() {
           {model.walks
             .filter((w) => !activeKeys.has(w.a + "|" + w.b))
             .map((w) => (
-              <path key={w.a + w.b} d={w.route.d} stroke={`url(#${gid(w, "s")})`} strokeOpacity={0.34} strokeWidth={2.5} />
+              <path key={w.a + w.b} d={w.route.d} stroke={`url(#${gid(w, "s")})`} strokeOpacity={0.4} strokeWidth={1.6} vectorEffect="non-scaling-stroke" />
             ))}
           {[...ends.values()].map((e) => (
-            <circle key={`${e.x},${e.y}`} cx={e.x} cy={e.y} r={4.5} fill={e.c} opacity={0.8} />
+            <circle key={`${e.x},${e.y}`} cx={e.x} cy={e.y} r={px(3)} fill={e.c} opacity={0.85} />
           ))}
         </g>
         {/* the active room's recommended connections */}
@@ -256,14 +252,14 @@ export function WalkwaysSky() {
           const p1 = w.route.points[w.route.points.length - 1];
           return (
             <g key={`a-${w.a}|${w.b}`} fill="none" strokeLinecap="round" strokeLinejoin="round">
-              <path d={w.route.d} stroke={`url(#${gid(w, "s")})`} strokeOpacity={0.22} strokeWidth={16} />
-              <path d={w.route.d} stroke={`url(#${gid(w, "s")})`} strokeOpacity={0.95} strokeWidth={3.5} />
+              <path d={w.route.d} stroke={`url(#${gid(w, "s")})`} strokeOpacity={0.2} strokeWidth={8} vectorEffect="non-scaling-stroke" />
+              <path d={w.route.d} stroke={`url(#${gid(w, "s")})`} strokeOpacity={0.95} strokeWidth={2.6} vectorEffect="non-scaling-stroke" />
               {!reduced && (
-                <path d={w.route.d} stroke="#FFFFFF" strokeOpacity={0.8} strokeWidth={3.5} strokeDasharray="6 34" className="vtd-flow" style={forward ? undefined : { animationDirection: "reverse" }} />
+                <path d={w.route.d} stroke="#FFFFFF" strokeOpacity={0.75} strokeWidth={px(2.5)} strokeDasharray="6 34" className="vtd-flow" style={forward ? undefined : { animationDirection: "reverse" }} />
               )}
               {!reduced &&
                 [0, 0.5].map((off) => (
-                  <circle key={off} r={6} fill="#FFFFFF" opacity={0.9}>
+                  <circle key={off} r={px(4)} fill="#FFFFFF" opacity={0.9}>
                     <animateMotion dur={`${dur}s`} begin={`${-off * dur}s`} repeatCount="indefinite" path={w.route.d} keyPoints={forward ? "0;1" : "1;0"} keyTimes="0;1" calcMode="linear" />
                   </circle>
                 ))}
@@ -272,8 +268,8 @@ export function WalkwaysSky() {
                 { p: p1, c: brandOf(by.get(w.b)) },
               ].map(({ p, c }, i) => (
                 <g key={i}>
-                  <circle className={reduced ? undefined : "vtd-node"} cx={p.x} cy={p.y} r={14} fill={c} opacity={0.3} />
-                  <circle cx={p.x} cy={p.y} r={7} fill={c} stroke="#F4F1E9" strokeWidth={2} />
+                  <circle className={reduced ? undefined : "vtd-node"} cx={p.x} cy={p.y} r={px(11)} fill={c} opacity={0.3} />
+                  <circle cx={p.x} cy={p.y} r={px(5.5)} fill={c} stroke="#F4F1E9" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
                 </g>
               ))}
             </g>
@@ -327,12 +323,7 @@ export function WalkwaysSky() {
 export function DiscoveryTile({ room }: RoomProps) {
   const { slug } = useActiveSlug();
   const data = useStore(matchesStore);
-  const [now, setNow] = useState<number | null>(null);
-  useEffect(() => {
-    setNow(Date.now());
-    const t = setInterval(() => setNow(Date.now()), 60_000);
-    return () => clearInterval(t);
-  }, []);
+  const now = useNow();
   const isMatch = Boolean(slug && slug !== room.slug && data?.matches[slug]?.some((m) => m.slug === room.slug));
   const isNew = now !== null && isNewArrival(room, now);
   if (!isMatch && !isNew) return null;

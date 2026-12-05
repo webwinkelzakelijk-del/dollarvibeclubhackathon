@@ -109,6 +109,15 @@ export function DiscoveryActions({ room }: RoomProps) {
     return () => window.removeEventListener("pointerdown", down);
   }, [open]);
 
+  const introduce = () => {
+    // The host keys its profile panel by slug, so re-opening the same profile doesn't switch tabs: click the tab instead.
+    const tab = [...document.querySelectorAll<HTMLElement>('[role="tab"]')].find((b) => b.textContent?.trim() === "Neighbours");
+    if (world.profileSlug === room.slug && tab) {
+      tab.click();
+      tab.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    } else world.openProfile(room.slug, "neighbours");
+  };
+
   const needLogin = (what: string) => {
     world.toast(`Sign in to ${what}.`, { tone: "info" });
     window.setTimeout(() => (window.location.href = loginHref()), 900);
@@ -117,7 +126,7 @@ export function DiscoveryActions({ room }: RoomProps) {
   return (
     <div className="vtd" ref={ref} style={{ display: "contents" }}>
       <DiscoveryStyles />
-      <button type="button" className="vtd-btn" onClick={() => world.openProfile(room.slug, "neighbours")} title="Neighbours this business should meet">
+      <button type="button" className="vtd-btn" onClick={() => introduce()} title="Neighbours this business should meet">
         <IconHandshake size={18} /> Introduce me
       </button>
       <button

@@ -189,3 +189,46 @@ export function loginHref(): string {
   if (typeof window === "undefined") return "/login";
   return `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
 }
+
+/* --------------------------------- clock / media -------------------------------- */
+
+let nowValue: number | null = null;
+const nowSubs = new Set<() => void>();
+let nowTimer: ReturnType<typeof setInterval> | undefined;
+function subscribeNow(cb: () => void) {
+  nowSubs.add(cb);
+  if (nowValue === null) nowValue = Date.now();
+  nowTimer ??= setInterval(() => {
+    nowValue = Date.now();
+    for (const l of nowSubs) l();
+  }, 60_000);
+  queueMicrotask(cb);
+  return () => {
+    nowSubs.delete(cb);
+    if (!nowSubs.size) {
+      clearInterval(nowTimer);
+      nowTimer = undefined;
+    }
+  };
+}
+/** Minute-resolution clock; null during SSR / first paint (time-based UI is computed on the client). */
+export function useNow(): number | null {
+  return useSyncExternalStore(
+    subscribeNow,
+    () => nowValue,
+    () => null,
+  );
+}
+
+function subscribeReduced(cb: () => void) {
+  const mq = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+  mq?.addEventListener("change", cb);
+  return () => mq?.removeEventListener("change", cb);
+}
+export function useReducedMotion(): boolean {
+  return useSyncExternalStore(
+    subscribeReduced,
+    () => Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches),
+    () => false,
+  );
+}

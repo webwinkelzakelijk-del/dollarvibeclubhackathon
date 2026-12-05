@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useWorld } from "@/extensions/world-context";
 import { flyTo, setHighlight, setMuted } from "./actions";
 import { IconClose, IconNext, IconPause, IconPlay, IconPrev, IconSound } from "./icons";
@@ -85,6 +86,8 @@ function TourCard() {
   // narration
   useEffect(() => {
     clearTimeout(timer.current);
+    // reset the caption highlight for the new stop
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setCharAt(-1);
     if (!playing || !stop) {
       window.speechSynthesis?.cancel();
@@ -149,6 +152,15 @@ function TourCard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tour.index, playing, tour.muted, runId, script]);
 
+  const togglePlay = useCallback(() => {
+    const s = tourStore.get();
+    if (s.status === "playing") tourStore.set({ ...s, status: "paused" });
+    else {
+      tourStore.set({ ...s, status: "playing" });
+      setRunId((n) => n + 1);
+    }
+  }, []);
+
   // keyboard: space pause, arrows, Esc
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -163,20 +175,11 @@ function TourCard() {
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [exit, go]);
+  }, [exit, go, togglePlay]);
 
   // cleanup on unmount
   useEffect(() => () => window.speechSynthesis?.cancel(), []);
 
-  const togglePlay = () => {
-    const s = tourStore.get();
-    if (s.status === "playing") tourStore.set({ ...s, status: "paused" });
-    else {
-      tourStore.set({ ...s, status: "playing" });
-      setRunId((n) => n + 1);
-    }
-  };
 
   const words = useMemo(() => {
     const out: { w: string; start: number }[] = [];
@@ -194,6 +197,7 @@ function TourCard() {
     <>
       <DiscoveryStyles />
       <div className="vtd-vignette" />
+      {createPortal(
       <div className="vtd vtd-tour" role="region" aria-label="Guided tour" aria-live="polite" data-vt-ui>
         <div className="vtd-tour-card">
           <div className="vtd-progress" aria-hidden>
@@ -281,7 +285,9 @@ function TourCard() {
             )}
           </div>
         </div>
-      </div>
+      </div>,
+      document.body,
+      )}
     </>
   );
 }

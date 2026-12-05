@@ -1,4 +1,5 @@
 "use client";
+/* eslint-disable react-hooks/refs, react-hooks/set-state-in-effect -- throwaway dev harness */
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { WorldContext } from "@/extensions/world-context";
 import { EXTENSIONS } from "@/extensions/registry";

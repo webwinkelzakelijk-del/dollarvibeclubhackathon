@@ -15,6 +15,7 @@ import {
   prefetchTour,
   savedStore,
   toggleBookmark,
+  useNow,
   tourStore,
   useStore,
   type Panel,
@@ -29,17 +30,10 @@ export function DiscoveryHud() {
   const panel = useStore(panelStore);
   const tour = useStore(tourStore);
   const saved = useStore(savedStore);
-  const [now, setNow] = useState<number | null>(null);
+  const now = useNow();
   const [rollKey, setRollKey] = useState(0);
   const [shared, setShared] = useState<string[] | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
-
-  // clock for "new arrivals" (computed on the client from timestamps)
-  useEffect(() => {
-    setNow(Date.now());
-    const t = setInterval(() => setNow(Date.now()), 60_000);
-    return () => clearInterval(t);
-  }, []);
 
   // remember visited rooms (for the dice)
   useEffect(() => {
@@ -68,6 +62,8 @@ export function DiscoveryHud() {
       .map((s) => s.trim())
       .filter((s) => world.roomBySlug(s));
     if (!slugs.length) return;
+    // one-off sync from the URL once rooms are known
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setShared(slugs);
     setHighlight(world, "shared", slugs);
     const first = world.roomBySlug(slugs[0]);
@@ -106,11 +102,8 @@ export function DiscoveryHud() {
     window.history.replaceState(null, "", url.toString());
   };
 
-  return (
-    <div className="vtd vtd-hud" ref={rootRef} data-vt-ui>
-      <DiscoveryStyles />
-      <div className="vtd-bar">
-        <SearchBox onFocus={() => panelStore.set("search")} />
+  const iconButtons = (where: "top" | "bottom") => (
+    <span className={`vtd-icons vtd-icons-${where}`}>
         <button
           type="button"
           className="vtd-btn icon"
@@ -134,6 +127,15 @@ export function DiscoveryHud() {
         <button type="button" className="vtd-btn icon" title="Saved rooms & collections" aria-label="Saved" aria-expanded={panel === "saved"} onClick={() => toggle("saved")}>
           <IconBookmark filled={saved.bookmarks.length > 0} />
         </button>
+    </span>
+  );
+
+  return (
+    <div className="vtd vtd-hud" ref={rootRef} data-vt-ui>
+      <DiscoveryStyles />
+      <div className="vtd-bar vtd-bar-top">
+        <SearchBox onFocus={() => panelStore.set("search")} />
+        {iconButtons("top")}
       </div>
       <div className="vtd-bar">
         <button
@@ -149,6 +151,7 @@ export function DiscoveryHud() {
           <IconTour size={18} />
           {tour.status === "loading" ? "Preparing tour…" : touring ? "Tour in progress" : "Guided tour"}
         </button>
+        {iconButtons("bottom")}
         {shared && (
           <span className="vtd-chipbar">
             <IconMap size={16} />
@@ -162,7 +165,7 @@ export function DiscoveryHud() {
         )}
       </div>
       {panel === "search" && <SearchPanel />}
-      {panel === "new" && <NewPanel rooms={newRooms} now={now ?? Date.now()} />}
+      {panel === "new" && <NewPanel rooms={newRooms} now={now ?? 0} />}
       {panel === "saved" && <SavedPanel />}
     </div>
   );
