@@ -9,16 +9,30 @@ import { createKitDraft, submitKitDraft, type KitActionResult } from "./actions"
 
 type Samples = Record<string, { name: string; category: string }>;
 
+type ImportResult = {
+  importId: string;
+  url: string;
+  profile: { name: string; tagline?: string; category: string; website: string; cta: { label: string; url: string } };
+  brand: { primary: string; accent: string; logo?: string };
+  building: NonNullable<Profile["building"]>;
+  kit: string;
+  suggestions: { story?: string };
+  warnings: string[];
+  confidence: "high" | "medium" | "low";
+};
+
 const PRESETS = ["#1F4E3D", "#C2622D", "#D9667A", "#E0302F", "#2BA79A", "#2F6BFF", "#1C1F24", "#7C3AED", "#C8A25A"];
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const MAX_LOGO = 140 * 1024;
 
+/** Debounce by VALUE (JSON key), not object identity, so unrelated re-renders don't reset the timer. */
 function useDebounced<T>(value: T, ms: number): T {
+  const key = JSON.stringify(value);
   const [v, setV] = useState(value);
   useEffect(() => {
-    const t = setTimeout(() => setV(value), ms);
+    const t = setTimeout(() => setV(JSON.parse(key) as T), ms);
     return () => clearTimeout(t);
-  }, [value, ms]);
+  }, [key, ms]);
   return v;
 }
 
@@ -41,6 +55,11 @@ export function KitStudio(props: {
   const [logo, setLogo] = useState<string | undefined>(initialBrand?.logo);
   const [logoErr, setLogoErr] = useState<string | null>(null);
   const [form, setForm] = useState<ProfileForm>(() => profileToForm(props.initialProfile));
+  const [building, setBuilding] = useState<Profile["building"]>(props.initialProfile?.building);
+  const [importUrl, setImportUrl] = useState(props.initialProfile?.website ?? "");
+  const [importing, setImporting] = useState(false);
+  const [imported, setImported] = useState<ImportResult | null>(null);
+  const [importErr, setImportErr] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [result, setResult] = useState<KitActionResult | null>(null);
   const [submitted, setSubmitted] = useState<KitActionResult | null>(null);
@@ -102,10 +121,45 @@ export function KitStudio(props: {
     reader.readAsDataURL(file);
   };
 
+  const runImport = async () => {
+    setImportErr(null);
+    setImporting(true);
+    try {
+      const res = await fetch("/api/brand/import", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: importUrl }) });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j.error ?? `Import failed (HTTP ${res.status})`);
+      const r = j as ImportResult;
+      setImported(r);
+      setBrandTouched(true);
+      setPrimary(r.brand.primary);
+      setAccent(r.brand.accent);
+      if (r.brand.logo) setLogo(r.brand.logo);
+      setBuilding(r.building);
+      if (kits.some((k) => k.id === r.kit)) setKit(r.kit);
+      // Fill only empty fields: never overwrite what the member already typed.
+      setForm((f) => ({
+        ...f,
+        name: f.name || r.profile.name,
+        tagline: f.tagline || (r.profile.tagline ?? ""),
+        category: f.category || r.profile.category,
+        website: f.website || r.profile.website,
+        ctaLabel: f.ctaLabel || r.profile.cta.label,
+        ctaUrl: f.ctaUrl || r.profile.cta.url,
+        story: f.story || (r.suggestions.story ?? ""),
+      }));
+      setResult(null);
+    } catch (e) {
+      setImportErr((e as Error).message);
+    } finally {
+      setImporting(false);
+    }
+  };
+
   const create = () => {
     setResult(null);
     setSubmitted(null);
-    const profile = { ...toProfile(form), brand: { primary: B.toUpperCase(), accent: A.toUpperCase(), ...(logo ? { logo } : {}) } };
+    const bld = building ? { ...building, facade: brandTouched ? B.toUpperCase() : building.facade ?? B.toUpperCase(), accent: brandTouched ? A.toUpperCase() : building.accent, logoOnFacade: !!logo && building.logoOnFacade !== false } : undefined;
+    const profile = { ...toProfile(form), brand: { primary: B.toUpperCase(), accent: A.toUpperCase(), ...(logo ? { logo } : {}) }, ...(bld ? { building: bld } : {}) };
     const parsed = ProfileSchema.safeParse(profile);
     if (!parsed.success) {
       const e: Record<string, string> = {};
@@ -181,6 +235,54 @@ export function KitStudio(props: {
 
         {/* Controls */}
         <section className="flex min-w-0 flex-col gap-8">
+          <Step n={0} title="Import from your website" note="optional · fills brand, logo and kit">
+            <form
+              className="flex flex-col gap-2 sm:flex-row"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!importing && importUrl.trim()) void runImport();
+              }}
+            >
+              <input
+                value={importUrl}
+                onChange={(e) => setImportUrl(e.target.value)}
+                placeholder="yourbusiness.com"
+                inputMode="url"
+                autoCapitalize="none"
+                spellCheck={false}
+                aria-label="Your website"
+                className="h-11 min-w-0 flex-1 rounded-xl border border-[#F4F1E9]/15 bg-[#10151D] px-3.5 text-[15px] text-[#F4F1E9] outline-none transition placeholder:text-[#F4F1E9]/30 focus:border-[#72C6BD] focus:ring-2 focus:ring-[#72C6BD]/25"
+              />
+              <button type="submit" disabled={importing || !importUrl.trim()} className="h-11 shrink-0 rounded-xl border border-[#72C6BD]/60 px-4 text-sm font-semibold text-[#72C6BD] transition hover:bg-[#72C6BD]/10 disabled:opacity-45">
+                {importing ? "Reading your site…" : "Import"}
+              </button>
+            </form>
+            {importErr && <p className="mt-2 text-sm text-[#F08A7E]" role="alert">{importErr}</p>}
+            {imported && (
+              <div className="vt-ink mt-3 flex items-start gap-3 rounded-xl p-3" aria-live="polite">
+                <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-xl border border-[#F4F1E9]/10 bg-[#10151D]">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  {imported.brand.logo ? <img src={imported.brand.logo} alt="" className="size-12 object-contain" /> : <span className="text-[10px] text-[#F4F1E9]/40">no logo</span>}
+                </div>
+                <div className="min-w-0 flex-1 text-sm">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold">{imported.profile.name}</span>
+                    <span className="size-3.5 rounded-full border border-[#F4F1E9]/25" style={{ background: imported.brand.primary }} title={imported.brand.primary} />
+                    <span className="size-3.5 rounded-full border border-[#F4F1E9]/25" style={{ background: imported.brand.accent }} title={imported.brand.accent} />
+                    <span className="rounded-full border border-[#F4F1E9]/10 px-2 py-0.5 text-[11px] text-[#F4F1E9]/55">{imported.confidence} confidence</span>
+                  </div>
+                  <p className="mt-0.5 text-[12.5px] text-[#F4F1E9]/60">
+                    {imported.profile.category} · {kits.find((k) => k.id === imported.kit)?.name ?? imported.kit} kit · {imported.building.style.replace("-", " ")} building, {imported.building.floors} floors
+                  </p>
+                  {imported.warnings.map((w) => (
+                    <p key={w} className="mt-1 text-[12px] text-[#F2C06B]/85">{w}</p>
+                  ))}
+                  <p className="mt-1 text-[12px] text-[#F4F1E9]/45">Applied below as a proposal. Review the fields; nothing is saved until you create a draft.</p>
+                </div>
+              </div>
+            )}
+          </Step>
+
           <Step n={1} title="Pick a kit">
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
               {kits.map((k) => {

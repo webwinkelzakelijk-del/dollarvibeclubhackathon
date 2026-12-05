@@ -112,6 +112,12 @@ export type WorldExtension = {
   RoomExterior?: ComponentType<RoomProps & { zoom: number; hovered: boolean; selected: boolean }>;
   /** World space, between ground and buildings: streets, sidewalks, cars, water (city mode). */
   StreetLayer?: ComponentType;
+  /**
+   * Drawn by the host OVER the room interior (the room art) while a room is entered, in the
+   * same box as the art (512-canvas coordinates map to the box). Used for the brand's
+   * interactive hotspots (products, links, videos, lead forms) from profile.space.hotspots.
+   */
+  InteriorOverlay?: ComponentType<RoomProps & { box: { left: number; top: number; width: number; height: number } }>;
 };
 
 /**
