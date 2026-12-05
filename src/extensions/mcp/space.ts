@@ -5,7 +5,7 @@ import { HttpError } from "@/lib/auth";
 import type { Space } from "@/lib/profile";
 import { CATEGORIES, codeAsset, fullLibrary, kitAssets } from "@/features/space/library";
 import { fitToLimits, PRESETS, presetById } from "@/features/space/presets";
-import { getWorking, mutateWorking, readKitManifest, saveSpaceDraft, spaceContext, statusOf } from "@/features/space/server/space";
+import { getWorking, LimitError, mutateWorking, readKitManifest, saveSpaceDraft, spaceContext, statusOf } from "@/features/space/server/space";
 import { uploadMedia } from "@/features/space/server/media";
 import { MEDIA_LIMITS } from "@/features/space/limits";
 
@@ -34,7 +34,7 @@ const CONVENTIONS =
   "'roof' = x/z 0..1 across the roof. 'facade-left' (+Z face) / 'facade-right' (+X face) = x 0..1 along the face, y = height in world units (ground floor 0.22, each floor +0.16). " +
   "rotY degrees (0 faces front-left, 90 faces front-right), scale 0.2..3, tint #RRGGBB, label ≤ 40 chars (rendered by signs), link http(s).";
 
-export const tools: McpToolExtension[] = [
+const raw: McpToolExtension[] = [
   {
     name: "get_space",
     description:
@@ -251,3 +251,20 @@ export const tools: McpToolExtension[] = [
     },
   },
 ];
+
+/**
+ * The MCP server's generic hints for 400/402 talk about SVG rules and the $10 listing; space
+ * validation and plan-limit errors carry their own guidance, so they are re-raised as 422.
+ */
+export const tools: McpToolExtension[] = raw.map((t) => ({
+  ...t,
+  handler: async (ctx, args) => {
+    try {
+      return await t.handler(ctx, args);
+    } catch (e) {
+      if (e instanceof LimitError) throw new HttpError(422, `${e.message} Upgrade in ${ctx.origin}/dashboard/plan (plans are simulated).`);
+      if (e instanceof HttpError && e.status === 400) throw new HttpError(422, e.message);
+      throw e;
+    }
+  },
+}));

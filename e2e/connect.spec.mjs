@@ -9,8 +9,9 @@ import { fileURLToPath } from "node:url";
 
 const A = process.env.CONNECT_A || "tommy";
 const B = process.env.CONNECT_B || "judge4";
-// Opt-in: needs a live room owned by CONNECT_A, so it is skipped unless CONNECT_ROOM is set
-// (the judge script runs every spec against the live site).
+// Opt-in and meant for a LOCAL build: it needs a live room owned by CONNECT_A and writes real connections,
+// messages, a group and a team invite, so it is skipped unless CONNECT_ROOM is set (never run it against the
+// public site; see docs/connect.md).
 const ROOM = process.env.CONNECT_ROOM || "";
 const PASSWORD = process.env.SEED_PASSWORD || "vibetribe-demo";
 const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "docs", "screenshots", "connect");

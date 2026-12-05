@@ -74,6 +74,11 @@ screens. Screenshots: `docs/screenshots/connect/`.
 BASE_URL=http://localhost:3113 CONNECT_ROOM=<A's live room slug> npx --prefix e2e playwright test -c e2e/playwright.config.mjs connect --project desktop-1440x900
 ```
 
+The spec is **opt-in** (skipped unless `CONNECT_ROOM` is set) and targets a **local build**: it needs member A to own a
+live room, and it writes real connections, messages, a group and a team invite between two seed accounts. Running it
+against the public site would leave that test data visible to judges, so the live judge run (`judge:e2e`) covers only
+the share-link spec; the connect flow's live evidence is the API/MCP transcript in `docs/screenshots/connect/`.
+
 ## Not changed in the shared core
 Room ownership / draft permissions are untouched. The host's anonymous presence ping (`presence.ping`) is reused
 for the guest count; signed-in presence is this lane's own heartbeat.
