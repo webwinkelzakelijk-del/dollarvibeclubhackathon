@@ -328,7 +328,7 @@ export function ProfilePanel({
             </div>
             <div className="vt-hero-art">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={room.artUrl} alt="" width={512} height={512} decoding="async" />
+              <img src={room.thumbUrl2x ?? room.artUrl} alt="" width={512} height={512} decoding="async" />
             </div>
           </section>
 

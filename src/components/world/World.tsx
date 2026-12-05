@@ -968,7 +968,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
                     highlighted={!!highlighted?.has(r.slug)}
                     eager={dist < 4}
                     priority={dist < 1.8}
-                    lod={focused === r.slug ? 2 : lodTier}
+                    lod={focused === r.slug ? (profile ? 1 : 2) : lodTier}
                     revealDelay={Math.round(dist * 110)}
                     assets={slabAssets}
                   />
