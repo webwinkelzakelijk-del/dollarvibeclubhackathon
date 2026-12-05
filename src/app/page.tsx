@@ -21,6 +21,6 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** The world map (Lane C). Server renders the live rooms so the city paints on first load. */
 export default async function Home() {
-  const { rooms, plazaUrl } = await loadWorld();
-  return <World initialRooms={rooms} plazaUrl={plazaUrl} />;
+  const { rooms, assets } = await loadWorld();
+  return <World initialRooms={rooms} assets={assets} />;
 }

@@ -36,6 +36,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /** Opens the world centred on this room with its public profile already open (no sign-in needed). */
 export default async function SharedProfile({ params }: Props) {
   const { slug } = await params;
-  const { rooms, plazaUrl } = await loadWorld();
-  return <World initialRooms={rooms} initialSlug={slug} plazaUrl={plazaUrl} />;
+  const { rooms, assets } = await loadWorld();
+  return <World initialRooms={rooms} initialSlug={slug} assets={assets} />;
 }
