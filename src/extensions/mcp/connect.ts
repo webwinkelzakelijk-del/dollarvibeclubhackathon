@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import type { McpToolExtension } from "../types";
+import { HttpError } from "@/lib/auth";
 import { LIMITS } from "@/features/connect/shared";
 import { inbox } from "@/features/connect/server/inbox";
 import { conversationWith, recentMessages, sendInConversation } from "@/features/connect/server/dm";
@@ -13,7 +14,22 @@ import { inviteTeammate } from "@/features/connect/server/team";
  *  - reply_message:   reply in an EXISTING conversation/group only (no cold messages: anti-spam)
  *  - invite_teammate: invite a member to MY room's team
  */
-export const tools: McpToolExtension[] = [
+/**
+ * The shared MCP error formatter appends room-draft hints to 400/402/403/409. Connect errors are already
+ * self-explanatory, so re-map them to 422 (rendered as the plain message).
+ */
+const plain =
+  (fn: McpToolExtension["handler"]): McpToolExtension["handler"] =>
+  async (ctx, args) => {
+    try {
+      return await fn(ctx, args);
+    } catch (e) {
+      if (e instanceof HttpError && [400, 402, 403, 409].includes(e.status)) throw new HttpError(422, e.message);
+      throw e;
+    }
+  };
+
+const raw: McpToolExtension[] = [
   {
     name: "list_inbox",
     description:
@@ -78,7 +94,7 @@ export const tools: McpToolExtension[] = [
       }
       let id = typeof args.conversationId === "string" ? args.conversationId : null;
       if (!id && args.username) id = await conversationWith(user, args.username);
-      if (!id) throw new Error("No existing conversation. Agents can only reply — use list_inbox to find a conversationId.");
+      if (!id) throw new HttpError(403, "No existing conversation with this member. Agents can only reply in conversations that already exist — use list_inbox to find a conversationId.");
       const m = await sendInConversation(user, id, args.text, { via: "agent", requireReply: true });
       return { ok: true, sent: { conversationId: id, at: m.at }, viewAt: `${origin}/me/inbox?c=${encodeURIComponent(id)}` };
     },
@@ -104,3 +120,5 @@ export const tools: McpToolExtension[] = [
     },
   },
 ];
+
+export const tools: McpToolExtension[] = raw.map((t) => ({ ...t, handler: plain(t.handler) }));

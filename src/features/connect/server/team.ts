@@ -30,7 +30,7 @@ export async function inviteTeammate(me: User, username: unknown, roleIn?: unkno
     return { roomSlug: room.slug, roomName: room.name, status: existing.status, user: pub(other) };
   }
   const team = await db.select({ u: C.roomTeam.userId }).from(C.roomTeam).where(eq(C.roomTeam.roomId, room.id));
-  if (team.length >= LIMITS.teamMax) throw new HttpError(409, `A team can have up to ${LIMITS.teamMax} members.`);
+  if (team.length >= LIMITS.teamMax) throw new HttpError(400, `A team can have up to ${LIMITS.teamMax} members.`);
   await assertRate(C.roomTeam, C.roomTeam.invitedBy, C.roomTeam.createdAt, me.id, LIMITS.teamInvitesPerHour, 3600_000, "team invites");
   await db.insert(C.roomTeam).values({ roomId: room.id, userId: other.id, invitedBy: me.id, role, status: "pending" });
   await ping(other.id, "team");
