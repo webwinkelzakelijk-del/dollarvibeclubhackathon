@@ -22,8 +22,10 @@ import { bladeTexture, fasciaTexture, hoardingTexture, PAL, pixelLogo, roomArtTe
  * -> sign lights up, then calls the onMovedIn listeners ("New neighbor moved in", MALL-3).
  */
 
-/** World units per sign texel (≈ 1 low-res px at zoom 1, 1440 px viewport -> 640 px target). */
-export const SIGN_TEXEL = 0.0125;
+/** World units per sign texel on a camera-facing board (= MALL-1's TEXEL.x: 1 texel ≈ 1 art pixel at default zoom). */
+export const SIGN_TEXEL = 0.0105;
+/** MALL-2 material names -> MALL-1 MallKit palette names (same UnitKit contract). */
+const MAT_ALIAS: Record<string, string> = { slab: "slate", trim: "offwhite", light: "lamp", screen: "tealGlow" };
 const PITCH = (MALL_PITCH_DEG * Math.PI) / 180;
 const ART_H = MALL.unitHeight; // the room template's wall height maps to the base unit height
 
@@ -63,7 +65,7 @@ export function renderUnit(kit: UnitKit, input: UnitInput): UnitOutput {
   const night = 1 - daylight;
 
   // premium / anchor flags (MALL-1 adds them to MallSlot; read defensively until then)
-  const premium = ((slot as { premium?: "sponsored" | "prime" | null }).premium ?? null) as "sponsored" | "prime" | null;
+  const premium = (((slot as { premium?: string | null }).premium ?? null) || null) as "sponsored" | "prime" | null;
   const root = new THREE.Group();
   root.name = room ? `unit:${room.slug}` : `unit:available:${slot.cell.join(",")}`;
   root.position.set(fp.x0, y0, fp.z0);
@@ -73,7 +75,7 @@ export function renderUnit(kit: UnitKit, input: UnitInput): UnitOutput {
   const owned: { dispose(): void }[] = [];
   const geo = <T extends THREE_NS.BufferGeometry>(g: T) => (owned.push(g), g);
   const own = <T extends THREE_NS.Material>(m: T) => (owned.push(m), m);
-  const mat = (name: string) => kit.material(name) as THREE_NS.Material;
+  const mat = (name: string) => kit.material(MAT_ALIAS[name] ?? name) as THREE_NS.Material;
   const brandMat = (hex: string, emissive = false) => kit.brandMaterial(hex, { emissive }) as THREE_NS.Material;
   const mesh = (g: THREE_NS.BufferGeometry, m: THREE_NS.Material, parent: THREE_NS.Object3D = root) => {
     const o = new THREE.Mesh(g, m);

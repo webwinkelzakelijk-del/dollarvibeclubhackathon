@@ -19,6 +19,15 @@ const PALETTE: Record<string, { c: string; e?: boolean; r?: number; m?: number; 
   screen: { c: "#72C6BD", e: true },
   plant: { c: "#3f9a5a" },
   wood: { c: "#8a6a4c" },
+  // MALL-1 MallKit names (aliases resolve to these)
+  slate: { c: "#566675" },
+  offwhite: { c: "#F4F1E9" },
+  lamp: { c: "#FFF3D2", e: true },
+  tealGlow: { c: "#72C6BD", e: true },
+  goldGlow: { c: "#F2C06B", e: true },
+  teal: { c: "#72C6BD" },
+  wallDark: { c: "#8B949C" },
+  floorDark: { c: "#A5ACAF" },
 };
 
 export function createDefaultKit(THREE: typeof THREE_NS): UnitKit & { dispose: () => void } {
