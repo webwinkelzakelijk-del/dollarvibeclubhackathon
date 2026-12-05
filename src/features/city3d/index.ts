@@ -13,9 +13,9 @@ import { buildSpaces, screenClick, type SpaceLayer } from "./space";
 import { buildExtras, EXTRA_PACKS } from "./extras";
 import { Construction, hoverRig } from "./fx";
 import { buildTerraces, terraceLayout } from "./terraces3d";
-import { createStorefrontKit, fallbackStorefront, storefrontRenderer } from "./storefronts";
+import { amenityShowroom, createStorefrontKit, fallbackStorefront, storefrontRenderer } from "./storefronts";
 import "@/features/terrace/shops/register";
-import { cellToTerrace, storefrontHeight, storefrontTopY, terraceBounds, terraceSlots, terraceTier, withSponsor, type StorefrontOutput, type TerraceSlot } from "@/lib/terraces";
+import { amenitySlots, cellToTerrace, levelCount, storefrontHeight, storefrontTopY, terraceBounds, terraceSlots, terraceTier, withSponsor, type StorefrontOutput, type TerraceSlot } from "@/lib/terraces";
 
 /** "mall" = the terrace mall (default on this branch); "streets" = the street-grid city. ?layout=streets overrides. */
 export function defaultLayout(): "mall" | "streets" {
@@ -516,6 +516,7 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
       storefronts.set(slot.order, { out, key, slug, slot, tier });
       if (fxMode && slug) startStorefrontFx(slug, fxMode, fromY);
     }
+    rebuildAmenities();
     for (const [k, s] of storefronts)
       if (!seen.has(k)) {
         storefrontLayer.remove(s.out.object as THREE.Object3D);
@@ -523,6 +524,24 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
         storefronts.delete(k);
       }
     ctx.requestRender();
+  }
+  // amenity showrooms on the upper levels (static; rebuilt when the level count changes)
+  let amenities: { n: number; outs: StorefrontOutput[] } = { n: 0, outs: [] };
+  function rebuildAmenities() {
+    const n = levelCount(rooms);
+    if (n === amenities.n) return;
+    amenities.outs.forEach((o) => {
+      storefrontLayer.remove(o.object as THREE.Object3D);
+      o.dispose();
+    });
+    const outs: StorefrontOutput[] = [];
+    for (let L = 1; L < n; L++)
+      for (const { slot, kind } of amenitySlots(L)) {
+        const o = amenityShowroom(sfKit, slot, kind);
+        storefrontLayer.add(o.object as THREE.Object3D);
+        outs.push(o);
+      }
+    amenities = { n, outs };
   }
   const storefrontOf = (slug: string) => [...storefronts.values()].find((s) => s.slug === slug) ?? null;
 
@@ -710,7 +729,7 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
       return { sign: { x: s.slot.position.x, y: s.out.topY, z: s.slot.box.z1 }, floor: { x: s.slot.position.x, y: s.slot.position.y, z: (s.slot.box.z0 + s.slot.box.z1) / 2 } };
     },
     bounds: () => terraceBounds(rooms),
-    stageScreen: () => ({ center: { x: TERRACE_PLAZA.x0 + 0.112, y: 0.55, z: TERRACE_PLAZA.z0 + 1.7 }, width: 1.84, height: 0.7, facing: "+x" as const }),
+    stageScreen: () => ({ center: { x: TERRACE_PLAZA.x0 + 0.59, y: 1.0, z: TERRACE_PLAZA.z0 + 0.59 }, width: 1.56, height: 0.86, facing: "+x" as const }),
     setSponsored(slugs) {
       sponsored = new Set(slugs);
       rebuildStorefronts();

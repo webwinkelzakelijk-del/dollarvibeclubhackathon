@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { TERRACE, storefrontHeight, type StorefrontInput, type StorefrontOutput } from "@/lib/terraces";
+import { TERRACE, storefrontHeight, type AmenityKind, type StorefrontInput, type StorefrontOutput, type TerraceSlot } from "@/lib/terraces";
 import { emitOf, KIND, Parts, type PBR } from "./parts";
 
 /**
@@ -195,5 +195,99 @@ export function createStorefrontKit(cityMat: THREE.Material, requestRender: () =
       signs.forEach((s) => s.texture.dispose());
       images.forEach((t) => t.dispose());
     },
+  };
+}
+
+/**
+ * Amenity units on the upper levels (reference: open-front showrooms - car showroom, clinic,
+ * bridal / fashion, gym studio). No glass, bright interior, a few large props, navy sign.
+ */
+const AMENITY: Record<AmenityKind, { label: string; floor: string }> = {
+  "car-showroom": { label: "AUTO SHOWROOM", floor: "#d9dde2" },
+  clinic: { label: "CLINIC", floor: "#eef3f4" },
+  bridal: { label: "BRIDAL", floor: "#f1e6e4" },
+  fashion: { label: "FASHION", floor: "#c9a27a" },
+  "gym-studio": { label: "FIT STUDIO", floor: "#5e1a25" },
+};
+export function amenityShowroom(kit: StorefrontKit, slot: TerraceSlot, kind: AmenityKind): StorefrontOutput {
+  const W = slot.width;
+  const D = TERRACE.unitDepth;
+  const H = TERRACE.levelHeight;
+  const gh = TERRACE.unitHeight;
+  const fh = TERRACE.fasciaHeight;
+  const pil = 0.08;
+  const ow = W - 2 * pil;
+  const p = new Parts();
+  const CH = "#262a31";
+  const warm = emitOf("#ffe2b8", KIND.window, 1.0);
+  p.box(-W / 2, 0, -0.06, -W / 2 + pil, H, 0, CH, MATTE);
+  p.box(W / 2 - pil, 0, -0.06, W / 2, H, 0, CH, MATTE);
+  p.box(-W / 2 + pil, gh, -0.06, W / 2 - pil, H, 0, CH, MATTE);
+  p.box(-ow / 2, 0, -D, ow / 2, 0.012, -0.06, AMENITY[kind].floor, SATIN);
+  p.box(-ow / 2, 0, -D, ow / 2, gh, -D + 0.03, "#f4f1ea", MATTE);
+  p.box(-ow / 2, gh - 0.02, -D, ow / 2, gh, -0.06, "#fff3d2", SATIN, warm);
+  switch (kind) {
+    case "car-showroom": {
+      for (const [ux, col] of [
+        [-ow / 4, "#c8202a"],
+        [ow / 4, "#e9ecef"],
+      ] as const) {
+        p.box(ux - 0.3, 0.04, -0.75, ux + 0.3, 0.13, -0.45, col, [0.25, 0.4]);
+        p.box(ux - 0.16, 0.13, -0.72, ux + 0.14, 0.21, -0.48, "#1d2229", [0.1, 0.3]);
+        for (const wx of [-0.2, 0.2]) for (const wz of [-0.74, -0.46]) p.box(ux + wx - 0.05, 0.012, -0.012 + wz - 0.02, ux + wx + 0.05, 0.07, wz + 0.01, "#111317", MATTE);
+      }
+      break;
+    }
+    case "clinic": {
+      p.box(-0.3, 0, -D + 0.25, 0.3, 0.14, -D + 0.42, "#ffffff", SATIN);
+      p.box(-0.08, 0.14, -D + 0.43, 0.08, 0.3, -D + 0.45, "#2fb5a8", SATIN, emitOf("#2fb5a8", KIND.led, 1));
+      for (let ux = -ow / 2 + 0.25; ux < ow / 2 - 0.15; ux += 0.22) p.box(ux - 0.07, 0, -0.4, ux + 0.07, 0.09, -0.26, "#2fb5a8", MATTE);
+      break;
+    }
+    case "bridal":
+    case "fashion":
+    case "gym-studio": {
+      const n = Math.max(2, Math.floor(ow / 0.3));
+      for (let i = 0; i < n; i++) {
+        const ux = -ow / 2 + (i + 0.5) * (ow / n);
+        if (kind === "gym-studio") {
+          p.box(ux - 0.07, 0, -0.7, ux + 0.07, 0.05, -0.44, "#1b1e24", SATIN);
+          p.box(ux - 0.06, 0.05, -0.72, ux + 0.06, 0.24, -0.69, "#8a939e", [0.3, 0.6]);
+        } else {
+          const col = kind === "bridal" ? "#fbfaf7" : ["#2a5bd7", "#b3262d", "#f2c06b", "#1d2229"][i % 4];
+          p.geo(new THREE.CylinderGeometry(0.03, 0.09, 0.32, 10).translate(ux, 0.16, -0.6), new THREE.Matrix4(), col, MATTE);
+          p.geo(new THREE.SphereGeometry(0.035, 8, 6).translate(ux, 0.37, -0.6), new THREE.Matrix4(), "#e8d3c0", MATTE);
+        }
+      }
+      if (kind !== "gym-studio") p.box(-ow / 2 + 0.04, 0.05, -D + 0.04, ow / 2 - 0.04, gh * 0.8, -D + 0.12, "#b5885c", MATTE);
+      break;
+    }
+  }
+  const group = new THREE.Group();
+  group.name = `amenity-${kind}`;
+  const body = new THREE.Mesh(p.build(), kit.cityMat);
+  body.castShadow = body.receiveShadow = true;
+  group.add(body);
+  const sign = kit.signTexture(AMENITY[kind].label, "#ffffff", "#1c2a4a");
+  const sh = fh - 0.08;
+  const sw = Math.min(ow - 0.1, sh * sign.aspect);
+  const signMesh = new THREE.Mesh(new THREE.PlaneGeometry(sw, sw / sign.aspect), new THREE.MeshBasicMaterial({ map: sign.texture, toneMapped: false, transparent: true }));
+  signMesh.position.set(0, gh + fh / 2 + 0.01, 0.015);
+  signMesh.renderOrder = 4;
+  group.add(signMesh);
+  group.position.set(slot.position.x, slot.position.y + 0.012, slot.position.z);
+  if (slot.facing === "+x") group.rotation.y = Math.PI / 2;
+  group.updateMatrixWorld(true);
+  return {
+    object: group,
+    topY: slot.position.y + gh + fh,
+    dispose: () =>
+      group.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        m.geometry.dispose();
+        const mat = m.material as THREE.Material;
+        if (mat !== kit.cityMat && mat !== kit.glass) mat.dispose();
+      }),
   };
 }
