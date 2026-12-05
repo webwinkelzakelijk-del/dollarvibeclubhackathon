@@ -397,3 +397,15 @@ export async function snapshotSvg(rooms: ShareRoom[], art: Map<string, RoomArt>,
   </g>
 </svg>`;
 }
+
+/** Transparent hero: the room art standing on its concept-10 slab (for posters / print). */
+export async function roomHeroSvg(room: ShareRoom, art: RoomArt | undefined, px = 1024): Promise<string> {
+  const SL = Math.max(SLAB_HEIGHT, 46);
+  const h = 512 + room.tiles * SL;
+  const uri = await roomArtDataUri(art, px);
+  const k = px / 512;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${Math.round(h * k)}" viewBox="0 0 512 ${h}">
+  ${slabFaces({ x: 0, y: 384 }, { x: 256, y: 512 }, { x: 512, y: 384 }, SL, room.tiles, 4)}
+  ${uri ? `<image href="${uri}" x="0" y="0" width="512" height="512" preserveAspectRatio="none"/>` : `<polygon points="256,256 512,384 256,512 0,384" fill="#D8CDB9" stroke="${INK}" stroke-width="4"/>`}
+</svg>`;
+}

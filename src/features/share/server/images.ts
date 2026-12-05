@@ -2,7 +2,7 @@ import "server-only";
 import { cacheKey, cachedPng } from "./cache";
 import { getShareRoom, listShareRooms, loadArt, worldSignature } from "./data";
 import { memLog, svgToPng } from "./resvg";
-import { roomCardSvg, roomsInView, snapshotSvg, worldBounds, worldCardSvg, type View } from "./scene";
+import { roomCardSvg, roomHeroSvg, roomsInView, snapshotSvg, worldBounds, worldCardSvg, type View } from "./scene";
 
 export type ImageResult = { png: Buffer; hit: boolean; key: string } | null;
 
@@ -84,4 +84,19 @@ export async function snapshotPng(q: SnapshotParams, host: string): Promise<{ pn
 
 function clamp(n: number, lo: number, hi: number): number {
   return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : lo;
+}
+
+/** Transparent room-on-slab PNG (poster hero). */
+export async function roomHeroPng(slug: string): Promise<ImageResult> {
+  const room = await getShareRoom(slug);
+  if (!room) return null;
+  const key = cacheKey("hero", room.versionId, room.tiles);
+  const { png, hit } = await cachedPng(key, async () => {
+    const t0 = Date.now();
+    const art = (await loadArt([room.versionId])).get(room.versionId);
+    const out = await svgToPng(await roomHeroSvg(room, art, 1024));
+    memLog(`hero render ${slug} (${out.length}B)`, t0);
+    return out;
+  });
+  return { png, hit, key };
 }
