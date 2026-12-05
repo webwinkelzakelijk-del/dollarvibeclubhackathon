@@ -51,13 +51,17 @@ export const TERRACE = {
   /** level 0's back walls and the shared front extent (toward the camera) */
   x0: -3,
   z0: -3,
-  front: 3.4,
+  front: 6.0,
   /** end bay at the far end of every row (the staircase climbs from the walkway in front of it) */
   endBay: 0.7,
+  /** ESCALATORS: wall A of every level ends in an escalator bay (no stores) holding an up + down pair that
+   *  rises toward the outer end through an opening in the next slab; the bays stack, so from the default
+   *  camera the escalators only ever have blank bay walls behind them (never a storefront) */
+  escalatorBay: 4.2,
   /** ONLY STORES: every level is a shop street (store row + walkway); the plaza (Tribe Center) fills
    *  the ground floor in front of the level-0 walkway */
-  plazaCentre: { x: 1.3, z: 1.3 },
-  plazaHalf: 1.9,
+  plazaCentre: { x: 2.7, z: 2.7 },
+  plazaHalf: 2.6,
   /** (compat) the plaza sits on the ground plate */
   plazaLevels: 1,
 } as const;
@@ -164,12 +168,14 @@ function levelRows(L: number): RowUnit[] {
   const X = levelX(L),
     Z = levelZ(L),
     D = TERRACE.unitDepth,
-    end = TERRACE.front - TERRACE.endBay;
+    endB = TERRACE.front - TERRACE.endBay,
+    endA = TERRACE.front - TERRACE.escalatorBay;
   const runs: { wing: Wing; start: number }[] = [
     { wing: "A", start: X + D },
     { wing: "B", start: Z + D },
   ];
   const perWall: RowUnit[][] = runs.map(({ wing, start }) => {
+    const end = wing === "A" ? endA : endB;
     const out: RowUnit[] = [];
     let u = start;
     let i = (L * 2 + (wing === "A" ? 0 : 3)) % WIDTHS.length; // vary the pattern per level / wall
