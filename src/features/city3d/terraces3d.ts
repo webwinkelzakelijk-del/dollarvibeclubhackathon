@@ -238,8 +238,8 @@ function zone(p: Parts, glass: Parts, z: Z, y: number, warm: ReturnType<typeof e
       break;
     }
     case "gym": {
-      for (let x = x0 + 0.25; x < x1 - 0.15; x += 0.42)
-        for (let zz = z0 + 0.3; zz < z1 - 0.2; zz += 0.55) {
+      for (let x = x0 + 0.3; x < x1 - 0.15; x += 0.55)
+        for (let zz = z0 + 0.35; zz < z1 - 0.2; zz += 0.7) {
           p.box(x - 0.08, top, zz - 0.14, x + 0.08, top + 0.06, zz + 0.14, "#1a1d23", SATIN);
           p.box(x - 0.06, top + 0.06, zz - 0.14, x + 0.06, top + 0.24, zz - 0.11, "#8a939e", METAL);
           p.box(x - 0.07, top + 0.22, zz - 0.16, x + 0.07, top + 0.24, zz - 0.09, "#1a1d23", SATIN);
@@ -264,8 +264,8 @@ function zone(p: Parts, glass: Parts, z: Z, y: number, warm: ReturnType<typeof e
       break;
     }
     case "cafe": {
-      for (let x = x0 + 0.25; x < x1 - 0.1; x += 0.42)
-        for (let zz = z0 + 0.25; zz < z1 - 0.15; zz += 0.42) {
+      for (let x = x0 + 0.3; x < x1 - 0.1; x += 0.65)
+        for (let zz = z0 + 0.3; zz < z1 - 0.15; zz += 0.65) {
           p.geo(new THREE.CylinderGeometry(0.08, 0.08, 0.012, 14), T(x, top + 0.09, zz), "#1d2229", SATIN);
           p.geo(new THREE.CylinderGeometry(0.01, 0.01, 0.09, 6), T(x, top + 0.045, zz), "#9aa3ad", METAL);
           p.geo(new THREE.CylinderGeometry(0.035, 0.035, 0.05, 10), T(x + 0.11, top + 0.025, zz), "#c23b3b", MATTE);
@@ -288,17 +288,13 @@ function plaza(p: Parts, glass: Parts, warm: ReturnType<typeof emitOf>) {
   p.box(x0, 0.026, z0, x0 + 0.04, 0.03, z1, GOLD, SATIN, g);
   p.box(x1 - 0.04, 0.026, z0, x1, 0.03, z1, GOLD, SATIN, g);
   // event stage + LED wall at the back corner of the plaza, facing the camera diagonal
-  const sx = x0 + 1.0;
-  const sz = z0 + 1.0;
-  const stage = new THREE.BoxGeometry(2.2, 0.12, 0.9);
-  stage.rotateY(-Math.PI / 4);
-  p.geo(stage, T(sx, 0.09, sz), "#2b313a", SATIN);
-  const wall = new THREE.BoxGeometry(2.0, 1.1, 0.08);
-  wall.rotateY(-Math.PI / 4);
-  p.geo(wall, T(sx - 0.28, 0.7, sz - 0.28), "#10151d", SATIN);
-  const screen = new THREE.PlaneGeometry(1.86, 0.98);
-  screen.rotateY(Math.PI / 4);
-  p.geo(screen, T(sx - 0.235, 0.7, sz - 0.235), "#1a3a4a", [0.2, 0.1], emitOf(TEAL, KIND.led, 0.9));
+  // stage on the left side of the plaza (faces +X), so it never hides the arch
+  const sx = x0 + 0.45;
+  const sz = z0 + 1.7;
+  p.box(sx - 0.4, 0.026, sz - 1.1, sx + 0.4, 0.14, sz + 1.1, "#2b313a", SATIN);
+  p.box(sx + 0.38, 0.14, sz - 1.1, sx + 0.4, 0.15, sz + 1.1, GOLD, SATIN, emitOf(GOLD, KIND.led, 1.6));
+  p.box(sx - 0.42, 0.14, sz - 1.0, sx - 0.34, 0.95, sz + 1.0, "#10151d", SATIN);
+  p.box(sx - 0.339, 0.2, sz - 0.92, sx - 0.333, 0.9, sz + 0.92, "#1a3a4a", [0.2, 0.1], emitOf(TEAL, KIND.led, 0.9));
   // seating islands + planters
   for (const [cx, cz] of [
     [x1 - 0.7, c.z],

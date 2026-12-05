@@ -14,6 +14,7 @@ import { buildExtras, EXTRA_PACKS } from "./extras";
 import { Construction, hoverRig } from "./fx";
 import { buildTerraces, terraceLayout } from "./terraces3d";
 import { createStorefrontKit, fallbackStorefront, storefrontRenderer } from "./storefronts";
+import "@/features/terrace/shops/register";
 import { cellToTerrace, storefrontHeight, storefrontTopY, terraceBounds, terraceSlots, terraceTier, withSponsor, type StorefrontOutput, type TerraceSlot } from "@/lib/terraces";
 
 /** "mall" = the terrace mall (default on this branch); "streets" = the street-grid city. ?layout=streets overrides. */
@@ -69,7 +70,7 @@ export type CityHandle = {
   /** terrace mall: world bounds of the whole mall */
   bounds?: () => { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } };
   /** terrace mall: the plaza stage LED wall (world rect facing +Z) for in-world billboard content */
-  stageScreen?: () => { center: { x: number; y: number; z: number }; width: number; height: number };
+  stageScreen?: () => { center: { x: number; y: number; z: number }; width: number; height: number; facing?: "+x" | "+z" };
   setSponsored?: (slugs: string[]) => void;
   /** play the live construction for a room's storefront; returns its duration in ms */
   construct?: (slug: string) => number;
@@ -96,7 +97,6 @@ export type CityHandle = {
 
 const NIGHT_GLASS = new THREE.Color("#1a2430");
 import { PLAZA as TERRACE_PLAZA } from "@/lib/terraces";
-const TERRACE_STAGE_Z = TERRACE_PLAZA.z0 + 0.09;
 const DAY_GLASS = new THREE.Color("#a7bfd2");
 
 function tint(b: ResolvedBuilding, led?: string): ResolvedBuilding {
@@ -710,7 +710,7 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
       return { sign: { x: s.slot.position.x, y: s.out.topY, z: s.slot.box.z1 }, floor: { x: s.slot.position.x, y: s.slot.position.y, z: (s.slot.box.z0 + s.slot.box.z1) / 2 } };
     },
     bounds: () => terraceBounds(rooms),
-    stageScreen: () => ({ center: { x: 1, y: 0.62, z: TERRACE_STAGE_Z }, width: 2.2, height: 0.95 }),
+    stageScreen: () => ({ center: { x: TERRACE_PLAZA.x0 + 0.112, y: 0.55, z: TERRACE_PLAZA.z0 + 1.7 }, width: 1.84, height: 0.7, facing: "+x" as const }),
     setSponsored(slugs) {
       sponsored = new Set(slugs);
       rebuildStorefronts();

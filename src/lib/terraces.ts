@@ -52,6 +52,8 @@ export const TERRACE = {
   /** plaza (Tribe Center) centre + half size on level 0 */
   plazaCentre: { x: 2.9, z: 2.9 },
   plazaHalf: 3.1,
+  /** (compat) the plaza sits on the ground plate */
+  plazaLevels: 1,
 } as const;
 
 /** widths of consecutive storefronts along a wall (repeating; 2.6 = wide anchor) */
@@ -111,6 +113,13 @@ export const PLAZA = {
   z1: TERRACE.plazaCentre.z + TERRACE.plazaHalf,
   y: 0,
 } as const;
+
+/* ---- compatibility shims for the first contract (T-2 harness); prefer levelPlate / levelX / levelZ ---- */
+export const VOID_X0 = PLAZA.x0;
+export const VOID_X1 = PLAZA.x1;
+export const levelBackZ = (L: number) => levelZ(L);
+export const levelFrontZ = (L: number) => (L === 0 ? TERRACE.front : levelZ(L - 1));
+export const levelSpan = (L: number) => ({ x0: levelX(L), x1: TERRACE.front });
 
 /* ------------------------------------------------------------------ slots */
 export type Wing = "A" | "B";
