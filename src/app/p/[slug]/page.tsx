@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { World } from "@/components/world/World";
-import { engine3dHint, likelyDaylight, loadWorld, siteOrigin, worldBootScript } from "@/components/world/server";
+import { engine3dHint, holoWorld, likelyDaylight, loadWorld, siteOrigin, worldBootScript } from "@/components/world/server";
+import { HoloWorld } from "@/components/world/holo/HoloWorld";
 import { listLiveRooms } from "@/lib/rooms";
 
 export const dynamic = "force-dynamic";
@@ -38,8 +39,10 @@ export default async function SharedProfile({ params, searchParams }: Props) {
   const { slug } = await params;
   const sp = await searchParams;
   const tab = sp.tab;
-  const engine3d = await engine3dHint(sp);
   const { rooms, assets } = await loadWorld();
+  const initialTab = typeof tab === "string" ? tab.slice(0, 40) : null;
+  if (await holoWorld(sp)) return <HoloWorld initialRooms={rooms} initialSlug={slug} initialTab={initialTab} />;
+  const engine3d = await engine3dHint(sp);
   return (
     <>
       <World initialRooms={rooms} initialSlug={slug} initialTab={typeof tab === "string" ? tab.slice(0, 40) : null} assets={assets} likelyDaylight={likelyDaylight()} engine3dHint={engine3d} />

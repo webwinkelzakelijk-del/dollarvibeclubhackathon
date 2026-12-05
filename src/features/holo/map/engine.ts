@@ -15,7 +15,7 @@ import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import type { LiveRoom } from "@/lib/rooms";
 import type { HoloCameraState, HoloMap, HoloMapOptions, P3, Tier } from "@/components/world/holo/contract";
 import { HOLO_HEX } from "../tokens";
-import { CELL, MAP_HALF, generateDistrict, type District } from "./district";
+import { CELL, CORE_R, MAP_HALF, generateDistrict, type District } from "./district";
 import { bakeData, bakeMinimap } from "./bake";
 import { HoloCamera, DEFAULT_DIST, type CamState } from "./camera";
 import { ROAD_FRAG, ROAD_VERT, TERRAIN_FRAG, TERRAIN_VERT, TILE, createSharedUniforms, type SharedUniforms, HOLO_COMMON } from "./shaders";
@@ -187,6 +187,9 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
       uGlow: { value: new THREE.Color(HOLO_HEX.glow) },
       uWater: { value: new THREE.Color(0x01050f) },
       uContours: { value: 26 },
+      uDetail: { value: 0 },
+      uCell: { value: CELL },
+      uCoreR: { value: CORE_R },
     },
     vertexShader: TERRAIN_VERT,
     fragmentShader: TERRAIN_FRAG.replace(/}\s*$/, "  #include <colorspace_fragment>\n}\n"),
@@ -201,11 +204,12 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     uniforms: {
       ...shared,
       uHalo: { value: 2.6 },
+      uWidthScale: { value: 1 },
       uCol0: { value: new THREE.Color(0x7cc4ff) },
       uCol1: { value: new THREE.Color(HOLO_HEX.glow) },
       uCol2: { value: new THREE.Color(0x2a74e0) },
       uCol3: { value: new THREE.Color(HOLO_HEX.glow2) },
-      uClassGain: { value: new THREE.Vector4(1.0, 0.5, 0.22, 0.55) },
+      uClassGain: { value: new THREE.Vector4(1.0, 0.5, 0.22, 0.9) },
       uSweep: { value: cfg.sweep },
     },
     vertexShader: ROAD_VERT,
@@ -271,7 +275,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
   let miniBase: HTMLCanvasElement | null = null;
   let mini: HTMLCanvasElement | null = null;
   let miniCtx: CanvasRenderingContext2D | null = null;
-  const MINI = 256;
+  const MINI = 320;
   const toMini = (v: number) => ((v + MAP_HALF) / (2 * MAP_HALF)) * MINI;
   const fp = new THREE.Vector3();
   const corners = [0, 0, 1, 0, 1, 1, 0, 1];
@@ -299,9 +303,18 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     }
     c.closePath();
     c.stroke();
-    c.fillStyle = "#5FB6FF";
+    c.fillStyle = "rgba(95,182,255,0.10)";
+    c.fill();
+    // Tribe Center beacon
+    const g = c.createRadialGradient(MINI / 2, MINI / 2, 0, MINI / 2, MINI / 2, 14);
+    g.addColorStop(0, "rgba(220,230,255,0.9)");
+    g.addColorStop(0.25, "rgba(95,182,255,0.55)");
+    g.addColorStop(1, "rgba(47,139,255,0)");
+    c.fillStyle = g;
+    c.fillRect(MINI / 2 - 14, MINI / 2 - 14, 28, 28);
+    c.fillStyle = "#DCE6FF";
     c.beginPath();
-    c.arc(toMini(cam.cur.x), toMini(cam.cur.z), 2.5, 0, Math.PI * 2);
+    c.arc(toMini(cam.cur.x), toMini(cam.cur.z), 2.2, 0, Math.PI * 2);
     c.fill();
   };
   const minimap = () => {
@@ -316,15 +329,23 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
   };
 
   // ---------- loop ----------
-  const frameCbs = new Set<(dt: number, t: number) => void>();
-  const drawnCbs = new Set<(t: number, full: boolean) => void>();
-  const camCbs = new Set<(s: HoloCameraState) => void>();
+  const frameCbs: ((dt: number, t: number) => void)[] = [];
+  const drawnCbs: ((t: number, full: boolean) => void)[] = [];
+  const camCbs: ((s: HoloCameraState) => void)[] = [];
+  const sub = <T,>(arr: T[], cb: T) => {
+    arr.push(cb);
+    return () => {
+      const i = arr.indexOf(cb);
+      if (i >= 0) arr.splice(i, 1);
+    };
+  };
   const camState: HoloCameraState = { zoom: 1, metresPerPx: 1, heading: 0, tilt: 0, target: { x: 0, y: 0, z: 0 }, settled: true };
   const stats = { frames: 0, drawCalls: 0, triangles: 0 };
   let raf = 0;
   let running = false;
   let dirty = true;
   let hostAnimating = false;
+  let animCount = 0;
   let revealing = false;
   let last = 0;
   let lastDraw = 0;
@@ -342,7 +363,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     camState.target.x = cam.cur.x;
     camState.target.z = cam.cur.z;
     camState.settled = settled;
-    for (const cb of camCbs) cb(camState);
+    for (let i = 0; i < camCbs.length; i++) camCbs[i](camState);
   };
 
   const sstep = (a: number, b: number, x: number) => {
@@ -379,7 +400,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     const keyMove = applyKeys(dt);
     const moving = cam.update(dt) || keyMove;
     const t = (now - t0) / 1000;
-    for (const cb of frameCbs) cb(dt, t);
+    for (let i = 0; i < frameCbs.length; i++) frameCbs[i](dt, t);
     const full = dirty || moving || hostAnimating || revealing;
     const amb = cfg.ambientFps > 0 && now - lastDraw >= 1000 / cfg.ambientFps - 2;
     if (moving) {
@@ -403,6 +424,8 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     shared.uFocus.value.copy(cam.target);
     shared.uViewR.value = cam.viewRadius();
     shared.uRoadGain.value = 0.42 + 0.58 * sstep(Math.log(300), Math.log(2600), Math.log(cam.cur.dist));
+    roadMat.uniforms.uWidthScale.value = 0.38 + 0.62 * sstep(Math.log(200), Math.log(1400), Math.log(cam.cur.dist));
+    terrainMat.uniforms.uDetail.value = 1 - sstep(Math.log(450), Math.log(1500), Math.log(cam.cur.dist));
     shared.uFogNear.value = cam.cur.dist * 1.1;
     shared.uFogFar.value = cam.cur.dist * 3.2 + 800;
     renderer.info.reset();
@@ -413,7 +436,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     stats.triangles = renderer.info.render.triangles;
     lastDraw = now;
     dirty = false;
-    for (const cb of drawnCbs) cb(now, full);
+    for (let i = 0; i < drawnCbs.length; i++) drawnCbs[i](now, full);
     if (moving) {
       emitCamera(false);
       if (mini && now - miniT > 90) {
@@ -536,6 +559,14 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
       requestRender();
     }
   };
+  const onLost = (e: Event) => {
+    e.preventDefault();
+    cancelAnimationFrame(raf);
+    running = false;
+  };
+  const onRestored = () => requestRender();
+  canvas.addEventListener("webglcontextlost", onLost);
+  canvas.addEventListener("webglcontextrestored", onRestored);
   canvas.addEventListener("pointerdown", onDown);
   canvas.addEventListener("pointermove", onMove);
   canvas.addEventListener("pointerup", onUp);
@@ -604,30 +635,26 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     camera: () => cam.cam,
     layer,
     requestRender,
+    // counter semantics: every setAnimating(true) needs a matching setAnimating(false)
     setAnimating: (on) => {
-      hostAnimating = on;
+      animCount = Math.max(0, animCount + (on ? 1 : -1));
+      hostAnimating = animCount > 0;
       requestRender();
     },
-    onFrame: (cb) => {
-      frameCbs.add(cb);
-      return () => frameCbs.delete(cb);
-    },
-    onDrawn: (cb) => {
-      drawnCbs.add(cb);
-      return () => drawnCbs.delete(cb);
-    },
+    onFrame: (cb) => sub(frameCbs, cb),
+    onDrawn: (cb) => sub(drawnCbs, cb),
     timeUniform: shared.uTime,
     cellToWorld,
     cellSize: CELL,
     groundY: () => 0,
     camera3: {
       flyTo,
-      getState: () => ({ ...cam.cur }),
+      getState: () => ({ ...cam.cur, tilt: cam.tiltW > 0.5 ? cam.tilt01() : undefined }),
       setState: (s, o) => {
-        const st = s as Partial<CamState> | null;
+        const st = s as (Partial<CamState> & { tilt?: number }) | null;
         if (!st || typeof st.x !== "number" || typeof st.z !== "number") return Promise.resolve();
         if (typeof st.heading === "number") cam.goal.heading = st.heading;
-        return flyTo({ x: st.x, y: 0, z: st.z }, { distance: st.dist, ms: o?.ms ?? 900 });
+        return flyTo({ x: st.x, y: 0, z: st.z }, { distance: st.dist, tilt: st.tilt, ms: o?.ms ?? 900 });
       },
       setInputLocked: (l) => {
         cam.locked = l;
@@ -639,10 +666,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
         }
       },
     },
-    onCamera: (cb) => {
-      camCbs.add(cb);
-      return () => camCbs.delete(cb);
-    },
+    onCamera: (cb) => sub(camCbs, cb),
     reveal,
     zoomBy: (steps) => {
       cam.zoomAt(W / 2, H / 2, Math.pow(0.62, steps));
@@ -659,6 +683,8 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
       revealTween?.kill();
       cam.cancelFlight();
       gsap.killTweensOf(cam);
+      canvas.removeEventListener("webglcontextlost", onLost);
+      canvas.removeEventListener("webglcontextrestored", onRestored);
       canvas.removeEventListener("pointerdown", onDown);
       canvas.removeEventListener("pointermove", onMove);
       canvas.removeEventListener("pointerup", onUp);
@@ -668,9 +694,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
       window.removeEventListener("keyup", onKey);
       window.removeEventListener("blur", onBlur);
       document.removeEventListener("visibilitychange", onVis);
-      frameCbs.clear();
-      drawnCbs.clear();
-      camCbs.clear();
+      frameCbs.length = drawnCbs.length = camCbs.length = 0;
       terrain.geometry.dispose();
       terrainMat.dispose();
       roads.geometry.dispose();
