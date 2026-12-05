@@ -114,6 +114,19 @@ export function City3dHarness() {
       (window as unknown as { __firstFrameMs: number }).__firstFrameMs = ms;
       setInfo((i) => ({ ...i, rooms: rooms.length, ms }));
       api.current = { city, setDay: (d) => (bg(d), city.setDaylight(d)), setQ: (qq) => city.setQuality(qq) };
+      (window as unknown as { __city: unknown }).__city = city;
+      // ?build=1: a new neighbour moves in 1.5 s after mount (live construction demo)
+      if (sp.get("build") === "1") {
+        setTimeout(() => {
+          const used = new Set(rooms.map((r) => `${r.x},${r.y}`));
+          const cell = [[2, -1], [-1, 2], [3, 0], [0, 3], [3, 1]].find(([x, y]) => !used.has(`${x},${y}`)) ?? [4, 4];
+          const src = rooms[0];
+          const nr = { ...src, id: "new-room", slug: "new-neighbour", x: cell[0], y: cell[1], netVotes: 25, profile: { ...src.profile, name: "Lumen Labs", brand: { primary: "#FF3DA5", accent: "#FFE1F2" }, building: { style: "glass-tower" as const, floors: 5, rooftop: "antenna" as const, logoOnFacade: false, signText: "LUMEN LABS" } } };
+          rooms = [...rooms, nr];
+          city.update(rooms);
+          (window as unknown as { __builtAt: number }).__builtAt = performance.now();
+        }, 1500);
+      }
 
       // pan / zoom / pick
       let drag: { x: number; y: number; cx: number; cy: number; moved: boolean } | null = null;
