@@ -1,0 +1,523 @@
+{
+  "version": 1,
+  "note": "See public/city/README.md. All px are room-canvas px (512 per cell); draw at s = TILE_W/512.",
+  "geometry": {
+    "partCanvas": {
+      "width": 512,
+      "height": 512,
+      "cellTopAtBase": [
+        256,
+        256
+      ]
+    },
+    "tileCanvas": {
+      "width": 512,
+      "height": 256,
+      "cellTop": [
+        256,
+        0
+      ]
+    },
+    "block": {
+      "inset": 0.76,
+      "diamond": [
+        [
+          256,
+          286.7
+        ],
+        [
+          450.6,
+          384
+        ],
+        [
+          256,
+          481.3
+        ],
+        [
+          61.4,
+          384
+        ]
+      ]
+    },
+    "groundFloorPx": 56,
+    "floorPx": 44
+  },
+  "styles": {
+    "glass-tower": {
+      "ground": {
+        "file": "glass-tower-ground.webp",
+        "mask": "glass-tower-ground-mask.webp",
+        "lights": "glass-tower-ground-lights.webp",
+        "heightPx": 56,
+        "sign": [
+          [
+            95.9,
+            344.2
+          ],
+          [
+            212.6,
+            402.6
+          ],
+          [
+            212.6,
+            411.2
+          ],
+          [
+            95.9,
+            352.8
+          ]
+        ],
+        "logo": [
+          [
+            346.2,
+            389.3
+          ],
+          [
+            369.3,
+            377.8
+          ],
+          [
+            369.3,
+            406
+          ],
+          [
+            346.2,
+            417.6
+          ]
+        ],
+        "bytes": 10778
+      },
+      "floor": {
+        "file": "glass-tower-floor.webp",
+        "mask": "glass-tower-floor-mask.webp",
+        "lights": "glass-tower-floor-lights.webp",
+        "heightPx": 44,
+        "logo": [
+          [
+            346.2,
+            393.5
+          ],
+          [
+            369.3,
+            382
+          ],
+          [
+            369.3,
+            410.2
+          ],
+          [
+            346.2,
+            421.7
+          ]
+        ],
+        "bytes": 14166
+      }
+    },
+    "office": {
+      "ground": {
+        "file": "office-ground.webp",
+        "mask": "office-ground-mask.webp",
+        "lights": "office-ground-lights.webp",
+        "heightPx": 56,
+        "sign": [
+          [
+            97.8,
+            353
+          ],
+          [
+            210.7,
+            409.4
+          ],
+          [
+            210.7,
+            416.5
+          ],
+          [
+            97.8,
+            360.1
+          ]
+        ],
+        "logo": [
+          [
+            347.5,
+            388.7
+          ],
+          [
+            368,
+            378.5
+          ],
+          [
+            368,
+            403.5
+          ],
+          [
+            347.5,
+            413.8
+          ]
+        ],
+        "bytes": 11250
+      },
+      "floor": {
+        "file": "office-floor.webp",
+        "mask": "office-floor-mask.webp",
+        "lights": "office-floor-lights.webp",
+        "heightPx": 44,
+        "logo": [
+          [
+            347.5,
+            392.9
+          ],
+          [
+            368,
+            382.6
+          ],
+          [
+            368,
+            407.7
+          ],
+          [
+            347.5,
+            417.9
+          ]
+        ],
+        "bytes": 13992
+      }
+    },
+    "brick-loft": {
+      "ground": {
+        "file": "brick-loft-ground.webp",
+        "mask": "brick-loft-ground-mask.webp",
+        "lights": "brick-loft-ground-lights.webp",
+        "heightPx": 56,
+        "sign": [
+          [
+            123.1,
+            366.4
+          ],
+          [
+            232.1,
+            420.9
+          ],
+          [
+            232.1,
+            428
+          ],
+          [
+            123.1,
+            373.5
+          ]
+        ],
+        "logo": [
+          [
+            347.5,
+            388.7
+          ],
+          [
+            368,
+            378.5
+          ],
+          [
+            368,
+            403.5
+          ],
+          [
+            347.5,
+            413.8
+          ]
+        ],
+        "bytes": 16390
+      },
+      "floor": {
+        "file": "brick-loft-floor.webp",
+        "mask": "brick-loft-floor-mask.webp",
+        "lights": "brick-loft-floor-lights.webp",
+        "heightPx": 44,
+        "logo": [
+          [
+            347.5,
+            392.9
+          ],
+          [
+            368,
+            382.6
+          ],
+          [
+            368,
+            407.7
+          ],
+          [
+            347.5,
+            417.9
+          ]
+        ],
+        "bytes": 17088
+      }
+    },
+    "storefront": {
+      "ground": {
+        "file": "storefront-ground.webp",
+        "mask": "storefront-ground-mask.webp",
+        "lights": "storefront-ground-lights.webp",
+        "heightPx": 56,
+        "sign": [
+          [
+            84.2,
+            338.4
+          ],
+          [
+            204.8,
+            398.7
+          ],
+          [
+            204.8,
+            408.1
+          ],
+          [
+            84.2,
+            347.8
+          ]
+        ],
+        "logo": [
+          [
+            348.2,
+            388.4
+          ],
+          [
+            367.4,
+            378.8
+          ],
+          [
+            367.4,
+            402.3
+          ],
+          [
+            348.2,
+            411.9
+          ]
+        ],
+        "bytes": 14422
+      },
+      "floor": {
+        "file": "storefront-floor.webp",
+        "mask": "storefront-floor-mask.webp",
+        "lights": "storefront-floor-lights.webp",
+        "heightPx": 44,
+        "logo": [
+          [
+            348.2,
+            392.5
+          ],
+          [
+            367.4,
+            382.9
+          ],
+          [
+            367.4,
+            406.5
+          ],
+          [
+            348.2,
+            416.1
+          ]
+        ],
+        "bytes": 13434
+      }
+    },
+    "studio": {
+      "ground": {
+        "file": "studio-ground.webp",
+        "mask": "studio-ground-mask.webp",
+        "lights": "studio-ground-lights.webp",
+        "heightPx": 56,
+        "sign": [
+          [
+            109.5,
+            359.6
+          ],
+          [
+            230.1,
+            419.9
+          ],
+          [
+            230.1,
+            427.8
+          ],
+          [
+            109.5,
+            367.5
+          ]
+        ],
+        "logo": [
+          [
+            347.5,
+            388.7
+          ],
+          [
+            368,
+            378.5
+          ],
+          [
+            368,
+            403.5
+          ],
+          [
+            347.5,
+            413.8
+          ]
+        ],
+        "bytes": 13484
+      },
+      "floor": {
+        "file": "studio-floor.webp",
+        "mask": "studio-floor-mask.webp",
+        "lights": "studio-floor-lights.webp",
+        "heightPx": 44,
+        "logo": [
+          [
+            346.9,
+            393.2
+          ],
+          [
+            368.6,
+            382.3
+          ],
+          [
+            368.6,
+            409
+          ],
+          [
+            346.9,
+            419.8
+          ]
+        ],
+        "bytes": 10442
+      }
+    },
+    "landmark": {
+      "ground": {
+        "file": "landmark-ground.webp",
+        "mask": "landmark-ground-mask.webp",
+        "lights": "landmark-ground-lights.webp",
+        "heightPx": 56,
+        "sign": [
+          [
+            111.4,
+            352.8
+          ],
+          [
+            197,
+            395.6
+          ],
+          [
+            197,
+            401.8
+          ],
+          [
+            111.4,
+            359
+          ]
+        ],
+        "logo": [
+          [
+            348.2,
+            388.4
+          ],
+          [
+            367.4,
+            378.8
+          ],
+          [
+            367.4,
+            402.3
+          ],
+          [
+            348.2,
+            411.9
+          ]
+        ],
+        "bytes": 12916
+      },
+      "floor": {
+        "file": "landmark-floor.webp",
+        "mask": "landmark-floor-mask.webp",
+        "lights": "landmark-floor-lights.webp",
+        "heightPx": 44,
+        "logo": [
+          [
+            348.2,
+            392.5
+          ],
+          [
+            367.4,
+            382.9
+          ],
+          [
+            367.4,
+            406.5
+          ],
+          [
+            348.2,
+            416.1
+          ]
+        ],
+        "bytes": 13012
+      }
+    }
+  },
+  "roofs": {
+    "flat": {
+      "file": "roof-flat.webp",
+      "mask": "roof-flat-mask.webp",
+      "lights": null,
+      "bytes": 11544
+    },
+    "garden": {
+      "file": "roof-garden.webp",
+      "mask": "roof-garden-mask.webp",
+      "lights": null,
+      "bytes": 11130
+    },
+    "terrace": {
+      "file": "roof-terrace.webp",
+      "mask": "roof-terrace-mask.webp",
+      "lights": "roof-terrace-lights.webp",
+      "bytes": 13998
+    },
+    "antenna": {
+      "file": "roof-antenna.webp",
+      "mask": "roof-antenna-mask.webp",
+      "lights": "roof-antenna-lights.webp",
+      "bytes": 9456
+    },
+    "billboard": {
+      "file": "roof-billboard.webp",
+      "mask": "roof-billboard-mask.webp",
+      "lights": "roof-billboard-lights.webp",
+      "billboard": [
+        [
+          195,
+          234.8
+        ],
+        [
+          358.5,
+          316.5
+        ],
+        [
+          358.5,
+          379.2
+        ],
+        [
+          195,
+          297.5
+        ]
+      ],
+      "bytes": 11234
+    },
+    "dome": {
+      "file": "roof-dome.webp",
+      "mask": "roof-dome-mask.webp",
+      "lights": "roof-dome-lights.webp",
+      "bytes": 13722
+    }
+  }
+}
