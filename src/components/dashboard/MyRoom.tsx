@@ -51,9 +51,12 @@ export function MyRoom({
         <p className="mt-3 font-semibold">No drafts yet</p>
         <p className="mx-auto mt-1 max-w-sm text-sm text-[#F4F1E9]/55">
           {canBuild
-            ? "Use any of the three routes above. Your draft appears here live, private until you submit it."
-            : "Finish steps 1 and 2, then build your room. Drafts appear here live and stay private until you submit."}
+            ? "Use any route on the Build page. Your draft appears here live, private until you submit it."
+            : "Pay the listing fee and connect your agent, then build your room. Drafts appear here live and stay private until you submit."}
         </p>
+        <ButtonLink href="/dashboard/build" className="mt-4" size="sm">
+          Go to Build
+        </ButtonLink>
       </div>
     );
   }

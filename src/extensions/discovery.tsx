@@ -1,32 +1,31 @@
 "use client";
 import type { WorldExtension } from "./types";
-import { WalkwaysGround, WalkwaysSky, DiscoveryTile } from "@/features/discovery/world-layers";
 import { DiscoveryHud } from "@/features/discovery/hud";
-import { TourOverlay } from "@/features/discovery/tour";
-import { DiscoveryActions, NeighboursTab } from "@/features/discovery/profile";
+import { DiscoveryTile } from "@/features/discovery/tile";
+import { DiscoveryActions, NeighboursTab, TourGate, WalkwaysGate } from "@/features/discovery/lazy";
 
 /**
  * Lane H - matchmaking walkways, AI-narrated tour, search, random room, new arrivals, bookmarks/collections
  * OWNER: this lane. Components live in src/features/discovery/**.
  *
- *  GroundLayer   glowing walkway network between matched neighbours (brightens for the hovered/entered room)
- *  SkyLayer      travelling light pulses + "why you two should meet" labels on hover
- *  TileOverlay   NEW ribbon + shimmer (placed < 7 days), gold ring on the active room's matches
- *  Hud           search (name / skill / country), dice, new arrivals, saved + collections, "Take the tour"
+ * First paint carries only the HUD bar (search box + 4 buttons) and the per-room NEW tag; everything else
+ * is next/dynamic: walkways (routing + hover, after idle), search/new/saved panels (on open), the narrated
+ * tour (on start), the neighbours tab + profile actions (when a profile opens). Data loads on demand too.
+ *
+ *  SkyLayer      faint connection network (one path) + the active room's lit walkways and labels
+ *  TileOverlay   NEW tag + light sweep (placed < 7 days), brand ring on the active room's matches
+ *  Hud           search, random room, new arrivals, saved + collections, "Guided tour"
  *  ScreenOverlay the narrated tour caption card
  *  profileTabs   "neighbours"
- *  ProfileActions Introduce me · Bookmark · Collect
- *
- * Host note: `/?highlight=slug1,slug2` (used by /c/[id] "Open on the map") is read by DiscoveryHud on mount.
+ *  ProfileActions Introduce me · Bookmark · Add to collection
  */
 export const extension: WorldExtension = {
   id: "discovery",
-  GroundLayer: WalkwaysGround,
-  SkyLayer: WalkwaysSky,
+  SkyLayer: WalkwaysGate,
   TileOverlay: DiscoveryTile,
   Hud: DiscoveryHud,
   hudDock: "top-left",
-  ScreenOverlay: TourOverlay,
+  ScreenOverlay: TourGate,
   profileTabs: [{ id: "neighbours", label: "Neighbours", Component: NeighboursTab }],
   ProfileActions: DiscoveryActions,
 };

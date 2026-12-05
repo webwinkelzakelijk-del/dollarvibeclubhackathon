@@ -15,7 +15,17 @@ export type LaunchDTO = {
   rsvpCount: number;
   viewerRsvp: boolean;
   cancelled: boolean;
+  /** null = free RSVP; otherwise a simulated paid ticket. */
+  ticketPriceCents: number | null;
+  capacity: number | null;
+  spotsLeft: number | null;
+  ticketsSold: number;
+  viewerTicket: { code: string; priceCents: number; currency: string; createdAt: string } | null;
 };
+
+export function formatPrice(cents: number, currency = "USD"): string {
+  return new Intl.NumberFormat("en-US", { style: "currency", currency, minimumFractionDigits: cents % 100 ? 2 : 0 }).format(cents / 100);
+}
 
 export type UpdateDTO = {
   id: string;
