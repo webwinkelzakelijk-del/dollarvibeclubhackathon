@@ -55,6 +55,9 @@ export type QueueItemDTO = {
   owner: PersonDTO | null;
   /** Version number currently live for this room (edits of a placed room), or null for a new room. */
   liveVersion: number | null;
+  /** Owner's plan (simulated billing) and the plot they asked for (Pro/Flagship). */
+  plan: "starter" | "pro" | "flagship" | null;
+  plotRequest: { x: number; y: number; size: number } | null;
 };
 
 export type ReviewedItemDTO = {

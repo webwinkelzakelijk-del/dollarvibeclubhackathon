@@ -3,6 +3,7 @@ import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import type { User } from "@/db/schema";
 import { getRoomByOwner, listReviewQueue, listVersionsForOwner } from "@/lib/rooms";
+import { plansFor, plotRequestsFor } from "@/lib/business/server";
 import { toRoomDTO, toVersionDTO, type ApiKeyDTO, type DraftsDTO, type PersonDTO, type QueueItemDTO, type ReviewedItemDTO } from "./dto";
 
 /** Server-side loaders for Lane D pages and APIs. All room state goes through src/lib/rooms.ts. */
@@ -51,7 +52,11 @@ async function people(ids: (string | null | undefined)[]): Promise<Map<string, P
 
 export async function loadQueue(): Promise<QueueItemDTO[]> {
   const rows = await listReviewQueue();
-  const owners = await people(rows.map((r) => r.room.ownerId));
+  const [owners, plans, requests] = await Promise.all([
+    people(rows.map((r) => r.room.ownerId)),
+    plansFor([...new Set(rows.map((r) => r.room.ownerId))]),
+    plotRequestsFor(rows.map((r) => r.room.id)),
+  ]);
   const liveIds = rows.map((r) => r.room.approvedVersionId).filter((x): x is string => !!x);
   const live = new Map<string, number>();
   if (liveIds.length) {
@@ -67,6 +72,11 @@ export async function loadQueue(): Promise<QueueItemDTO[]> {
     version: toVersionDTO(version),
     owner: owners.get(room.ownerId) ?? null,
     liveVersion: room.approvedVersionId ? (live.get(room.approvedVersionId) ?? null) : null,
+    plan: plans.get(room.ownerId) ?? null,
+    plotRequest: (() => {
+      const r = requests.get(room.id);
+      return r ? { x: r.x, y: r.y, size: r.size } : null;
+    })(),
   }));
 }
 
