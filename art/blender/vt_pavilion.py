@@ -135,3 +135,27 @@ def glass_box(name, size, loc):
     p.inputs["IOR"].default_value = 1.2
     p.inputs["Base Color"].default_value = (0.95, 0.97, 1.0, 1)
     return box(name, size, loc, m)
+
+
+def frame_art(name, side, along, z, w, h, colors, frame="#2A2E36"):
+    """A framed abstract print on a back wall (colour blocks, no invented logos)."""
+    fm = toon(f"{name}_fr", frame)
+    if side == "left":
+        box(f"{name}_frame", (0.04, w, h), (-1.84, along, z), fm)
+        for i, c in enumerate(colors):
+            box(f"{name}_b{i}", (0.01, w * 0.8 / len(colors), h * (0.5 + 0.35 * ((i * 7) % 3) / 2)),
+                (-1.815, along - w * 0.4 + (i + 0.5) * w * 0.8 / len(colors), z + 0.06), toon(f"{name}_c{c}", c))
+    else:
+        box(f"{name}_frame", (w, 0.04, h), (along, 1.84, z), fm)
+        for i, c in enumerate(colors):
+            box(f"{name}_b{i}", (w * 0.8 / len(colors), 0.01, h * (0.5 + 0.35 * ((i * 7) % 3) / 2)),
+                (along - w * 0.4 + (i + 0.5) * w * 0.8 / len(colors), 1.815, z + 0.06), toon(f"{name}_c{c}", c))
+
+
+def wall_clock(name, side, along, z, r=0.2):
+    if side == "left":
+        cyl(f"{name}_rim", r, 0.04, (-1.86, along, z), toon("clock_rim", "#2A2E36"), seg=28, rot=(0, 90, 0))
+        cyl(f"{name}_face", r * 0.88, 0.01, (-1.82, along, z), toon("clock_face", "#FBF8F1"), seg=28, rot=(0, 90, 0))
+    else:
+        cyl(f"{name}_rim", r, 0.04, (along, 1.86, z), toon("clock_rim", "#2A2E36"), seg=28, rot=(90, 0, 0))
+        cyl(f"{name}_face", r * 0.88, 0.01, (along, 1.82, z), toon("clock_face", "#FBF8F1"), seg=28, rot=(90, 0, 0))

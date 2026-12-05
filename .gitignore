@@ -44,3 +44,6 @@ next-env.d.ts
 # art pipeline scratch output
 /art/renders/_*
 /art/renders/*.blend
+
+# Raw Blender renders (regenerate with art/blender/build_all.py)
+art/renders/

@@ -1,7 +1,7 @@
 import "server-only";
 import { cacheKey, cachedPng } from "./cache";
 import { getShareRoom, listShareRooms, loadArt, worldSignature } from "./data";
-import { memLog, svgToPng } from "./resvg";
+import { memLog, optimizePng, svgToPng } from "./resvg";
 import { roomCardSvg, roomHeroSvg, roomsInView, snapshotSvg, worldBounds, worldCardSvg, type View } from "./scene";
 
 export type ImageResult = { png: Buffer; hit: boolean; key: string } | null;
@@ -15,7 +15,7 @@ export async function roomOgPng(slug: string, host: string): Promise<ImageResult
     const rss0 = process.memoryUsage().rss;
     const art = (await loadArt([room.versionId])).get(room.versionId);
     const svg = await roomCardSvg(room, art, host);
-    const out = await svgToPng(svg);
+    const out = await optimizePng(await svgToPng(svg), 7);
     memLog(`og render ${slug} (${out.length}B)`, t0, rss0);
     return out;
   });
@@ -31,7 +31,7 @@ export async function worldOgPng(host: string): Promise<{ png: Buffer; hit: bool
     const art = await loadArt(rooms.map((r) => r.versionId));
     const svg = await worldCardSvg(rooms, art, host);
     art.clear();
-    const out = await svgToPng(svg);
+    const out = await optimizePng(await svgToPng(svg), 7);
     memLog(`og world render ${rooms.length} rooms (${out.length}B)`, t0, rss0);
     return out;
   });
@@ -78,7 +78,7 @@ export async function snapshotPng(q: SnapshotParams, host: string): Promise<{ pn
     const art = await loadArt(visible.map((v) => v.versionId));
     const svg = await snapshotSvg(rooms, art, view, outW, outH, host);
     art.clear();
-    const out = await svgToPng(svg);
+    const out = await optimizePng(await svgToPng(svg), 3);
     memLog(`snapshot ${outW}x${outH} ${visible.length} rooms (${out.length}B)`, t0, rss0);
     return out;
   });
@@ -98,7 +98,7 @@ export async function roomHeroPng(slug: string): Promise<ImageResult> {
     const t0 = Date.now();
     const rss0 = process.memoryUsage().rss;
     const art = (await loadArt([room.versionId])).get(room.versionId);
-    const out = await svgToPng(await roomHeroSvg(room, art, 1024));
+    const out = await optimizePng(await svgToPng(await roomHeroSvg(room, art, 1024)), 7);
     memLog(`hero render ${slug} (${out.length}B)`, t0, rss0);
     return out;
   });

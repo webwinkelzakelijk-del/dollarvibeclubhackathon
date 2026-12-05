@@ -10,7 +10,8 @@ import { Toasts, useToasts } from "@/components/ui/Toast";
 import { usePoll, useWorldEvents } from "@/components/ui/useWorldEvents";
 import { SOURCE_LABEL, type QueueItemDTO, type ReviewedItemDTO } from "@/components/dashboard/dto";
 import { brandColor, DevicePreviews, ProfileCard, RoomTile } from "@/components/dashboard/RoomPreview";
-import { SlotPicker, type Cell, type Occupied } from "./SlotPicker";
+import { SlotPicker, TierLegend, type Cell, type Occupied } from "./SlotPicker";
+import { plotTier, TIERS } from "@/lib/business/plans";
 
 /* ------------------------------- sound ---------------------------------- */
 
@@ -73,7 +74,11 @@ function QueueCard({
   const { room, version: v, owner } = item;
   const isNew = room.gridX == null;
   const [slot, setSlot] = useState<Cell | null>(null);
-  const chosen: Cell | null = isNew ? (slot && slots.some(([x, y]) => x === slot[0] && y === slot[1]) ? slot : (slots[0] ?? null)) : null;
+  const isOpen = (c: Cell | null | undefined): c is Cell => !!c && slots.some(([x, y]) => x === c[0] && y === c[1]);
+  const requested: Cell | null = item.plotRequest ? [item.plotRequest.x, item.plotRequest.y] : null;
+  const chosen: Cell | null = isNew ? (isOpen(slot) ? slot : isOpen(requested) ? requested : (slots[0] ?? null)) : null;
+  const chosenTier = chosen ? TIERS[plotTier(chosen[0], chosen[1])] : null;
+  const isRequested = !!chosen && !!requested && chosen[0] === requested[0] && chosen[1] === requested[1];
   const [busy, setBusy] = useState<"approve" | "send" | null>(null);
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   const [noteOpen, setNoteOpen] = useState(false);
@@ -138,6 +143,14 @@ function QueueCard({
             <h3 className="truncate text-lg font-semibold">{v.profile.name}</h3>
             <span className="font-mono text-sm text-[#F4F1E9]/55">v{v.version}</span>
             <Pill tone="muted">{SOURCE_LABEL[v.source]}</Pill>
+            {item.plan && item.plan !== "starter" && (
+              <Pill tone="teal">
+                <svg viewBox="0 0 12 12" className="h-3 w-3" aria-hidden>
+                  <path d="M2.5 6.2l2.3 2.3 4.7-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                {item.plan === "flagship" ? "Flagship" : "Pro"}
+              </Pill>
+            )}
             {isNew ? (
               <Pill tone="amber">New room</Pill>
             ) : (
@@ -187,14 +200,32 @@ function QueueCard({
             slots.length ? (
               <>
                 <div className="mt-2 rounded-xl border border-[#F4F1E9]/10 bg-[#0B0F15]/70 p-2">
-                  <SlotPicker slots={slots} occupied={occupied} value={chosen} onChange={setSlot} className="h-[240px]" />
+                  <SlotPicker
+                    slots={slots}
+                    occupied={occupied}
+                    value={chosen}
+                    onChange={setSlot}
+                    requested={requested}
+                    footprint={item.plotRequest?.size ?? 1}
+                    className="h-[240px]"
+                  />
                 </div>
+                <TierLegend className="mt-2" compact />
                 <p className="mt-2 text-[12.5px] text-[#F4F1E9]/60">
+                  {chosenTier && (
+                    <span className="mr-1.5 inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold" style={{ borderColor: `${chosenTier.color}80`, color: chosenTier.color }}>
+                      {chosenTier.label} · {chosenTier.price}
+                    </span>
+                  )}
                   Plot{" "}
-                  <span className="font-mono font-semibold text-[#72C6BD]">
+                  <span className="font-mono font-semibold text-[#F4F1E9]">
                     ({chosen?.[0]}, {chosen?.[1]})
                   </span>
-                  {chosen && slots[0] && chosen[0] === slots[0][0] && chosen[1] === slots[0][1] ? " · closest open plot to the plaza" : " · tap a dashed plot to move it"}
+                  {isRequested
+                    ? ` · requested by the owner (${item.plan === "flagship" ? "Flagship, 2×2" : "Pro"})`
+                    : requested && !isOpen(requested)
+                      ? ` · the owner's requested plot (${requested[0]}, ${requested[1]}) is taken`
+                      : " · tap a plot to move it"}
                 </p>
               </>
             ) : (

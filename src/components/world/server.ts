@@ -1,11 +1,49 @@
 import "server-only";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { headers } from "next/headers";
 import { listLiveRooms, type LiveRoom } from "@/lib/rooms";
-import type { WorldAssets } from "./types";
+import type { DecorSheet, WorldAssets } from "./types";
+import { bootScript, daylightOf } from "./boot";
+
+/** Daylight on the district clock (Europe/Brussels): the server's best guess for which plaza variant to fetch first. */
+export function likelyDaylight(): number {
+  try {
+    const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Brussels", hour: "numeric", minute: "numeric", hour12: false }).formatToParts(new Date());
+    const h = Number(parts.find((p) => p.type === "hour")?.value ?? 12) % 24;
+    const m = Number(parts.find((p) => p.type === "minute")?.value ?? 0);
+    return daylightOf(h + m / 60);
+  } catch {
+    return 1;
+  }
+}
+import { PLOT_OFFSET, PLOT_SCALE, roomArtBox, towerRaise, worldBounds } from "./iso";
+
+/** Inline boot script for the world page (camera + daylight before first paint). */
+export function worldBootScript(rooms: LiveRoom[], slug?: string | null): string {
+  const r = slug ? rooms.find((x) => x.slug === slug) : undefined;
+  const b = worldBounds(rooms);
+  return bootScript({
+    bounds: { cx: b.cx, cy: b.cy, w: b.w, h: b.h },
+    room: r
+      ? (() => {
+          const b = roomArtBox(r.x, r.y);
+          return { box: { left: b.left + PLOT_OFFSET.x, top: b.top + PLOT_OFFSET.y }, raise: towerRaise(r.netVotes) * PLOT_SCALE, s: PLOT_SCALE };
+        })()
+      : null,
+  });
+}
 
 /** Server-side data for the world page: live rooms + the plaza art URL if Lane E shipped one. */
+
+function readDecor(): DecorSheet | null {
+  try {
+    const j = JSON.parse(readFileSync(join(process.cwd(), "public", "world", "decor.json"), "utf8"));
+    return { width: j.width, height: j.height, sprites: j.sprites };
+  } catch {
+    return null;
+  }
+}
 
 const asset = (file: string) => (existsSync(join(process.cwd(), "public", "world", file)) ? `/world/${file}` : null);
 
@@ -19,13 +57,17 @@ export async function loadWorld(): Promise<{ rooms: LiveRoom[]; assets: WorldAss
   return {
     rooms,
     assets: {
-      plazaNight: asset("plaza-night.svg") ?? asset("plaza-night.webp") ?? asset("plaza.svg"),
-      plazaDay: asset("plaza-day.svg") ?? asset("plaza-day.webp") ?? asset("plaza.svg"),
+      plazaNight: asset("plaza-night.svg") ?? asset("plaza-night.webp"),
+      plazaDay: asset("plaza-day.svg") ?? asset("plaza-day.webp"),
+      plaza: asset("plaza.svg"),
       plinthNight: asset("plinth-night.webp"),
       plinthDay: asset("plinth-day.webp"),
       segmentNight: asset("segment-night.webp"),
       segmentDay: asset("segment-day.webp"),
-      lot: asset("lot-empty.webp"),
+      lot: asset("lot-empty.svg") ?? asset("lot-empty.webp"),
+      groundNight: asset("ground-night.webp"),
+      groundDay: asset("ground-day.webp"),
+      decor: asset("decor.webp") ? readDecor() : null,
     },
   };
 }

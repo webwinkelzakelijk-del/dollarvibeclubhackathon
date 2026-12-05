@@ -1,0 +1,260 @@
+/* Lane J — community CORE (always loaded: tile placard, tip shower, lit fountain). Keep it tiny. All classes are prefixed `vtc-`. Animations use transform/opacity only. */
+:root {
+  --vtc-ink: #10151d;
+  --vtc-ink-2: #18202b;
+  --vtc-ink-3: #222c39;
+  --vtc-line: #f4f1e9;
+  --vtc-sign: #f2c06b;
+  --vtc-screen: #72c6bd;
+  --vtc-shadow: #566675;
+  --vtc-danger: #e9806e;
+  --vtc-hand: "Segoe Script", "Snell Roundhand", "Apple Chancery", "Brush Script MT", cursive;
+  --vtc-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* --------------------------------- coin glyph ---------------------------------- */
+.vtc-coin {
+  display: inline-block;
+  flex: none;
+  vertical-align: -3px;
+}
+
+/* ================================== TILE OVERLAY ================================ */
+.vtc-tile {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.vtc-signpost {
+  position: absolute;
+  left: 14px;
+  top: 128px;
+  width: 64px;
+  height: 60px;
+  pointer-events: auto;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  padding: 0;
+  transform-origin: 50% 100%;
+  animation: vtc-sign-in 0.7s var(--vtc-ease) both;
+  transition: transform 0.25s var(--vtc-ease);
+}
+.vtc-signpost::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: 4px;
+  height: 29px;
+  border-radius: 9px;
+  box-shadow: 0 0 18px var(--brand, #f2c06b);
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: none;
+}
+.vtc-signpost:hover {
+  transform: translateY(-3px);
+}
+.vtc-signpost:hover::after,
+.vtc-signpost:focus-visible::after {
+  opacity: 0.55;
+}
+.vtc-signpost.vtc-pulse::after {
+  animation: vtc-sign-glow 1.6s ease-out;
+}
+.vtc-sweep {
+  transform-box: view-box;
+  animation: vtc-sweep 1.4s var(--vtc-ease) 0.5s both;
+}
+@keyframes vtc-sweep {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: 110px 0;
+  }
+}
+@keyframes vtc-sign-in {
+  from {
+    transform: translateY(6px);
+    opacity: 0;
+  }
+}
+@keyframes vtc-sign-glow {
+  20% {
+    opacity: 0.8;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* coin rain over a room tile */
+.vtc-rain {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+.vtc-rain-coin {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  will-change: transform, opacity;
+  animation: vtc-coin-fall var(--dur, 1.8s) var(--vtc-ease) var(--delay, 0s) both;
+}
+.vtc-rain-coin > svg {
+  width: 100%;
+  height: 100%;
+}
+@keyframes vtc-coin-fall {
+  0% {
+    transform: translate(var(--x0, 0), -120px) scale(0.7);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  75% {
+    transform: translate(var(--x1, 0), var(--y1, 170px)) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--x1, 0), var(--y1, 170px)) scale(0.85);
+    opacity: 0;
+  }
+}
+.vtc-rain-label {
+  position: absolute;
+  left: 50%;
+  top: 64px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  text-align: center;
+  padding: 6px 14px 7px;
+  border-radius: 999px;
+  background: rgba(16, 21, 29, 0.82);
+  border: 1px solid color-mix(in srgb, var(--brand, #f2c06b) 70%, transparent);
+  box-shadow: 0 0 22px color-mix(in srgb, var(--brand, #f2c06b) 35%, transparent);
+  animation: vtc-float-up 3.4s var(--vtc-ease) both;
+  line-height: 1.15;
+}
+.vtc-rain-label b {
+  display: block;
+  font-weight: 650;
+  font-size: 15px;
+  color: var(--vtc-sign);
+}
+.vtc-rain-label small {
+  display: block;
+  font-size: 11px;
+  color: rgba(244, 241, 233, 0.75);
+}
+@keyframes vtc-float-up {
+  0% {
+    transform: translate(-50%, 10px);
+    opacity: 0;
+  }
+  15% {
+    transform: translate(-50%, 0);
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -18px);
+    opacity: 0;
+  }
+}
+.vtc-rain-glow {
+  position: absolute;
+  left: 50%;
+  top: 192px;
+  width: 200px;
+  height: 100px;
+  margin: -50px 0 0 -100px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--brand, #f2c06b) 55%, transparent), transparent);
+  animation: vtc-glow-pulse 2.6s ease-out both;
+}
+@keyframes vtc-glow-pulse {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.25);
+  }
+}
+
+/* ============================== PLAZA CELEBRATION (sky) ========================= */
+.vtc-sky {
+  position: absolute;
+  pointer-events: none;
+}
+.vtc-fountain-lit {
+  position: absolute;
+  left: 50%;
+  top: 75%;
+  width: 300px;
+  height: 150px;
+  margin: -75px 0 0 -150px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(114, 198, 189, 0.45), rgba(114, 198, 189, 0.12) 60%, rgba(114, 198, 189, 0));
+  animation: vtc-breathe 4s ease-in-out infinite;
+}
+@keyframes vtc-breathe {
+  50% {
+    opacity: 0.55;
+    transform: scale(0.92);
+  }
+}
+.vtc-sparkle {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px;
+  animation: vtc-twinkle 2.4s ease-in-out var(--delay, 0s) infinite;
+}
+@keyframes vtc-twinkle {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.3) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1) rotate(45deg);
+  }
+}
+/* motion pausing: <html data-vtc-paused> while the tab is hidden or zoomed far out */
+[data-vtc-paused] .vtc-tile *,
+[data-vtc-paused] .vtc-sky *,
+[data-vtc-paused] .vtc-signpost,
+[data-vtc-paused] .vtc-fountain-lit {
+  animation-play-state: paused !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vtc-tile *,
+  .vtc-sky *,
+  .vtc-signpost {
+    animation-duration: 0.001s !important;
+    animation-iteration-count: 1 !important;
+  }
+  .vtc-sparkle,
+  .vtc-rain-coin {
+    display: none !important;
+  }
+  .vtc-fountain-lit {
+    animation: none !important;
+  }
+}

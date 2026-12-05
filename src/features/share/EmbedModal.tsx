@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { embedSnippets } from "./links";
+import { embedSnippets } from "./targets";
 import { CopyButton, Icon, Modal, cx, styles as s, useCopy } from "./ui";
 
 export const EMBED_MESSAGE = "vibetribe:embed-size";
