@@ -4,6 +4,7 @@ import { decodeApiPng, readJson, withApiUser } from "@/lib/mcp/rest";
 import { createDraft, listVersionsForOwner } from "@/lib/rooms";
 import { ProfileSchema } from "@/lib/profile";
 import { getKit, KIT_IDS, renderKit, suggestKit } from "@/lib/room-kits";
+import { getBrandImport } from "@/lib/brand-import/service";
 
 export const dynamic = "force-dynamic";
 
@@ -20,10 +21,18 @@ export async function GET(req: Request) {
  *   { profile, mainframe, svg }        SVG on the 512x512 template
  *   { profile, mainframe, pngBase64 }  transparent 512x512 PNG
  *   { kit, profile }                   a ready-made branded room kit (GET /api/v1/kits); mainframe is set for you
+ *   + importId (from POST /api/v1/brand-import) fills brand logo/colours, building and kit you leave out
  */
 export async function POST(req: Request) {
   return withApiUser(req, async (user, origin) => {
     const body = await readJson(req);
+    const imp = typeof body.importId === "string" ? await getBrandImport(user, body.importId) : null;
+    if (typeof body.importId === "string" && !imp) throw new HttpError(404, `No brand import ${body.importId} on this account in the last 24 h.`);
+    if (imp && body.profile && typeof body.profile === "object") {
+      const p = body.profile as Record<string, unknown> & { brand?: Record<string, unknown> };
+      body.profile = { ...p, brand: { ...imp.brand, ...(p.brand ?? {}), logo: p.brand?.logo ?? imp.brand.logo }, building: p.building ?? imp.building, website: p.website ?? imp.profile.website };
+      if (!body.kit && !body.svg && !body.pngBase64) body.kit = imp.kit;
+    }
     if (typeof body.kit === "string" && !body.svg && !body.pngBase64) {
       const kitId = body.kit === "auto" ? suggestKit((body.profile as { category?: string } | undefined)?.category) : body.kit;
       if (!getKit(kitId)) throw new HttpError(400, `Unknown kit "${body.kit}". Available: ${KIT_IDS.join(", ")} (or "auto").`);

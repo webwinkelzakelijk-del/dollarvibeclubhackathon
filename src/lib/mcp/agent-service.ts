@@ -98,7 +98,7 @@ export async function getStatus(userIn: User, origin: string) {
     );
   }
   if (!latest) {
-    next.push("Interview the owner with the profile questions from get_room_brief (one or two at a time), including brand colours. FASTEST PATH: list_room_kits, pick the kit that fits their business, then create_room_from_kit { kit, profile } for a polished on-brand room in one call. Or design a custom SVG (preview_room, then create_room_draft).");
+    next.push("Interview the owner with the profile questions from get_room_brief (one or two at a time), including brand colours. FASTEST PATH: if they have a website, import_brand { url } proposes name, colours, logo, building and kit; confirm it with them, then create_room_from_kit { importId, profile }. Otherwise list_room_kits, pick the kit that fits, then create_room_from_kit { kit, profile }. Or design a custom SVG (preview_room, then create_room_draft).");
   } else {
     switch (latest.status) {
       case "draft":
@@ -230,7 +230,7 @@ export function roomBrief(origin: string) {
     },
     example: { svg: EXAMPLE_ROOM.svg, mainframe: EXAMPLE_ROOM.mainframe },
     fastestPath: {
-      how: "Pick a ready-made kit: list_room_kits (MCP) or GET /api/v1/kits, then create_room_from_kit { kit, profile } (MCP) or POST /api/v1/drafts { kit, profile } (REST). The kit draws a premium branded glass pavilion in profile.brand colours with the name on the sign and the kiosk mainframe set. No drawing needed.",
+      how: "Have a website? import_brand { url } (MCP) or POST /api/v1/brand-import proposes the brand kit (name, colours, logo, building, room kit); confirm it with the owner. Then pick a ready-made kit: list_room_kits (MCP) or GET /api/v1/kits, and create_room_from_kit { kit, profile, importId? } (MCP) or POST /api/v1/drafts { kit, profile, importId? } (REST). The kit draws a premium branded glass pavilion in profile.brand colours with the name on the sign and the kiosk mainframe set. No drawing needed.",
       kits: listKits().map((k) => ({ id: k.id, name: k.name, suits: k.industries })),
     },
     workflow: [

@@ -5,6 +5,8 @@
   position: absolute;
   pointer-events: none;
   z-index: 40;
+  transform-origin: 50% 100%;
+  transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.3s ease;
   font-family: var(--font-geist-sans), Inter, system-ui, sans-serif;
 }
 .vtl-bb-beam {
@@ -240,3 +242,13 @@
 }
 
 .vtl-bb-logo { flex: none; width: 34px; height: 34px; }
+
+/* never hide a name pill: if no placement is clear, the screen becomes see-through */
+.vtl-bb.is-faded { opacity: 0.35; }
+.vtl-bb.is-faded:hover { opacity: 1; }
+/* low quality: static frame (no slide-in, sweep, progress or beam) */
+.vtl-bb.is-static .vtl-bb-slide,
+.vtl-bb.is-static .vtl-bb-screen::after { animation: none !important; }
+.vtl-bb.is-static .vtl-bb-screen::after,
+.vtl-bb.is-static .vtl-bb-beam { display: none; }
+.vtl-bb.is-static { transition: none; }

@@ -212,3 +212,12 @@ export const leads = pgTable("leads", {
 
 export type Subscription = typeof subscriptions.$inferSelect;
 export type Lead = typeof leads.$inferSelect;
+
+/** Lane A4 — Brand Import proposals (migration 0501_a_brand_imports). */
+export const brandImports = pgTable("brand_imports", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull(),
+  url: text("url").notNull(),
+  result: jsonb("result").$type<Record<string, unknown>>().notNull(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
