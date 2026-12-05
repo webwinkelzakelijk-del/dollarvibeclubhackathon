@@ -48,6 +48,7 @@ export function City3dHarness() {
       el.appendChild(renderer.domElement);
       const scene = new THREE.Scene();
       const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
+      (window as unknown as { __scene: unknown }).__scene = scene;
       const cam = { x: 0, y: 160, zoom: Number(sp.get("zoom") || 0.62) };
       const applyCam = () => {
         const o = orthoForDomCamera(cam.x, cam.y, cam.zoom, el.clientWidth, el.clientHeight);

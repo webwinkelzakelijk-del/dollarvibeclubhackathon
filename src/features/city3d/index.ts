@@ -10,6 +10,7 @@ import { buildGround, layout, type Ground, type Layout } from "./ground";
 import { CityLife, type Quality } from "./life";
 import { buildKitCity, createLedMaterial, loadKit } from "./kit";
 import { buildSpaces, screenClick, type SpaceLayer } from "./space";
+import { buildExtras, EXTRA_PACKS } from "./extras";
 import { createAtlasMaterial, createCityMaterial, type CityUniforms } from "./materials";
 
 /**
@@ -61,6 +62,9 @@ export type CityHandle = {
   plotToWorld: (slug: string, x: number, z: number) => THREE.Vector3 | null;
   pickPlot: (ndcX: number, ndcY: number) => { slug: string | null; x: number; z: number; world: THREE.Vector3 } | null;
 };
+
+const NIGHT_GLASS = new THREE.Color("#1a2430");
+const DAY_GLASS = new THREE.Color("#a7bfd2");
 
 function tint(b: ResolvedBuilding, led?: string): ResolvedBuilding {
   return led ? { ...b, led } : b;
@@ -122,7 +126,7 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
   const kitWindows: THREE.MeshStandardMaterial[] = [];
   kit?.root.traverse((o) => {
     const mm = (o as THREE.Mesh).material;
-    for (const x of Array.isArray(mm) ? mm : mm ? [mm] : []) if (x.name === "Windows_Lit" && !kitWindows.includes(x as THREE.MeshStandardMaterial)) kitWindows.push(x as THREE.MeshStandardMaterial);
+    for (const x of Array.isArray(mm) ? mm : mm ? [mm] : []) if ((x.name === "Windows_Lit" || x.name === "M_tile_glass") && !kitWindows.includes(x as THREE.MeshStandardMaterial)) kitWindows.push(x as THREE.MeshStandardMaterial);
   });
 
   // environment reflections (one-time PMREM, cheap) unless the shell set one
@@ -258,8 +262,14 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
     // reflections only: keep them modest so day stays crisp (no milky wash)
     ctx.scene.environmentIntensity = ownLights ? 0.05 + 0.95 * daylight : 0.04 + 0.32 * daylight;
     for (const w of kitWindows) {
-      w.emissive.set("#ffae55"); // warm, saturated — lit, not blown out
-      w.emissiveIntensity = 0.42 * night;
+      if (w.name === "Windows_Lit") {
+        w.emissive.set("#ffae55"); // warm, saturated — lit, not blown out
+        w.emissiveIntensity = 0.42 * night;
+      }
+      // by day glazing reflects the sky (concept 16: bright architecture), at night it goes dark
+      w.color.copy(NIGHT_GLASS).lerp(DAY_GLASS, daylight);
+      w.roughness = 0.25;
+      w.metalness = 0.35;
     }
     pools.material.opacity = 0.42 * night;
     pools.visible = night > 0.05;
@@ -387,8 +397,45 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
     }
   }
 
+  // ---------------------------------------------------------------- library extras (lazy packs)
+  let extras: THREE.Group | null = null;
+  function rebuildExtras() {
+    if (!kit || !kit.loaded.size) return;
+    if (extras) {
+      root.remove(extras);
+      extras.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+    }
+    const list = [...entries.values()].filter((e) => e.room.slug !== hidden).map((e) => ({ slug: e.room.slug, x: e.room.x, z: e.room.y, top: 0.025 + e.top }));
+    extras = buildExtras(kit, L, list, editor ? "low" : quality);
+    root.add(extras);
+  }
+  function collectWindows() {
+    kit?.root.traverse((o) => {
+      const mm = (o as THREE.Mesh).material;
+      for (const x of Array.isArray(mm) ? mm : mm ? [mm] : []) if ((x.name === "Windows_Lit" || x.name === "M_tile_glass") && !kitWindows.includes(x as THREE.MeshStandardMaterial)) kitWindows.push(x as THREE.MeshStandardMaterial);
+    });
+  }
+  function rebuildLife() {
+    root.remove(life.group);
+    life.dispose();
+    life = new CityLife(L, cityMat, editor ? "low" : quality, brandColours(rooms), kit);
+    root.add(life.group);
+  }
+
   sync(rooms);
   fitShadow();
+  // first frame uses the kit; the library packs stream in afterwards and upgrade the city in place
+  if (kit)
+    void kit.ensure(EXTRA_PACKS).then(() => {
+      if (disposed) return;
+      collectWindows();
+      applyDaylight();
+      if (kit.loaded.has("styles")) rebuildKit(lastSlots);
+      rebuildExtras();
+      rebuildLife();
+      if (wantsFrames()) startAnim();
+      ctx.requestRender();
+    });
   applyDaylight();
 
   // ---------------------------------------------------------------- animation
@@ -466,6 +513,7 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
         applyDaylight();
       }
       sync(list);
+      rebuildExtras();
       if (wantsFrames()) startAnim();
       ctx.requestRender();
     },
@@ -503,6 +551,7 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
       if (kit) rebuildKit(lastSlots);
       rebuildPools();
       rebuildSpaces();
+      rebuildExtras();
       ctx.requestRender();
     },
     hover(slug) {
@@ -558,6 +607,7 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
       ground = buildGround(L, cityMat, q, kit);
       life = new CityLife(L, cityMat, editor ? "low" : q, brandColours(rooms), kit);
       root.add(ground.group, life.group);
+      rebuildExtras();
       applyDaylight();
       if (wantsFrames()) startAnim();
       else stopAnim();
@@ -566,6 +616,7 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
     dispose() {
       disposed = true;
       offSettings?.();
+      extras?.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
       if (spaces) {
         root.remove(spaces.group);
         spaces.dispose();
