@@ -25,10 +25,12 @@ export type MallExtras = {
   tick: (dt: number, t: number) => void;
   setDaylight: (d: number) => void;
   setQuality: (q: Quality) => void;
+  /** entrance reveal (1 = arrival, portal shown; 0 = inside view), kept across remounts */
+  setReveal: (r: number) => void;
   dispose: () => void;
 };
 
-type Opts = { quality: Quality; daylight: number; camera: THREE.Camera; requestRender: () => void; wake: () => void };
+type Opts = { quality: Quality; daylight: number; camera: THREE.Camera; renderer: THREE.WebGLRenderer; requestRender: () => void; wake: () => void };
 
 async function advertise() {
   let href = "/pricing";
@@ -49,13 +51,16 @@ export function mountMallExtras(root: THREE.Object3D, rooms: LiveRoom[], o: Opts
   let busy = false;
   let disposed = false;
   let sponsors: Parameters<AdsHandle["update"]>[0] = null;
+  // inside view by default: the tall portal is faded out (at full reveal it hides the whole mall from the
+  // default camera); T-1's arrival flow raises it with entrance.setReveal(1) and fades it after the fly-in
+  let reveal = 0;
 
   const makeAds = () => {
     const a = mountAds(root, adAnchors(list, levels), { quality, daylight, requestRender: o.requestRender, rooms: list, onAdvertise: () => void advertise() });
     a.update(sponsors);
     return a;
   };
-  const makeEntrance = () => mountEntrance(root, terraceDome(list), { quality, daylight, requestRender: o.requestRender });
+  const makeEntrance = () => mountEntrance(root, terraceDome(list), { renderer: o.renderer, quality, daylight, reveal, requestRender: o.requestRender });
   let ads = makeAds();
   let entrance = makeEntrance();
 
@@ -119,6 +124,10 @@ export function mountMallExtras(root: THREE.Object3D, rooms: LiveRoom[], o: Opts
       quality = q;
       ads.setQuality(q);
       entrance.setQuality(q);
+    },
+    setReveal(r) {
+      reveal = r;
+      entrance.setReveal(r);
     },
     dispose() {
       disposed = true;

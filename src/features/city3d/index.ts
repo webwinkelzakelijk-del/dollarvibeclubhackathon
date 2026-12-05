@@ -80,6 +80,9 @@ export type CityHandle = {
   setSponsored?: (slugs: string[]) => void;
   /** click (not hover) actions in the scene, e.g. a mall "Advertise here" screen; true when handled */
   click?: (ndcX: number, ndcY: number) => boolean;
+  /** terrace mall: T-6 ads + T-5 dome entrance (entrance starts at reveal 0 = inside view; the arrival flow uses
+   *  mallExtras().setReveal(1) / entrance.pick / openDoors / anchor().corners) */
+  mallExtras?: () => MallExtras | null;
   /** play the live construction for a room's storefront; returns its duration in ms */
   construct?: (slug: string) => number;
   slotOf?: (slug: string) => TerraceSlot | null;
@@ -636,7 +639,7 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
 
   sync(rooms);
   mountedReady = true;
-  if (mall && !editor) mallExtras = mountMallExtras(root, rooms, { quality, daylight, camera: ctx.camera, requestRender: ctx.requestRender, wake: () => wantsFrames() && startAnim() });
+  if (mall && !editor) mallExtras = mountMallExtras(root, rooms, { quality, daylight, camera: ctx.camera, renderer: ctx.renderer, requestRender: ctx.requestRender, wake: () => wantsFrames() && startAnim() });
   fitShadow();
   // first frame uses the kit; the library packs stream in afterwards and upgrade the city in place
   if (kit)
@@ -876,6 +879,7 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
       const e = [...entries.values()].find((v) => v.room.x === gx && v.room.y === gz);
       return { slug: e?.room.slug ?? null, x: hit.x - gx, z: hit.z - gz, world: hit };
     },
+    mallExtras: () => mallExtras,
     click(x, y) {
       ndc.set(x, y);
       ray.setFromCamera(ndc, ctx.camera);
