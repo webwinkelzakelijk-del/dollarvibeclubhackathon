@@ -96,3 +96,18 @@ export const ROOM_HIT_POLY: ReadonlyArray<readonly [number, number]> = [
   [512, 384],
   [256, 512],
 ];
+
+/**
+ * Plots are drawn at PLOT (88 %) of their cell, centred, so a promenade band shows between pavilions
+ * (concept 16/17). Cell geometry and the plugin contract (roomArtBox) are unchanged.
+ */
+export const PLOT = 0.88;
+/** World px per room-canvas px for a drawn plot. */
+export const PLOT_SCALE = ART_SCALE * PLOT;
+/** Offset of the scaled 512-canvas inside roomArtBox (keeps the floor-diamond centre on the cell centre). */
+export const PLOT_OFFSET = { x: (1 - PLOT) * 256 * ART_SCALE, y: (1 - PLOT) * 384 * ART_SCALE };
+/** Room-canvas point -> world, for a plot drawn at PLOT size. */
+export function plotToWorld(x: number, y: number, cx: number, cy: number): { x: number; y: number } {
+  const b = roomArtBox(x, y);
+  return { x: b.left + PLOT_OFFSET.x + cx * PLOT_SCALE, y: b.top + PLOT_OFFSET.y + cy * PLOT_SCALE };
+}
