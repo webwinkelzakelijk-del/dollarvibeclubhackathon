@@ -8,15 +8,16 @@ import { DONATE_MAX, DONATE_PRESETS, NOTE_MAX } from "../shared";
 import { loadWallet, setWalletBalance, useCommunity } from "../store";
 import { Coin } from "./Coin";
 import { RefillButton } from "./GoalBar";
+import { PenIcon } from "./icons";
 
-/** ProfileActions slot: "Support" (simulated Vibe coins) + a shortcut to the guestbook. */
+/** ProfileActions slot: "Support" (simulated tips) + a shortcut to the guestbook. */
 export function CommunityProfileActions({ room }: RoomProps) {
   const world = useWorld();
   return (
     <span className="vtc-root vtc-actions">
       <SupportButton room={room} />
       <button type="button" className="vtc-btn" onClick={() => world.openProfile(room.slug, "guestbook")}>
-        ✍ Sign guestbook
+        <PenIcon /> Sign guestbook
       </button>
     </span>
   );
@@ -72,7 +73,7 @@ function DonateModal({ room, onClose }: RoomProps & { onClose: () => void }) {
           onClose();
           world.closeProfile();
           world.camera.focusCell(room.x, room.y, { animate: true });
-          world.toast(`You sent ${fmt(value)} Vibe coins (simulated) to ${room.profile.name} ✦`, { tone: "success" });
+          world.toast(`You supported ${room.profile.name} with ${fmt(value)} simulated tips`, { tone: "success" });
         },
         reducedMotion() ? 50 : 850,
       );
@@ -88,11 +89,11 @@ function DonateModal({ room, onClose }: RoomProps & { onClose: () => void }) {
       <form className="vtc-panel vtc-modal" role="dialog" aria-modal="true" aria-label={`Support ${room.profile.name}`} onSubmit={send}>
         <div className="vtc-row" style={{ alignItems: "flex-start" }}>
           <div style={{ flex: 1 }}>
-            <div className="vtc-h" style={{ fontSize: 24 }}>
+            <div className="vtc-h" style={{ fontSize: 22 }}>
               Support {room.profile.name}
             </div>
             <div className="vtc-muted" style={{ fontSize: 13, marginTop: 4 }}>
-              Send Vibe coins + a note. <span className="vtc-sim">Simulated — no real money</span>
+              Send a tip and a short note. <span className="vtc-sim">Simulated tips — no real money</span>
             </div>
           </div>
           <button ref={closeRef} type="button" className="vtc-iconbtn" onClick={onClose} aria-label="Close">
@@ -102,21 +103,19 @@ function DonateModal({ room, onClose }: RoomProps & { onClose: () => void }) {
 
         {!viewer ? (
           <div style={{ display: "grid", gap: 12 }}>
-            <p style={{ margin: 0 }}>Members get 100 free demo coins to support the rooms they love.</p>
+            <p style={{ margin: 0 }}>Members get 100 simulated tips to support the businesses they love.</p>
             <a className="vtc-btn vtc-btn--sign" href={loginHref()}>
               Sign in to support
             </a>
           </div>
         ) : (
           <>
-            <div className="vtc-row" role="radiogroup" aria-label="Amount">
+            <div className="vtc-row" role="group" aria-label="Amount">
               {DONATE_PRESETS.map((p) => (
                 <button
                   key={p}
                   type="button"
                   className="vtc-chip"
-                  role="radio"
-                  aria-checked={!custom && amount === p}
                   aria-pressed={!custom && amount === p}
                   onClick={() => {
                     setAmount(p);
@@ -138,12 +137,12 @@ function DonateModal({ room, onClose }: RoomProps & { onClose: () => void }) {
             </div>
             <textarea className="vtc-input" rows={2} maxLength={NOTE_MAX} placeholder="Add a note (optional) — it goes on the supporter wall" value={note} onChange={(e) => setNote(e.target.value)} />
             <div className="vtc-wallet vtc-muted">
-              <Coin size={14} /> Wallet: <b style={{ color: "var(--vtc-line)" }}>{wallet ? fmt(wallet.balance) : "…"}</b> Vibe coins
+              <Coin size={14} /> Wallet: <b style={{ color: "var(--vtc-line)" }}>{wallet ? fmt(wallet.balance) : "…"}</b> tips available
               {wallet?.canRefill && <RefillButton />}
             </div>
             {err && <div className="vtc-error">{err}</div>}
             <button className="vtc-btn vtc-btn--sign" style={{ minHeight: 48, fontSize: 16 }} type="submit" disabled={busy || !valid || tooMuch}>
-              {tooMuch ? "Not enough coins" : `Send ${valid ? fmt(value) : ""} coins`}
+              {tooMuch ? "Not enough tips in your balance" : `Send ${valid ? fmt(value) : ""} tips`}
             </button>
           </>
         )}

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { myHistory } from "@/features/community/server/coins";
@@ -10,7 +11,7 @@ export const metadata: Metadata = { title: "My donations · Vibe Tribe" };
 
 const fmt = (n: number) => n.toLocaleString("en-US");
 const date = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-const KIND: Record<string, string> = { grant: "Welcome coins", refill: "Demo top-up", donation: "Room support", goal: "Community goal" };
+const KIND: Record<string, string> = { grant: "Welcome tips", refill: "Demo top-up", donation: "Room support", goal: "Community goal" };
 
 export default async function DonationsPage() {
   const user = await getCurrentUser();
@@ -24,24 +25,24 @@ export default async function DonationsPage() {
     <main className="vtc-root" style={{ minHeight: "100dvh", padding: "32px 16px 64px", background: "radial-gradient(ellipse 70% 40% at 20% 0%, rgba(242,192,107,.08), transparent 70%), #10151D" }}>
       <div style={{ maxWidth: 820, margin: "0 auto", display: "grid", gap: 22 }}>
         <nav className="vtc-row" style={{ fontSize: 13 }}>
-          <a className="vtc-link" href="/">
+          <Link className="vtc-link" href="/">
             ← World map
-          </a>
+          </Link>
         </nav>
         <header className="vtc-row" style={{ alignItems: "flex-end", justifyContent: "space-between" }}>
           <div>
-            <h1 className="vtc-h" style={{ fontSize: 36 }}>
-              My Vibe coins
+            <h1 className="vtc-h" style={{ fontSize: 32 }}>
+              My support
             </h1>
             <p className="vtc-muted" style={{ margin: "6px 0 0" }}>
-              Donation history for {user.displayName}. <span className="vtc-sim">Simulated coins — no real money</span>
+              Tips you sent and received, {user.displayName}. <span className="vtc-sim">Simulated tips — no real money</span>
             </p>
           </div>
         </header>
 
         <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12 }}>
           {[
-            ["Wallet", h.balance],
+            ["Tip balance", h.balance],
             ["Given to rooms", given],
             ["Pooled to goals", pooled],
             ...(h.ownRoomSlug ? [["Received", received] as [string, number]] : []),
@@ -59,7 +60,7 @@ export default async function DonationsPage() {
 
         {h.notifications.length > 0 && (
           <section className="vtc-panel" style={{ padding: 18 }}>
-            <h2 className="vtc-h" style={{ fontSize: 22, marginBottom: 10 }}>
+            <h2 className="vtc-h" style={{ marginBottom: 12 }}>
               Thank-yous
             </h2>
             <ul className="vtc-notes">
@@ -73,12 +74,12 @@ export default async function DonationsPage() {
                       <a className="vtc-link" href={`/p/${p.roomSlug}?tab=supporters`}>
                         {p.roomName}
                       </a>{" "}
-                      thanked you for {p.amount} coins
+                      thanked you for {p.amount} tips
                       <span className="vtc-muted" style={{ fontSize: 12, marginLeft: "auto" }}>
                         {date(n.createdAt)}
                       </span>
                     </div>
-                    <div className="vtc-thanks">💛 {p.message}</div>
+                    <div className="vtc-thanks">{p.message}</div>
                   </li>
                 );
               })}
@@ -87,15 +88,15 @@ export default async function DonationsPage() {
         )}
 
         <section className="vtc-panel" style={{ padding: 18 }}>
-          <h2 className="vtc-h" style={{ fontSize: 22, marginBottom: 10 }}>
+          <h2 className="vtc-h" style={{ marginBottom: 12 }}>
             Rooms I supported
           </h2>
           {h.given.length === 0 ? (
             <div className="vtc-empty vtc-muted">
               No donations yet. Open any room on the{" "}
-              <a className="vtc-link" href="/">
+              <Link className="vtc-link" href="/">
                 map
-              </a>{" "}
+              </Link>{" "}
               and hit <b>Support</b>.
             </div>
           ) : (
@@ -116,7 +117,7 @@ export default async function DonationsPage() {
                   {d.note && <div className="vtc-note-text">“{d.note}”</div>}
                   {d.thankYou && (
                     <div className="vtc-thanks">
-                      <b>💛 Owner replied:</b> {d.thankYou}
+                      <b>Owner replied:</b> {d.thankYou}
                     </div>
                   )}
                 </li>
@@ -127,7 +128,7 @@ export default async function DonationsPage() {
 
         {h.goal.length > 0 && (
           <section className="vtc-panel" style={{ padding: 18 }}>
-            <h2 className="vtc-h" style={{ fontSize: 22, marginBottom: 10 }}>
+            <h2 className="vtc-h" style={{ marginBottom: 12 }}>
               Community goals
             </h2>
             <ul className="vtc-notes">
@@ -148,7 +149,7 @@ export default async function DonationsPage() {
 
         {h.ownRoomSlug && (
           <section className="vtc-panel" style={{ padding: 18 }}>
-            <h2 className="vtc-h" style={{ fontSize: 22, marginBottom: 10 }}>
+            <h2 className="vtc-h" style={{ marginBottom: 12 }}>
               Support my room received
             </h2>
             {h.received.length === 0 ? (
@@ -169,7 +170,7 @@ export default async function DonationsPage() {
                     {d.note && <div className="vtc-note-text">“{d.note}”</div>}
                     {d.thankYou ? (
                       <div className="vtc-thanks">
-                        <b>💛 You:</b> {d.thankYou}
+                        <b>You replied:</b> {d.thankYou}
                       </div>
                     ) : (
                       <a className="vtc-link" style={{ fontSize: 13 }} href={`/p/${h.ownRoomSlug}?tab=supporters`}>
@@ -184,7 +185,7 @@ export default async function DonationsPage() {
         )}
 
         <section className="vtc-panel" style={{ padding: 18 }}>
-          <h2 className="vtc-h" style={{ fontSize: 22, marginBottom: 10 }}>
+          <h2 className="vtc-h" style={{ marginBottom: 12 }}>
             Ledger
           </h2>
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>

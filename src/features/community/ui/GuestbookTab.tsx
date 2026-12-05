@@ -1,15 +1,10 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useWorld } from "@/extensions/world-context";
 import type { RoomProps } from "@/extensions/types";
 import { api, getClientId, timeAgo } from "../client";
+import { PenIcon } from "./icons";
 import { GUESTBOOK_MAX, NAME_MAX, type GuestbookEntry } from "../shared";
-
-const tilt = (id: string) => {
-  let h = 0;
-  for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) | 0;
-  return ((Math.abs(h) % 7) - 3) * 0.6;
-};
 
 export function GuestbookTab({ room }: RoomProps) {
   const world = useWorld();
@@ -17,7 +12,9 @@ export function GuestbookTab({ room }: RoomProps) {
   const [entries, setEntries] = useState<GuestbookEntry[] | null>(null);
   const [count, setCount] = useState(0);
   const [canModerate, setCanModerate] = useState(false);
-  const [name, setName] = useState("");
+  const savedName = useSyncExternalStore(noopSubscribe, readSavedName, () => "");
+  const [nameEdit, setName] = useState<string | null>(null);
+  const name = nameEdit ?? savedName;
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -33,9 +30,6 @@ export function GuestbookTab({ room }: RoomProps) {
         setCanModerate(r.canModerate);
       })
       .catch(() => alive && setEntries([]));
-    try {
-      setName(localStorage.getItem("vtc_guest_name") ?? "");
-    } catch {}
     return () => {
       alive = false;
     };
@@ -89,7 +83,8 @@ export function GuestbookTab({ room }: RoomProps) {
   return (
     <div className="vtc-root vtc-tab">
       <div>
-        <h3 className="vtc-h">Guestbook</h3>
+        <div className="vtc-eyebrow">Guestbook</div>
+        <h3 className="vtc-h" style={{ marginTop: 4 }}>Leave a note for {room.profile.name}</h3>
         <p className="vtc-sub vtc-muted">
           {count === 0 ? `Be the first to leave a note for ${room.profile.name}.` : `${count} visitor${count === 1 ? "" : "s"} signed ${room.profile.name}'s guestbook.`}
         </p>
@@ -97,8 +92,8 @@ export function GuestbookTab({ room }: RoomProps) {
 
       <form className="vtc-paper" onSubmit={sign}>
         <div className="vtc-signhere">
-          <svg className="vtc-scribble" width="44" height="30" viewBox="0 0 44 30" aria-hidden="true">
-            <path d="M3 22 Q8 4 12 18 T20 16 T28 18 Q33 22 41 8" fill="none" stroke="#10151D" strokeWidth="2.4" strokeLinecap="round" />
+          <svg className="vtc-scribble" width="40" height="24" viewBox="0 0 44 30" aria-hidden="true">
+            <path d="M3 22 Q8 4 12 18 T20 16 T28 18 Q33 22 41 8" fill="none" stroke="#10151D" strokeWidth="1.8" strokeLinecap="round" />
           </svg>
           {signed ? "Thanks for signing!" : "Sign here"}
         </div>
@@ -136,7 +131,7 @@ export function GuestbookTab({ room }: RoomProps) {
             {message.length}/{GUESTBOOK_MAX}
           </span>
           <button className="vtc-btn vtc-btn--sign" disabled={busy || !message.trim() || (!viewer && !name.trim())} type="submit">
-            ✍ Sign the guestbook
+            <PenIcon /> Sign the guestbook
           </button>
         </div>
         {err && (
@@ -153,11 +148,11 @@ export function GuestbookTab({ room }: RoomProps) {
       ) : (
         <ul className="vtc-entries">
           {entries.map((e) => (
-            <li key={e.id} className={`vtc-entry${e.hidden ? " vtc-hidden" : ""}`} style={{ ["--tilt" as string]: `${tilt(e.id)}deg` }}>
+            <li key={e.id} className={`vtc-entry${e.hidden ? " vtc-hidden" : ""}`}>
               <div className="vtc-entry-msg">{e.message}</div>
               <div className="vtc-entry-by">
                 <span>
-                  — <b>{e.name}</b>
+                  <span className="vtc-sig">{e.name}</span>
                   {!e.member && <span className="vtc-muted"> (guest)</span>}
                 </span>
                 <span className="vtc-muted">{timeAgo(e.createdAt)}</span>
@@ -176,4 +171,13 @@ export function GuestbookTab({ room }: RoomProps) {
       )}
     </div>
   );
+}
+
+const noopSubscribe = () => () => {};
+function readSavedName(): string {
+  try {
+    return localStorage.getItem("vtc_guest_name") ?? "";
+  } catch {
+    return "";
+  }
 }

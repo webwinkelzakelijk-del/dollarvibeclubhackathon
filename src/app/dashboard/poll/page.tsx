@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { getRoomByOwner } from "@/lib/rooms";
@@ -18,16 +19,16 @@ export default async function PollDashboardPage() {
     <main className="vtc-root" style={{ minHeight: "100dvh", padding: "32px 16px 64px", background: "radial-gradient(ellipse 70% 40% at 80% 0%, rgba(114,198,189,.08), transparent 70%), #10151D" }}>
       <div style={{ maxWidth: 720, margin: "0 auto", display: "grid", gap: 20 }}>
         <nav className="vtc-row" style={{ fontSize: 13 }}>
-          <a className="vtc-link" href="/dashboard">
+          <Link className="vtc-link" href="/dashboard">
             ← Dashboard
-          </a>
+          </Link>
           <span className="vtc-muted">·</span>
-          <a className="vtc-link" href="/">
+          <Link className="vtc-link" href="/">
             World map
-          </a>
+          </Link>
         </nav>
         <header>
-          <h1 className="vtc-h" style={{ fontSize: 36 }}>
+          <h1 className="vtc-h" style={{ fontSize: 32 }}>
             Ask your visitors
           </h1>
           <p className="vtc-muted" style={{ margin: "6px 0 0" }}>
@@ -38,9 +39,9 @@ export default async function PollDashboardPage() {
         {!room ? (
           <div className="vtc-panel" style={{ padding: 20 }}>
             You don&apos;t have a room yet. Build one from your{" "}
-            <a className="vtc-link" href="/dashboard">
+            <Link className="vtc-link" href="/dashboard">
               dashboard
-            </a>{" "}
+            </Link>{" "}
             first — then come back to ask your visitors a question.
           </div>
         ) : (

@@ -15,7 +15,7 @@ export function CommunityHud() {
       world.onWorldEvent((e) => {
         applyWorldEvent(e);
         if (e.type === "community.thanked" && viewerId && e.payload.donorId === viewerId) {
-          world.toast(`💛 ${String(e.payload.ownerName ?? "The owner")} of ${String(e.payload.roomName ?? "a room")} thanked you: “${String(e.payload.message ?? "")}”`, {
+          world.toast(`${String(e.payload.ownerName ?? "The owner")} of ${String(e.payload.roomName ?? "a room")} thanked you: “${String(e.payload.message ?? "")}”`, {
             tone: "celebrate",
             durationMs: 8000,
           });

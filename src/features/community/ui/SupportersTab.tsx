@@ -35,7 +35,7 @@ export function SupportersTab({ room }: RoomProps) {
         <div style={{ flex: 1, minWidth: 160 }}>
           <div className="vtc-total-num">{fmt(data.total)}</div>
           <div className="vtc-muted" style={{ fontSize: 13 }}>
-            Vibe coins from {data.count} gift{data.count === 1 ? "" : "s"} <span className="vtc-sim">simulated · no real money</span>
+            tips from {data.count} supporter gift{data.count === 1 ? "" : "s"} <span className="vtc-sim">Simulated tips — no real money</span>
           </div>
         </div>
         <SupportButton room={room} />
@@ -43,7 +43,7 @@ export function SupportersTab({ room }: RoomProps) {
 
       {data.top.length > 0 && (
         <section>
-          <h3 className="vtc-h" style={{ fontSize: 22, marginBottom: 10 }}>
+          <h3 className="vtc-h" style={{ marginBottom: 12 }}>
             Top supporters
           </h3>
           <ol className="vtc-podium">
@@ -66,11 +66,11 @@ export function SupportersTab({ room }: RoomProps) {
       )}
 
       <section>
-        <h3 className="vtc-h" style={{ fontSize: 22, marginBottom: 10 }}>
+        <h3 className="vtc-h" style={{ marginBottom: 12 }}>
           Notes from supporters
         </h3>
         {data.recent.length === 0 ? (
-          <div className="vtc-empty vtc-muted">No supporters yet — be the first to send a few coins and a kind word.</div>
+          <div className="vtc-empty vtc-muted">No supporters yet. Be the first to send a tip and a kind word.</div>
         ) : (
           <ul className="vtc-notes">
             {data.recent.map((d) => (
@@ -102,7 +102,7 @@ function Note({ d, canThank, ownerName, onThanked }: { d: DonationRow; canThank:
       {d.note && <div className="vtc-note-text">“{d.note}”</div>}
       {d.thankYou ? (
         <div className="vtc-thanks">
-          <b>💛 {ownerName}:</b> {d.thankYou}
+          <b>{ownerName} replied:</b> {d.thankYou}
         </div>
       ) : canThank ? (
         open ? (
@@ -130,7 +130,7 @@ function Note({ d, canThank, ownerName, onThanked }: { d: DonationRow; canThank:
           </form>
         ) : (
           <button type="button" className="vtc-btn vtc-btn--ghost vtc-btn--sm" style={{ marginTop: 8 }} onClick={() => setOpen(true)}>
-            💛 Say thank you
+            Reply with a thank-you
           </button>
         )
       ) : null}

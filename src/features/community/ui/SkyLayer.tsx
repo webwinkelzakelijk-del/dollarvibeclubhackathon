@@ -26,7 +26,7 @@ export function CommunitySkyLayer() {
       if (e.type === "community.goal_reached" && isFresh(e, 60_000)) {
         const g = e.payload.goal as { title?: string; target?: number } | undefined;
         start(g?.title ?? "Community goal", Number(g?.target) || 0, typeof e.payload.finisher === "string" ? e.payload.finisher : undefined);
-        world.toast(`🎉 Goal reached: ${g?.title ?? "community goal"}! The Tribe Center fountain is lit.`, { tone: "celebrate", durationMs: 7000 });
+        world.toast(`Community goal reached: ${g?.title ?? "community goal"}. The Tribe Center fountain is now lit.`, { tone: "celebrate", durationMs: 7000 });
       }
     });
     const onLocal = (ev: Event) => {
@@ -64,7 +64,7 @@ export function CommunitySkyLayer() {
               {JETS.map((j, i) => (
                 <span key={`j${i}`} className="vtc-jet" style={{ ["--rot" as string]: `${j[0]}deg`, ["--delay" as string]: `${j[1]}s`, height: j[2] }} />
               ))}
-              {[0, 0.5, 1.1].map((d) => (
+              {[0, 0.9].map((d) => (
                 <span key={`r${d}`} className="vtc-ring" style={{ ["--delay" as string]: `${d}s` }} />
               ))}
               {BURST.map((b, i) => (
@@ -81,11 +81,11 @@ export function CommunitySkyLayer() {
             </>
           )}
           <div className="vtc-banner">
-            <b>Fountain lit! ✦</b>
+            <b>Community goal reached</b>
             <span>
               {party.title}
-              {party.target ? ` — ${fmt(party.target)} Vibe coins pooled` : ""}
-              {party.finisher ? ` · final coins by ${party.finisher}` : ""}
+              {party.target ? ` · ${fmt(party.target)} tips pooled` : ""}
+              {party.finisher ? ` · completed by ${party.finisher}` : ""}
             </span>
           </div>
         </div>
@@ -112,8 +112,7 @@ const JETS: [number, number, number][] = [
   [-7, 0.9, 210],
   [7, 0.9, 210],
 ];
-const BURST: [number, number, number][] = Array.from({ length: 30 }, (_, i) => {
-  const a = (i / 30) * Math.PI * 2;
-  const r = 120 + ((i * 37) % 110);
-  return [Math.round(Math.cos(a) * r), Math.round(Math.sin(a) * r * 0.6 - 90), ((i * 7) % 10) / 10];
+const BURST: [number, number, number][] = Array.from({ length: 22 }, (_, i) => {
+  const a = (i / 22) * Math.PI * 2;
+  return [Math.round(Math.cos(a) * (90 + ((i * 37) % 90))), -Math.round(140 + ((i * 53) % 170)), ((i * 7) % 12) / 10];
 });

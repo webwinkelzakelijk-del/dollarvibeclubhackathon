@@ -91,7 +91,7 @@ export function PollTab({ room }: RoomProps) {
                 <span className="vtc-opt-label">
                   {o}
                   {myVote === i && <span style={{ color: "var(--vtc-sign)", fontSize: 12, marginLeft: 8 }}>✓ your vote</span>}
-                  {showResults && counts[i] === lead && lead > 0 && <span style={{ marginLeft: 6 }}>✦</span>}
+                  {showResults && counts[i] === lead && lead > 0 && <span className="vtc-lead">Leading</span>}
                 </span>
                 {showResults && <span className="vtc-opt-pct">{Math.round(pct * 100)}%</span>}
               </button>

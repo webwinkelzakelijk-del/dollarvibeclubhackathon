@@ -39,7 +39,7 @@ export async function refillWallet(user: User): Promise<Wallet> {
       .set({ balance: sql`${t.wallets.balance} + 50`, updatedAt: new Date() })
       .where(and(eq(t.wallets.userId, user.id), sql`${t.wallets.balance} < 10`))
       .returning();
-    if (!w) throw new HttpError(400, "Refills are only for wallets under 10 coins");
+    if (!w) throw new HttpError(400, "Top-ups are only available when your balance is under 10 tips");
     await tx.insert(t.ledger).values({ id: newId("led"), userId: user.id, delta: 50, kind: "refill" });
     return { balance: w.balance, simulated: true as const, canRefill: w.balance < 10 };
   });
@@ -52,7 +52,7 @@ export async function debit(tx: Tx, userId: string, amount: number, kind: t.Ledg
     .set({ balance: sql`${t.wallets.balance} - ${amount}`, updatedAt: new Date() })
     .where(and(eq(t.wallets.userId, userId), gte(t.wallets.balance, amount)))
     .returning();
-  if (!w) throw new HttpError(402, "Not enough Vibe coins (simulated) in your wallet");
+  if (!w) throw new HttpError(402, "Not enough simulated tips in your balance");
   await tx.insert(t.ledger).values({ id: newId("led"), userId, delta: -amount, kind, roomId, refId });
   return w.balance;
 }
@@ -60,7 +60,7 @@ export async function debit(tx: Tx, userId: string, amount: number, kind: t.Ledg
 export async function donate(user: User, room: RoomRef, amountIn: unknown, noteIn: unknown): Promise<{ donation: DonationRow; balance: number }> {
   const amount = typeof amountIn === "string" ? Number(amountIn) : amountIn;
   if (typeof amount !== "number" || !Number.isInteger(amount) || amount < 1 || amount > DONATE_MAX)
-    throw new HttpError(400, `Amount must be a whole number of coins between 1 and ${DONATE_MAX}`);
+    throw new HttpError(400, `Amount must be a whole number of tips between 1 and ${DONATE_MAX}`);
   if (room.ownerId === user.id) throw new HttpError(400, "You can't support your own room — share it instead!");
   const note = maskProfanity(cleanText(noteIn, NOTE_MAX, "Note", { required: false })) || null;
   const db = await getDb();

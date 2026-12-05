@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useWorld } from "@/extensions/world-context";
 import { api, ApiError, getClientId, timeAgo } from "../client";
 import { SignInLink } from "./SignInLink";
@@ -10,23 +10,36 @@ export function ChatPanel({ slug, onOpenChange }: { slug: string; onOpenChange?:
   const world = useWorld();
   const room = world.roomBySlug(slug);
   const viewer = world.viewer;
-  const [clientId, setClientId] = useState("");
+  // client-only values via useSyncExternalStore: "" / wide on the server, real values after hydration
+  const clientId = useSyncExternalStore(noopSubscribe, getClientId, () => "");
+  const narrow = useSyncExternalStore(noopSubscribe, () => window.innerWidth < 640, () => false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [canModerate, setCanModerate] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
+  const [userCollapsed, setCollapsed] = useState<boolean | null>(null);
+  const collapsed = userCollapsed ?? narrow;
   const [unread, setUnread] = useState(0);
   const [text, setText] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
-  const [now, setNow] = useState(() => Date.now());
+  const [crowd, setCrowd] = useState<{ here: number; typers: string[] }>({ here: 1, typers: [] });
   const presence = useRef(new Map<string, number>());
   const typing = useRef(new Map<string, { name: string; until: number }>());
   const lastBeat = useRef(0);
   const lastTyping = useRef(0);
   const listRef = useRef<HTMLUListElement>(null);
   const collapsedRef = useRef(collapsed);
-  collapsedRef.current = collapsed;
+  useEffect(() => {
+    collapsedRef.current = collapsed;
+  }, [collapsed]);
+  const recount = useCallback(() => {
+    const now = Date.now();
+    if (clientId) presence.current.set(clientId, now);
+    setCrowd({
+      here: Math.max(1, [...presence.current.values()].filter((t) => now - t < PRESENCE_TTL_MS).length),
+      typers: [...typing.current.values()].filter((t) => t.until > now).map((t) => t.name),
+    });
+  }, [clientId]);
   useEffect(() => {
     onOpenChange?.(!collapsed);
     return () => onOpenChange?.(false);
@@ -40,18 +53,10 @@ export function ChatPanel({ slug, onOpenChange }: { slug: string; onOpenChange?:
     [slug, clientId],
   );
 
-  // client-only bits (avoid SSR hydration mismatches on deep links)
-  useEffect(() => {
-    setClientId(getClientId());
-    if (window.innerWidth < 640) setCollapsed(true);
-  }, []);
-
   // history
   useEffect(() => {
     if (!clientId) return;
     let alive = true;
-    setLoaded(false);
-    setMessages([]);
     presence.current = new Map([[clientId, Date.now()]]);
     typing.current.clear();
     api<{ messages: ChatMessage[]; canModerate: boolean }>(`/api/community/chat?room=${encodeURIComponent(slug)}`)
@@ -72,7 +77,7 @@ export function ChatPanel({ slug, onOpenChange }: { slug: string; onOpenChange?:
     if (!clientId) return;
     beat();
     const iv = window.setInterval(() => beat(), PRESENCE_EVERY_MS);
-    const tick = window.setInterval(() => setNow(Date.now()), 2000);
+    const tick = window.setInterval(recount, 2000);
     const onHide = () => {
       if (document.visibilityState === "visible") beat();
     };
@@ -83,7 +88,7 @@ export function ChatPanel({ slug, onOpenChange }: { slug: string; onOpenChange?:
       document.removeEventListener("visibilitychange", onHide);
       beat(true);
     };
-  }, [beat]);
+  }, [beat, recount, clientId]);
 
   // live events
   useEffect(
@@ -102,7 +107,7 @@ export function ChatPanel({ slug, onOpenChange }: { slug: string; onOpenChange?:
         } else if (e.type === "community.chat_typing") {
           const cid = String(p.clientId ?? "");
           if (cid && cid !== clientId) typing.current.set(cid, { name: String(p.name ?? "Someone"), until: Date.now() + 4000 });
-          setNow(Date.now());
+          recount();
         } else if (e.type === "community.presence") {
           const cid = String(p.clientId ?? "");
           if (!cid) return;
@@ -113,10 +118,10 @@ export function ChatPanel({ slug, onOpenChange }: { slug: string; onOpenChange?:
             // greet newcomers so their counter is right immediately (debounced)
             if (isNew && cid !== clientId && Date.now() - lastBeat.current > 3000) window.setTimeout(() => beat(), 300 + Math.random() * 1200);
           }
-          setNow(Date.now());
+          recount();
         }
       }),
-    [world, slug, clientId, beat],
+    [world, slug, clientId, beat, recount],
   );
 
   // autoscroll
@@ -126,9 +131,7 @@ export function ChatPanel({ slug, onOpenChange }: { slug: string; onOpenChange?:
     if (el.scrollHeight - el.scrollTop - el.clientHeight < 120 || messages.length <= 50) el.scrollTop = el.scrollHeight;
   }, [messages, collapsed]);
 
-  if (clientId) presence.current.set(clientId, now);
-  const here = [...presence.current.values()].filter((t) => now - t < PRESENCE_TTL_MS).length;
-  const typers = [...typing.current.values()].filter((t) => t.until > now).map((t) => t.name);
+  const { here, typers } = crowd;
 
   async function send(e: React.FormEvent) {
     e.preventDefault();
@@ -197,7 +200,7 @@ export function ChatPanel({ slug, onOpenChange }: { slug: string; onOpenChange?:
         </button>
       </header>
       <ul className="vtc-chat-list" ref={listRef} aria-live="polite">
-        {loaded && messages.length === 0 && <li className="vtc-muted" style={{ textAlign: "center", padding: "30px 8px", fontSize: 13 }}>No messages yet — say hi 👋</li>}
+        {loaded && messages.length === 0 && <li className="vtc-muted" style={{ textAlign: "center", padding: "30px 8px", fontSize: 13 }}>No messages yet. Start the conversation.</li>}
         {messages.map((m) => (
           <li key={m.id} className={`vtc-msg${m.clientId === clientId ? " vtc-mine" : ""}`}>
             <span className="vtc-msg-name">{m.name}</span>
@@ -275,3 +278,5 @@ function ChatIcon() {
     </svg>
   );
 }
+
+const noopSubscribe = () => () => {};

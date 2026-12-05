@@ -42,7 +42,7 @@ export async function createGoal(admin: User, titleIn: unknown, targetIn: unknow
   if (admin.role !== "admin") throw new HttpError(403, "Admin only");
   const title = cleanText(titleIn, 80, "Title");
   const target = typeof targetIn === "string" ? Number(targetIn) : targetIn;
-  if (typeof target !== "number" || !Number.isInteger(target) || target < 10 || target > 1_000_000) throw new HttpError(400, "Target must be 10–1,000,000 coins");
+  if (typeof target !== "number" || !Number.isInteger(target) || target < 10 || target > 1_000_000) throw new HttpError(400, "Target must be 10–1,000,000 tips");
   const db = await getDb();
   const g = await db.transaction(async (tx) => {
     await tx.update(t.goals).set({ status: "closed" }).where(eq(t.goals.status, "active"));
@@ -56,7 +56,7 @@ export async function createGoal(admin: User, titleIn: unknown, targetIn: unknow
 
 export async function contribute(user: User, amountIn: unknown): Promise<{ goal: Goal; balance: number; reached: boolean }> {
   const amountReq = typeof amountIn === "string" ? Number(amountIn) : amountIn;
-  if (typeof amountReq !== "number" || !Number.isInteger(amountReq) || amountReq < 1 || amountReq > 1000) throw new HttpError(400, "Amount must be 1–1000 coins");
+  if (typeof amountReq !== "number" || !Number.isInteger(amountReq) || amountReq < 1 || amountReq > 1000) throw new HttpError(400, "Amount must be 1–1000 tips");
   const db = await getDb();
   await ensureWallet(user.id);
   const id = newId("gc");

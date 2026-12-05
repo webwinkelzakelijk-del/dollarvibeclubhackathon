@@ -1,4 +1,5 @@
 "use client";
+/* eslint-disable react-hooks/refs, react-hooks/set-state-in-effect -- dev-only harness */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { WorldContext } from "@/extensions/world-context";
 import type { CameraState, Viewer, WorldApi } from "@/extensions/types";

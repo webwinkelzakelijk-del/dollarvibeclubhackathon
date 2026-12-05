@@ -52,7 +52,7 @@ export function GoalBar() {
       const r = await api<{ goal: Goal; balance: number; reached: boolean }>("/api/community/goal/contribute", { body: { amount } });
       setGoal(r.goal);
       setWalletBalance(r.balance);
-      if (!r.reached) world.toast(`You pooled ${amount} Vibe coins (simulated) into the goal ✦`, { tone: "success" });
+      if (!r.reached) world.toast(`Thank you — ${amount} simulated tips added to the community goal`, { tone: "success" });
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -75,7 +75,7 @@ export function GoalBar() {
       )}
       <button type="button" className="vtc-goal-head" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
         <Coin size={18} />
-        <span className="vtc-goal-title">{reached ? `✦ ${goal.title} — reached!` : goal.title}</span>
+        <span className="vtc-goal-title">{reached ? `${goal.title} · reached` : goal.title}</span>
         <span className="vtc-goal-nums">
           {fmt(goal.raised)}/{fmt(goal.target)}
         </span>
@@ -89,7 +89,7 @@ export function GoalBar() {
         aria-valuemin={0}
         aria-valuemax={goal.target}
         aria-valuenow={goal.raised}
-        aria-label={`${goal.title}: ${goal.raised} of ${goal.target} coins`}
+        aria-label={`${goal.title}: ${goal.raised} of ${goal.target} tips`}
       >
         <div className={`vtc-bar-fill${reached ? " vtc-reached" : ""}`} style={{ transform: `scaleX(${pct})` }}>
           <div className="vtc-bar-shine" />
@@ -98,12 +98,12 @@ export function GoalBar() {
       {open && (
         <div className="vtc-goal-body">
           <div className="vtc-row vtc-muted" style={{ fontSize: 12 }}>
-            Community goal · pool <b style={{ color: "var(--vtc-sign)" }}>Vibe coins</b> <span className="vtc-sim">simulated</span>
+            Community goal · <span className="vtc-sim">Simulated tips — no real money</span>
           </div>
           {reached ? (
             <div className="vtc-row">
               <button type="button" className="vtc-btn vtc-btn--screen vtc-btn--sm" onClick={seeFountain}>
-                See the fountain ✦
+                See the fountain
               </button>
             </div>
           ) : viewer ? (
@@ -116,20 +116,20 @@ export function GoalBar() {
                 ))}
               </div>
               <div className="vtc-row vtc-muted" style={{ fontSize: 12 }}>
-                Wallet: <b style={{ color: "var(--vtc-line)" }}>{wallet ? fmt(wallet.balance) : "…"}</b> coins
+                Wallet: <b style={{ color: "var(--vtc-line)" }}>{wallet ? fmt(wallet.balance) : "…"}</b> tips
                 {wallet?.canRefill && <RefillButton />}
               </div>
             </>
           ) : (
             <div style={{ fontSize: 13 }}>
               <SignInLink>Sign in</SignInLink>{" "}
-              to pool coins — every member gets 100 free demo coins.
+              to contribute — every member gets 100 simulated tips to give.
             </div>
           )}
           {err && <div className="vtc-error">{err}</div>}
           {top.length > 0 && (
             <div style={{ fontSize: 12 }} className="vtc-muted">
-              Top poolers: {top.map((t) => `${t.name} (${fmt(t.total)})`).join(" · ")}
+              Top contributors: {top.map((t) => `${t.name} (${fmt(t.total)})`).join(" · ")}
             </div>
           )}
           {viewer?.role === "admin" &&
@@ -162,7 +162,7 @@ export function RefillButton() {
         setBusy(false);
       }}
     >
-      +50 free demo coins
+      Top up +50 (demo)
     </button>
   );
 }
@@ -191,7 +191,7 @@ function NewGoalForm({ onDone }: { onDone: () => void }) {
     >
       <input className="vtc-input" placeholder="Goal title (replaces the active goal)" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} required />
       <div className="vtc-row">
-        <input className="vtc-input" style={{ width: 120 }} inputMode="numeric" value={target} onChange={(e) => setTarget(e.target.value.replace(/\D/g, ""))} aria-label="Target coins" />
+        <input className="vtc-input" style={{ width: 120 }} inputMode="numeric" value={target} onChange={(e) => setTarget(e.target.value.replace(/\D/g, ""))} aria-label="Target tips" />
         <button className="vtc-btn vtc-btn--sign vtc-btn--sm" type="submit">
           Start goal
         </button>

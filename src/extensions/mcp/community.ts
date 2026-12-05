@@ -64,7 +64,7 @@ export const tools: McpToolExtension[] = [
   },
   {
     name: "list_supporters",
-    description: "See who supported YOUR room with (simulated) Vibe coins: totals, top supporters and recent notes with donation ids (use thank_supporter to reply).",
+    description: "See who supported YOUR room with simulated tips (no real money): totals, top supporters and recent notes with donation ids (use thank_supporter to reply).",
     inputShape: {},
     handler: async ({ user }) => {
       const room = await liveRoomBySlug(await myLiveRoomSlug(user.id));
