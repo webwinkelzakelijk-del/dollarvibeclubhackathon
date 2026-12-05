@@ -65,10 +65,10 @@ export class DecalAtlas {
     c.save();
     c.translate(x, y);
     // translucent holo panel + bright frame
-    c.fillStyle = "rgba(10,16,26,0.82)";
+    c.fillStyle = "rgba(10,16,26,0.92)";
     roundRect(c, 3, 3, 250, 58, r);
     c.fill();
-    c.fillStyle = hexA(led, 0.28);
+    c.fillStyle = hexA(led, 0.42);
     roundRect(c, 3, 3, 250, 58, r);
     c.fill();
     c.lineWidth = 3;

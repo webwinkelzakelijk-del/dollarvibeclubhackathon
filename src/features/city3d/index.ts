@@ -8,6 +8,7 @@ import { buildBuilding, buildDecals } from "./building";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { buildGround, layout, type Ground, type Layout } from "./ground";
 import { CityLife, type Quality } from "./life";
+import { buildKitCity, createLedMaterial, loadKit } from "./kit";
 import { createAtlasMaterial, createCityMaterial, type CityUniforms } from "./materials";
 
 /**
@@ -35,7 +36,7 @@ export type CityContext = {
   onFrame?: (cb: (dt: number, t: number) => void) => () => void;
 };
 
-export type CityOptions = { daylight?: number; quality?: Quality; lights?: boolean };
+export type CityOptions = { daylight?: number; quality?: Quality; lights?: boolean; /** false = force procedural buildings */ kit?: boolean };
 
 export type CityHandle = {
   update: (rooms: LiveRoom[]) => void;
@@ -65,7 +66,19 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
   const cityMat = createCityMaterial(uniforms);
   const atlas = new DecalAtlas();
   atlas.onChange = () => ctx.requestRender();
+  atlas.texture.anisotropy = ctx.renderer.capabilities.getMaxAnisotropy();
   const decalMat = createAtlasMaterial(atlas.texture, uniforms);
+  // Lane E's Blender kit when present (public/city3d/manifest.json), else procedural buildings
+  const kit = opts.kit === false ? null : await loadKit();
+  const ledMat = createLedMaterial(uniforms);
+  const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+  let kitGroup: THREE.Group | null = null;
+  let kitOwned: THREE.Material[] = [];
+  const kitWindows: THREE.MeshStandardMaterial[] = [];
+  kit?.root.traverse((o) => {
+    const mm = (o as THREE.Mesh).material;
+    for (const x of Array.isArray(mm) ? mm : mm ? [mm] : []) if (x.name === "Windows_Lit" && !kitWindows.includes(x as THREE.MeshStandardMaterial)) kitWindows.push(x as THREE.MeshStandardMaterial);
+  });
 
   // environment reflections (one-time PMREM, cheap) unless the shell set one
   let pmremTarget: THREE.WebGLRenderTarget | null = null;
@@ -104,6 +117,7 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
   decalMesh.name = "decals";
   root.add(decalMesh);
   function rebuildDecals(slots: ReturnType<typeof rebuildAtlas>) {
+    if (kit) return rebuildKit(slots);
     const geos: THREE.BufferGeometry[] = [];
     for (const e of entries.values()) {
       const slot = slots.get(e.room.slug);
@@ -124,6 +138,7 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
     sun.intensity = 0.05 + 2.8 * daylight;
     sun.color.set(daylight > 0.5 ? "#fff4e2" : "#8fa6ff");
     ctx.scene.environmentIntensity = 0.05 + 0.95 * daylight;
+    for (const w of kitWindows) w.emissiveIntensity = 0.85 * night;
     ground.waterMat.color.set(daylight > 0.5 ? "#7cc3d6" : "#123a52");
     ground.waterMat.emissive.set(daylight > 0.5 ? "#000000" : "#0a2533");
     ctx.renderer.shadowMap.enabled = quality === "high";
@@ -161,7 +176,7 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
 
   function place(r: LiveRoom, slots: ReturnType<typeof rebuildAtlas>, prev?: Entry) {
     const b = resolveBuilding(r.profile, r.netVotes);
-    const built = buildBuilding(b, r.slug, null);
+    const built = kit ? { body: new THREE.BoxGeometry(KIT.blockSize, 1, KIT.blockSize).translate(0, 0.5, 0), height: KIT.groundFloorHeight + b.floors * KIT.floorHeight + 0.3, topY: KIT.groundFloorHeight + b.floors * KIT.floorHeight } : buildBuilding(b, r.slug, null);
     const group = prev?.group ?? new THREE.Group();
     if (prev) {
       prev.body.geometry.dispose();
@@ -170,13 +185,14 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
     void slots;
     group.name = r.slug;
     group.position.set(r.x + 0.5, 0.025, r.y + 0.5);
-    const body = new THREE.Mesh(built.body, cityMat);
+    const body = new THREE.Mesh(built.body, kit ? hitMat : cityMat);
+    if (kit) body.scale.y = built.height;
     body.castShadow = true;
     body.receiveShadow = true;
     body.userData.slug = r.slug;
     group.add(body);
     if (!prev) buildings.add(group);
-    const rise = prev && b.floors !== prev.b.floors ? { from: (KIT.groundFloorHeight + prev.b.floors * KIT.floorHeight) / built.topY, t: 0 } : null;
+    const rise = !kit && prev && b.floors !== prev.b.floors ? { from: (KIT.groundFloorHeight + prev.b.floors * KIT.floorHeight) / built.topY, t: 0 } : null;
     const e: Entry = { room: r, b, group, body, top: built.height, sig: signature(r, b) + b.floors, rise };
     entries.set(r.slug, e);
     if (rise) startAnim();
@@ -201,6 +217,26 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
         entries.delete(slug);
       }
     rebuildDecals(slots);
+  }
+
+  function rebuildKit(slots: ReturnType<typeof rebuildAtlas>) {
+    if (!kit) return;
+    if (kitGroup) {
+      root.remove(kitGroup);
+      kitGroup.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+      kitOwned.forEach((m) => m.dispose());
+    }
+    const list = [...entries.values()].map((e) => ({ slug: e.room.slug, b: e.b, pos: e.group.position.clone(), slot: slots.get(e.room.slug) ?? null }));
+    const out = buildKitCity(kit, list, uniforms, decalMat, ledMat);
+    kitGroup = out.group;
+    kitOwned = out.materials;
+    root.add(kitGroup);
+    for (const [slug, h] of out.heights) {
+      const e = entries.get(slug);
+      if (!e) continue;
+      e.top = h;
+      e.body.scale.y = h;
+    }
   }
 
   sync(rooms);
@@ -344,6 +380,10 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
       ground.dispose();
       life.dispose();
       cityMat.dispose();
+      ledMat.dispose();
+      hitMat.dispose();
+      kitGroup?.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+      kitOwned.forEach((m) => m.dispose());
       decalMat.dispose();
       atlas.dispose();
       if (pmremTarget) {

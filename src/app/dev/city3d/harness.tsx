@@ -107,7 +107,7 @@ export function City3dHarness() {
           return () => frameCbs.delete(cb);
         },
       };
-      const city = await mountCity(ctx, rooms, { daylight: d0, quality: q0 });
+      const city = await mountCity(ctx, rooms, { daylight: d0, quality: q0, kit: sp.get("kit") !== "0" });
       const ms = Math.round(performance.now() - t0);
       (window as unknown as { __firstFrameMs: number }).__firstFrameMs = ms;
       setInfo((i) => ({ ...i, rooms: rooms.length, ms }));
