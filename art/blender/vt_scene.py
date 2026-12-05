@@ -22,6 +22,7 @@ import os
 import sys
 from mathutils import Vector, Matrix
 from bpy_extras.object_utils import world_to_camera_view
+import looks
 
 TILE = 4.0
 CANVAS = 512            # canvas units for one room
@@ -70,6 +71,7 @@ def parse_args():
         rest = argv[argv.index("--") + 1:]
         for i in range(0, len(rest) - 1, 2):
             ARGS[rest[i].lstrip("-")] = rest[i + 1]
+    looks.set_look(ARGS.get("look", "octane"))
     return ARGS
 
 
@@ -77,7 +79,7 @@ def parse_args():
 STATE = {"anchors": {}, "mainframe": [], "tiles": 1, "mats": {}, "mask": []}
 
 
-def begin(tiles=1, floor=True, floor_style="pavers", floor_colors=None, center_y=None, lines=True):
+def begin(tiles=1, floor=True, floor_style="pavers", floor_colors=None, center_y=None, lines=True, canvas_h=None):
     """Reset the scene and build the shared camera, lights, world and render settings.
     tiles=1 -> 512 canvas room; tiles=2 -> 1024 canvas plaza (2x2 tiles)."""
     parse_args()
@@ -86,6 +88,7 @@ def begin(tiles=1, floor=True, floor_style="pavers", floor_colors=None, center_y
     STATE["mainframe"] = []
     STATE["mask"] = []
     STATE["tiles"] = tiles
+    STATE["canvas_h"] = canvas_h or CANVAS * tiles
     STATE["mats"] = {}
     sc = bpy.context.scene
     sc.unit_settings.system = "METRIC"
@@ -96,7 +99,7 @@ def begin(tiles=1, floor=True, floor_style="pavers", floor_colors=None, center_y
     if "res" in ARGS:
         px = int(ARGS["res"])
     sc.render.resolution_x = px
-    sc.render.resolution_y = px
+    sc.render.resolution_y = round(px * STATE["canvas_h"] / (CANVAS * tiles))
     sc.render.resolution_percentage = 100
     sc.render.film_transparent = True
     sc.render.image_settings.file_format = "PNG"
@@ -117,18 +120,15 @@ def begin(tiles=1, floor=True, floor_style="pavers", floor_colors=None, center_y
             except Exception:
                 pass
 
-    # --- world: deep night blue ambient (kept low; toon ramp does the rest)
-    world = bpy.data.worlds.new("VT_World")
-    sc.world = world
-    world.use_nodes = True
-    bg = world.node_tree.nodes.get("Background")
-    bg.inputs[0].default_value = (*hex_rgb("#5A6A8A"), 1)
-    bg.inputs[1].default_value = 0.5
+    # --- look: engine, grade, world (see looks.py)
+    looks.render_settings(sc, int(ARGS["samples"]) if "samples" in ARGS else None)
+    looks.world(sc)
 
     # --- camera
     cam_data = bpy.data.cameras.new("VT_Cam")
     cam_data.type = "ORTHO"
     cam_data.ortho_scale = TILE * tiles * SQRT2
+    cam_data.sensor_fit = "HORIZONTAL"  # ortho_scale spans the canvas WIDTH
     cam_data.clip_start = 0.1
     cam_data.clip_end = 200
     cam = bpy.data.objects.new("VT_Cam", cam_data)
@@ -141,30 +141,15 @@ def begin(tiles=1, floor=True, floor_style="pavers", floor_colors=None, center_y
     # The floor centre sits 1/4 canvas below the image centre -> shift camera up.
     # center_y = canvas y of the floor centre (rooms: 3/4 of the canvas height)
     cy = (0.75 * CANVAS * tiles) if center_y is None else center_y
-    offset = cam_data.ortho_scale * (cy / (CANVAS * tiles) - 0.5)
+    offset = cam_data.ortho_scale * (cy - STATE["canvas_h"] / 2) / (CANVAS * tiles)
     cam.location = up * offset - fwd * 60.0
     sc.camera = cam
 
-    # --- sun: from the screen's upper-left, shadows fall down-right (world +X)
-    sun_d = bpy.data.lights.new("VT_Sun", "SUN")
-    sun_d.energy = 3.4
-    sun_d.color = hex_rgb("#FFF1DC")
-    sun_d.angle = math.radians(2.0)
-    sun = bpy.data.objects.new("VT_Sun", sun_d)
-    sc.collection.objects.link(sun)
-    direction = Vector((1.0, 0.55, -1.1)).normalized()
-    sun.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
-    # shadowless fill from the front-left so left-facing sides read as a mid tone
-    fill_d = bpy.data.lights.new("VT_Fill", "SUN")
-    fill_d.energy = 0.6
-    fill_d.color = hex_rgb("#C9D6FF")
-    fill_d.use_shadow = False
-    fill = bpy.data.objects.new("VT_Fill", fill_d)
-    sc.collection.objects.link(fill)
-    fill.rotation_euler = Vector((-1.0, 0.35, -0.15)).normalized().to_track_quat("-Z", "Y").to_euler()
+    # --- shared light rig: key from the upper left, shadows fall down-right (world +X)
+    looks.light_rig(sc)
 
     # --- Freestyle ink lines
-    sc.render.use_freestyle = bool(lines)
+    sc.render.use_freestyle = bool(lines) and not looks.is_octane()
     sc.render.line_thickness_mode = "ABSOLUTE"
     sc.render.line_thickness = 1.0
     vl = sc.view_layers[0]
@@ -231,7 +216,38 @@ def _setup_lines():
 SHADOW_TINT = "#7F8CB8"
 
 
-def _soft_shader(nt, lit_socket, shade=0.5, tint=SHADOW_TINT, mottle=0.12):
+def _kind_for(name):
+    n = name.lower()
+    if any(k in n for k in ("leaf", "plant", "grass", "tree", "bush", "hedge")):
+        return "foliage"
+    if any(k in n for k in ("rug", "cushion", "mat_", "cloth", "seat", "fabric", "carpet")):
+        return "soft"
+    if any(k in n for k in ("gold", "brass", "metal", "chrome", "steel", "rod", "pole")):
+        return "metal"
+    if any(k in n for k in ("floor", "stone", "marble", "paver", "slab", "earth", "brick")):
+        return "stone"
+    return "prop"
+
+
+def _soft_shader(nt, lit_socket, shade=0.5, tint=SHADOW_TINT, mottle=0.12, kind="prop", bump=None):
+    if looks.is_octane():
+        if mottle > 0:
+            tc = nt.nodes.new("ShaderNodeTexCoord")
+            noise = nt.nodes.new("ShaderNodeTexNoise")
+            noise.inputs["Scale"].default_value = 6.0
+            nt.links.new(tc.outputs["Object"], noise.inputs["Vector"])
+            mr = nt.nodes.new("ShaderNodeMapRange")
+            mr.inputs["To Min"].default_value = 1.0 - mottle * 0.7
+            mr.inputs["To Max"].default_value = 1.0 + mottle * 0.4
+            nt.links.new(noise.outputs["Fac"], mr.inputs["Value"])
+            mul = nt.nodes.new("ShaderNodeMix")
+            mul.data_type = "RGBA"
+            mul.blend_type = "MULTIPLY"
+            mul.inputs[0].default_value = 1.0
+            nt.links.new(lit_socket, mul.inputs[6])
+            nt.links.new(mr.outputs["Result"], mul.inputs[7])
+            lit_socket = mul.outputs[2]
+        return looks.physical(nt, lit_socket, kind, bump)
     out = nt.nodes.new("ShaderNodeOutputMaterial")
     diff = nt.nodes.new("ShaderNodeBsdfDiffuse")
     diff.inputs["Color"].default_value = (1, 1, 1, 1)
@@ -287,7 +303,7 @@ def _soft_shader(nt, lit_socket, shade=0.5, tint=SHADOW_TINT, mottle=0.12):
     return mix
 
 
-def toon(name, color, shade=0.5, tint=SHADOW_TINT, mottle=0.1):
+def toon(name, color, shade=0.5, tint=SHADOW_TINT, mottle=0.1, kind=None):
     """Soft toon material with a cool shadow tint and painterly mottling."""
     key = ("toon", name)
     if key in STATE["mats"]:
@@ -298,7 +314,7 @@ def toon(name, color, shade=0.5, tint=SHADOW_TINT, mottle=0.1):
     nt.nodes.clear()
     rgb = nt.nodes.new("ShaderNodeRGB")
     rgb.outputs[0].default_value = (*hex_rgb(color), 1)
-    _soft_shader(nt, rgb.outputs[0], shade, tint, mottle)
+    _soft_shader(nt, rgb.outputs[0], shade, tint, mottle, kind or _kind_for(name))
     STATE["mats"][key] = mat
     return mat
 
@@ -315,7 +331,7 @@ def emit(name, color, strength=1.0):
     out = nt.nodes.new("ShaderNodeOutputMaterial")
     em = nt.nodes.new("ShaderNodeEmission")
     em.inputs["Color"].default_value = (*hex_rgb(color), 1)
-    em.inputs["Strength"].default_value = strength
+    em.inputs["Strength"].default_value = strength * (2.6 if looks.is_octane() else 1.0)
     nt.links.new(em.outputs[0], out.inputs["Surface"])
     STATE["mats"][key] = mat
     return mat
@@ -323,7 +339,7 @@ def emit(name, color, strength=1.0):
 
 FLOOR_STYLES = {
     # style: (colour1, colour2, mortar, brick width, row height, mortar size, scale, mapping scale)
-    "pavers": ("#DCD2BF", "#CFC4AE", "#A39680", 1.0, 0.92, 0.022, 1.0, (1, 1, 1)),
+    "pavers": ("#DCD2BF", "#CFC4AE", "#A39680", 0.78, 0.7, 0.018, 1.0, (1, 1, 1)),
     "planks": ("#B58A5E", "#A87C52", "#6E4E33", 1.8, 0.3, 0.012, 1.0, (1, 1, 1)),
     "mat": ("#3C4350", "#383F4B", "#2A3039", 1.0, 1.0, 0.01, 1.0, (1, 1, 1)),
     "grass": ("#7FA65A", "#76A052", "#6A944A", 1.0, 1.0, 0.0, 1.0, (1, 1, 1)),
@@ -355,7 +371,7 @@ def tex_mat(name, c1, c2, mortar, bw=1.0, rh=1.0, ms=0.02, scale=1.0, mscale=(1,
     tex.inputs["Color2"].default_value = (*hex_rgb(c2), 1)
     tex.inputs["Mortar"].default_value = (*hex_rgb(mortar), 1)
     nt.links.new(mapping.outputs["Vector"], tex.inputs["Vector"])
-    _soft_shader(nt, tex.outputs["Color"], shade, SHADOW_TINT, mottle)
+    _soft_shader(nt, tex.outputs["Color"], shade, SHADOW_TINT, mottle, "stone", tex.outputs["Fac"])
     STATE["mats"][key] = mat
     return mat
 
@@ -408,7 +424,19 @@ def box(name, size, loc=(0, 0, 0), mat=None, rot_z=0.0, lines=True):
     obj = _mesh_obj(name, bm, mat, lines)
     obj.location = loc
     obj.rotation_euler = (0, 0, math.radians(rot_z))
+    bevel(obj, min(sx, sy, sz))
     return obj
+
+
+def bevel(obj, smallest=1.0):
+    """Octane look: soft bevelled edges catch the key light."""
+    if not looks.is_octane() or smallest < 0.03:
+        return
+    m = obj.modifiers.new("bevel", "BEVEL")
+    m.width = min(0.025, smallest * 0.18)
+    m.segments = 2
+    m.limit_method = "ANGLE"
+    m.harden_normals = False
 
 
 def cyl(name, r, h, loc=(0, 0, 0), mat=None, seg=16, r2=None, rot=(0, 0, 0), lines=True, smooth=True):
@@ -532,7 +560,8 @@ def project(world_co):
     bpy.context.view_layer.update()
     v = world_to_camera_view(sc, sc.camera, Vector(world_co))
     W = canvas_size()
-    return (round(v.x * W, 2), round((1.0 - v.y) * W, 2))
+    H = STATE.get("canvas_h", W)
+    return (round(v.x * W, 2), round((1.0 - v.y) * H, 2))
 
 
 def world_corners(obj):
@@ -595,7 +624,13 @@ def _render_mask(path):
         ob.data.materials.clear()
         ob.data.materials.append(m)
     sc.render.use_freestyle = False
-    sc.render.resolution_x = sc.render.resolution_y = canvas_size()
+    sc.render.engine = "BLENDER_EEVEE"  # mask pass needs no path tracing
+    sc.view_settings.view_transform = "Standard"
+    sc.view_settings.look = "None"
+    sc.view_settings.exposure = 0.0
+    sc.compositing_node_group = None
+    sc.render.resolution_x = canvas_size()
+    sc.render.resolution_y = STATE["canvas_h"]
     sc.eevee.taa_render_samples = 8
     sc.render.filepath = path
     bpy.ops.render.render(write_still=True)
@@ -616,7 +651,7 @@ def _mainframe_box():
         return None
     pad = 4
     x0, y0 = max(0, math.floor(min(xs) - pad)), max(0, math.floor(min(ys) - pad))
-    x1, y1 = min(canvas_size(), math.ceil(max(xs) + pad)), min(canvas_size(), math.ceil(max(ys) + pad))
+    x1, y1 = min(canvas_size(), math.ceil(max(xs) + pad)), min(STATE["canvas_h"], math.ceil(max(ys) + pad))
     w, h = max(24, x1 - x0), max(24, y1 - y0)
     return {"x": x0, "y": y0, "w": min(256, w), "h": min(256, h)}
 
@@ -631,6 +666,7 @@ def finish(slug, out_dir=None):
     meta = {
         "slug": slug,
         "canvas": canvas_size(),
+        "canvas_h": STATE["canvas_h"],
         "render_px": sc.render.resolution_x,
         "mainframe": _mainframe_box(),
         "anchors": STATE["anchors"],
