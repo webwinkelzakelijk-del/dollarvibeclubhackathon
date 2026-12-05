@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import { emitOf, KIND, Parts, T, type PBR } from "./parts";
+import type { Kit } from "./kit";
+import { KitInstances, kitClone } from "./kitprops";
 
 /**
  * Lane K — the district's ground as ONE merged mesh (+ instanced trees & lamps + water):
@@ -57,7 +59,7 @@ export function layout(cells: { x: number; y: number }[]): Layout {
   const all = [...anchors, ...lots];
   const xs = all.map((c) => c[0]);
   const zs = all.map((c) => c[1]);
-  const land = { x0: Math.min(...xs) - 1, z0: Math.min(...zs) - 1, x1: Math.max(...xs) + 1, z1: Math.max(...zs) + 1 };
+  const land = { x0: Math.min(...xs), z0: Math.min(...zs), x1: Math.max(...xs), z1: Math.max(...zs) };
   const water = { x0: land.x0 - 3, z0: land.z0 - 3, x1: land.x1 + 3, z1: land.z1 + 3 };
   const lotSet = new Set(lots.map(([x, y]) => k(x, y)));
   const plazaSet = new Set(PLAZA.map(([x, y]) => k(x, y)));
@@ -67,7 +69,7 @@ export function layout(cells: { x: number; y: number }[]): Layout {
   const lanes: Layout["lanes"] = [];
   for (let gx = land.x0 + 1; gx <= land.x1; gx++) if (gx !== 1) lanes.push({ a: new THREE.Vector3(gx, 0, land.z0 + 0.1), b: new THREE.Vector3(gx, 0, land.z1 + 0.9) });
   for (let gz = land.z0 + 1; gz <= land.z1; gz++) if (gz !== 1) lanes.push({ a: new THREE.Vector3(land.x0 + 0.1, 0, gz), b: new THREE.Vector3(land.x1 + 0.9, 0, gz) });
-  const o = 0.7;
+  const o = 0.55;
   const TY = 0.42;
   const loop = [new THREE.Vector3(land.x0 - o, TY, land.z0 - o), new THREE.Vector3(land.x1 + 1 + o, TY, land.z0 - o), new THREE.Vector3(land.x1 + 1 + o, TY, land.z1 + 1 + o), new THREE.Vector3(land.x0 - o, TY, land.z1 + 1 + o)];
   const channels = [
@@ -84,7 +86,8 @@ export type Ground = {
   dispose: () => void;
 };
 
-export function buildGround(L: Layout, cityMat: THREE.Material, quality: "low" | "medium" | "high"): Ground {
+export function buildGround(L: Layout, cityMat: THREE.Material, quality: "low" | "medium" | "high", kit: Kit | null = null): Ground {
+  const kitParts: KitInstances[] = [];
   const group = new THREE.Group();
   group.name = "city-ground";
   const p = new Parts();
@@ -125,8 +128,10 @@ export function buildGround(L: Layout, cityMat: THREE.Material, quality: "low" |
     for (let z = land.z0; z <= land.z1; z++) {
       const key = k(x, z);
       if ((x === 0 || x === 1) && (z === 0 || z === 1)) continue;
-      block(x, z);
-      if (lotSet.has(key)) {
+      if (!(lotSet.has(key) && kit?.part("lot__for_lease"))) block(x, z);
+      if (lotSet.has(key) && kit?.part("lot__for_lease")) {
+        // kit lot piece is instanced below
+      } else if (lotSet.has(key)) {
         // available plot: soft amber inset + glowing frame
         p.box(x + 0.16, 0.025, z + 0.16, x + 0.84, 0.03, z + 0.84, "#b9b4a8", MATTE);
         const ae = emitOf(AMBER, KIND.led, 0.9);
@@ -139,7 +144,9 @@ export function buildGround(L: Layout, cityMat: THREE.Material, quality: "low" |
         p.box(x + 0.45, 0.04, z + 0.13, x + 0.55, 0.042, z + 0.87, "#d7d1c5", MATTE);
       }
     }
-  // plaza: one 2x2 paved square
+  // plaza: one 2x2 paved square (+ monument) — or Lane E's plaza__center (gold arch = the Vibe Tribe mark)
+  const kitPlaza = kit ? kitClone(kit, "plaza__center", 1, 0.0, 1) : null;
+  if (!kitPlaza) {
   block(0, 0, 2, 2);
   p.box(0.2, 0.025, 0.2, 1.8, 0.035, 1.8, "#e6e1d6", [0.6, 0.05]);
   // fountain
@@ -162,6 +169,7 @@ export function buildGround(L: Layout, cityMat: THREE.Material, quality: "low" |
   }
   // signal beacon above the arch
   p.geo(new THREE.SphereGeometry(0.045, 16, 10), T(1, 0.62, 1), "#fff3d6", SATIN, emitOf(AMBER, KIND.led, 2.2));
+  }
 
   // lane dashes along every interior street line (except through the plaza)
   const dash = emitOf("#f4f1e9", KIND.edge, 0.35);
@@ -215,6 +223,16 @@ export function buildGround(L: Layout, cityMat: THREE.Material, quality: "low" |
   wmesh.name = "water";
   group.add(wmesh);
 
+  if (kitPlaza) group.add(kitPlaza);
+  if (kit?.part("lot__for_lease") && L.lots.length) {
+    const lots = new KitInstances(kit, "lot__for_lease", L.lots.length);
+    const mm = new THREE.Matrix4();
+    L.lots.forEach(([x, z], i) => lots.setMatrixAt(i, mm.makeTranslation(x + 0.5, 0, z + 0.5)));
+    lots.commit();
+    kitParts.push(lots);
+    group.add(lots.group);
+  }
+
   // instanced trees (parks + street trees + plaza) and lamps
   const trees: [number, number, number][] = [];
   for (const [x, z] of L.parks) {
@@ -236,6 +254,7 @@ export function buildGround(L: Layout, cityMat: THREE.Material, quality: "low" |
   ])
     trees.push([x, z, 0.9]);
   const n = quality === "low" ? Math.min(trees.length, 160) : trees.length;
+  const kitTree = kit?.part("prop__tree") ? new KitInstances(kit, "prop__tree", n) : null;
   const trunkG = new Parts().geo(new THREE.CylinderGeometry(0.012, 0.016, 0.12, 6), T(0, 0.06, 0), "#5b4636", MATTE).build();
   const crownG = new Parts().geo(new THREE.IcosahedronGeometry(0.075, 1), T(0, 0.17, 0), "#ffffff", [0.8, 0]).build();
   const trunks = new THREE.InstancedMesh(trunkG, cityMat, n);
@@ -250,7 +269,17 @@ export function buildGround(L: Layout, cityMat: THREE.Material, quality: "low" |
     crowns.setColorAt(i, col.setHSL(0.3 + ((i * 37) % 10) / 100, 0.42, 0.34 + ((i * 13) % 10) / 100));
   }
   trunks.castShadow = crowns.castShadow = true;
-  group.add(trunks, crowns);
+  if (kitTree?.ok) {
+    for (let i = 0; i < n; i++) {
+      const [x, z, s] = trees[i];
+      kitTree.setMatrixAt(i, m.compose(new THREE.Vector3(x, 0.025, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), i * 1.7), new THREE.Vector3(s, s, s)));
+    }
+    kitTree.commit();
+    kitParts.push(kitTree);
+    group.add(kitTree.group);
+    trunks.geometry.dispose();
+    crowns.geometry.dispose();
+  } else group.add(trunks, crowns);
 
   // street lamps at block corners (instanced post + glowing head)
   const lamps: [number, number][] = [];
@@ -264,17 +293,27 @@ export function buildGround(L: Layout, cityMat: THREE.Material, quality: "low" |
     posts.setMatrixAt(i, m);
     heads.setMatrixAt(i, m);
   });
-  group.add(posts, heads);
+  const kitLamp = kit?.part("prop__lamp") ? new KitInstances(kit, "prop__lamp", lamps.length) : null;
+  if (kitLamp?.ok) {
+    lamps.forEach(([x, z], i) => kitLamp.setMatrixAt(i, m.makeTranslation(x, 0.025, z)));
+    kitLamp.commit();
+    kitParts.push(kitLamp);
+    group.add(kitLamp.group);
+    postG.dispose();
+    headG.dispose();
+  } else group.add(posts, heads);
 
   return {
     group,
     waterMat,
     dispose: () => {
       group.traverse((o) => {
+        if (o.userData.kitShared || (o as THREE.InstancedMesh).isInstancedMesh) return;
         const g = (o as THREE.Mesh).geometry;
         if (g) g.dispose();
       });
       waterMat.dispose();
+      kitParts.forEach((k) => k.dispose());
     },
   };
 }

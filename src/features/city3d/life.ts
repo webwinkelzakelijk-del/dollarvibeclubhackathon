@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import type { Layout } from "./ground";
 import { emitOf, KIND, Parts, type PBR } from "./parts";
+import type { Kit } from "./kit";
+import { KitInstances, kitClone } from "./kitprops";
 
 /**
  * Lane K — city life, all driven by ONE onFrame(dt) call:
@@ -12,7 +14,7 @@ export type Quality = "low" | "medium" | "high";
 const SATIN: PBR = [0.35, 0.4];
 const ALT = [1.25, 1.7, 2.2];
 
-type Mover = { lane: number; alt: number; speed: number; t: number; dir: 1 | -1 };
+type Mover = { lane: number; alt: number; speed: number; t: number; dir: 1 | -1; v?: number; slot?: number };
 
 export class CityLife {
   readonly group = new THREE.Group();
@@ -25,6 +27,10 @@ export class CityLife {
   private droneMovers: Mover[] = [];
   private boatMovers: Mover[] = [];
   private trainT = 0;
+  private kitFlyers: KitInstances[] = [];
+  private kitDrones: KitInstances | null = null;
+  private kitBoats: KitInstances | null = null;
+  private kitOwned: KitInstances[] = [];
   private loopLens: number[] = [];
   private loopTotal = 0;
   private trailTex: THREE.Texture | null = null;
@@ -39,6 +45,7 @@ export class CityLife {
     private cityMat: THREE.Material,
     quality: Quality,
     brandColours: string[],
+    kit: Kit | null = null,
   ) {
     this.group.name = "city-life";
     const k = quality === "low" ? 0 : quality === "high" ? 1 : 0.34;
@@ -57,6 +64,12 @@ export class CityLife {
       .build();
     this.pods = new THREE.InstancedMesh(podG, cityMat, nPods);
     this.pods.frustumCulled = false;
+    const variants = kit ? [1, 2, 3, 4].map((k) => `prop__flyer_${k}`).filter((n) => kit.part(n)) : [];
+    if (variants.length) {
+      const per = variants.map((_, vi) => Math.ceil((nPods - vi) / variants.length));
+      this.kitFlyers = variants.map((n, vi) => new KitInstances(kit!, n, per[vi]));
+      this.kitOwned.push(...this.kitFlyers);
+    }
     // trails: additive gradient quads behind each pod
     this.trailTex = gradientTexture();
     this.trailMat = new THREE.MeshBasicMaterial({ map: this.trailTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
@@ -67,10 +80,16 @@ export class CityLife {
     this.trails.frustumCulled = false;
     const col = new THREE.Color();
     for (let i = 0; i < nPods; i++) {
-      this.podMovers.push({ lane: Math.floor(rnd() * L.lanes.length), alt: ALT[i % 3] + (rnd() - 0.5) * 0.12, speed: 0.55 + rnd() * 0.45, t: rnd(), dir: rnd() < 0.5 ? 1 : -1 });
+      const nv = this.kitFlyers.length;
+      this.podMovers.push({ lane: Math.floor(rnd() * L.lanes.length), alt: ALT[i % 3] + (rnd() - 0.5) * 0.12, speed: 0.55 + rnd() * 0.45, t: rnd(), dir: rnd() < 0.5 ? 1 : -1, v: nv ? i % nv : 0, slot: nv ? Math.floor(i / nv) : i });
       this.trails.setColorAt(i, col.set(brandColours[i % brandColours.length] ?? "#72c6bd"));
     }
-    this.group.add(this.pods, this.trails);
+    if (this.kitFlyers.length) {
+      this.pods.geometry.dispose();
+      this.pods = null;
+      for (const f of this.kitFlyers) this.group.add(f.group);
+      this.group.add(this.trails);
+    } else this.group.add(this.pods, this.trails);
 
     if (nDrones > 0) {
       const droneG = new Parts()
@@ -81,8 +100,16 @@ export class CityLife {
         .build();
       this.drones = new THREE.InstancedMesh(droneG, cityMat, nDrones);
       this.drones.frustumCulled = false;
+      if (kit?.part("prop__drone")) {
+        this.kitDrones = new KitInstances(kit, "prop__drone", nDrones);
+        this.kitOwned.push(this.kitDrones);
+      }
       for (let i = 0; i < nDrones; i++) this.droneMovers.push({ lane: Math.floor(rnd() * L.lanes.length), alt: 0.7 + rnd() * 0.3, speed: 0.18 + rnd() * 0.12, t: rnd(), dir: rnd() < 0.5 ? 1 : -1 });
-      this.group.add(this.drones);
+      if (this.kitDrones) {
+        this.drones.geometry.dispose();
+        this.drones = null;
+        this.group.add(this.kitDrones.group);
+      } else this.group.add(this.drones);
     }
 
     const boatG = new Parts()
@@ -92,8 +119,16 @@ export class CityLife {
       .build();
     this.boats = new THREE.InstancedMesh(boatG, cityMat, nBoats);
     this.boats.frustumCulled = false;
+    if (kit?.part("prop__hoverboat")) {
+      this.kitBoats = new KitInstances(kit, "prop__hoverboat", nBoats);
+      this.kitOwned.push(this.kitBoats);
+    }
     for (let i = 0; i < nBoats; i++) this.boatMovers.push({ lane: i % L.channels.length, alt: 0, speed: 0.12 + rnd() * 0.06, t: rnd(), dir: 1 });
-    this.group.add(this.boats);
+    if (this.kitBoats) {
+      this.boats.geometry.dispose();
+      this.boats = null;
+      this.group.add(this.kitBoats.group);
+    } else this.group.add(this.boats);
 
     // maglev train: 3 cars
     this.train = new THREE.Group();
@@ -104,6 +139,11 @@ export class CityLife {
       .box(-0.14, -0.006, -0.03, 0.14, 0, 0.03, "#72c6bd", SATIN, emitOf("#72c6bd", KIND.led, 2))
       .build();
     for (let i = 0; i < 3; i++) {
+      const k = kit ? kitClone(kit, i === 0 ? "prop__maglev_head" : "prop__maglev_car", 0, 0, 0) : null;
+      if (k) {
+        this.train.add(k);
+        continue;
+      }
       const car = new THREE.Mesh(carG, cityMat);
       car.castShadow = true;
       this.train.add(car);
@@ -116,13 +156,13 @@ export class CityLife {
   }
 
   get animated(): boolean {
-    return !!this.pods;
+    return !!this.pods || this.kitFlyers.length > 0;
   }
 
   /** Advance everything by dt seconds. */
   update(dt: number) {
     const L = this.L;
-    if (this.pods && this.trails) {
+    if ((this.pods || this.kitFlyers.length) && this.trails) {
       for (let i = 0; i < this.podMovers.length; i++) {
         const mv = this.podMovers[i];
         const lane = L.lanes[mv.lane];
@@ -138,13 +178,15 @@ export class CityLife {
         const edge = Math.min(t, 1 - t);
         this.s.setScalar(0.6 * (edge < 0.04 ? edge / 0.04 : 1));
         this.m.compose(this.v, this.q, this.s);
-        this.pods.setMatrixAt(i, this.m);
+        if (this.pods) this.pods.setMatrixAt(i, this.m);
+        else this.kitFlyers[mv.v ?? 0]?.setMatrixAt(mv.slot ?? 0, this.m);
         this.trails.setMatrixAt(i, this.m);
       }
-      this.pods.instanceMatrix.needsUpdate = true;
+      if (this.pods) this.pods.instanceMatrix.needsUpdate = true;
+      for (const f of this.kitFlyers) f.commit();
       this.trails.instanceMatrix.needsUpdate = true;
     }
-    if (this.drones) {
+    if (this.drones || this.kitDrones) {
       for (let i = 0; i < this.droneMovers.length; i++) {
         const mv = this.droneMovers[i];
         const lane = L.lanes[mv.lane];
@@ -157,11 +199,13 @@ export class CityLife {
         this.v.y = mv.alt + Math.sin((mv.t * len) / 0.3) * 0.02;
         this.s.setScalar(1);
         this.m.compose(this.v, this.q.identity(), this.s);
-        this.drones.setMatrixAt(i, this.m);
+        if (this.drones) this.drones.setMatrixAt(i, this.m);
+        else this.kitDrones!.setMatrixAt(i, this.m);
       }
-      this.drones.instanceMatrix.needsUpdate = true;
+      if (this.drones) this.drones.instanceMatrix.needsUpdate = true;
+      this.kitDrones?.commit();
     }
-    if (this.boats) {
+    if (this.boats || this.kitBoats) {
       for (let i = 0; i < this.boatMovers.length; i++) {
         const mv = this.boatMovers[i];
         const ch = L.channels[mv.lane];
@@ -175,9 +219,11 @@ export class CityLife {
         const edge = Math.min(mv.t, 1 - mv.t);
         this.s.setScalar(edge < 0.05 ? edge / 0.05 : 1);
         this.m.compose(this.v, this.q, this.s);
-        this.boats.setMatrixAt(i, this.m);
+        if (this.boats) this.boats.setMatrixAt(i, this.m);
+        else this.kitBoats!.setMatrixAt(i, this.m);
       }
-      this.boats.instanceMatrix.needsUpdate = true;
+      if (this.boats) this.boats.instanceMatrix.needsUpdate = true;
+      this.kitBoats?.commit();
     }
     if (this.train) {
       this.trainT = (this.trainT + dt * 0.55) % this.loopTotal;
@@ -196,7 +242,11 @@ export class CityLife {
   }
 
   dispose() {
-    this.group.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+    this.kitOwned.forEach((k) => k.dispose());
+    this.group.traverse((o) => {
+      if ((o as THREE.InstancedMesh).isInstancedMesh || !(o as THREE.Mesh).isMesh) return;
+      if (!o.userData.kitShared) (o as THREE.Mesh).geometry?.dispose();
+    });
     this.trailMat?.dispose();
     this.trailTex?.dispose();
   }
