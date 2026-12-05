@@ -162,6 +162,12 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
   root.add(life.group);
 
   const entries = new Map<string, Entry>();
+  const kitEmissive: THREE.MeshStandardMaterial[] = [];
+  const kitGold: THREE.MeshStandardMaterial[] = [];
+  // night fill: lifts the city out of black without washing the LEDs (cool moonlight)
+  const nightFill = new THREE.HemisphereLight("#9db4ff", "#2b2f3c", 0);
+  nightFill.name = "night-fill";
+  root.add(nightFill);
   // coloured light pools under every building at night (ONE additive mesh)
   const poolTex = radialTexture();
   const pools = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ map: poolTex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, opacity: 0.7 }));
@@ -174,11 +180,8 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
     const col: number[] = [];
     const idx: number[] = [];
     const cc = new THREE.Color();
-    for (const e of entries.values()) {
-      if (e.room.slug === hidden) continue;
-      const { x, z } = e.group.position;
-      const s = 0.62;
-      cc.set(e.room.profile.space?.ambient?.light ?? e.b.led ?? e.b.facade);
+    const quad = (x: number, z: number, s: number, hex: string, k = 1, y = 0.032) => {
+      cc.set(hex).multiplyScalar(k);
       const base = pos.length / 3;
       for (const [dx, dz, u, v] of [
         [-s, -s, 0, 0],
@@ -186,12 +189,23 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
         [s, s, 1, 1],
         [-s, s, 0, 1],
       ]) {
-        pos.push(x + dx, 0.032, z + dz);
+        pos.push(x + dx, y, z + dz);
         uv.push(u, v);
         col.push(cc.r, cc.g, cc.b);
       }
       idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
+    };
+    for (const e of entries.values()) {
+      if (e.room.slug === hidden) continue;
+      const { x, z } = e.group.position;
+      quad(x, z, 0.62, e.room.profile.space?.ambient?.light ?? e.b.led ?? e.b.facade);
     }
+    // Tribe Center: the brightest, warmest pool in the city
+    quad(1, 1, 1.35, "#ffc35a", 1.6, 0.045);
+    quad(1, 1, 0.7, "#ffe2a8", 1.2, 0.046);
+    // warm pools under every street lamp (same positions as the lamp posts)
+    const { land } = L;
+    for (let gx = land.x0 + 1; gx <= land.x1; gx++) for (let gz = land.z0 + 1; gz <= land.z1; gz++) if (!(gx === 1 && gz === 1)) quad(gx + 0.11, gz + 0.11, 0.2, "#ffcf8a", 0.9, 0.006);
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
@@ -253,6 +267,17 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
   function applyDaylight() {
     const night = 1 - daylight;
     uniforms.uNight.value = night;
+    nightFill.intensity = 0.55 * night;
+    // emissive kit/library materials: brighter at night (arch, lobbies, lamps, teal edges)
+    for (const m of kitEmissive) {
+      const base = (m.userData.baseEI as number | undefined) ?? (m.userData.baseEI = m.emissiveIntensity);
+      const boost = m.name === "E_arch" ? 2.6 : m.name === "E_city_interior" ? 1.6 : m.name.startsWith("E_lamp") || m.name === "E_bulb" || m.name === "E_path_light" ? 1.8 : 1.1;
+      m.emissiveIntensity = base * (1 + boost * night);
+    }
+    for (const g of kitGold) {
+      g.emissive.set("#d99a32");
+      g.emissiveIntensity = 0.75 * night;
+    }
     if (ownLights) {
     hemi.intensity = 0.05 + 1.25 * daylight;
     hemi.color.set(daylight > 0.5 ? "#f2f5ff" : "#6f86c2");
@@ -409,7 +434,19 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
     extras = buildExtras(kit, L, list, editor ? "low" : quality);
     root.add(extras);
   }
+  function collectEmissive() {
+    kit?.root.traverse((o) => {
+      const mm = (o as THREE.Mesh).material;
+      for (const x of Array.isArray(mm) ? mm : mm ? [mm] : []) {
+        const s = x as THREE.MeshStandardMaterial;
+        if (!s.isMeshStandardMaterial) continue;
+        if (x.name.startsWith("E_") && !kitEmissive.includes(s)) kitEmissive.push(s);
+        if (x.name === "M_gold" && !kitGold.includes(s)) kitGold.push(s);
+      }
+    });
+  }
   function collectWindows() {
+    collectEmissive();
     kit?.root.traverse((o) => {
       const mm = (o as THREE.Mesh).material;
       for (const x of Array.isArray(mm) ? mm : mm ? [mm] : []) if ((x.name === "Windows_Lit" || x.name === "M_tile_glass") && !kitWindows.includes(x as THREE.MeshStandardMaterial)) kitWindows.push(x as THREE.MeshStandardMaterial);
@@ -436,6 +473,7 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
       if (wantsFrames()) startAnim();
       ctx.requestRender();
     });
+  collectEmissive();
   applyDaylight();
 
   // ---------------------------------------------------------------- animation

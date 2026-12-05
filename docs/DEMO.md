@@ -95,6 +95,8 @@ Brief p.20/21: judges want **all three routes + admin approval**, and *"show us 
 | Launch already ended | Re-run the demo seed with `{ "launchInMinutes": 5 }`, or Shift+F for a fireworks preview. |
 | Phone can't scan | Type `vibetribe.apps.breezedeploy.dev/p/dollarvibeclub`. |
 
-## Checks we ran
-- `npm run judge:e2e -- --base https://vibetribe.apps.breezedeploy.dev` (gates 1–4 + review + share; see `docs/judge-test.md`).
-- `ENGINES=2d,3d BASE_URL=https://vibetribe.apps.breezedeploy.dev ROOM_SLUG=dollarvibeclub npx --prefix e2e playwright test -c e2e/playwright.config.mjs share-link` (desktop + phone, 2D + 3D).
+## Checks we ran (5 Dec 2026, live site)
+- `npm run judge:e2e -- --base https://vibetribe.apps.breezedeploy.dev` → **21 PASS, 2 SKIP, 0 FAIL** (the two SKIPs are the approval + world check, skipped on a public base by design unless `--approve`). Gates 1 (MCP incl. full OAuth dance), 2 (API key), 3 (PDF), 4 (PNG + opaque rejection), submit, admin sign-in, share link + OG image, browser walk on desktop and phone all PASS.
+- `ENGINES=2d,3d BASE_URL=https://vibetribe.apps.breezedeploy.dev ROOM_SLUG=dollarvibeclub npx --prefix e2e playwright test -c e2e/playwright.config.mjs share-link` → **4/4 passed** (desktop + phone × 2D + 3D).
+- Demo seed on a local production build: first run creates/moves everything, second run reports `exists` / 0 new for every step. Screens: `docs/screenshots/demo/` (DollarVibeClub poll, guestbook, map with goal 480/1,000 + launch countdown).
+- Note: `e2e/connect.spec.mjs` is opt-in (`CONNECT_ROOM`) and local-only; it writes real messages, so it never runs against the live site.

@@ -1,5 +1,7 @@
 # Vibe Tribe
 
+> **Pitch.** Vibe Tribe is a premium, living business district for **brands, businesses, freelancers and vibe coders**. You don't fill in a profile form: your own AI agent builds your branded building and room through MCP or an API key (or you upload a PNG), a curator approves it, and it opens on a shared city map where visitors walk in, meet you, follow your launches and message you. Members pay for **presence and reach**: a listing ($10), then Pro ($29/mo: prime plot, analytics, lead form, launches) and Flagship ($199/mo: 2×2 plot, plaza billboard, tour stop, custom domain), all simulated in this demo. **It grows by itself:** every new business adds a building next to its neighbours, launches and votes bring visitors back, share links and embeds bring new ones in, and every visitor who signs up can open the next room.
+
 **A business district on an isometric map, where every business gets its own room.** A business owner signs up, pays a simulated $10 listing fee, connects their own AI agent and asks it to build a room. The agent designs the art, writes the profile and saves a private draft. A curator approves it and it opens on a plot of the map, live. Visitors pan and zoom around Tribe Center, step into a room, tap its mainframe and meet the owner: story, numbers, call to action, lead form, launch events.
 
 **Live:** https://vibetribe.apps.breezedeploy.dev · built for the DollarVibeClub "Vibe Tribe" buildathon (December 2026).
@@ -10,7 +12,7 @@
 
 ## Contents
 
-1. [Judge access](#judge-access)
+1. [Judge access](#judge-access) · [3-minute demo script](docs/DEMO.md)
 2. [Test the four gates](#test-the-four-gates-step-by-step)
 3. [Feature tour](#feature-tour)
 4. [Architecture](#architecture)
@@ -26,6 +28,7 @@
 | Account | Password | Role |
 |---|---|---|
 | `admin`, `tommy`, `judge1` … `judge5` | value of `SEED_PASSWORD` (default **`vibetribe-demo`**) | member **and** curator (admin) |
+| `demo` | same | member only (simulated $10 paid, agent not connected). Created by the demo seed: an admin runs `POST /api/demo/seed` once (see [docs/DEMO.md](docs/DEMO.md)) |
 
 - Sign in at **`/login`**. Every seeded account is both a member and a curator, so one judge can build a room and approve it.
 - Seeded accounts start **unpaid and unconnected**, so you go through the real member flow.
@@ -38,7 +41,7 @@
 
 Every route below ends in the same place: a **private draft** that only the owner and curators can see. A curator then approves it (the room is placed on the map) or sends it back with a note.
 
-> Prefer a script? `npm run judge:e2e -- --base https://vibetribe.apps.breezedeploy.dev` walks the main gates against a running deployment (`scripts/judge-e2e.ts`; default base `http://localhost:3000`).
+> Prefer a script? `npm run judge:e2e -- --base https://vibetribe.apps.breezedeploy.dev` walks all four gates, review and sharing against a running deployment and prints PASS / FAIL / SKIP (`scripts/judge-e2e.ts`, details in [docs/judge-test.md](docs/judge-test.md); default base `http://localhost:3000`; on a public base the approval step is skipped unless you add `--approve`). The browser checks also run on their own, in both engines: `ENGINES=2d,3d BASE_URL=https://vibetribe.apps.breezedeploy.dev ROOM_SLUG=dollarvibeclub npx --prefix e2e playwright test -c e2e/playwright.config.mjs share-link`.
 
 ### 0 · Become a member (2 minutes)
 
@@ -57,7 +60,7 @@ MCP URL: `https://vibetribe.apps.breezedeploy.dev/api/mcp` (Streamable HTTP, OAu
 | Codex CLI | `codex mcp add vibetribe --url https://vibetribe.apps.breezedeploy.dev/api/mcp` | `codex mcp login vibetribe` |
 | Gemini CLI | `gemini mcp add --transport http vibetribe https://vibetribe.apps.breezedeploy.dev/api/mcp` | `/mcp auth vibetribe` |
 
-Then ask: **"Build my Vibe Tribe room"**. In Claude Code you can also use the built-in prompt `/mcp__vibetribe__build_my_room`. The agent calls `get_room_brief`, interviews you, designs the SVG room, checks it with `preview_room`, saves it with `create_room_draft` and, if you agree, calls `submit_for_review`.
+Then ask: **"Build my Vibe Tribe room"** — or the fast path: **"Import my brand from https://… and build my room with a kit"** (`import_brand` → `create_room_from_kit` → `preview_room` → `submit_for_review`). In Claude Code you can also use the built-in prompt `/mcp__vibetribe__build_my_room`. The agent calls `get_room_brief`, interviews you, designs the SVG room, checks it with `preview_room`, saves it with `create_room_draft` and, if you agree, calls `submit_for_review`.
 Full guide, including API-key auth for MCP: **`/docs/agents`**.
 
 ### Gate 2 · API key
@@ -97,6 +100,29 @@ On the same page, upload a **512 × 512 RGBA PNG** (transparent background, floo
 
 | Area | Where | What |
 |---|---|---|
+| World map (2D) | `/` | Isometric district with a day and night cycle, pan/zoom (touch + mouse), brand-coloured pavilions, votes that stack tower floors, walking visitors and residents, live **construction animation** + "New neighbour moved in" when a room is approved |
+| **3D city** | `/` → **3D** button, or `?engine=3d` | three.js city with an orthographic camera matched to the 2D map: every brand's building (style, floors, facade light, rooftop, sign), hover highlights, day/night lighting, quality tiers (Low / Medium / High) |
+| Room + profile | `/p/<slug>` | Enter a room, tap the mainframe → full profile: story, audience, dated metric, CTA, featured work, contact, guestbook, poll, supporters, team |
+| **Building designer** | `/dashboard/building`, MCP `design_building` | The brand's exterior on the city map: style, floors, colours, rooftop, holographic sign, logo on the facade; day + night previews; saved as a draft for approval |
+| **Spaces** | MCP `apply_space_preset`, `place_object`, `set_screen`, `add_hotspot`, `save_space_draft` (and `/dashboard/space` where the editor page is deployed) | Customise the plot and interior: one-click presets (launch stage, retail, studio, agency, café, tech) in brand colours, screens, hotspots, atmosphere |
+| **Room kits** | `/dashboard/kits`, MCP `list_room_kits` / `create_room_from_kit` | Ready-made branded rooms per industry, rendered in the brand's colours: a finished room in under a minute |
+| **Brand import** | Console → Kits (step 0), MCP `import_brand`, `POST /api/v1/brand-import` | Paste a website: name, colours, logo, building and kit are proposed (SSRF-hardened fetch); the agent confirms before saving |
+| **Showcase** | profile tabs **Work**, **Milestones**, **Testimonials**; `/dashboard/showcase` | Featured projects with live demos played inside the room, GitHub cards, milestones, moderated testimonials, "Hire" / "Book a call", availability pill on the map |
+| **Connect** | Hud (top-right), `/me/inbox`, profile **More** + **Team** tab | Connection requests, private messages and **Message the owner**, inbox with unread badge, room teams (collaborators), private groups with pinned rooms, **People here now**; message content never travels over the public event stream |
+| Launches | `/dashboard/launches`, profile **Launch** tab | Launch events with countdown, RSVPs, tickets (simulated), follow + updates, fireworks in brand colours |
+| Discovery | on the map | Search, matchmaking walkways, a narrated **guided tour** (Claude-written if `ANTHROPIC_API_KEY` is set), new arrivals, bookmarks + collections |
+| Community | profile tabs | Guestbook, visitor poll, simulated tips + supporter wall, Tribe Center community goal, live room chat |
+| Share | share sheet, `/embed/<slug>`, `/share/<slug>` | OG images, QR codes, embeddable widget, A4 poster, map snapshots |
+| Owner console | `/dashboard` | Overview, My room, Build (MCP / API / Kits / PDF + PNG), Building, Showcase, Launches, Polls, Analytics, Leads, Plan, Settings |
+| Curator queue | `/admin` | Live queue with a chime, desktop + phone previews, plot picker with tiers, approve / send back with a note, history |
+| Plans + business | `/pricing`, `/dashboard/plan`, `/dashboard/analytics`, `/dashboard/leads` | Starter $10 · Pro $29/mo · Flagship $199/mo (simulated); privacy-safe analytics (no IP or personal data), lead inbox with CSV export; demo-brand numbers are flagged **DEMO** |
+| Agent tools | MCP (50 tools) | Core room tools plus every feature: `import_brand`, `design_building`, `apply_space_preset`, `add_project`, `schedule_launch`, `create_poll`, `search_rooms`, `list_inbox`, `reply_message`, `invite_teammate`, `get_share_kit`, … |
+| **Security review** | [docs/security-review.md](docs/security-review.md) | Full review of every route, the MCP server and OAuth: SSRF-safe rendering, CSRF guard (`src/proxy.ts`), login/sign-up throttles, URL scheme checks, open-redirect fix, request-body caps, anti-framing, SVG sanitiser hardening |
+
+### Screenshots
+`docs/screenshots/world/` (map, night, construction video), `docs/screenshots/console/` and `business/` (owner console, plans, analytics, leads), `docs/screenshots/showcase/`, `docs/screenshots/connect/` (two-browser messaging run), `docs/screenshots/s/` (security fixes), `docs/art/` (3D city kit, brand import), `docs/game-shots/` (visitors), `docs/share/`. Gate walkthrough: `docs/screenshots/01-…12-*.png`.
+
+---|---|---|
 | World map | `/` | Isometric district with day and night cycle, pan/zoom (touch + mouse), brand-coloured pavilions on glass plinths, live arrivals, votes that stack tower tiles |
 | Room + profile | `/p/<slug>` | Enter a room, tap the mainframe → full profile: story, audience, dated metric, CTA, featured work, contact, guestbook, poll, supporters |
 | Owner console | `/dashboard` | Overview (room thumbnail, status, numbers, next steps), My room, Build (MCP / API / Kits / PDF + PNG), Launches, Polls, Analytics, Leads, Plan, Settings |
@@ -121,7 +147,8 @@ Next.js 16 (App Router, TypeScript, Tailwind v4)  ─ one container, `npm start`
  │                      events (SSE), art (hash + thumbnail LOD), MCP server + OAuth, business layer
  ├─ src/db/             Drizzle schema + append-only SQL migrations (core + per-lane files), seed
  ├─ src/extensions/     WORLD PLUGIN CONTRACT: the map is the host; features are plugins
- ├─ src/features/       plugin implementations (game, launches, discovery, share, community)
+ ├─ src/features/       plugin implementations (city3d, space, showcase, connect, game, launches, discovery,
+ │                      share, community, demo seed)
  └─ art/                offline art pipeline (Blender + Node) → committed SVG/WebP assets
 ```
 
