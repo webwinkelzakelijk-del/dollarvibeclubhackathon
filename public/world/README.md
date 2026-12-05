@@ -9,7 +9,7 @@ At the world's `TILE_W = 256`, draw every 512-canvas image at half size (scale 0
 | File | Canvas | Diamond top vertex | Diamond |
 |---|---|---|---|
 | room art (`/api/art/<versionId>`) | 512 x 512 | (256, 256) | top (256,256) right (512,384) bottom (256,512) left (0,384) |
-| `plaza.svg` | 1024 x 1024 | (512, 512) | top (512,512) right (1024,768) bottom (512,1024) left (0,768); its own slab sides are drawn into the art below that, so draw NO slab under the plaza |
+| `plaza.svg` | **1024 x 1080** | (512, 512) | top (512,512) right (1024,768) bottom (512,1024) left (0,768). The extra 56 px at the bottom hold the plaza's OWN slab sides, so draw NO slab under the plaza. Use `plazaArtBox()` for left/top/width and set height = width * 1080/1024 (the diamond positions are unchanged). |
 
 `iso.ts` `roomArtBox(x, y)` / `plazaArtBox()` place these exactly.
 

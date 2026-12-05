@@ -30,7 +30,7 @@ export async function encode(slug, { format = "webp" } = {}) {
   const png = path.join(ART, "renders", `${slug}.png`);
   const meta = JSON.parse(fs.readFileSync(path.join(ART, "renders", `${slug}.json`), "utf8"));
   const px = slug === "plaza" ? PLAZA_PX : ROOM_PX;
-  let img = sharp(png).resize(px, px, { kernel: "lanczos3" });
+  let img = sharp(png).resize({ width: px, kernel: "lanczos3" });
   const buf = format === "webp"
     ? await img.webp({ quality: QUALITY, alphaQuality: 90, effort: 6, smartSubsample: true }).toBuffer()
     : await img.png({ compressionLevel: 9 }).toBuffer();
@@ -48,12 +48,13 @@ export async function buildSvg(slug, { format = "webp" } = {}) {
   const mod = await import(pathToFileURL(path.join(ART, "overlays", `${slug}.mjs`)).href);
   const fx = mod.default(meta);
   const S = meta.canvas;
+  const H = meta.canvas_h ?? S;
   const css = `${BASE_CSS}\n${fx.css}`.replace(/\n\s*/g, "\n").trim();
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${S}" height="${S}" viewBox="0 0 ${S} ${S}">
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${S}" height="${H}" viewBox="0 0 ${S} ${H}">
 <title>${TITLES[slug] ?? slug} — Vibe Tribe</title>
 <style>${css}</style>
-<defs><mask id="vtMask" maskUnits="userSpaceOnUse" x="0" y="0" width="${S}" height="${S}">${maskUri ? `<image href="${maskUri}" width="${S}" height="${S}" preserveAspectRatio="none"/>` : `<rect width="${S}" height="${S}" fill="#fff"/>`}</mask>${fx.defs ?? ""}</defs>
-<image href="${dataUri}" x="0" y="0" width="${S}" height="${S}" preserveAspectRatio="none"/>
+<defs><mask id="vtMask" maskUnits="userSpaceOnUse" x="0" y="0" width="${S}" height="${H}">${maskUri ? `<image href="${maskUri}" width="${S}" height="${H}" preserveAspectRatio="none"/>` : `<rect width="${S}" height="${H}" fill="#fff"/>`}</mask>${fx.defs ?? ""}</defs>
+<image href="${dataUri}" x="0" y="0" width="${S}" height="${H}" preserveAspectRatio="none"/>
 ${fx.back ?? ""}
 <g class="fx">
 ${fx.body}

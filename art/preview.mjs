@@ -1,9 +1,10 @@
-// Dev helper: flatten renders onto the #10151D world canvas for quick viewing.
-// Usage: node art/preview.mjs <slug> [outfile]
+// Dev helper: flatten a render onto the #10151D world canvas for quick viewing.
+// Usage: node art/preview.mjs <slug> [maxWidth]
 import sharp from "sharp";
-const [slug, out = `art/renders/_preview_${slug}.png`] = process.argv.slice(2);
-const img = sharp(`art/renders/${slug}.png`);
-const { width } = await img.metadata();
-await sharp({ create: { width, height: width, channels: 4, background: "#10151D" } })
-  .composite([{ input: `art/renders/${slug}.png` }]).png().toFile(out);
-console.log(out);
+const [slug, maxW = "1024"] = process.argv.slice(2);
+const src = `art/renders/${slug}.png`;
+const { width, height } = await sharp(src).metadata();
+const flat = await sharp({ create: { width, height, channels: 4, background: "#10151D" } }).composite([{ input: src }]).png().toBuffer();
+const out = `art/renders/_preview_${slug}.png`;
+await sharp(flat).resize(Math.min(width, Number(maxW))).png().toFile(out);
+console.log(out, width, height);
