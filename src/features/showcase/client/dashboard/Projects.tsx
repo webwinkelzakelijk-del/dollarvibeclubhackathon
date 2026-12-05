@@ -92,7 +92,7 @@ export function ProjectsSection({ ctx }: { ctx: Ctx }) {
                 drag.current = null;
                 setOver(null);
               }}
-              className={`rounded-[3px] border bg-[#0F151F] transition-colors ${over === p.id ? "border-[#5FB6FF]/70" : "border-white/[0.07]"}`}
+              className={`rounded-[3px] border bg-[#0F151F] transition-colors ${over === p.id ? "border-[#9FD8D1]/70" : "border-white/[0.07]"}`}
             >
               {editing === p.id ? (
                 <div className="p-3 sm:p-4">
@@ -199,11 +199,11 @@ function ProjectRow({
   return (
     <div className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:p-3.5">
       <div className="flex items-center gap-3 sm:contents">
-        <span className="hidden cursor-grab select-none px-1 text-[#DCE6FF]/35 sm:block" aria-hidden title="Drag to reorder">
+        <span className="hidden cursor-grab select-none px-1 text-[#F4F1E9]/35 sm:block" aria-hidden title="Drag to reorder">
           ⋮⋮
         </span>
-        <div className="relative h-[68px] w-[108px] shrink-0 overflow-hidden rounded-[3px] bg-[#020814]">
-          <Cover id={p.id} title={p.title} url={p.url} brand="#5FB6FF" coverUrl={p.coverUrl} stack={[]} />
+        <div className="relative h-[68px] w-[108px] shrink-0 overflow-hidden rounded-[3px] bg-[#10151d]">
+          <Cover id={p.id} title={p.title} url={p.url} brand="#9FD8D1" coverUrl={p.coverUrl} stack={[]} />
         </div>
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-center gap-2 font-semibold">
@@ -215,9 +215,9 @@ function ProjectRow({
             {p.url.replace(/^https?:\/\//, "")}
           </a>
           {(p.summary || p.stack.length > 0) && (
-            <p className="truncate text-[12.5px] text-[#DCE6FF]/55">
+            <p className="truncate text-[12.5px] text-[#F4F1E9]/55">
               {p.summary}
-              {p.stack.length > 0 && <span className="text-[#DCE6FF]/40"> · {p.stack.join(", ")}</span>}
+              {p.stack.length > 0 && <span className="text-[#F4F1E9]/40"> · {p.stack.join(", ")}</span>}
             </p>
           )}
         </div>

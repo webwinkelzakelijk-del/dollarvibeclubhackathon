@@ -60,7 +60,7 @@ export default async function OverviewPage() {
       name: shown.profile.name,
       tagline: shown.profile.tagline,
       thumb: artUrls(shown.id, shown.artHash).thumbUrl2x,
-      brand: shown.profile.brand?.primary ?? "#5FB6FF",
+      brand: shown.profile.brand?.primary ?? "#9FD8D1",
       live,
       status,
       plot: live ? { x: room.gridX!, y: room.gridY!, tier: TIERS[plotTier(room.gridX!, room.gridY!)].label } : null,

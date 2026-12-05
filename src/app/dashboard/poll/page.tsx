@@ -21,7 +21,7 @@ export default async function PollDashboardPage() {
   const room = await getRoomByOwner(user.id);
   const data = room ? await getRoomPoll(room.id, null) : null;
   return (
-    <div className="vtc-root hp-vtc mx-auto max-w-3xl px-4 pb-24 pt-8 text-[#DCE6FF] sm:px-6 sm:pt-10">
+    <div className="vtc-root hp-vtc mx-auto max-w-3xl px-4 pb-24 pt-8 text-[#F4F1E9] sm:px-6 sm:pt-10">
       <PageHead
         eyebrow="Polls"
         title="Ask your visitors"
@@ -34,7 +34,7 @@ export default async function PollDashboardPage() {
       />
       {!room ? (
         <div className="vt-ink flex flex-col items-start gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
-          <p className="hp-label flex items-center gap-2 text-[#8CCBFF]">
+          <p className="hp-label flex items-center gap-2 text-[#9FD8D1]">
             <span className="hp-sq" aria-hidden />
             No room on your account yet
           </p>

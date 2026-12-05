@@ -5,24 +5,24 @@
 
 :root .vt-profile {
   background:
-    radial-gradient(ellipse 60% 45% at 85% 0%, rgba(47, 139, 255, 0.16), transparent 70%),
-    radial-gradient(ellipse 45% 35% at 5% 15%, rgba(95, 182, 255, 0.07), transparent 70%),
-    linear-gradient(rgba(120, 170, 255, 0.04) 1px, transparent 1px) 0 0 / 48px 48px,
-    linear-gradient(90deg, rgba(120, 170, 255, 0.04) 1px, transparent 1px) 0 0 / 48px 48px,
-    rgba(2, 8, 20, 0.94);
-  color: var(--holo-ice, #dce6ff);
+    radial-gradient(ellipse 60% 45% at 85% 0%, rgba(114, 198, 189, 0.16), transparent 70%),
+    radial-gradient(ellipse 45% 35% at 5% 15%, rgba(114, 198, 189, 0.07), transparent 70%),
+    linear-gradient(rgba(244, 241, 233, 0.04) 1px, transparent 1px) 0 0 / 48px 48px,
+    linear-gradient(90deg, rgba(244, 241, 233, 0.04) 1px, transparent 1px) 0 0 / 48px 48px,
+    rgba(16, 21, 29, 0.94);
+  color: var(--holo-ice, #f4f1e9);
   font-family: var(--holo-font-sans, system-ui, sans-serif);
 }
 :root .vt-profile .vt-profile-bar {
-  background: rgba(2, 8, 20, 0.82);
-  border-bottom: 1px solid var(--holo-line, rgba(120, 170, 255, 0.18));
+  background: rgba(16, 21, 29, 0.82);
+  border-bottom: 1px solid var(--holo-line, rgba(244, 241, 233, 0.18));
 }
 :root .vt-profile .vt-profile-bar-title {
   font-family: var(--holo-font-mono, ui-monospace, monospace);
   font-weight: 500;
   font-size: 11px;
   letter-spacing: 0.14em;
-  color: var(--holo-glow-2, #5fb6ff);
+  color: var(--holo-glow-2, #9fd8d1);
 }
 :root .vt-profile .vt-dot {
   border-radius: 0;
@@ -35,39 +35,39 @@
   text-transform: uppercase;
   letter-spacing: 0.1em;
   font-size: 11px;
-  color: var(--holo-ice, #dce6ff);
-  border: 1px solid var(--holo-line, rgba(120, 170, 255, 0.18));
-  background: rgba(14, 24, 48, 0.6);
+  color: var(--holo-ice, #f4f1e9);
+  border: 1px solid var(--holo-line, rgba(244, 241, 233, 0.18));
+  background: rgba(16, 21, 29, 0.6);
   clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
 }
 :root .vt-profile .vt-profile-bar .vt-btn:hover {
-  border-color: var(--holo-glow-2, #5fb6ff);
-  background: rgba(47, 139, 255, 0.14);
+  border-color: var(--holo-glow-2, #9fd8d1);
+  background: rgba(114, 198, 189, 0.14);
 }
 
 /* the card itself: chamfered holographic glass instead of the cream sheet */
 :root .vt-profile .vt-profile-inner {
-  --vt-ink: #dce6ff;
-  --vt-muted: #8e9dc0;
-  --vt-line: rgba(120, 170, 255, 0.18);
-  --vt-gold: #5fb6ff;
+  --vt-ink: #f4f1e9;
+  --vt-muted: #8593a1;
+  --vt-line: rgba(244, 241, 233, 0.18);
+  --vt-gold: #9fd8d1;
   --vt-teal: #72c6bd;
   color: var(--vt-ink);
   border-radius: 0;
-  border: 1px solid rgba(120, 170, 255, 0.28);
-  border-top: 2px solid var(--brand, #5fb6ff);
+  border: 1px solid rgba(244, 241, 233, 0.28);
+  border-top: 2px solid #f2c06b; /* Signs: the brand line */
   background:
-    radial-gradient(ellipse 70% 40% at 0% 0%, rgba(47, 139, 255, 0.14), transparent 60%),
-    linear-gradient(180deg, rgba(95, 182, 255, 0.06), transparent 30%),
-    #071330;
+    radial-gradient(ellipse 70% 40% at 0% 0%, rgba(114, 198, 189, 0.14), transparent 60%),
+    linear-gradient(180deg, rgba(114, 198, 189, 0.06), transparent 30%),
+    #10151d;
   box-shadow:
     0 40px 90px rgba(0, 0, 0, 0.6),
-    0 0 0 1px rgba(2, 8, 20, 0.9),
-    0 0 50px -20px rgba(47, 139, 255, 0.55);
+    0 0 0 1px rgba(16, 21, 29, 0.9),
+    0 0 50px -20px rgba(114, 198, 189, 0.55);
   clip-path: polygon(22px 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%, 0 22px);
 }
 :root .vt-profile .vt-profile-inner .vt-eyebrow {
-  color: var(--holo-glow-2, #5fb6ff);
+  color: var(--holo-glow-2, #9fd8d1);
   font-family: var(--holo-font-mono, ui-monospace, monospace);
   font-weight: 500;
   letter-spacing: 0.14em;
@@ -76,7 +76,7 @@
   text-transform: uppercase;
   letter-spacing: -0.01em;
   color: #fff;
-  text-shadow: 0 0 22px rgba(47, 139, 255, 0.55);
+  text-shadow: 0 0 22px rgba(114, 198, 189, 0.55);
 }
 :root .vt-profile .vt-profile-inner .vt-chip {
   border-radius: 0;
@@ -90,11 +90,11 @@
 }
 :root .vt-profile .vt-profile-inner .vt-metric {
   border-radius: 0;
-  border-color: rgba(95, 182, 255, 0.35);
-  background: rgba(47, 139, 255, 0.08);
+  border-color: rgba(114, 198, 189, 0.35);
+  background: rgba(114, 198, 189, 0.08);
 }
 :root .vt-profile .vt-profile-inner .vt-metric strong {
-  color: #8ccbff;
+  color: #9fd8d1;
   font-family: var(--holo-font-mono, ui-monospace, monospace);
 }
 
@@ -107,55 +107,55 @@
   clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
 }
 :root .vt-profile .vt-profile-inner .vt-btn-gold {
-  color: #fff;
-  background: linear-gradient(180deg, #4aa0ff, #1f6fe0);
-  box-shadow: inset 0 0 0 1px rgba(140, 200, 255, 0.7);
-  text-shadow: 0 0 10px rgba(255, 255, 255, 0.35);
+  color: #10151d;
+  background: linear-gradient(180deg, #72c6bd, #4f9e96);
+  box-shadow: inset 0 0 0 1px rgba(114, 198, 189, 0.7);
+  text-shadow: none;
 }
 :root .vt-profile .vt-profile-inner .vt-btn-gold:hover {
-  background: linear-gradient(180deg, #5fb0ff, #2f8bff);
-  filter: drop-shadow(0 0 14px rgba(47, 139, 255, 0.6));
+  background: linear-gradient(180deg, #72c6bd, #72c6bd);
+  filter: drop-shadow(0 0 14px rgba(114, 198, 189, 0.6));
 }
 :root .vt-profile .vt-profile-inner .vt-btn-gold:active {
   transform: translateY(1px);
-  box-shadow: inset 0 0 0 1px rgba(140, 200, 255, 0.7);
+  box-shadow: inset 0 0 0 1px rgba(114, 198, 189, 0.7);
 }
 :root .vt-profile .vt-profile-inner .vt-btn-outline,
 :root .vt-profile .vt-profile-inner .vt-vote-group {
   color: var(--vt-ink);
-  border-color: rgba(120, 170, 255, 0.32);
-  background: rgba(14, 24, 48, 0.7);
+  border-color: rgba(244, 241, 233, 0.32);
+  background: rgba(16, 21, 29, 0.7);
   box-shadow: none;
 }
 :root .vt-profile .vt-profile-inner .vt-vote-group {
   border-radius: 0;
 }
 :root .vt-profile .vt-profile-inner .vt-btn-outline:hover {
-  border-color: #5fb6ff;
-  background: rgba(47, 139, 255, 0.14);
+  border-color: #9fd8d1;
+  background: rgba(114, 198, 189, 0.14);
 }
 :root .vt-profile .vt-profile-inner .vt-vote:hover {
-  background: rgba(47, 139, 255, 0.12);
+  background: rgba(114, 198, 189, 0.12);
 }
 :root .vt-profile .vt-profile-inner .vt-vote.is-on {
-  background: #2f8bff;
-  color: #fff;
+  background: #72c6bd;
+  color: #10151d;
 }
 :root .vt-profile .vt-profile-inner .vt-vote.is-down.is-on {
-  background: #6e7fa6;
-  color: #fff;
+  background: #8593a1;
+  color: #10151d;
 }
 :root .vt-profile .vt-profile-inner .vt-tower-stack i {
-  background: linear-gradient(180deg, #8ccbff 0 30%, #2f8bff 30% 60%, #12224a 60%);
-  border-color: rgba(95, 182, 255, 0.5);
-  box-shadow: 0 0 6px rgba(47, 139, 255, 0.5);
+  background: linear-gradient(180deg, #9fd8d1 0 30%, #72c6bd 30% 60%, #222a35 60%);
+  border-color: rgba(114, 198, 189, 0.5);
+  box-shadow: 0 0 6px rgba(114, 198, 189, 0.5);
 }
 :root .vt-profile .vt-profile-inner .vt-hero-art {
   border-radius: 0;
   background:
-    radial-gradient(ellipse at 50% 65%, rgba(47, 139, 255, 0.25), transparent 65%),
-    linear-gradient(180deg, #04112a, #020814);
-  box-shadow: inset 0 0 0 1px rgba(120, 170, 255, 0.22);
+    radial-gradient(ellipse at 50% 65%, rgba(114, 198, 189, 0.25), transparent 65%),
+    linear-gradient(180deg, #0c1017, #10151d);
+  box-shadow: inset 0 0 0 1px rgba(244, 241, 233, 0.22);
   clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
 }
 
@@ -167,25 +167,25 @@
   font-size: 11.5px;
 }
 :root .vt-profile .vt-profile-inner .vt-tabs button.is-on::after {
-  background: #5fb6ff;
-  box-shadow: 0 0 10px #2f8bff;
+  background: #9fd8d1;
+  box-shadow: 0 0 10px #72c6bd;
 }
 
 /* fact tiles, featured work, updates */
 :root .vt-profile .vt-profile-inner .vt-facts > div,
 :root .vt-profile .vt-profile-inner .vt-work li > * {
   border-radius: 0;
-  background: rgba(14, 24, 48, 0.72);
-  border: 1px solid rgba(120, 170, 255, 0.18);
+  background: rgba(16, 21, 29, 0.72);
+  border: 1px solid rgba(244, 241, 233, 0.18);
   color: var(--vt-ink);
 }
 :root .vt-profile .vt-profile-inner .vt-work a:hover {
-  background: rgba(47, 139, 255, 0.12);
-  border-color: rgba(95, 182, 255, 0.5);
+  background: rgba(114, 198, 189, 0.12);
+  border-color: rgba(114, 198, 189, 0.5);
 }
 :root .vt-profile .vt-profile-inner .vt-facts dt,
 :root .vt-profile .vt-profile-inner .vt-work em {
-  color: #5fb6ff;
+  color: #9fd8d1;
   font-family: var(--holo-font-mono, ui-monospace, monospace);
   letter-spacing: 0.1em;
 }
@@ -195,9 +195,9 @@
   color: #72c6bd;
 }
 :root .vt-profile .vt-profile-inner .vt-updates li::before {
-  background: #5fb6ff;
+  background: #9fd8d1;
   border-radius: 0;
-  box-shadow: 0 0 6px #2f8bff;
+  box-shadow: 0 0 6px #72c6bd;
 }
 
 @media (max-width: 640px) {
@@ -210,10 +210,10 @@
 :root .vt-profile .vt-profile-inner button[class*="F2C06B"],
 :root .vt-profile .vt-profile-inner a[class*="bg-[#F2C06B]"] {
   border-radius: 0 !important;
-  color: #dce6ff !important;
-  background: rgba(47, 139, 255, 0.14) !important;
-  border: 1px solid rgba(95, 182, 255, 0.6) !important;
-  box-shadow: 0 0 14px -4px rgba(47, 139, 255, 0.6) !important;
+  color: #f4f1e9 !important;
+  background: rgba(114, 198, 189, 0.14) !important;
+  border: 1px solid rgba(114, 198, 189, 0.6) !important;
+  box-shadow: 0 0 14px -4px rgba(114, 198, 189, 0.6) !important;
   font-family: var(--holo-font-mono, ui-monospace, monospace);
   text-transform: uppercase;
   letter-spacing: 0.1em;
@@ -221,7 +221,7 @@
 }
 :root .vt-profile .vt-profile-inner button[class*="F2C06B"] span[class*="rounded-full"] {
   border-radius: 0;
-  background: rgba(95, 182, 255, 0.18);
+  background: rgba(114, 198, 189, 0.18);
 }
 :root .vt-profile .vt-profile-inner .vt-vote,
 :root .vt-profile .vt-profile-inner .vt-net {
