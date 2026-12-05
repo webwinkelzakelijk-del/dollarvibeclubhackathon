@@ -21,8 +21,13 @@ export default defineConfig({
     screenshot: "only-on-failure",
     trace: "retain-on-failure",
   },
-  projects: [
-    { name: "desktop-1440x900", use: { viewport: { width: 1440, height: 900 } } },
-    { name: "phone-390x844", use: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true } },
-  ],
+  // ENGINES=2d,3d (default "2d"): which world engines to test. 3D projects open every page with ?engine=3d.
+  projects: (process.env.ENGINES ?? "2d").split(",").flatMap((engine) => {
+    const tag = engine === "3d" ? "-3d" : "";
+    const metadata = { engine };
+    return [
+      { name: `desktop-1440x900${tag}`, metadata, use: { viewport: { width: 1440, height: 900 } } },
+      { name: `phone-390x844${tag}`, metadata, use: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true } },
+    ];
+  }),
 });
