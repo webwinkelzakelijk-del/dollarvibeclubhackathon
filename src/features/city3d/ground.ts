@@ -23,8 +23,8 @@ const N4 = [
 ] as const;
 const k = (x: number, y: number) => `${x},${y}`;
 
-const ASPHALT = "#3b434e";
-const WALK = "#c9ced4";
+const ASPHALT = "#262c34"; // streets darker than blocks so blocks pop
+const WALK = "#d9dde2";
 const MATTE: PBR = [0.85, 0];
 const SATIN: PBR = [0.45, 0.25];
 const GOLD: PBR = [0.25, 1];
@@ -140,7 +140,7 @@ export function buildGround(L: Layout, cityMat: THREE.Material, quality: "low" |
         p.box(x + 0.16, 0.03, z + 0.16, x + 0.84, 0.036, z + 0.17, AMBER, SATIN, ae);
         p.box(x + 0.16, 0.03, z + 0.16, x + 0.17, 0.036, z + 0.84, AMBER, SATIN, ae);
       } else if (parkSet.has(key)) {
-        p.box(x + 0.13, 0.025, z + 0.13, x + 0.87, 0.04, z + 0.87, "#4e8a55", MATTE);
+        p.box(x + 0.13, 0.025, z + 0.13, x + 0.87, 0.04, z + 0.87, "#5fb04f", MATTE);
         p.box(x + 0.45, 0.04, z + 0.13, x + 0.55, 0.042, z + 0.87, "#d7d1c5", MATTE);
       }
     }
@@ -254,7 +254,10 @@ export function buildGround(L: Layout, cityMat: THREE.Material, quality: "low" |
   ])
     trees.push([x, z, 0.9]);
   const n = quality === "low" ? Math.min(trees.length, 160) : trees.length;
-  const kitTree = kit?.part("prop__tree") ? new KitInstances(kit, "prop__tree", n) : null;
+  // tree variants by category (kit + library): instances spread across every variant
+  const treeNames = kit ? kit.variants("prop__tree") : [];
+  const kitTrees = treeNames.map((name, vi) => new KitInstances(kit!, name, Math.ceil((n - vi) / treeNames.length))).filter((k) => k.ok);
+  const kitTree = kitTrees.length ? kitTrees : null;
   const trunkG = new Parts().geo(new THREE.CylinderGeometry(0.012, 0.016, 0.12, 6), T(0, 0.06, 0), "#5b4636", MATTE).build();
   const crownG = new Parts().geo(new THREE.IcosahedronGeometry(0.075, 1), T(0, 0.17, 0), "#ffffff", [0.8, 0]).build();
   const trunks = new THREE.InstancedMesh(trunkG, cityMat, n);
@@ -269,14 +272,17 @@ export function buildGround(L: Layout, cityMat: THREE.Material, quality: "low" |
     crowns.setColorAt(i, col.setHSL(0.3 + ((i * 37) % 10) / 100, 0.42, 0.34 + ((i * 13) % 10) / 100));
   }
   trunks.castShadow = crowns.castShadow = true;
-  if (kitTree?.ok) {
+  if (kitTree) {
     for (let i = 0; i < n; i++) {
       const [x, z, s] = trees[i];
-      kitTree.setMatrixAt(i, m.compose(new THREE.Vector3(x, 0.025, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), i * 1.7), new THREE.Vector3(s, s, s)));
+      const k = kitTree[i % kitTree.length];
+      k.setMatrixAt(Math.floor(i / kitTree.length), m.compose(new THREE.Vector3(x, 0.025, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), i * 1.7), new THREE.Vector3(s, s, s)));
     }
-    kitTree.commit();
-    kitParts.push(kitTree);
-    group.add(kitTree.group);
+    for (const k of kitTree) {
+      k.commit();
+      kitParts.push(k);
+      group.add(k.group);
+    }
     trunks.geometry.dispose();
     crowns.geometry.dispose();
   } else group.add(trunks, crowns);
