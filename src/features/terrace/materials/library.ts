@@ -79,19 +79,22 @@ export type MallMaterials = {
   dispose(): void;
 };
 
-const cache = new WeakMap<THREE.WebGLRenderer, Map<string, MallMaterials>>();
+const cache = new WeakMap<object, Map<string, MallMaterials>>();
+/** cache key when no renderer is passed (anisotropy is clamped to the GPU max by three anyway) */
+const NO_RENDERER = {};
 
 /**
  * The shared material library for one renderer (cached: every caller gets the same instances, so
  * shared materials = shared programs). `quality` low drops clear-coat/sheen/anisotropy and uses
  * 4x texture anisotropy; it never changes which keys exist.
  */
-export function getMallMaterials(renderer: THREE.WebGLRenderer, opts: { quality?: MallQuality; base?: string } = {}): MallMaterials {
+export function getMallMaterials(renderer: THREE.WebGLRenderer | null, opts: { quality?: MallQuality; base?: string } = {}): MallMaterials {
   const quality = opts.quality ?? "high";
   const base = opts.base ?? TEXTURE_BASE;
   const key = `${quality}|${base}`;
-  let per = cache.get(renderer);
-  if (!per) cache.set(renderer, (per = new Map()));
+  const owner = renderer ?? NO_RENDERER;
+  let per = cache.get(owner);
+  if (!per) cache.set(owner, (per = new Map()));
   const hit = per.get(key);
   if (hit) return hit;
   const lib = build(renderer, quality, base);
@@ -104,9 +107,9 @@ export function getMallMaterials(renderer: THREE.WebGLRenderer, opts: { quality?
   return lib;
 }
 
-function build(renderer: THREE.WebGLRenderer, quality: MallQuality, base: string): MallMaterials {
+function build(renderer: THREE.WebGLRenderer | null, quality: MallQuality, base: string): MallMaterials {
   const loader = new THREE.TextureLoader();
-  const maxAniso = renderer.capabilities.getMaxAnisotropy();
+  const maxAniso = renderer ? renderer.capabilities.getMaxAnisotropy() : 16;
   const aniso = Math.min(maxAniso, quality === "low" ? 4 : quality === "medium" ? 8 : 16);
   const textures: THREE.Texture[] = [];
   const pending: Promise<void>[] = [];

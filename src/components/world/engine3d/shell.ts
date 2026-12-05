@@ -111,6 +111,8 @@ export async function createEngine(
   const stats: EngineStats = { frames: 0, lastFrameMs: 0, totalMs: 0, firstFrameAt: 0, detailAt: 0, drawCalls: 0, triangles: 0 };
   let composer: { render: (dt?: number) => void; setSize: (w: number, h: number) => void; setPixelRatio: (r: number) => void; dispose?: () => void } | null = null;
   let bloomPass: { strength: number } | null = null;
+  /** T-7: realistic light rig + post for the terrace mall (replaces the shell sun/hemi and bloom composer) */
+  let mallLight: import("@/features/terrace/materials/lighting").MallLighting | null = null;
 
   const frame = (t: number) => {
     raf = 0;
@@ -197,6 +199,7 @@ export async function createEngine(
     sun.color.set(daylight > 0.5 ? 0xfff3e0 : 0x9fb6ff);
     renderer.toneMappingExposure = 0.95 + daylight * 0.15;
     if (bloomPass) bloomPass.strength = 0.2 + (1 - daylight) * 0.4; // signs must stay readable at night
+    mallLight?.setDaylight(daylight);
   };
 
   const applyQuality = async () => {
@@ -208,7 +211,9 @@ export async function createEngine(
       const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
       if (m) for (const mm of Array.isArray(m) ? m : [m]) mm.needsUpdate = true;
     });
-    if (quality === "high" && !composer) {
+    if (mallLight) {
+      await setupMallLighting();
+    } else if (quality === "high" && !composer) {
       // bloom is lazy: only the high tier downloads the post-processing code
       const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }] = await Promise.all([
         import("three/examples/jsm/postprocessing/EffectComposer.js"),
@@ -239,6 +244,30 @@ export async function createEngine(
 
   applyDaylight();
   void applyQuality();
+
+  /** T-7: (re)build the mall light rig for the current quality: sun with a shadow fitted to the mall,
+   *  PMREM env intensity, warm practicals over the walkway light pools, post by quality */
+  async function setupMallLighting() {
+    const { applyMallLighting, mallPracticals } = await import("@/features/terrace/materials/lighting");
+    if (disposed) return;
+    mallLight?.dispose();
+    composer?.dispose?.();
+    composer = null;
+    bloomPass = null;
+    scene.remove(hemi, sun, sun.target);
+    shellLights = false;
+    const L = applyMallLighting(scene, renderer, quality, { toneMapping: false });
+    mallLight = L;
+    const t = scene.getObjectByName("terraces") as THREE.Mesh | undefined;
+    const box = t?.geometry.boundingBox?.clone() ?? new THREE.Box3(new THREE.Vector3(-4, -0.5, -4), new THREE.Vector3(5, 7, 5));
+    L.fitShadow(box);
+    mallPracticals(L, scene);
+    L.setDaylight(daylight);
+    const c = await L.post(camera);
+    if (mallLight !== L) return;
+    composer = c;
+    requestRender();
+  }
 
   /* ------------------------------ camera ------------------------------ */
   let cam = { x: 0, y: 0, z: 1 };
@@ -309,6 +338,7 @@ export async function createEngine(
       }
       const old = city;
       city = next;
+      if (next.layout === "mall") await setupMallLighting();
       detailed = true;
       old.dispose();
       if (focused) city.focus?.(focused);
@@ -393,6 +423,7 @@ export async function createEngine(
       renderer.setSize(w, h, false);
       composer?.setPixelRatio(renderer.getPixelRatio());
       composer?.setSize(w, h);
+      mallLight?.setSize(w, h);
       applyCamera();
     },
     setQuality(q) {
@@ -406,6 +437,7 @@ export async function createEngine(
       daylight = d;
       applyDaylight();
       city.setDaylight?.(d);
+      mallLight?.setDaylight(d); // after the city: the mall rig owns env intensity + practicals
       for (const cb of settingsCbs) cb({ quality, daylight });
       requestRender();
     },
