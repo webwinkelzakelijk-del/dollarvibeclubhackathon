@@ -1,6 +1,6 @@
 import { memo } from "react";
 import type { LiveRoom } from "./types";
-import { ART_SCALE, roomArtBox, SLAB_H, towerTiles, zIndexOf } from "./iso";
+import { PLOT_OFFSET, PLOT_SCALE, roomArtBox, SLAB_H, towerTiles, zIndexOf } from "./iso";
 import { brandOf } from "./daylight";
 
 /** Thickness (canvas px) of the base plinth under every room. Tower segments are SLAB_H each. */
@@ -101,7 +101,7 @@ export const RoomTile = memo(function RoomTile({ room, hovered, focused, dimmed,
         ["--brand" as string]: brand,
       }}
     >
-      <div className="vt-room-canvas" style={{ transform: `scale(${ART_SCALE})` }}>
+      <div className="vt-room-canvas" style={{ transform: `translate(${PLOT_OFFSET.x}px, ${PLOT_OFFSET.y}px) scale(${PLOT_SCALE})` }}>
       <div className="vt-room-shadow" />
       <div className="vt-room-glow" />
       {building && <div className="vt-build-beam" />}

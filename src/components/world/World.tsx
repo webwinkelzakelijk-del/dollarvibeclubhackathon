@@ -15,7 +15,10 @@ import {
   plazaArtBox,
   ROOM_HIT_POLY,
   roomArtBox,
-  roomCanvasToWorld,
+  PLOT,
+  PLOT_OFFSET,
+  PLOT_SCALE,
+  plotToWorld,
   SLAB_H,
   TILE_H,
   TILE_W,
@@ -25,7 +28,9 @@ import {
   worldToCell,
   zIndexOf,
 } from "./iso";
+import "./world.css";
 import { PlazaArt, PlazaSlab } from "./Plaza";
+import { Decor, GroundPlane } from "./Ground";
 import { ProfilePanel } from "./ProfilePanel";
 import { BASE_H, RoomTile } from "./RoomTile";
 import { SlotBoundary } from "./SlotBoundary";
@@ -50,7 +55,13 @@ const PLAZA_HIT: ReadonlyArray<readonly [number, number]> = [
   [1024, 768],
   [512, 1024 + SLAB_H],
 ];
-const PLAZA_SCALE = PLAZA_BOX.width / 1024;
+const PLAZA_SCALE = (PLAZA_BOX.width / 1024) * PLOT;
+/** the plaza is drawn at PLOT size too, centred on its 2x2 block (canvas centre 512,768) */
+const PLAZA_OFF = { x: (1 - PLOT) * 512 * (PLAZA_BOX.width / 1024), y: (1 - PLOT) * 768 * (PLAZA_BOX.width / 1024) };
+const plotBox = (r: { x: number; y: number }) => {
+  const b = roomArtBox(r.x, r.y);
+  return { left: b.left + PLOT_OFFSET.x, top: b.top + PLOT_OFFSET.y };
+};
 const PRESENCE_WINDOW = 30_000;
 /** Name pill anchor inside each room's 256px TileOverlay box (world px): pill spans LABEL_TOP..LABEL_TOP+LABEL_H at zoom 1. */
 const LABEL_TOP = 30;
@@ -92,7 +103,19 @@ type Props = {
   children?: ReactNode;
 };
 
-const NO_ASSETS: WorldAssets = { plazaNight: null, plazaDay: null, plaza: null, plinthNight: null, plinthDay: null, segmentNight: null, segmentDay: null, lot: null };
+const NO_ASSETS: WorldAssets = {
+  plazaNight: null,
+  plazaDay: null,
+  plaza: null,
+  plinthNight: null,
+  plinthDay: null,
+  segmentNight: null,
+  segmentDay: null,
+  lot: null,
+  groundNight: null,
+  groundDay: null,
+  decor: null,
+};
 
 export function World({ initialRooms, initialSlug = null, initialTab = null, assets = NO_ASSETS, children }: Props) {
   const slabAssets = useMemo(
@@ -117,7 +140,32 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
   const [presence, setPresence] = useState<number | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [viewer, setViewer] = useState<Viewer | undefined>(undefined);
-  const [hint, setHint] = useState(true);
+  const [hint, setHint] = useState(false);
+  const [railCollapsed, setRailCollapsed] = useState(false);
+  // onboarding hint: once per browser, auto-dismissed; the plugin rail starts collapsed on phones
+  useEffect(() => {
+    let seen = false;
+    try {
+      seen = localStorage.getItem("vt_hint_seen") === "1";
+      localStorage.setItem("vt_hint_seen", "1");
+    } catch {}
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- client-only preferences
+    if (!seen) setHint(true);
+    let rail: string | null = null;
+    try {
+      rail = localStorage.getItem("vt_rail");
+    } catch {}
+    setRailCollapsed(rail ? rail === "collapsed" : window.innerWidth < 640);
+    const t = window.setTimeout(() => setHint(false), 7000);
+    return () => clearTimeout(t);
+  }, []);
+  const toggleRail = () =>
+    setRailCollapsed((c) => {
+      try {
+        localStorage.setItem("vt_rail", c ? "open" : "collapsed");
+      } catch {}
+      return !c;
+    });
   const [clockReady, setClockReady] = useState(false);
   const [lodTier, setLodTier] = useState<0 | 1 | 2>(0);
   /** Plugins load after first paint (own lazy chunk) so they never delay the world's LCP. */
@@ -152,7 +200,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
   /* ------------------------------------------ camera ------------------------------------------ */
   const fitCam = useCallback((): CamState => fitCamera(worldBounds(roomsRef.current), camera.vw, camera.vh), [camera]);
   const roomCam = useCallback(
-    (r: LiveRoom): CamState => roomCamera(roomArtBox(r.x, r.y), towerRaise(r.netVotes) * ART_SCALE, ART_SCALE, camera.vw, camera.vh),
+    (r: LiveRoom): CamState => roomCamera(plotBox(r), towerRaise(r.netVotes) * PLOT_SCALE, PLOT_SCALE, camera.vw, camera.vh),
     [camera],
   );
 
@@ -302,7 +350,8 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
     if (!vp) return;
     let tier = "";
     const apply = (z: number) => {
-      const next = z < 0.62 ? "far" : z < 1.5 ? "mid" : "near";
+      const narrow = camera.vw < 640;
+      const next = z < (narrow ? 0.95 : 0.62) ? "far" : z < 1.5 ? "mid" : "near";
       if (next !== tier) {
         tier = next;
         vp.dataset.zoom = next;
@@ -322,7 +371,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
     (sx: number, sy: number): Target => {
       const w = camera.screenToWorld(sx, sy);
       let plazaTested = false;
-      const testPlaza = () => inPolygon((w.x - PLAZA_BOX.left) / PLAZA_SCALE, (w.y - PLAZA_BOX.top) / PLAZA_SCALE, PLAZA_HIT);
+      const testPlaza = () => inPolygon((w.x - PLAZA_BOX.left - PLAZA_OFF.x) / PLAZA_SCALE, (w.y - PLAZA_BOX.top - PLAZA_OFF.y) / PLAZA_SCALE, PLAZA_HIT);
       for (const r of sortedForHit) {
         if (!plazaTested && zIndexOf(r.x, r.y) < PLAZA_Z) {
           plazaTested = true;
@@ -330,8 +379,8 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
         }
         const box = roomArtBox(r.x, r.y);
         const tiles = towerTiles(r.netVotes);
-        const lx = (w.x - box.left) / ART_SCALE;
-        const ly = (w.y - box.top) / ART_SCALE + towerRaise(r.netVotes);
+        const lx = (w.x - box.left - PLOT_OFFSET.x) / PLOT_SCALE;
+        const ly = (w.y - box.top - PLOT_OFFSET.y) / PLOT_SCALE + towerRaise(r.netVotes);
         if (inPolygon(lx, ly, ROOM_HIT_POLY)) return { kind: "room", slug: r.slug };
         const s = (tiles - 1) * SLAB_H + BASE_H;
         if (
@@ -822,7 +871,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
 
   const labelAt = (r: LiveRoom) => {
     const box = roomArtBox(r.x, r.y);
-    return { x: box.left + box.width / 2, y: box.top + (70 - towerRaise(r.netVotes)) * ART_SCALE };
+    return { x: box.left + box.width / 2, y: box.top + PLOT_OFFSET.y + (70 - towerRaise(r.netVotes)) * PLOT_SCALE };
   };
 
   return (
@@ -831,13 +880,13 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
         id="vt-world"
         ref={worldRef}
         suppressHydrationWarning
-        className={`vt-world${focused ? " is-focus" : ""}${profile ? " has-profile" : ""}${highlighted ? " has-highlight" : ""}`}
+        className={`vt-world${focused ? " is-focus" : ""}${profile ? " has-profile" : ""}${highlighted ? " has-highlight" : ""}${railCollapsed ? " rail-collapsed" : ""}`}
       >
         <div ref={viewportRef} className="vt-viewport" aria-label="World map. Drag to pan, scroll or pinch to zoom.">
           <div id="vt-stage" ref={stageRef} className="vt-stage" suppressHydrationWarning>
             {/* ground: grid, plaza glow, open lots, plugin ground layers */}
             <div className="vt-layer vt-layer-ground" aria-hidden>
-              <GroundGrid bounds={bounds} />
+              {assets.groundNight && assets.groundDay ? <GroundPlane bounds={bounds} night={assets.groundNight} day={assets.groundDay} /> : <GroundGrid bounds={bounds} />}
               <div className="vt-plaza-glow" style={{ left: plazaTop.x, top: plazaTop.y }} />
               {lots.map((l) => {
                 const top = cellTop(l.x, l.y);
@@ -884,7 +933,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
                 className={`vt-plaza${hover?.kind === "plaza" ? " is-hover" : ""}`}
                 style={{ left: PLAZA_BOX.left, top: PLAZA_BOX.top, width: PLAZA_BOX.width, height: PLAZA_BOX.height, zIndex: PLAZA_Z }}
               >
-                <div className="vt-plaza-canvas" style={{ transform: `scale(${PLAZA_SCALE})` }}>
+                <div className="vt-plaza-canvas" style={{ transform: `translate(${PLAZA_OFF.x}px, ${PLAZA_OFF.y}px) scale(${PLAZA_SCALE})` }}>
                   {!assets.plaza && !(assets.plazaNight && assets.plazaDay) && <PlazaSlab />}
                   {assets.plazaNight && assets.plazaDay ? (
                     <>
@@ -923,6 +972,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
                   />
                 );
               })}
+              <Decor rooms={rooms} lots={lots} sheet={assets.decor} />
             </div>
 
             {/* per-room overlays above all art, following the tower height: the host's name pill + plugin TileOverlays.
@@ -942,7 +992,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
                         top: box.top,
                         width: box.width,
                         height: box.height,
-                        transform: `translateY(${-towerRaise(r.netVotes) * ART_SCALE}px)`,
+                        transform: `translateY(${-towerRaise(r.netVotes) * PLOT_SCALE}px)`,
                         "--brand": brandOf(r.profile),
                         "--vt-label-top": `${LABEL_TOP}px`,
                       } as React.CSSProperties
@@ -1093,6 +1143,11 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
         <div className="vt-dock vt-dock-right">{hudFor("right")}</div>
 
         <div className="vt-dock vt-dock-bottom-right">
+          {EXTENSIONS.some((e) => e.Hud && (e.hudDock === "right" || e.hudDock === "bottom-right")) && (
+            <button className="vt-rail-toggle" onClick={toggleRail} aria-expanded={!railCollapsed} aria-label={railCollapsed ? "Show tools" : "Hide tools"} title={railCollapsed ? "Show tools" : "Hide tools"}>
+              <RailGlyph open={!railCollapsed} />
+            </button>
+          )}
           {hudFor("bottom-right")}
           <button
             className="vt-daylight"
@@ -1204,12 +1259,12 @@ type HotspotProps = { room: LiveRoom; active: boolean; onOpen: (rect: DOMRect) =
 function MainframeHotspot({ room, active, onOpen, ref }: HotspotProps) {
   const m = room.mainframe;
   const raise = towerRaise(room.netVotes);
-  const p = roomCanvasToWorld(room.x, room.y, m.x, m.y - raise);
+  const p = plotToWorld(room.x, room.y, m.x, m.y - raise);
   return (
     <button
       ref={ref}
       className={`vt-hotspot${active ? "" : " is-idle"}`}
-      style={{ left: p.x, top: p.y, width: m.w * ART_SCALE, height: m.h * ART_SCALE }}
+      style={{ left: p.x, top: p.y, width: m.w * PLOT_SCALE, height: m.h * PLOT_SCALE }}
       onPointerDown={(e) => e.stopPropagation()}
       onPointerUp={(e) => e.stopPropagation()}
       onClick={(e) => {
@@ -1253,6 +1308,15 @@ function GroundGrid({ bounds }: { bounds: ReturnType<typeof worldBounds> }) {
   );
 }
 
+function RailGlyph({ open }: { open: boolean }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="3" />
+      <path d="M14.5 4.5v15" />
+      <path d={open ? "M8 10l2 2-2 2" : "M10 10l-2 2 2 2"} />
+    </svg>
+  );
+}
 function SunGlyph() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>

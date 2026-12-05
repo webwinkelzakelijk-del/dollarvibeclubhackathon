@@ -1,11 +1,11 @@
 import "server-only";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { headers } from "next/headers";
 import { listLiveRooms, type LiveRoom } from "@/lib/rooms";
-import type { WorldAssets } from "./types";
+import type { DecorSheet, WorldAssets } from "./types";
 import { bootScript } from "./boot";
-import { ART_SCALE, roomArtBox, towerRaise, worldBounds } from "./iso";
+import { PLOT_OFFSET, PLOT_SCALE, roomArtBox, towerRaise, worldBounds } from "./iso";
 
 /** Inline boot script for the world page (camera + daylight before first paint). */
 export function worldBootScript(rooms: LiveRoom[], slug?: string | null): string {
@@ -13,11 +13,25 @@ export function worldBootScript(rooms: LiveRoom[], slug?: string | null): string
   const b = worldBounds(rooms);
   return bootScript({
     bounds: { cx: b.cx, cy: b.cy, w: b.w, h: b.h },
-    room: r ? { box: roomArtBox(r.x, r.y), raise: towerRaise(r.netVotes) * ART_SCALE, s: ART_SCALE } : null,
+    room: r
+      ? (() => {
+          const b = roomArtBox(r.x, r.y);
+          return { box: { left: b.left + PLOT_OFFSET.x, top: b.top + PLOT_OFFSET.y }, raise: towerRaise(r.netVotes) * PLOT_SCALE, s: PLOT_SCALE };
+        })()
+      : null,
   });
 }
 
 /** Server-side data for the world page: live rooms + the plaza art URL if Lane E shipped one. */
+
+function readDecor(): DecorSheet | null {
+  try {
+    const j = JSON.parse(readFileSync(join(process.cwd(), "public", "world", "decor.json"), "utf8"));
+    return { width: j.width, height: j.height, sprites: j.sprites };
+  } catch {
+    return null;
+  }
+}
 
 const asset = (file: string) => (existsSync(join(process.cwd(), "public", "world", file)) ? `/world/${file}` : null);
 
@@ -39,6 +53,9 @@ export async function loadWorld(): Promise<{ rooms: LiveRoom[]; assets: WorldAss
       segmentNight: asset("segment-night.webp"),
       segmentDay: asset("segment-day.webp"),
       lot: asset("lot-empty.svg") ?? asset("lot-empty.webp"),
+      groundNight: asset("ground-night.webp"),
+      groundDay: asset("ground-day.webp"),
+      decor: asset("decor.webp") ? readDecor() : null,
     },
   };
 }

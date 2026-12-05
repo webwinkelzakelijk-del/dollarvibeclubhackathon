@@ -22,4 +22,14 @@ export type WorldAssets = {
   segmentNight: string | null;
   segmentDay: string | null;
   lot: string | null;
+  groundNight: string | null;
+  groundDay: string | null;
+  decor: DecorSheet | null;
+};
+
+/** Lane E decor sprite sheet (public/world/decor.json); sheet px = room-canvas px; (ax, ay) = foot point. */
+export type DecorSheet = {
+  width: number;
+  height: number;
+  sprites: Record<string, { x: number; y: number; w: number; h: number; ax: number; ay: number }>;
 };
