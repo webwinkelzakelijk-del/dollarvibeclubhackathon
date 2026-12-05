@@ -11,7 +11,7 @@ for (const s of slugs) {
   await page.waitForSelector(".hw-root.is-ready", { timeout: 90000 });
   await page.waitForTimeout(2200);
   await page.keyboard.press("Escape");
-  await page.waitForTimeout(900);
+  await page.waitForTimeout(+(process.env.WAIT ?? 900));
   await page.screenshot({ path: `${outDir}/${s}.png` });
 }
 console.log(logs.slice(0, 8).join("\n") || "no errors");

@@ -23,24 +23,26 @@ export const ROOM_H = 6.2;
 const hex = (h: string) => new THREE.Color(h);
 const P = { canvas: hex("#10151D"), outline: hex("#F4F1E9"), signs: hex("#F2C06B"), active: hex("#72C6BD"), shadows: hex("#566675") };
 const mix = (a: THREE.Color, b: THREE.Color, t: number) => a.clone().lerp(b, t);
+// one world with the city: Canvas darkness, Shadows-tinted surfaces, cream crease lines (the edges mesh), teal
+// strips / screens as the only emissives, gold for the sign; only the brand accent + the owner's content differ
 const C = {
-  wall: mix(P.shadows, P.canvas, 0.22),
-  wallPanel: mix(P.shadows, P.outline, 0.06),
-  wallDark: mix(P.shadows, P.canvas, 0.55),
-  floor: mix(P.canvas, P.shadows, 0.62),
-  floor2: mix(P.canvas, P.shadows, 0.52),
-  trim: mix(P.shadows, P.outline, 0.22),
-  furn: mix(P.canvas, P.shadows, 0.6),
-  furnDark: mix(P.canvas, P.shadows, 0.3),
-  furnLight: mix(P.shadows, P.outline, 0.36),
-  paper: mix(P.outline, P.shadows, 0.18),
-  leaf: mix(P.active, P.canvas, 0.5),
-  leaf2: mix(P.active, P.shadows, 0.55),
-  goldToon: mix(P.signs, P.canvas, 0.25),
+  wall: mix(P.canvas, P.shadows, 0.5),
+  wallPanel: mix(P.canvas, P.shadows, 0.68),
+  wallDark: mix(P.canvas, P.shadows, 0.22),
+  floor: mix(P.canvas, P.shadows, 0.34),
+  floor2: mix(P.canvas, P.shadows, 0.26),
+  trim: mix(P.canvas, P.shadows, 0.8),
+  furn: mix(P.canvas, P.shadows, 0.46),
+  furnDark: mix(P.canvas, P.shadows, 0.18),
+  furnLight: mix(P.canvas, P.shadows, 0.85),
+  paper: mix(P.shadows, P.outline, 0.3),
+  leaf: mix(P.canvas, P.active, 0.42),
+  leaf2: mix(P.canvas, P.active, 0.3),
+  goldToon: mix(P.canvas, P.signs, 0.55),
   teal: P.active.clone().multiplyScalar(0.92),
   tealDim: P.active.clone().multiplyScalar(0.5),
   gold: P.signs.clone().multiplyScalar(0.95),
-  screen: mix(P.active, P.canvas, 0.25),
+  screen: mix(P.active, P.canvas, 0.3),
 };
 
 export function kitFor(room: LiveRoom | null): KitName {
@@ -69,8 +71,8 @@ export function specFor(room: LiveRoom | null, slug: string): RoomSpec {
   return {
     kit: kitFor(room),
     // brand colours, toned into the night palette so the room still reads as part of the world
-    brand: mix(brandRaw, P.canvas, 0.38),
-    brand2: mix(accRaw, P.shadows, 0.45),
+    brand: mix(brandRaw, P.canvas, 0.5),
+    brand2: mix(mix(accRaw, P.shadows, 0.5), P.canvas, 0.35),
     name: room?.profile.name ?? slug,
     sign: (room?.profile.building?.signText ?? room?.profile.name ?? slug).toUpperCase().slice(0, 24),
     artUrl: room?.artUrl ?? "",
@@ -497,7 +499,7 @@ export function buildRoom(spec: RoomSpec, tier: number): BuiltRoom {
   for (const o of group.children) o.frustumCulled = false;
 
   const setTier = (t: number) => {
-    edgeMesh.visible = t >= 2;
+    edgeMesh.visible = true;
     toon.uniforms.uFlat.value = t >= 2 ? 0 : 1;
     // the map's bloom (tier >= 2) roughly doubles what bright surfaces emit: keep the toon colours under it
     toon.uniforms.uGain.value = t >= 2 ? 0.9 : 1;

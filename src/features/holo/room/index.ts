@@ -115,6 +115,9 @@ export function withRoom<B extends RoomBlocks>(blocks: B, map: RoomMap, opts: Ro
   const viewport = () => opts.viewport?.() ?? { width: window.innerWidth, height: window.innerHeight };
 
   const root = map.layer("room");
+  // a Group's renderOrder sorts everything under it (three's groupOrder): the room layer draws after every city
+  // layer (the map gives layers 2), whatever renderOrder their own meshes use (signs, labels)
+  root.renderOrder = 990;
   const veil = makeVeil();
   const shellMat = makeShellMaterial();
   const shell = new THREE.Mesh(new THREE.BufferGeometry(), shellMat);
