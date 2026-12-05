@@ -42,16 +42,22 @@ export const TERRACE = {
   fasciaHeight: 0.3,
   /** floor-to-floor height between levels: shop row + a THICK dark slab band above it */
   levelHeight: 2.0,
-  slab: 0.7,
+  slab: 0.65,
+  /** CLOSED TOPS (reference): every store tucks under the next terrace's slab, which overhangs the
+   *  store row below by `overhang`. The slab underside sits at `ceiling` above the store floor
+   *  (= the tallest tier-5 storefront). Stores on the top level get their own dark roof cap at their height. */
+  ceiling: 1.35,
+  overhang: 1.26,
   /** level 0's back walls and the shared front extent (toward the camera) */
   x0: -3,
   z0: -3,
-  front: 6.4,
-  /** end bay at the far end of every row (staircase) */
-  endBay: 2.2,
-  /** plaza (Tribe Center) centre + half size on level 0 */
-  plazaCentre: { x: 2.85, z: 2.85 },
-  plazaHalf: 2.25,
+  front: 3.4,
+  /** end bay at the far end of every row (the staircase climbs from the walkway in front of it) */
+  endBay: 0.7,
+  /** ONLY STORES: every level is a shop street (store row + walkway); the plaza (Tribe Center) fills
+   *  the ground floor in front of the level-0 walkway */
+  plazaCentre: { x: 1.3, z: 1.3 },
+  plazaHalf: 1.9,
   /** (compat) the plaza sits on the ground plate */
   plazaLevels: 1,
 } as const;
@@ -62,9 +68,9 @@ const ANCHOR_W = 2.6;
 
 /** arm depth of level L (≥1) along X and along Z: storefront row + open floor with zones (irregular) */
 export function armDepth(L: number): { x: number; z: number } {
-  const v = [0, 2.8, 2.6, 2.9, 2.7, 2.8, 2.6];
-  const w = [0, 2.6, 2.9, 2.7, 2.9, 2.6, 2.8];
-  return { x: v[L % v.length] || 2.8, z: w[L % w.length] || 2.8 };
+  // each level steps back by one walkway (the slab overhang covers the store row below)
+  void L;
+  return { x: 1.0, z: 1.0 };
 }
 /** back wall X of level L (wall B) */
 export function levelX(L: number): number {
@@ -88,17 +94,19 @@ export function levelPlate(L: number): { x0: number; z0: number; x1: number; z1:
     Z = levelZ(L),
     Xp = levelX(L - 1),
     Zp = levelZ(L - 1);
+  const o = TERRACE.overhang; // the slab runs over level L−1's store row (closed tops)
   return [
-    { x0: X, z0: Z, x1: F, z1: Zp }, // back arm (along X), behind level L−1
-    { x0: X, z0: Zp, x1: Xp, z1: F }, // left arm (along Z)
+    { x0: X, z0: Z, x1: F, z1: Zp + o }, // back arm (along X), over level L−1's wall-A stores
+    { x0: X, z0: Zp + o, x1: Xp + o, z1: F }, // left arm (along Z), over level L−1's wall-B stores
   ];
 }
 /** The open front edges of level L (drop to level L−1), for railings: segments in world XZ. */
 export function levelFrontEdges(L: number): { a: [number, number]; b: [number, number] }[] {
   const F = TERRACE.front;
   if (L === 0) return [];
-  const Xp = levelX(L - 1),
-    Zp = levelZ(L - 1);
+  const o = TERRACE.overhang;
+  const Xp = levelX(L - 1) + o,
+    Zp = levelZ(L - 1) + o;
   return [
     { a: [Xp, Zp], b: [F, Zp] },
     { a: [Xp, Zp], b: [Xp, F] },
@@ -149,10 +157,7 @@ export type TerraceSlot = {
   box: { x0: number; z0: number; x1: number; z1: number };
 };
 
-type RowUnit = { wing: Wing; u0: number; u1: number; width: number; amenity?: AmenityKind };
-/** Amenity showrooms (open fronts) that keep upper levels alive before brands fill them. */
-export type AmenityKind = "car-showroom" | "clinic" | "bridal" | "fashion" | "gym-studio";
-const AMENITIES: AmenityKind[] = ["car-showroom", "clinic", "bridal", "fashion", "gym-studio"];
+type RowUnit = { wing: Wing; u0: number; u1: number; width: number };
 
 /** Storefronts along the two back walls of level L (wall A along X, wall B along Z). */
 function levelRows(L: number): RowUnit[] {
@@ -177,18 +182,6 @@ function levelRows(L: number): RowUnit[] {
     }
     return out;
   });
-  // levels ≥ 1: the outermost unit of one wall (alternating) is an amenity showroom; level ≥ 2: both walls
-  if (L >= 1) {
-    let k = 0;
-    const walls = L >= 2 ? [0, 1] : [L % 2];
-    for (const wi of walls) {
-      const list = perWall[wi];
-      list.forEach((u, i) => {
-        const outer = i === list.length - 1 && list.length > 1;
-        if (outer || (L >= 2 && i % 3 === 2)) u.amenity = AMENITIES[(L * 2 + k++) % AMENITIES.length];
-      });
-    }
-  }
   // interleave A0, B0, A1, B1, ... (corner outward)
   const out: RowUnit[] = [];
   for (let k = 0; k < Math.max(perWall[0].length, perWall[1].length); k++) {
@@ -204,13 +197,12 @@ function rows(L: number): RowUnit[] {
   return r;
 }
 
-/** brand storefronts on level L (amenity showrooms excluded) */
+/** storefronts on level L */
 export function levelCapacity(L: number): number {
-  return rows(L).filter((r) => !r.amenity).length;
+  return rows(L).length;
 }
-/** brand rows (amenities excluded) */
 function brandRows(L: number): RowUnit[] {
-  return rows(L).filter((r) => !r.amenity);
+  return rows(L);
 }
 /** first global order on level L */
 export function levelStart(L: number): number {
@@ -295,35 +287,6 @@ export function withSponsor(slot: TerraceSlot, sponsored: boolean): TerraceSlot 
   return sponsored ? { ...slot, premium: "sponsored" } : slot;
 }
 
-/** Amenity showroom slots of level L (rendered by the structure, never assigned to a brand). */
-export function amenitySlots(L: number): { slot: TerraceSlot; kind: AmenityKind }[] {
-  return rows(L)
-    .filter((r) => r.amenity)
-    .map((r) => {
-      const X = levelX(L),
-        Z = levelZ(L),
-        D = TERRACE.unitDepth,
-        y = levelY(L);
-      const A = r.wing === "A";
-      const slot: TerraceSlot = {
-        cell: [NaN, NaN],
-        order: -1,
-        level: L,
-        index: -1,
-        wing: r.wing,
-        kind: "shop",
-        premium: null,
-        anchor: false,
-        plotTier: "standard",
-        position: A ? { x: (r.u0 + r.u1) / 2, y, z: Z + D } : { x: X + D, y, z: (r.u0 + r.u1) / 2 },
-        facing: A ? "+z" : "+x",
-        width: r.width,
-        box: A ? { x0: r.u0, x1: r.u1, z0: Z, z1: Z + D } : { x0: X, x1: X + D, z0: r.u0, z1: r.u1 },
-      };
-      return { slot, kind: r.amenity! };
-    });
-}
-
 /* ------------------------------------------------------------------ votes */
 export function terraceTier(netVotes: number): number {
   return Math.min(TERRACE.maxTier, towerTiles(netVotes));
@@ -350,7 +313,7 @@ export function levelCount(rooms: Pick<LiveRoom, "x" | "y">[]): number {
   }
   let full = true;
   for (let i = levelStart(top); i < levelStart(top + 1); i++) if (!taken.has(i)) full = false;
-  return Math.max(top + 1 + (full ? 1 : 0), 3);
+  return Math.max(top + 1 + (full ? 1 : 0), 4);
 }
 
 /** Every storefront to draw: occupied units + available units on all built levels. */
@@ -371,16 +334,39 @@ export function terraceSlots(rooms: Pick<LiveRoom, "x" | "y" | "slug">[]): { slo
 
 /** World bounds of the built mall (fit-to-screen, pan limits). */
 export function terraceBounds(rooms: Pick<LiveRoom, "x" | "y">[]): { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } } {
-  const L = levelCount(rooms);
-  return { min: { x: levelX(L - 1), y: 0, z: levelZ(L - 1) }, max: { x: TERRACE.front, y: levelY(L - 1) + TERRACE.levelHeight, z: TERRACE.front } };
+  // pan / zoom-out limits: the dome
+  const d = terraceDome(rooms);
+  return { min: { x: d.cx - d.R, y: d.baseY, z: d.cz - d.R }, max: { x: d.cx + d.R, y: d.baseY + d.R * d.scaleY, z: d.cz + d.R } };
 }
 
-/** Default camera frame (reference framing): the plaza plus the nearest two levels, not the whole mall. */
+/** The compact mall footprint (all levels) and the glass dome around it (ring base radius R, centre). */
+export function terraceDome(rooms: Pick<LiveRoom, "x" | "y">[]) {
+  const top = levelCount(rooms) - 1;
+  const pad = 0.25;
+  const x0 = levelX(top) - pad;
+  const z0 = levelZ(top) - pad;
+  const x1 = TERRACE.front + pad;
+  const z1 = TERRACE.front + pad;
+  const cx = (x0 + x1) / 2;
+  const cz = (z0 + z1) / 2;
+  const half = Math.max(x1 - x0, z1 - z0) / 2;
+  // the ring base clears the maglev loop (0.5 outside the footprint) at the corners
+  const R = Math.hypot(half + 0.75, half + 0.75) + 1.0;
+  // the dome is a vertically scaled hemisphere: tall enough to clear the outer back walls at the
+  // back corner (the farthest, tallest point of the mall) with 0.6 headroom
+  const baseY = -0.22;
+  const wallTop = levelY(top) + TERRACE.levelHeight + 0.25 - baseY;
+  const rc = Math.hypot(x0 - cx, z0 - cz);
+  const scaleY = Math.max(1, (wallTop + 0.6) / Math.sqrt(Math.max(0.01, R * R - rc * rc)));
+  return { x0, z0, x1, z1, cx, cz, R, scaleY, baseY };
+}
+
+/** Default camera frame: the whole dome with the mall inside it (zoom in to read the shops). */
 export function terraceFrame(rooms: Pick<LiveRoom, "x" | "y">[]): { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } } {
-  // from the level-1 shopfronts to the plaza front edge, up to the level-1 fascia line (sides may crop, like the reference)
-  const L = Math.min(1, levelCount(rooms) - 1);
-  const D = TERRACE.unitDepth;
-  return { min: { x: levelX(L) + D, y: 0, z: levelZ(L) + D }, max: { x: PLAZA.x1 - 1.2, y: levelY(L) + TERRACE.unitHeight + TERRACE.fasciaHeight, z: PLAZA.z1 - 1.2 } };
+  // a box whose projection hugs the dome's silhouette (its XZ corners lie on the ring)
+  const d = terraceDome(rooms);
+  const h = d.R / Math.SQRT2;
+  return { min: { x: d.cx - h, y: d.baseY, z: d.cz - h }, max: { x: d.cx + h, y: d.baseY + d.R * d.scaleY * 0.82, z: d.cz + h } };
 }
 
 /* ------------------------------------------------------------------ admin helpers */

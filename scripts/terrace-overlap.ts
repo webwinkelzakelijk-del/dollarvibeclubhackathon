@@ -1,0 +1,23 @@
+/**
+ * Overlap check for the terrace mall (Kevin: "nothing through each other").
+ *   npx tsx scripts/terrace-overlap.ts
+ * Tests every pair of fixed props (stores, lift cores, staircases, plaza stage / LED wall / arch /
+ * benches / planters) for intersecting volumes, with the seed rooms, and exits 1 on any hit.
+ */
+import { SEED_BRANDS } from "../src/db/seed-data";
+import { levelCount } from "../src/lib/terraces";
+import { liftProps, overlaps, plazaProps, stairProps, storeProps, type Prop } from "../src/features/city3d/terrace-props";
+
+const rooms = SEED_BRANDS.map((b) => ({ x: b.x, y: b.y, slug: b.slug }));
+const levels = levelCount(rooms);
+const props: Prop[] = [...storeProps(rooms), ...liftProps(levels), ...stairProps(levels), ...plazaProps()];
+const hits: string[] = [];
+for (let i = 0; i < props.length; i++)
+  for (let j = i + 1; j < props.length; j++) {
+    // plaza props need 5 cm clearance; structure may touch (shared walls) but not intersect
+    const plaza = !props[i].name.match(/^(store|lift|stairs)/) && !props[j].name.match(/^(store|lift|stairs)/);
+    if (overlaps(props[i], props[j], plaza ? 0.05 : 0)) hits.push(`${props[i].name} x ${props[j].name}`);
+  }
+console.log(`${props.length} props on ${levels} levels, ${hits.length} overlaps`);
+for (const h of hits) console.log("  HIT", h);
+process.exit(hits.length ? 1 : 0);

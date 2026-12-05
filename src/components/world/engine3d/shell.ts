@@ -196,7 +196,7 @@ export async function createEngine(
     sun.intensity = 0.25 + daylight * 2.4;
     sun.color.set(daylight > 0.5 ? 0xfff3e0 : 0x9fb6ff);
     renderer.toneMappingExposure = 0.95 + daylight * 0.15;
-    if (bloomPass) bloomPass.strength = 0.25 + (1 - daylight) * 0.75;
+    if (bloomPass) bloomPass.strength = 0.2 + (1 - daylight) * 0.4; // signs must stay readable at night
   };
 
   const applyQuality = async () => {
@@ -219,7 +219,8 @@ export async function createEngine(
       if (quality !== "high") return;
       const c = new EffectComposer(renderer);
       c.addPass(new RenderPass(scene, camera));
-      const bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.6, 0.5, 0.82);
+      // threshold 1.0: only HDR emissives (LED strips, arch, screens) bloom; sign faces (<= 1.0) stay crisp
+      const bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.45, 0.35, 1.0);
       c.addPass(bloom);
       c.addPass(new OutputPass());
       c.setPixelRatio(renderer.getPixelRatio());
