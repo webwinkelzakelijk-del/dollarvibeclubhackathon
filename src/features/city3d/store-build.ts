@@ -12,7 +12,7 @@ import { withClip } from "./fx";
  *   4. the SIGN LIGHTS UP (sign materials ramp from dark to full) with a gold flash on the fascia.
  * Vote growth ("grow"): a gold light sweep up the facade while the storefront renderer plays its own
  * tier animation (taller facade, mezzanine, bigger sign).
- * Same interface as fx.ts Construction (group, update -> done, skip, dispose). No per-frame allocations.
+ * Same interface as fx.ts Construction (group, update -> done, skip, dispose). Timed by wall clock. No per-frame allocations.
  */
 export type BuildFx = { readonly group: THREE.Group; done: boolean; update(dt: number): boolean; skip(): void; dispose(): void };
 
@@ -85,6 +85,10 @@ export class StoreBuild implements BuildFx {
   readonly group = new THREE.Group();
   done = false;
   private t = 0;
+  /** scripted sequence: driven by wall-clock time (performance.now), so it stays in sync with the host's
+   *  ticker on slow machines; the framework's dt clamp is for per-frame physics / smoothing */
+  private readonly t0 = performance.now();
+  private skipped = false;
   private readonly total: number;
   private readonly plane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
   private owned: THREE.Material[] = [];
@@ -195,15 +199,21 @@ export class StoreBuild implements BuildFx {
     this.update(0);
   }
 
+  /** ms left in the sequence (wall clock) */
+  remainingMs(): number {
+    return this.skipped ? 0 : Math.max(0, this.total * 1000 - (performance.now() - this.t0));
+  }
+
   skip() {
-    this.t = this.total;
+    this.skipped = true;
     this.update(0);
   }
 
   /** advance; true when finished */
   update(dt: number): boolean {
     if (this.done) return true;
-    this.t = Math.min(this.total, this.t + Math.min(dt, 0.05));
+    void dt;
+    this.t = this.skipped ? this.total : Math.min(this.total, (performance.now() - this.t0) / 1000);
     const k = this.t / this.total;
     const H = this.y1 - this.y0;
     if (this.mode === "grow") {
