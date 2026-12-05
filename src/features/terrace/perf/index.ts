@@ -9,3 +9,5 @@
  */
 export { batchStatic, type StaticBatch, type BatchOptions } from "./batch";
 export { bakeShadows, markShadowsDirty, watchShadowCasters, type ShadowBaker } from "./shadows";
+export { activeTier, detectTier, gpuName, qualityOf, setActiveTier, TIERS, TIER_ORDER, type Tier, type TierSettings } from "./tiers";
+export { createGovernor, type Governor } from "./governor";

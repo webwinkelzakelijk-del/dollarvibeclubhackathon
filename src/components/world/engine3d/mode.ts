@@ -10,6 +10,8 @@
  *      no WebGL2, Data Saver, deviceMemory <= 2 GB, a failed start / fps probe / context loss this session.
  * The server reads the `vt_engine` cookie (effective mode) to start the 3D download early.
  */
+import { detectTier } from "@/features/terrace/perf/tiers";
+
 export type EngineMode = "2d" | "3d";
 
 const ENV = process.env.NEXT_PUBLIC_DEFAULT_ENGINE;
@@ -41,6 +43,8 @@ export function weakDeviceReason(): string | null {
   if (n.connection?.saveData) return "Data Saver is on";
   if (n.deviceMemory != null && n.deviceMemory <= 2) return "low memory";
   if (engineFailedThisSession()) return "3D was slow earlier";
+  if (detectTier().why === "software renderer") return "no hardware GPU"; // T-8: SwiftShader / llvmpipe: 2D
+
   return null;
 }
 

@@ -57,6 +57,7 @@ function preload3d() {
 }
 import { brandOf, daylightAt, daylightFromUrl } from "./daylight";
 import { track } from "@/lib/track";
+import { detectTier, TIERS } from "@/features/terrace/perf/tiers";
 
 export { useWorld } from "@/extensions/world-context";
 
@@ -137,12 +138,9 @@ type Quality = "low" | "medium" | "high";
 type QualityPref = Quality | "auto";
 /** First guess from the device; refined by a 2 s fps probe. */
 function detectQuality(): Quality {
-  const n = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
-  const mem = n.deviceMemory ?? 8;
-  const cores = n.hardwareConcurrency ?? 8;
-  if (n.connection?.saveData || window.matchMedia("(prefers-reduced-motion: reduce)").matches || mem <= 2 || cores <= 2) return "low";
-  if (mem <= 4 || cores <= 4) return "medium";
-  return "high";
+  // T-8: device tier table (GPU name, cores, memory, screen, Data Saver); potato / ultra alias low / high
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return "low";
+  return TIERS[detectTier().tier].quality;
 }
 
 /**
@@ -1465,6 +1463,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
                   probe={!engineExplicit}
                   early={getEarly()}
                   onProbe={onProbe}
+                  onGovern={qualityPref === "auto" ? setQualityAuto : undefined}
                 />
               </Suspense>
               {focused && <div className="vt-3d-dim" />}

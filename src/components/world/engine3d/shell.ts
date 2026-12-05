@@ -11,6 +11,7 @@ import { orthoForDomCamera, worldToStagePx } from "@/lib/city3d";
 import type { LiveRoom } from "@/lib/rooms";
 import { cellToTerrace, storefrontTopY, terraceBounds, terraceFrame, terraceTier } from "@/lib/terraces";
 import type { CityHandle, CityModule, EntranceApi, Quality, Scene3D } from "./types";
+import { activeTier, detectTier, TIERS } from "@/features/terrace/perf/tiers";
 
 export type EngineStats = { frames: number; lastFrameMs: number; totalMs: number; firstFrameAt: number; detailAt: number; drawCalls: number; triangles: number; ambientFps: number };
 /** T-8: frame-rate cap for ambient-only animation (?ambient=60 to compare) */
@@ -33,6 +34,8 @@ export type Engine = {
   click: (ndcX: number, ndcY: number) => boolean;
   buildingTopY: (slug: string) => number;
   isDetailed: () => boolean;
+  /** T-8: called after every drawn frame (fps governor); fullRate = not throttled by the ambient cap */
+  onDrawn: (cb: (t: number, fullRate: boolean) => void) => () => void;
   anchorOf: NonNullable<CityHandle["anchorOf"]>;
   bounds: NonNullable<CityHandle["bounds"]>;
   frame: NonNullable<CityHandle["frame"]>;
@@ -61,6 +64,11 @@ export type Engine = {
 };
 
 const DPR_CAP: Record<Quality, number> = { low: 1, medium: 1.25, high: 2 };
+/** T-8: DPR cap by device tier (potato 0.75 / low 1 / medium 1.25 / high 1.5 / ultra 2) for the tier's own quality */
+const dprCap = (q: Quality) => {
+  const t = TIERS[activeTier() ?? detectTier().tier];
+  return t.quality === q ? t.dpr : q === "high" ? TIERS.high.dpr : DPR_CAP[q];
+};
 
 const NIGHT_SKY = [new THREE.Color("#0a0f17"), new THREE.Color("#18233a")];
 const DAY_SKY = [new THREE.Color("#f1ece2"), new THREE.Color("#cfe2f3")];
@@ -87,7 +95,7 @@ export async function createEngine(
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, DPR_CAP[quality]));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap(quality)));
   renderer.setSize(w, h, false);
   renderer.shadowMap.enabled = quality === "high";
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -147,6 +155,8 @@ export async function createEngine(
    *  stats.ambientFps; camera moves / content changes (requestRender), store-view flights and door motion run at
    *  the full display rate. 0 = uncapped (the perf harness measures capacity that way). */
   let lastDrawn = 0;
+  /** T-8: every drawn frame (rAF time, drawn at the full display rate?) -> the fps governor */
+  const drawnCbs = new Set<(t: number, fullRate: boolean) => void>();
   const frame = (t: number) => {
     raf = 0;
     if (hidden) return;
@@ -154,6 +164,7 @@ export async function createEngine(
       schedule();
       return;
     }
+    const fullRate = needs || !!cine || driving > 0 || stats.ambientFps === 0;
     lastDrawn = t;
     const dt = last ? Math.min(0.1, (t - last) / 1000) : 0;
     last = t;
@@ -177,6 +188,7 @@ export async function createEngine(
     stats.drawCalls = renderer.info.render.calls;
     stats.triangles = renderer.info.render.triangles;
     needs = false;
+    for (const cb of drawnCbs) cb(t, fullRate);
     if (animating > 0 || needs) schedule();
     else last = 0;
   };
@@ -252,7 +264,7 @@ export async function createEngine(
   };
 
   const applyQuality = async () => {
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, DPR_CAP[quality]));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap(quality)));
     renderer.setSize(w, h, false);
     renderer.shadowMap.enabled = quality === "high";
     sun.castShadow = quality === "high" && shellLights;
@@ -651,6 +663,7 @@ export async function createEngine(
     setSize(nw, nh) {
       w = Math.max(1, nw);
       h = Math.max(1, nh);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap(quality))); // T-8: the governor's tier may have moved
       renderer.setSize(w, h, false);
       composer?.setPixelRatio(renderer.getPixelRatio());
       composer?.setSize(w, h);
@@ -759,6 +772,10 @@ export async function createEngine(
     },
     buildingTopY: (slug) => city.buildingTopY(slug) ?? 0.3,
     isDetailed: () => detailed,
+    onDrawn(cb) {
+      drawnCbs.add(cb);
+      return () => drawnCbs.delete(cb);
+    },
     async construct(slug) {
       if (!city.construct) return null;
       const ms = await city.construct(slug);
