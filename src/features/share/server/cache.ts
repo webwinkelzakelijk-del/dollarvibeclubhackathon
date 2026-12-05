@@ -5,7 +5,7 @@ import { shareOgCache } from "@/db/schema-share";
 import { sha256 } from "@/lib/crypto";
 
 /** Bump when the card/map layout changes so every cached image re-renders once. */
-export const RENDER_REV = "r5";
+export const RENDER_REV = "r6";
 
 const inflight = new Map<string, Promise<Buffer>>();
 

@@ -61,6 +61,45 @@ function cardBackground(w: number, h: number, glowX: number, glowY: number): str
   <rect width="${w}" height="${h}" fill="url(#glow)"/>`;
 }
 
+
+/* Concept-10 slab: per tower tile a blue-grey stone band over a brown earth layer; lit left face. */
+type P = { x: number; y: number };
+export function slabFaces(L: P, B: P, R: P, tileH: number, tiles: number, sw: number): string {
+  const out: string[] = [];
+  const quad = (a: P, b: P, d0: number, d1: number, fill: string) =>
+    `<path d="M${a.x} ${a.y + d0} L${b.x} ${b.y + d0} L${b.x} ${b.y + d1} L${a.x} ${a.y + d1} Z" fill="${fill}"/>`;
+  const faces: [P, P, { stone: string; earth: string; joint: string }][] = [
+    [L, B, { stone: "#8193A4", earth: "#8B5A35", joint: "#4E5D6B" }],
+    [B, R, { stone: "#5F7081", earth: "#68412A", joint: "#3B4753" }],
+  ];
+  for (let i = 0; i < tiles; i++) {
+    const d = i * tileH;
+    const band = tileH * 0.42;
+    for (const [a, b, c] of faces) {
+      out.push(quad(a, b, d, d + band, c.stone));
+      out.push(quad(a, b, d + band, d + tileH, c.earth));
+      // stone joints + pebbles
+      let j = "";
+      for (let k = 1; k < 4; k++) {
+        const t = (k + (i % 2) * 0.5) / 4;
+        const x = a.x + (b.x - a.x) * t;
+        const y = a.y + (b.y - a.y) * t + d;
+        j += `M${x} ${y} L${x} ${y + band} `;
+        const t2 = Math.min(0.95, t + 0.12);
+        const x2 = a.x + (b.x - a.x) * t2;
+        const y2 = a.y + (b.y - a.y) * t2 + d + band + (tileH - band) * 0.55;
+        j += `M${x2 - tileH * 0.12} ${y2} l${tileH * 0.24} 0 `;
+      }
+      out.push(`<path d="${j}" stroke="${c.joint}" stroke-width="${sw * 0.7}" stroke-linecap="round" fill="none"/>`);
+      out.push(`<path d="M${a.x} ${a.y + d + band} L${b.x} ${b.y + d + band}" stroke="#3A2A1E" stroke-opacity="0.6" stroke-width="${sw * 0.6}"/>`);
+    }
+    if (i > 0) out.push(`<path d="M${L.x} ${L.y + d} L${B.x} ${B.y + d} L${R.x} ${R.y + d}" stroke="#10151D" stroke-opacity="0.5" stroke-width="${sw * 0.8}" fill="none"/>`);
+  }
+  const h = tiles * tileH;
+  out.push(`<path d="M${L.x} ${L.y} L${L.x} ${L.y + h} L${B.x} ${B.y + h} L${R.x} ${R.y + h} L${R.x} ${R.y} M${B.x} ${B.y} L${B.x} ${B.y + h}" fill="none" stroke="#10151D" stroke-width="${sw}" stroke-linejoin="round"/>`);
+  return `<g>${out.join("")}</g>`;
+}
+
 /* ------------------------------------------------------------------ */
 /* world pieces (world coordinates, see src/lib/iso.ts)                */
 /* ------------------------------------------------------------------ */
@@ -68,20 +107,7 @@ function cardBackground(w: number, h: number, glowX: number, glowY: number): str
 function slabWorld(r: { x: number; y: number }, tiles: number, sw: number): string {
   const b = roomArtBox(r.x, r.y);
   // floor diamond in world units: canvas left (0,384)/2 → (0,192), bottom (128,256), right (256,192)
-  const L = { x: b.left, y: b.top + 192 };
-  const B = { x: b.left + 128, y: b.top + 256 };
-  const R = { x: b.left + 256, y: b.top + 192 };
-  const h = tiles * SLAB_W;
-  let seams = "";
-  for (let i = 1; i < tiles; i++) {
-    const d = i * SLAB_W;
-    seams += `M${L.x} ${L.y + d} L${B.x} ${B.y + d} L${R.x} ${R.y + d} `;
-  }
-  return `<g stroke="${CHALK}" stroke-width="${sw}" stroke-linejoin="round">
-    <path d="M${L.x} ${L.y} L${B.x} ${B.y} L${B.x} ${B.y + h} L${L.x} ${L.y + h} Z" fill="#1E2834"/>
-    <path d="M${B.x} ${B.y} L${R.x} ${R.y} L${R.x} ${R.y + h} L${B.x} ${B.y + h} Z" fill="#141B24"/>
-    ${seams ? `<path d="${seams}" fill="none" stroke-opacity="0.45" stroke-width="${sw * 0.7}"/>` : ""}
-  </g>`;
+  return slabFaces({ x: b.left, y: b.top + 192 }, { x: b.left + 128, y: b.top + 256 }, { x: b.left + 256, y: b.top + 192 }, SLAB_W, tiles, sw);
 }
 
 function plazaWorld(sw: number): string {
@@ -105,15 +131,14 @@ function plazaWorld(sw: number): string {
     grid += `M${a.x} ${a.y} L${b.x} ${b.y} M${d.x} ${d.y} L${e.x} ${e.y} `;
   }
   return `<g stroke-linejoin="round">
-    <path d="M${L.x} ${L.y} L${B.x} ${B.y} L${B.x} ${B.y + h} L${L.x} ${L.y + h} Z" fill="#1E2834" stroke="${CHALK}" stroke-width="${sw}"/>
-    <path d="M${B.x} ${B.y} L${R.x} ${R.y} L${R.x} ${R.y + h} L${B.x} ${B.y + h} Z" fill="#141B24" stroke="${CHALK}" stroke-width="${sw}"/>
-    <polygon points="${pts([T, R, B, L])}" fill="#1A2230" stroke="${CHALK}" stroke-width="${sw}"/>
-    <path d="${grid}" stroke="${SHADOW}" stroke-opacity="0.45" stroke-width="${sw * 0.6}" fill="none"/>
-    <polygon points="${pts(ring)}" fill="none" stroke="${SIGN}" stroke-opacity="0.55" stroke-width="${sw}" stroke-dasharray="${sw * 4} ${sw * 3}"/>
-    <polygon points="${pts(ring2)}" fill="#122029" stroke="${CHALK}" stroke-width="${sw}"/>
-    <ellipse cx="${c.x}" cy="${c.y}" rx="${TILE_W * 0.2}" ry="${TILE_H * 0.2}" fill="${SCREEN}" fill-opacity="0.85" stroke="${CHALK}" stroke-width="${sw}"/>
+    ${slabFaces(L, B, R, h, 1, sw)}
+    <polygon points="${pts([T, R, B, L])}" fill="#D8CDB9" stroke="#10151D" stroke-width="${sw}"/>
+    <path d="${grid}" stroke="#A89A82" stroke-opacity="0.9" stroke-width="${sw * 0.7}" fill="none"/>
+    <polygon points="${pts(ring)}" fill="#E6DDCB" fill-opacity="0.55" stroke="${SIGN}" stroke-width="${sw * 1.2}" stroke-dasharray="${sw * 4} ${sw * 3}"/>
+    <polygon points="${pts(ring2)}" fill="#C9BCA5" stroke="#8E8069" stroke-width="${sw}"/>
+    <ellipse cx="${c.x}" cy="${c.y}" rx="${TILE_W * 0.2}" ry="${TILE_H * 0.2}" fill="${SCREEN}" stroke="#5F7081" stroke-width="${sw * 1.6}"/>
     <ellipse cx="${c.x}" cy="${c.y - 2}" rx="${TILE_W * 0.08}" ry="${TILE_H * 0.08}" fill="#BDEBE5"/>
-    <path d="M${c.x} ${c.y - 6} L${c.x} ${c.y - 46}" stroke="${CHALK}" stroke-width="${sw * 1.4}"/>
+    <path d="M${c.x} ${c.y - 6} L${c.x} ${c.y - 46}" stroke="#10151D" stroke-width="${sw * 1.4}"/>
     <path d="M${c.x - 34} ${c.y - 64} h68 v22 h-68 Z" fill="${INK}" stroke="${SIGN}" stroke-width="${sw}"/>
     <text x="${c.x}" y="${c.y - 48}" text-anchor="middle" font-family="Geist" font-weight="700" font-size="12" letter-spacing="1" fill="${SIGN}">TRIBE CENTER</text>
   </g>`;
@@ -249,7 +274,9 @@ export const OG_H = 630;
 /** 1200x630 Open Graph card for one room. */
 export async function roomCardSvg(room: ShareRoom, art: RoomArt | undefined, host: string): Promise<string> {
   const p = room.profile;
-  const slabH = room.tiles * SLAB_HEIGHT; // canvas px
+  // hero render: chunkier slab than the map (concept-10 proportions)
+  const CARD_SLAB = Math.max(SLAB_HEIGHT, 46);
+  const slabH = room.tiles * CARD_SLAB; // canvas px
   const totalH = 512 + slabH;
   const S = Math.min(1.08, 590 / totalH);
   const artW = 512 * S;
@@ -258,17 +285,7 @@ export async function roomCardSvg(room: ShareRoom, art: RoomArt | undefined, hos
   const uri = await roomArtDataUri(art, artW * 1.5);
 
   // slab under the floor diamond in canvas coordinates
-  const sw = 4;
-  let seams = "";
-  for (let i = 1; i < room.tiles; i++) {
-    const d = i * SLAB_HEIGHT;
-    seams += `M0 ${384 + d} L256 ${512 + d} L512 ${384 + d} `;
-  }
-  const slab = `<g stroke="${CHALK}" stroke-width="${sw}" stroke-linejoin="round">
-    <path d="M0 384 L256 512 L256 ${512 + slabH} L0 ${384 + slabH} Z" fill="#1E2834"/>
-    <path d="M256 512 L512 384 L512 ${384 + slabH} L256 ${512 + slabH} Z" fill="#141B24"/>
-    ${seams ? `<path d="${seams}" fill="none" stroke-opacity="0.45" stroke-width="3"/>` : ""}
-  </g>`;
+  const slab = slabFaces({ x: 0, y: 384 }, { x: 256, y: 512 }, { x: 512, y: 384 }, CARD_SLAB, room.tiles, 4);
   const shadow = `<ellipse cx="${256 + 30}" cy="${470 + slabH}" rx="230" ry="60" fill="#000" fill-opacity="0.22"/>`;
 
   // right column

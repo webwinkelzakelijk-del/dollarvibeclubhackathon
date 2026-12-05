@@ -52,9 +52,16 @@ const WEBP_RE = /data:image\/webp;base64,([A-Za-z0-9+/=\s]+)/g;
 
 async function transcodeWebp(svg: string): Promise<string> {
   if (!svg.includes("data:image/webp")) return svg;
-  const sharp = (await import("sharp")).default;
   const found = [...svg.matchAll(WEBP_RE)];
   let out = svg;
+  let sharp: typeof import("sharp").default;
+  try {
+    // Apache-2.0; installed with Next as its optional image dependency.
+    sharp = (await import("sharp")).default;
+  } catch {
+    for (const m of found) out = out.replace(m[0], "data:,");
+    return out;
+  }
   for (const m of found) {
     try {
       const png = await sharp(Buffer.from(m[1].replace(/\s+/g, ""), "base64"))
