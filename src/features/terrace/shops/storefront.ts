@@ -8,6 +8,7 @@ import { addProp } from "./props";
 import { themeFor } from "./theme";
 import { cloneNode, flatMaterials, flatten, KIT_HG, KIT_HT, loadedPacks, loadPacks, moduleFor, type Packs } from "./glb";
 import { LAYOUTS } from "./layouts";
+import { boxUV } from "@/features/terrace/materials";
 
 /**
  * T-2 — one storefront per brand, copied from Kevin's reference (21-kevin-terrace-mall.jpg):
@@ -95,6 +96,10 @@ export function renderStorefront(kit: StorefrontKit, input: StorefrontInput): St
   const root = out.object as THREE.Object3D;
   let current = out;
   let dead = false;
+  // door state survives the code -> kit swap
+  let hover = false;
+  let pulse = false;
+  const doorOf = (o: typeof out) => (o as StorefrontOutput & { door?: StorefrontDoor }).door;
   void loadPacks().then((p) => {
     if (!p || dead) return;
     const next = build(kit, input, p);
@@ -104,6 +109,8 @@ export function renderStorefront(kit: StorefrontKit, input: StorefrontInput): St
     for (const c of [...nroot.children]) root.add(c);
     root.userData = nroot.userData;
     current = next;
+    doorOf(next)?.setHover(hover);
+    doorOf(next)?.setPulse(pulse);
     kit.onChange();
   });
   return {
@@ -114,8 +121,24 @@ export function renderStorefront(kit: StorefrontKit, input: StorefrontInput): St
     get pickables() {
       return current.pickables;
     },
-    get door() {
-      return (current as StorefrontOutput & { door?: StorefrontDoor }).door;
+    get door(): StorefrontDoor | undefined {
+      const d = doorOf(current);
+      if (!d) return undefined;
+      return {
+        get object() {
+          return doorOf(current)!.object;
+        },
+        anchor: () => doorOf(current)!.anchor(),
+        normal: () => doorOf(current)!.normal(),
+        setHover(on: boolean) {
+          hover = on;
+          doorOf(current)?.setHover(on);
+        },
+        setPulse(on: boolean) {
+          pulse = on;
+          doorOf(current)?.setPulse(on);
+        },
+      };
     },
     update: (dt, t) => current.update?.(dt, t),
     setDaylight: (d) => current.setDaylight?.(d),
@@ -161,6 +184,11 @@ function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null):
   root.add(local);
 
   const p = new Parts();
+  // T-7 textured surfaces (separate merged meshes) when the shared library is in use; else the city material
+  const mall = kit.mall;
+  const pc = mall ? new Parts() : p; // charcoal cladding: back wall, dividers, roof slab
+  const pf = mall ? new Parts() : p; // wood floor
+  const pw = mall ? new Parts() : p; // ceiling
   const glass: THREE.BufferGeometry[] = [];
   const sign: THREE.BufferGeometry[] = [];
   const art: THREE.BufferGeometry[] = []; // WORLD-axis frame (root), not local
@@ -192,11 +220,13 @@ function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null):
   const lining = room ? (layout?.wall ?? "#5a544e") : "#ece8e0";
   const IW0 = W - pil;
   const glowIn = emitOf("#ffe2b0", KIND.window, 0.22); // interiors glow warm at night (city material: window channel)
-  p.box(pil * 0.5, 0, 0, W - pil * 0.5, 0.012, zF - rec, floorCol, MATTE, emitOf(mixHex(floorCol, "#ffe2b0", 0.5), KIND.window, 0.3));
-  p.box(0, 0, -0.03, W, Ht, 0, CHARCOAL, MATTE);
+  // oak (T-7 floorWood) for the wood-floored stores; brand-coloured floors elsewhere (gym, studios, lounge)
+  const woodFloor = !!room && ["b2g-pomodoro", "vestige", "hey-quad", "yiplabs"].includes(room.slug);
+  (woodFloor ? pf : p).box(pil * 0.5, 0, 0, W - pil * 0.5, 0.012, zF - rec, floorCol, MATTE, emitOf(mixHex(floorCol, "#ffe2b0", 0.5), KIND.window, 0.3));
+  pc.box(0, 0, -0.03, W, Ht, 0, CHARCOAL, MATTE);
   // dividers end exactly on the unit edge: no overlapping / coplanar faces with the neighbour's divider
-  p.box(0, 0, -0.03, pil * 0.5, Ht, zF - rec, CHARCOAL, MATTE);
-  p.box(W - pil * 0.5, 0, -0.03, W, Ht, zF - rec, CHARCOAL, MATTE);
+  pc.box(0, 0, -0.03, pil * 0.5, Ht, zF - rec, CHARCOAL, MATTE);
+  pc.box(W - pil * 0.5, 0, -0.03, W, Ht, zF - rec, CHARCOAL, MATTE);
   p.box(pil * 0.5, 0, 0, pil * 0.5 + 0.002, Hg, zF - rec, lining, MATTE, glowIn);
   p.box(W - pil * 0.5 - 0.002, 0, 0, W - pil * 0.5, Hg, zF - rec, mixHex(lining, "#000000", 0.08), MATTE, glowIn);
   p.box(pil * 0.5, 0, 0, W - pil * 0.5, Hg, 0.002, mixHex(lining, "#ffffff", 0.04), MATTE, glowIn);
@@ -206,8 +236,8 @@ function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null):
   // CLOSED TOP like the reference: a solid dark charcoal roof flush with the fascia and side walls
   // (top 4 mm below the facade cap so roof and cap never share a plane), ceiling under the glass line
   // with warm emissive light panels on its underside (the store is lit from the ceiling).
-  p.box(0, Hg + 0.006, -0.035, W, Ht - 0.004, zF - rec, CHARCOAL_2, MATTE); // roof slab
-  p.box(pil * 0.5, Hg, 0, W - pil * 0.5, Hg + 0.006, zF - rec, mixHex(lining, "#ffffff", 0.25), MATTE); // ceiling
+  pc.box(0, Hg + 0.006, -0.035, W, Ht - 0.004, zF - rec, CHARCOAL_2, MATTE); // roof slab
+  pw.box(pil * 0.5, Hg, 0, W - pil * 0.5, Hg + 0.006, zF - rec, mixHex(lining, "#ffffff", 0.25), MATTE); // ceiling
   {
     const n = Math.max(2, Math.round(IW0 / 0.32));
     for (let i = 0; i < n; i++) {
@@ -382,11 +412,13 @@ function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null):
     }
   } else {
     // small plate on the dark header: AVAILABLE (premium: gold PREMIUM SPOT AVAILABLE + gold frame)
-    const b = kit.signs.badge(premium ? "PREMIUM SPOT AVAILABLE" : "AVAILABLE", premium ? GOLD : "#2a2f37", premium ? "#10151D" : "#F4F1E9");
+    const b = kit.signs.badge(premium ? "PREMIUM SPOT AVAILABLE" : "AVAILABLE", premium ? GOLD : "#F4F1E9", premium ? "#10151D" : "#262A31");
     const ph = Math.min(sh * 0.42, 0.11);
     const pw = ph * (256 / 48);
     const py0 = sy0 + (sh - ph) / 2;
-    p.box(W / 2 - pw / 2 - 0.008, py0 - 0.008, zF + 0.004, W / 2 + pw / 2 + 0.008, py0 + ph + 0.008, zS - 0.001, premium ? GOLD : "#14171c", METAL, premium ? emitOf(GOLD, KIND.led, 0.9) : undefined);
+    // softly lit plate: a warm light line under it + a glowing edge
+    p.box(W / 2 - pw / 2 - 0.008, py0 - 0.008, zF + 0.004, W / 2 + pw / 2 + 0.008, py0 + ph + 0.008, zS - 0.001, premium ? GOLD : "#d9dcdf", METAL, emitOf(premium ? GOLD : "#fff3d8", KIND.led, premium ? 0.9 : 0.6));
+    p.box(W / 2 - pw / 2, py0 - 0.02, zF + 0.004, W / 2 + pw / 2, py0 - 0.014, zS + 0.004, "#fff6e4", MATTE, emitOf(WARM, KIND.led, 1.2));
     sign.push(face(W / 2 - pw / 2, py0, W / 2 + pw / 2, py0 + ph, zS, b()));
   }
 
@@ -395,6 +427,8 @@ function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null):
   const doorH = Hg * 0.82;
   const door = new THREE.Group();
   door.name = "door";
+  let enterPlate: THREE.Mesh | null = null;
+  const enterMat = new THREE.MeshBasicMaterial({ map: kit.signs.texture, transparent: true, opacity: 0.0, toneMapped: false, depthWrite: false });
   const doorMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(room ? primary : "#F4F1E9").multiplyScalar(0.6), toneMapped: false, transparent: true, opacity: 0.85 });
   {
     const zD = zF - rec + 0.012;
@@ -409,6 +443,25 @@ function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null):
     bar(W / 2 - doorW / 2 - t, 0.02, W / 2 - doorW / 2, doorH);
     bar(W / 2 + doorW / 2, 0.02, W / 2 + doorW / 2 + t, doorH);
     bar(W / 2 - doorW / 2 - t, doorH, W / 2 + doorW / 2 + t, doorH + t);
+    // threshold light strip + ENTER plate above the door (both follow the hover / pulse state)
+    const strip = new THREE.BoxGeometry(doorW + 0.04, 0.006, 0.05);
+    strip.translate(W / 2, 0.003, zF + 0.03);
+    const sm = new THREE.Mesh(strip, doorMat);
+    sm.userData.door = true;
+    door.add(sm);
+    if (room) {
+      const r = kit.signs.badge("ENTER", "#10151D", "#F4F1E9");
+      const pw = Math.min(doorW * 0.95, 0.26);
+      const ph = pw * (48 / 256);
+      const pg = new THREE.PlaneGeometry(pw, ph);
+      const uv = pg.getAttribute("uv") as THREE.BufferAttribute;
+      const rr = r();
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, rr[0] + uv.getX(i) * (rr[2] - rr[0]), rr[1] + uv.getY(i) * (rr[3] - rr[1]));
+      pg.translate(W / 2, doorH * 0.62, zF + 0.035); // in front of the glazing, at eye height on the door
+      enterPlate = new THREE.Mesh(pg, enterMat);
+      enterPlate.userData.door = true;
+      door.add(enterPlate);
+    }
     const hitG = new THREE.BoxGeometry(doorW + 0.06, doorH + 0.04, 0.08);
     hitG.translate(W / 2, doorH / 2, zF - rec + 0.04);
     const hit = new THREE.Mesh(hitG, new THREE.MeshBasicMaterial({ visible: false }));
@@ -435,14 +488,24 @@ function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null):
     meshes.push(m);
     return m;
   };
+  // world-unit UVs for T-7's textures (local geometry -> world via the unit's frame)
+  root.updateMatrixWorld(true);
+  const toWorld = local.matrixWorld.clone();
+  const texd = (g: THREE.BufferGeometry | null) => (g ? boxUV(g, { matrix: toWorld }) : null);
   add(p.build(), kit.city, "shell", local);
+  if (mall) {
+    if (!pc.empty) add(texd(pc.build()), mall.wallCladding, "tex-cladding", local);
+    if (!pf.empty) add(texd(pf.build()), mall.floorWood, "tex-floor", local);
+    if (!pw.empty) add(texd(pw.build()), mall.ceilingWhite, "tex-ceiling", local, false);
+  }
   if (kitFrame.children.length && packs) {
     // flatten every kit clone into 3 shared-material meshes (solid with baked AO, glow, glass)
     local.add(kitFrame);
-    const f = flatten(kitFrame, local, { primary, accent });
+    const f = flatten(kitFrame, local, { primary, accent }, !!mall);
     local.remove(kitFrame);
     const fm = flatMaterials(packs);
     add(merged(f.solid), fm.solid, "kit-solid", local);
+    if (mall) for (const [key, geos] of Object.entries(f.tex)) add(texd(merged(geos)), mall[key as "wallCladding"], `tex-${key}`, local);
     add(merged(f.glow), fm.glow, "kit-glow", local, false);
     glass.push(...f.glass);
   }
@@ -450,7 +513,7 @@ function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null):
   if (spillMesh) spillMesh.renderOrder = 3;
   const growMesh = grow.empty ? null : add(grow.build(), kit.city, "growth", local);
   add(merged(art), kit.art, "interior", local, false);
-  add(merged(glass), kit.glass, "glass", local, false);
+  add(merged(glass), mall ? mall.glass : kit.glass, "glass", local, false);
   add(merged(sign), kit.sign, "signs", local, false);
 
   /* ---- growth animation ---- */
@@ -489,6 +552,8 @@ function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null):
       if (Math.abs(doorHover - target) > 0.01 || pulse) {
         doorHover += (target - doorHover) * Math.min(1, dt * 10);
         doorMat.color.set(room ? primary : "#F4F1E9").multiplyScalar(0.6 + 1.4 * doorHover);
+        enterMat.opacity = Math.min(1, doorHover * 1.2);
+        if (enterPlate) enterPlate.visible = doorHover > 0.02;
         root.userData.animating = true;
         if (!pulse && Math.abs(doorHover - target) <= 0.01) root.userData.animating = false;
         if (growT >= 1) return;
@@ -513,6 +578,7 @@ function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null):
       for (const m of meshes) if (!m.userData.kitShared) m.geometry.dispose();
       door.traverse((o) => (o as THREE.Mesh).isMesh && (o as THREE.Mesh).geometry.dispose());
       doorMat.dispose();
+      enterMat.dispose();
     },
   };
 }

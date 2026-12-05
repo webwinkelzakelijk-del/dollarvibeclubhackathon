@@ -31,6 +31,7 @@ export function mountTerracePreview(host: HTMLElement, rooms: LiveRoom[]) {
   scene.add(hemi, sun, sun.target);
 
   const kit = createStorefrontKit();
+  kit.useRenderer(renderer, "high"); // T-7's shared PBR library
   let dirty = true;
   kit.onChange = () => (dirty = true);
 
@@ -218,6 +219,11 @@ export function mountTerracePreview(host: HTMLElement, rooms: LiveRoom[]) {
       const b = new THREE.Box3().setFromObject(o);
       out.push(`unit x${b.min.x.toFixed(2)}..${b.max.x.toFixed(2)} z${b.min.z.toFixed(2)}..${b.max.z.toFixed(2)}`);
       return out;
+    },
+    /** preview the door hover state on every store */
+    hoverDoors(on: boolean) {
+      for (const o of outs.values()) ((o as { door?: { setHover: (b: boolean) => void } }).door)?.setHover(on);
+      dirty = true;
     },
     stats() {
       return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, units: outs.size };

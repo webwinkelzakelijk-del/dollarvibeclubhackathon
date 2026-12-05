@@ -104,3 +104,23 @@ No CC-BY-NC, ShareAlike, editorial-only, game-ripped or AI-generated assets are 
 ## Tools (not shipped as assets)
 - Blender 5.2 (GPL) — used as a tool; its output is not covered by the GPL.
 - glTF-Transform (MIT), meshoptimizer (MIT), sharp (Apache-2.0) — build-time dev dependencies.
+
+## Storefront kit + textures (T-2)
+- `library-storefronts.glb`, `library-interiors.glb`: procedural, made for Vibe Tribe by `art/blender/storefronts/storefronts.py` (no third-party meshes). Owned by the project.
+- `tex/storefront-detail.webp`: greyscale detail derived from three **CC0 1.0** ambientCG materials (https://ambientcg.com/license), fetched by `art/storefronts/textures.mjs` (record: `art/storefronts/sources.json`):
+  - WoodFloor051 — https://ambientcg.com/view?id=WoodFloor051 (R channel: interior wood floors)
+  - Concrete034 — https://ambientcg.com/view?id=Concrete034 (G channel: charcoal cladding, plaster)
+  - Metal009 — https://ambientcg.com/view?id=Metal009 (B channel: brushed metal)
+
+## Mall PBR material library (T-7)
+- `textures/<material>_{albedo,normal,orm}.webp` (10 tileable sets, WebP 512-1024 px, ~1.2 MB total): derived from **CC0 1.0** ambientCG materials (https://ambientcg.com/license, author Lennart Demes), fetched by `art/textures/fetch.mjs` into gitignored `art/vendor/textures/` (licence statement checked on each asset page; record: `art/textures/sources.json`) and processed by `art/textures/process.py` (resize, tone remap, tile joints / grooves, ORM packing). Used by `src/features/terrace/materials/`.
+  - Terrazzo004 — https://ambientcg.com/view?id=Terrazzo004 (`floorStone`: polished terrazzo walkways, joints added)
+  - Granite002A — https://ambientcg.com/view?id=Granite002A (`floorGranite`: darkened, plaza slabs)
+  - WoodFloor051 — https://ambientcg.com/view?id=WoodFloor051 (`floorWood`; same source as T-2's detail map)
+  - Concrete031 — https://ambientcg.com/view?id=Concrete031 (`wallCladding`: charcoal panels, joints added)
+  - Metal009 — https://ambientcg.com/view?id=Metal009 (`metalBrushed`, `stepGrooved` with grooves added; same source as T-2)
+  - Metal027 — https://ambientcg.com/view?id=Metal027 (`steelPainted`)
+  - CorrugatedSteel005 — https://ambientcg.com/view?id=CorrugatedSteel005 (`shutterRibbed`, rotated to horizontal ribs)
+  - Concrete034 — https://ambientcg.com/view?id=Concrete034 (`concreteColumn`; same source as T-2)
+  - Fabric030 — https://ambientcg.com/view?id=Fabric030 (`fabric`)
+- The environment lighting is generated in code (three.js `RoomEnvironment`, MIT); no HDRI files are shipped.
