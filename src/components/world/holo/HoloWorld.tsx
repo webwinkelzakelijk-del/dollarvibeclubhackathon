@@ -32,6 +32,10 @@ type Props = { initialRooms: LiveRoom[]; initialSlug?: string | null; initialTab
 
 const SEEN_KEY = "vt_holo_seen";
 const DRAG_PX = 6;
+/** close-up fly distance (m) for the hub / a new neighbour: above the map's near limit (110 m) */
+const FLY_DIST = 220;
+/** device tier on <html> so the CSS kit can drop blur etc. on weak devices (src/styles/holo.css) */
+const setHtmlTier = (t: number) => document.documentElement.setAttribute("data-holo-tier", String(t));
 const TONES: Record<string, ToastTone> = { celebrate: "gold", success: "teal", info: "plain" };
 
 type HostStats = { frames: number; lastFrameMs: number; totalMs: number; firstFrameAt: number; detailAt: number; drawCalls: number; triangles: number; ambientFps: number };
@@ -102,6 +106,11 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
     // holo is behind ?world=holo until it is the default: remember the choice for this browser
     if (sp.get("world") === "holo" || sp.get("world") === "classic") document.cookie = `vt_world=${sp.get("world")}; path=/; max-age=31536000; samesite=lax`;
     const forced = sp.get("boot") === "1";
+    if (sp.get("boot") === "0") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the URL once on mount
+      setEntry("map");
+      return;
+    }
     let seen = false;
     try {
       seen = !!localStorage.getItem(SEEN_KEY);
@@ -181,6 +190,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
         const qp = new URLSearchParams(window.location.search).get("quality");
         const startTier: import("@/features/terrace/perf/tiers").Tier = qp === "low" || qp === "medium" || qp === "high" ? qp : dev.tier;
         const tierIdx = (t: typeof startTier) => T.TIER_ORDER.indexOf(t) as Tier;
+        setHtmlTier(tierIdx(startTier));
         setProgress(0.2);
         const [createMap, mountBlocks] = await Promise.all([loadMap(), loadBlocks()]);
         const startRoom = startSlug ? roomsRef.current.find((r) => r.slug === startSlug) : null;
@@ -253,6 +263,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
               T.setActiveTier(t);
               stats.ambientFps = T.TIERS[t].ambientFps || 30;
               map.setTier(tierIdx(t));
+              setHtmlTier(tierIdx(t));
               blocks.setTier?.(tierIdx(t));
             },
           });
@@ -290,6 +301,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
       blocksRef.current = null;
       mapRef.current?.dispose();
       mapRef.current = null;
+      document.documentElement.removeAttribute("data-holo-tier");
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -378,8 +390,8 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
       const s = b.pick(x, y);
       if (!s) return;
       if (s === "__hub") {
-        const c = m.cellToWorld(1, 1);
-        void m.camera3.flyTo({ x: c.x - m.cellSize / 2, y: 0, z: c.z - m.cellSize / 2 }, { distance: 70, ms: 900 });
+        // the Tribe Center sits on the plaza at the origin; the map clamps distance to its own near limit
+        void m.camera3.flyTo({ x: 0, y: 0, z: 0 }, { distance: FLY_DIST, ms: 900 });
         return;
       }
       if (s !== b.focused) void enterRoom(s);
@@ -457,8 +469,8 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
       const b = blocksRef.current;
       const m = mapRef.current;
       if (b && m && !roomViewRef.current && !profileRef.current) {
-        const base = m.cellToWorld(nr.x, nr.y);
-        void m.camera3.flyTo({ x: base.x + m.cellSize / 2, y: 0, z: base.z + m.cellSize / 2 }, { distance: 80, ms: 1000 });
+        // cellToWorld is already the cell centre
+        void m.camera3.flyTo(m.cellToWorld(nr.x, nr.y), { distance: FLY_DIST, ms: 1000 });
       }
       const ms = b ? b.construct(nr.slug) : 0;
       window.setTimeout(() => toast(`New neighbour moved in: ${nr.profile.name}`, { tone: "teal", action: { label: "Visit", slug: nr.slug }, durationMs: 9000 }), Math.max(0, (ms || 0) - 400));
