@@ -96,6 +96,16 @@ export async function homeProjector(rooms: LiveRoom[], vw: number, vh: number): 
   };
 }
 
+function safe<A, R>(fn: ((a: A) => R) | undefined, a: A): R | null {
+  if (typeof fn !== "function") return null;
+  try {
+    const r = fn(a);
+    return r && Number.isFinite((r as { h?: number }).h) ? r : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Rough room-load order: the Tribe Center first, then brands from the centre outward. */
 function roomOrder(rooms: LiveRoom[]) {
   return [...rooms].sort((a, b) => Math.hypot(a.x - 0.5, a.y - 0.5) - Math.hypot(b.x - 0.5, b.y - 0.5));
@@ -106,7 +116,15 @@ function roomOrder(rooms: LiveRoom[]) {
  * Cost: one pass over the road polylines (a few thousand short strokes), done once after power-on.
  */
 export async function buildPlot(rooms: LiveRoom[], f: PlotFrame, project: Project): Promise<HTMLCanvasElement | null> {
-  const [{ generateDistrict }, layout] = await Promise.all([import("@/features/holo/map/district"), import("@/features/holo/blocks/layout")]);
+  const [{ generateDistrict }, layout, mapMod] = await Promise.all([
+    import("@/features/holo/map/district"),
+    import("@/features/holo/blocks/layout"),
+    import("@/features/holo/map") as Promise<unknown> as Promise<Record<string, unknown>>,
+  ]);
+  type BoxM = { x: number; z: number; w: number; d: number; h: number };
+  // C-2's exact building boxes when exported; layout.ts otherwise
+  const buildingBox = mapMod.buildingBox as ((r: LiveRoom) => BoxM) | undefined;
+  const hubBox = mapMod.hubBox as (() => BoxM) | undefined;
   const district = generateDistrict({ lanes: true });
   const PW = Math.round(f.W * f.scale);
   const PH = Math.round(f.H * f.scale);
@@ -136,10 +154,11 @@ export async function buildPlot(rooms: LiveRoom[], f: PlotFrame, project: Projec
   // ---- blocks first (roads draw over them): wire boxes like the brand mark, appearing as rooms load
   const ordered = roomOrder(rooms);
   const n = ordered.length + 1;
-  const box = (wx: number, wz: number, foot: number, h: number, t: number, bright: number) => {
-    const hf = foot / 2;
-    const xs = [wx - hf, wx + hf, wx + hf, wx - hf];
-    const zs = [wz - hf, wz - hf, wz + hf, wz + hf];
+  const box = (wx: number, wz: number, fw: number, fd: number, h: number, t: number, bright: number) => {
+    const hw = fw / 2;
+    const hd = fd / 2;
+    const xs = [wx - hw, wx + hw, wx + hw, wx - hw];
+    const zs = [wz - hd, wz - hd, wz + hd, wz + hd];
     const b0 = xs.map((x, i) => toPlot(x, 0, zs[i]));
     const b1 = xs.map((x, i) => toPlot(x, h, zs[i]));
     if (!b1.some((p) => inside(p.x, p.y)) && !b0.some((p) => inside(p.x, p.y))) return;
@@ -156,11 +175,14 @@ export async function buildPlot(rooms: LiveRoom[], f: PlotFrame, project: Projec
     }
     c.stroke();
   };
-  box(0, 0, layout.HUB_FOOT * MAP_CELL, layout.HUB_H * MAP_CELL, 0.02, 1);
+  const hub = safe(hubBox, undefined) ?? { x: 0, z: 0, w: layout.HUB_FOOT * MAP_CELL, d: layout.HUB_FOOT * MAP_CELL, h: layout.HUB_H * MAP_CELL };
+  box(hub.x, hub.z, hub.w, hub.d, hub.h, 0.02, 1);
   ordered.forEach((r, i) => {
-    const floors = layout.floorsFor(r.netVotes);
-    const h = layout.blockHeight(floors, MAP_CELL);
-    box((r.x - 0.5) * MAP_CELL, (r.y - 0.5) * MAP_CELL, layout.FOOT * MAP_CELL, h, 0.06 + (0.9 * (i + 1)) / n, 0.9);
+    const t = 0.06 + (0.9 * (i + 1)) / n;
+    const bb = safe(buildingBox, r);
+    if (bb) return box(bb.x, bb.z, bb.w, bb.d, bb.h, t, 0.9);
+    const h = layout.blockHeight(layout.floorsFor(r.netVotes), MAP_CELL);
+    box((r.x - 0.5) * MAP_CELL, (r.y - 0.5) * MAP_CELL, layout.FOOT * MAP_CELL, layout.FOOT * MAP_CELL, h, t, 0.9);
   });
 
   // ---- roads: each one traces from its first point to its last; arterials and the coast lead
