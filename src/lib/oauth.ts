@@ -372,12 +372,15 @@ export async function checkAuthorizeRequest(p: AuthorizeParams): Promise<Authori
   const client = await resolveClientForAuthorize(p.client_id, p.redirect_uri);
   if (!client) return { ok: false, fatal: true, message: "Unknown client_id. Remove and re-add the Vibe Tribe MCP server in your agent, then try again." };
   if (!redirectUriAllowed(client, p.redirect_uri)) return { ok: false, fatal: true, message: "redirect_uri is not registered for this client." };
-  const bounce = (error: string, description: string): AuthorizeCheck => ({
-    ok: false,
-    fatal: false,
-    message: description,
-    redirectTo: redirectWithParams(p.redirect_uri!, { error, error_description: description, state: p.state }),
-  });
+  // SECURITY (lane S): anyone can register an https redirect_uri via dynamic client registration,
+  // so bouncing errors there without user interaction made /oauth/authorize an open redirect
+  // (e.g. ?response_type=x&redirect_uri=https://evil.example). Errors are only redirected to
+  // loopback / native-app schemes (what real agents use); https clients see the error on our page.
+  const canBounce = isLoopback(p.redirect_uri) || !/^https?:/i.test(p.redirect_uri);
+  const bounce = (error: string, description: string): AuthorizeCheck =>
+    canBounce
+      ? { ok: false, fatal: false, message: description, redirectTo: redirectWithParams(p.redirect_uri!, { error, error_description: description, state: p.state }) }
+      : { ok: false, fatal: true, message: description };
   if (p.response_type !== "code") return bounce("unsupported_response_type", "Only response_type=code is supported.");
   if (!p.code_challenge || !/^[A-Za-z0-9_-]{43,128}$/.test(p.code_challenge)) return bounce("invalid_request", "PKCE code_challenge (S256) is required.");
   if ((p.code_challenge_method ?? "plain") !== "S256") return bounce("invalid_request", "code_challenge_method must be S256.");

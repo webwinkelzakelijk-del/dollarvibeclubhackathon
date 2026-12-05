@@ -1,7 +1,8 @@
 "use client";
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useWorld } from "@/extensions/world-context";
 import { plazaArtBox } from "@/lib/iso";
+import { worldToStagePx } from "@/lib/city3d";
 import { activeBillboard, BILLBOARD_ROTATE_MS, type SponsorSlotDTO } from "../sponsor-types";
 import { useLaunchEvents, useNow, useSponsors } from "./store";
 import { onColor } from "./brand";
@@ -28,25 +29,32 @@ const HOUSE: SponsorSlotDTO = {
 };
 
 /**
- * Placements tried in order (world px offset down, scale). The billboard takes the first one that
+ * Placements tried in order (on-screen px offset UP, scale). The billboard takes the first one that
  * overlaps no room/building name pill; if none is clear it fades to 35% so a label is never hidden.
  */
 const PLACEMENTS = [
   { dy: 0, s: 1 },
-  { dy: 26, s: 0.9 },
-  { dy: 52, s: 0.82 },
-  { dy: 78, s: 0.74 },
-  { dy: 104, s: 0.66 },
+  { dy: -24, s: 0.92 },
+  { dy: -48, s: 0.84 },
+  { dy: -72, s: 0.76 },
+  { dy: -96, s: 0.7 },
 ] as const;
+/** On-screen scale: the sign keeps this constant size at every zoom (host integration). */
+const K = 0.72;
+/** Phones get a smaller sign. */
+const kScale = () => (typeof window !== "undefined" && window.innerWidth < 640 ? 0.56 : K);
+/** engine=3d: anchor height above the plaza centre (world units), just over the arch's signal beacon. */
+const ARCH_Y3D = 0.74;
 /** Low quality: a static frame that only changes slot every 5 minutes (no rotation animation). */
 const LOW_ROTATE_MS = 5 * 60_000;
 
 type Fit = { i: number; faded: boolean };
 
-/** World rect of the screen at its default placement: centred on the plaza, resting on the arch top. */
-function billboardRect() {
+/** Anchor (bottom-centre of the sign) in world px: on the 2D arch top, or above the 3D arch. */
+function billboardAnchor(is3d: boolean) {
+  if (is3d) return worldToStagePx(1, ARCH_Y3D, 1);
   const box = plazaArtBox();
-  return { left: box.left + box.width / 2 - W / 2, top: box.top + ARCH_TOP - H, w: W, h: H };
+  return { x: box.left + box.width / 2, y: box.top + ARCH_TOP };
 }
 
 /**
@@ -54,36 +62,44 @@ function billboardRect() {
  * converted to world space (they do not scale with the camera, so the answer depends on zoom).
  * Debounced: runs after the camera settles, on resize and when rooms change; never per frame.
  */
-function usePillAvoidance(): Fit {
+function usePillAvoidance(ref: React.RefObject<HTMLDivElement | null>, is3d: boolean): Fit {
   const world = useWorld();
   const { camera, rooms } = world;
   const [fit, setFit] = useState<Fit>({ i: 0, faded: false });
+  const fitRef = useRef(fit);
+  useEffect(() => {
+    fitRef.current = fit;
+  }, [fit]);
   useEffect(() => {
     let t: ReturnType<typeof setTimeout> | null = null;
     const measure = () => {
       t = null;
-      const pills: { x0: number; y0: number; x1: number; y1: number }[] = [];
-      for (const el of document.querySelectorAll<HTMLElement>(".vt-pill > *, [data-building-pill]")) {
-        const b = el.getBoundingClientRect();
+      const el = ref.current;
+      if (!el) return;
+      // everything in SCREEN px: the sign and the pills both keep a constant on-screen size
+      const pills: DOMRect[] = [];
+      for (const p of document.querySelectorAll<HTMLElement>(".vt-pill > *, [data-building-pill]")) {
+        const b = p.getBoundingClientRect();
         if (!b.width || !b.height) continue;
-        const host = el.closest<HTMLElement>(".vt-pill") ?? el;
+        const host = p.closest<HTMLElement>(".vt-pill") ?? p;
         if (Number(getComputedStyle(host).opacity) < 0.05) continue;
-        const a = camera.screenToWorld(b.left, b.top);
-        const c = camera.screenToWorld(b.right, b.bottom);
-        pills.push({ x0: a.x - 4, y0: a.y - 4, x1: c.x + 4, y1: c.y + 4 });
+        pills.push(b);
       }
-      const { left, top, w, h } = billboardRect();
-      const cx = left + w / 2;
+      const r = el.getBoundingClientRect();
+      const cur = PLACEMENTS[fitRef.current.i];
+      const ax = r.left + r.width / 2;
+      const ab = r.bottom - cur.dy;
       const hits = (p: (typeof PLACEMENTS)[number]) => {
-        const pw = w * p.s;
-        const ph = h * p.s;
-        const x0 = cx - pw / 2;
-        const y0 = top + p.dy + (h - ph); // shrink towards the bottom edge (it rests on the arch)
-        return pills.some((q) => q.x0 < x0 + pw && q.x1 > x0 && q.y0 < y0 + ph && q.y1 > y0);
+        const pw = W * kScale() * p.s;
+        const ph = H * kScale() * p.s;
+        const x0 = ax - pw / 2;
+        const y1 = ab + p.dy;
+        const y0 = y1 - ph;
+        return pills.some((q) => q.left - 4 < x0 + pw && q.right + 4 > x0 && q.top - 4 < y1 && q.bottom + 4 > y0);
       };
       const i = PLACEMENTS.findIndex((p) => !hits(p));
       const next = i >= 0 ? { i, faded: false } : { i: 0, faded: true };
-      setFit((cur) => (cur.i === next.i && cur.faded === next.faded ? cur : next));
+      setFit((c) => (c.i === next.i && c.faded === next.faded ? c : next));
     };
     const soon = (ms = 160) => {
       if (t) clearTimeout(t);
@@ -100,7 +116,7 @@ function usePillAvoidance(): Fit {
       clearTimeout(late);
       if (t) clearTimeout(t);
     };
-  }, [camera, rooms]);
+  }, [camera, rooms, ref, is3d]);
   return fit;
 }
 
@@ -121,9 +137,11 @@ export default function PlazaBillboard() {
   const slot = list[idx];
   const day = (world.daylight ?? 0) > 0.5;
 
-  // Crowns the Tribe Center arch: centred on the plaza, bottom edge resting on the arch top.
-  const { left, top } = billboardRect();
-  const fit = usePillAvoidance();
+  // Crowns the Tribe Center arch (above the 3D arch in engine=3d); constant on-screen size.
+  const is3d = world.engine === "3d";
+  const anchor = billboardAnchor(is3d);
+  const ref = useRef<HTMLDivElement>(null);
+  const fit = usePillAvoidance(ref, is3d);
   const place = PLACEMENTS[fit.i];
 
   const visit = (e: React.SyntheticEvent) => {
@@ -139,14 +157,19 @@ export default function PlazaBillboard() {
 
   return (
     <div
+      ref={ref}
       className={`vtl-bb ${day ? "is-day" : ""}${fit.faded ? " is-faded" : ""}${low ? " is-static" : ""}`}
       style={
         {
-          left,
-          top,
+          left: anchor.x,
+          top: anchor.y,
           width: W,
           height: H,
-          transform: `translateY(${place.dy}px) scale(${place.s})`,
+          // bottom-centre on the anchor, constant on-screen size (var(--iz) = 1 / camera zoom)
+          transform: `translate(-50%, -100%) translateY(calc(${place.dy}px * var(--iz, 1))) scale(calc(var(--iz, 1) * ${kScale() * place.s}))`,
+          transition: "opacity 0.3s ease",
+          // inside a room the sign steps aside entirely
+          ...(world.enteredSlug ? { opacity: 0, visibility: "hidden" as const } : null),
           "--bb": slot.brand,
           "--bb-on": onColor(slot.brand),
         } as CSSProperties
