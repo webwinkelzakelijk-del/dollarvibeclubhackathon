@@ -29,7 +29,7 @@ export function limit(key: string, max: number, windowMs: number, message = "Too
 }
 
 /** True when `key` is already over `max` (does not count a hit). Use with recordFailure(). */
-export function isLimited(key: string, max: number, windowMs: number): boolean {
+export function isLimited(key: string, max: number): boolean {
   const b = buckets.get(key);
   return !!b && b.reset >= Date.now() && b.n >= max;
 }
@@ -69,7 +69,7 @@ const LOGIN_TRIES_PER_CLIENT = 40;
  */
 export function loginGate(req: Request, username: string): void {
   const user = "login-user:" + sha256(username.trim().toLowerCase()).slice(0, 24);
-  if (isLimited(user, LOGIN_FAILS_PER_USER, LOGIN_WINDOW_MS)) {
+  if (isLimited(user, LOGIN_FAILS_PER_USER)) {
     throw new HttpError(429, "Too many wrong passwords for this account. Try again in 15 minutes.");
   }
   limit("login-ip:" + clientKey(req), LOGIN_TRIES_PER_CLIENT, LOGIN_WINDOW_MS, "Too many sign-in attempts. Try again in a few minutes.");
