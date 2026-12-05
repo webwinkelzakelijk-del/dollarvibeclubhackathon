@@ -51,6 +51,9 @@ const PLAZA_HIT: ReadonlyArray<readonly [number, number]> = [
 ];
 const PLAZA_SCALE = PLAZA_BOX.width / 1024;
 const PRESENCE_WINDOW = 30_000;
+/** Name pill anchor inside each room's 256px TileOverlay box (world px): pill spans LABEL_TOP..LABEL_TOP+LABEL_H at zoom 1. */
+const LABEL_TOP = 30;
+const LABEL_H = 22;
 const PRESENCE_EVERY = 10_000;
 
 const TONES: Record<string, ToastTone> = { celebrate: "gold", success: "teal", info: "plain" };
@@ -891,30 +894,50 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
               })}
             </div>
 
-            {/* per-room plugin overlays, above all art (follow the tower height) */}
-            {hasTileOverlay && (
-              <div className="vt-layer vt-layer-tiles">
-                {rooms.map((r) => {
-                  const box = roomArtBox(r.x, r.y);
-                  return (
-                    <div
-                      key={r.id}
-                      className={`vt-tile-overlay${focused && focused !== r.slug ? " is-dimmed" : ""}`}
-                      data-slug={r.slug}
-                      style={{ left: box.left, top: box.top, width: box.width, height: box.height, transform: `translateY(${-towerRaise(r.netVotes) * ART_SCALE}px)` }}
-                    >
-                      {EXTENSIONS.map((e) =>
-                        e.TileOverlay ? (
-                          <SlotBoundary key={e.id} name={`${e.id}.TileOverlay`}>
-                            <e.TileOverlay room={r} />
-                          </SlotBoundary>
-                        ) : null,
-                      )}
+            {/* per-room overlays above all art, following the tower height: the host's name pill + plugin TileOverlays.
+                Container = roomArtBox (256 world px square); --vt-label-top is where the pill's top sits, so plugins can
+                anchor above it. When a plugin renders something, the pill drops below the plugin's sign (CSS :has). */}
+            <div className="vt-layer vt-layer-tiles">
+              {rooms.map((r) => {
+                const box = roomArtBox(r.x, r.y);
+                return (
+                  <div
+                    key={r.id}
+                    className={`vt-tile-overlay${focused && focused !== r.slug ? " is-dimmed" : ""}${focused ? " is-focus" : ""}${hoverRoom?.id === r.id ? " is-hover" : ""}${highlighted && !highlighted.has(r.slug) ? " is-faded" : ""}${highlighted?.has(r.slug) ? " is-on" : ""}`}
+                    data-slug={r.slug}
+                    style={
+                      {
+                        left: box.left,
+                        top: box.top,
+                        width: box.width,
+                        height: box.height,
+                        transform: `translateY(${-towerRaise(r.netVotes) * ART_SCALE}px)`,
+                        "--brand": brandOf(r.profile),
+                        "--vt-label-top": `${LABEL_TOP}px`,
+                      } as React.CSSProperties
+                    }
+                  >
+                    <div className="vt-pill" style={{ left: box.width / 2, top: LABEL_TOP + LABEL_H }}>
+                      <span>
+                        <i />
+                        {r.profile.name}
+                      </span>
                     </div>
-                  );
-                })}
-              </div>
-            )}
+                    {hasTileOverlay && (
+                      <div className="vt-tile-plugins">
+                        {EXTENSIONS.map((e) =>
+                          e.TileOverlay ? (
+                            <SlotBoundary key={e.id} name={`${e.id}.TileOverlay`}>
+                              <e.TileOverlay room={r} />
+                            </SlotBoundary>
+                          ) : null,
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
 
             {/* actors (avatars, visitors) */}
             <div className="vt-layer vt-layer-actors">
@@ -936,21 +959,6 @@ export function World({ initialRooms, initialSlug = null, assets = NO_ASSETS, ch
                   style={{ left: m.x, top: m.y, ["--s" as string]: m.s, animationDuration: `${m.d}s`, animationDelay: `${m.delay}s` }}
                 />
               ))}
-              {!focused &&
-                rooms.map((r) =>
-                  hoverRoom?.id === r.id ? null : (
-                    <div
-                      key={r.id}
-                      className={`vt-pill${highlighted && !highlighted.has(r.slug) ? " is-dimmed" : ""}${highlighted?.has(r.slug) ? " is-on" : ""}`}
-                      style={{ left: labelAt(r).x, top: labelAt(r).y, ["--brand" as string]: brandOf(r.profile) } as React.CSSProperties}
-                    >
-                      <span>
-                        <i />
-                        {r.profile.name}
-                      </span>
-                    </div>
-                  ),
-                )}
               {hoverRoom && !profile && (
                 <HoverLabel
                   key={hoverRoom.slug}

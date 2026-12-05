@@ -107,6 +107,10 @@ export const RoomTile = memo(function RoomTile({ room, hovered, focused, dimmed,
           {Array.from({ length: tiles }, (_, i) => (
             <Slab key={i === tiles - 1 ? "base" : `seg${i}`} index={i} total={tiles} assets={assets} />
           ))}
+          {/* plinth top in the theme colour, under the art (keeps flat / missing art readable) */}
+          <svg className="vt-pl-topsvg" width={512} height={512} viewBox="0 0 512 512" aria-hidden>
+            <polygon className="vt-pl-top" points="256,256 512,384 256,512 0,384" />
+          </svg>
           {/* Room art is untrusted member content: always an <img>, never inline SVG. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img

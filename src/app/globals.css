@@ -2618,3 +2618,53 @@ html:has(.vt-world) body {
 .vt-room.is-growing .vt-slab-brandedge .vt-pl-edge {
   stroke: var(--brand);
 }
+
+/* ---- QA pass: day palette, plinth top, labels vs plugin signs ---- */
+.vt-world {
+  --pl-l: color-mix(in oklab, #1a2430, #95a0ad calc(var(--d) * 100%));
+  --pl-r: color-mix(in oklab, #0e141c, #7a8594 calc(var(--d) * 100%));
+  --pl-top: color-mix(in oklab, #161d27, #f3efe8 calc(var(--d) * 100%));
+  --lot: color-mix(in srgb, rgba(244, 241, 233, 0.32), rgba(150, 136, 116, 0.42) calc(var(--d) * 100%));
+  --w-grid: color-mix(in oklab, #566675, #c2b7a5 calc(var(--d) * 100%));
+}
+.vt-pl-topsvg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.vt-pl-top {
+  fill: var(--pl-top);
+}
+.vt-lot-img {
+  opacity: calc(0.45 + var(--night) * 0.55);
+  filter: sepia(calc(var(--d) * 0.6)) brightness(calc(1 - var(--d) * 0.42));
+}
+.vt-world.is-day .vt-grid {
+  opacity: 0.32;
+}
+.vt-tile-plugins {
+  position: absolute;
+  inset: 0;
+}
+/* the name pill lives in the TileOverlay box; if a plugin draws a sign there, the pill drops below it */
+.vt-tile-overlay .vt-pill {
+  position: absolute;
+  transition:
+    opacity 0.3s ease,
+    top 0.3s ease;
+}
+.vt-tile-overlay:has(.vt-tile-plugins > *) .vt-pill {
+  top: calc(var(--vt-label-top) + 22px + 40px) !important;
+}
+.vt-tile-overlay.is-focus .vt-pill,
+.vt-tile-overlay.is-hover .vt-pill {
+  opacity: 0;
+}
+.vt-tile-overlay.is-faded .vt-pill {
+  opacity: 0.2;
+}
+.vt-tile-overlay.is-on .vt-pill > span {
+  border-color: var(--brand);
+}
