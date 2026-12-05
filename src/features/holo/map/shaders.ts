@@ -112,11 +112,26 @@ uniform vec3 uLand;
 uniform vec3 uGlow;
 uniform vec3 uWater;
 uniform float uContours;
+uniform float uDetail;
+uniform float uCell;
+uniform float uCoreR;
 varying vec3 vWorld;
 varying vec2 vLocal;
 varying float vProg;
 varying float vSkirt;
 varying float vTileHash;
+
+float vn(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  float a = holoHash(i);
+  float b = holoHash(i + vec2(1.0, 0.0));
+  float c = holoHash(i + vec2(0.0, 1.0));
+  float d = holoHash(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+float fineH(vec2 p) { return vn(p * 0.018) * 0.6 + vn(p * 0.047 + 7.0) * 0.28 + vn(p * 0.11 + 3.0) * 0.12; }
 
 void main() {
   vec2 uv = vWorld.xz / (2.0 * uMapHalf) + 0.5;
@@ -125,6 +140,14 @@ void main() {
   float hx = texture2D(uData, uv + vec2(uTexel, 0.0)).r - texture2D(uData, uv - vec2(uTexel, 0.0)).r;
   float hz = texture2D(uData, uv + vec2(0.0, uTexel)).r - texture2D(uData, uv - vec2(0.0, uTexel)).r;
   vec3 n = normalize(vec3(-hx * 9.0, 1.0, -hz * 9.0));
+  float fh = 0.0;
+  if (uDetail > 0.01) {
+    // close-zoom micro relief: finite-difference normal of a small procedural heightfield
+    fh = fineH(vWorld.xz);
+    float fx = fineH(vWorld.xz + vec2(2.0, 0.0)) - fh;
+    float fz = fineH(vWorld.xz + vec2(0.0, 2.0)) - fh;
+    n = normalize(n + vec3(-fx, 0.0, -fz) * 9.0 * uDetail);
+  }
   float lit = clamp(dot(n, normalize(vec3(-0.55, 0.7, -0.45))), 0.0, 1.0);
 
   vec3 col = mix(uDeep * 0.55, uLand, smoothstep(0.15, 0.85, h));
@@ -137,6 +160,22 @@ void main() {
   line = clamp(1.0 - abs(fract(c + 0.5) - 0.5) / fw, 0.0, 1.0);
   float water = smoothstep(0.42, 0.62, d.g);
   col += uGlow * line * 0.045 * (1.0 - water);
+  if (uDetail > 0.01) {
+    float c2 = (h + fh * 0.05) * uContours * 4.0;
+    float fw2 = max(fwidth(c2), 1e-4);
+    float line2 = clamp(1.0 - abs(fract(c2 + 0.5) - 0.5) / fw2, 0.0, 1.0);
+    col += uGlow * line2 * 0.03 * uDetail * (1.0 - water);
+    // plots on the room grid: faint outlines + slightly lifted fill
+    vec2 f = fract(vWorld.xz / uCell) - 0.5;
+    vec2 dd = abs(f) - (0.5 - 6.5 / uCell);
+    float pd = max(dd.x, dd.y) * uCell;
+    float pw = max(fwidth(pd), 0.05);
+    float outline = 1.0 - smoothstep(0.0, pw * 1.5, abs(pd) - 0.2);
+    float inside = 1.0 - smoothstep(-pw, pw, pd);
+    float coreMask = 1.0 - smoothstep(uCoreR - 60.0, uCoreR + 10.0, length(vWorld.xz));
+    float plaza = step(max(abs(vWorld.x), abs(vWorld.z)), uCell);
+    col += uGlow * (outline * 0.09 + inside * 0.012) * coreMask * (1.0 - plaza) * uDetail;
+  }
 
   // light pools from the road network
   col += uGlow * d.b * d.b * 0.035 * uRoadGain;
@@ -161,6 +200,7 @@ void main() {
 
   col *= smoothstep(0.0, 0.55, vProg);
   float a = holoAtmos(vWorld);
+  col *= 0.62 + 0.38 * uRoadGain;
   gl_FragColor = vec4(mix(uFogColor, col, a), 1.0);
 }
 `;
@@ -177,20 +217,21 @@ varying float vEnergy;
 varying vec4 vRoad;
 varying vec3 vWorld;
 uniform float uHalo;
+uniform float uWidthScale;
 void main() {
   vec3 c = vec3(position.x, 0.6, position.z);
   float prog = holoTileProgress(c.xz);
   c.y -= (1.0 - holoRise(prog)) * uDrop;
   vec4 cc = projectionMatrix * viewMatrix * vec4(c, 1.0);
   float wpp = cc.w * 2.0 / (projectionMatrix[1][1] * uViewportH);
-  float core = aRoad.z;
-  float coreEff = max(core, 0.55 * wpp);
+  float core = aRoad.z * uWidthScale;
+  float coreEff = clamp(core, 0.55 * wpp, 2.2 * wpp);
   float halo = coreEff * uHalo + 2.0 * wpp;
   vec3 w = c + vec3(aNormal.x, 0.0, aNormal.y) * halo * aSide;
   vAcross = aSide * halo;
   vCore = coreEff;
   vWpp = wpp;
-  vEnergy = core / coreEff;
+  vEnergy = min(1.0, core / coreEff);
   vRoad = aRoad;
   vWorld = w;
   gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
