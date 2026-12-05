@@ -64,10 +64,10 @@ export class CityLife {
       .build();
     this.pods = new THREE.InstancedMesh(podG, cityMat, nPods);
     this.pods.frustumCulled = false;
-    const variants = kit ? kit.variants("prop__flyer") : [];
+    const variants = kit ? kit.variants("prop__flyer").slice(0, quality === "high" ? 4 : 2) : [];
     if (variants.length) {
       const per = variants.map((_, vi) => Math.ceil((nPods - vi) / variants.length));
-      this.kitFlyers = variants.map((n, vi) => new KitInstances(kit!, n, per[vi]));
+      this.kitFlyers = variants.map((n, vi) => new KitInstances(kit!, n, per[vi], false));
       this.kitOwned.push(...this.kitFlyers);
     }
     // trails: additive gradient quads behind each pod
@@ -101,7 +101,7 @@ export class CityLife {
       this.drones = new THREE.InstancedMesh(droneG, cityMat, nDrones);
       this.drones.frustumCulled = false;
       if (kit?.part("prop__drone")) {
-        this.kitDrones = new KitInstances(kit, "prop__drone", nDrones);
+        this.kitDrones = new KitInstances(kit, "prop__drone", nDrones, false);
         this.kitOwned.push(this.kitDrones);
       }
       for (let i = 0; i < nDrones; i++) this.droneMovers.push({ lane: Math.floor(rnd() * L.lanes.length), alt: 0.7 + rnd() * 0.3, speed: 0.18 + rnd() * 0.12, t: rnd(), dir: rnd() < 0.5 ? 1 : -1 });
@@ -120,7 +120,7 @@ export class CityLife {
     this.boats = new THREE.InstancedMesh(boatG, cityMat, nBoats);
     this.boats.frustumCulled = false;
     if (kit?.part("prop__hoverboat")) {
-      this.kitBoats = new KitInstances(kit, "prop__hoverboat", nBoats);
+      this.kitBoats = new KitInstances(kit, "prop__hoverboat", nBoats, false);
       this.kitOwned.push(this.kitBoats);
     }
     for (let i = 0; i < nBoats; i++) this.boatMovers.push({ lane: i % L.channels.length, alt: 0, speed: 0.12 + rnd() * 0.06, t: rnd(), dir: 1 });
@@ -141,6 +141,7 @@ export class CityLife {
     for (let i = 0; i < 3; i++) {
       const k = kit ? kitClone(kit, i === 0 ? "prop__maglev_head" : "prop__maglev_car", 0, 0, 0) : null;
       if (k) {
+        k.traverse((o) => ((o as THREE.Mesh).castShadow = false));
         this.train.add(k);
         continue;
       }

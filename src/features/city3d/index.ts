@@ -9,6 +9,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { buildGround, layout, type Ground, type Layout } from "./ground";
 import { CityLife, type Quality } from "./life";
 import { buildKitCity, createLedMaterial, loadKit } from "./kit";
+import { buildSpaces, screenClick, type SpaceLayer } from "./space";
 import { createAtlasMaterial, createCityMaterial, type CityUniforms } from "./materials";
 
 /**
@@ -38,7 +39,9 @@ export type CityContext = {
   onSettings?: (cb: (s: { quality: Quality; daylight: number }) => void) => () => void;
 };
 
-export type CityOptions = { daylight?: number; quality?: Quality; lights?: boolean; /** false = force procedural buildings */ kit?: boolean; /** slug of the entered room: its building is hidden */ focused?: string | null };
+export type CityOptions = { daylight?: number; quality?: Quality; lights?: boolean; /** false = force procedural buildings */ kit?: boolean; /** slug of the entered room: its building is hidden */ focused?: string | null;
+  /** Lane N's Space Editor: single-plot preview (no traffic), focusSlug stays visible */
+  editor?: boolean; focusSlug?: string };
 
 export type CityHandle = {
   update: (rooms: LiveRoom[]) => void;
@@ -54,6 +57,9 @@ export type CityHandle = {
   setDaylight: (d: number) => void;
   setQuality: (q: Quality) => void;
   dispose: () => void;
+  /** editor helpers: plot-local (0..1) -> world, and pointer -> plot-local hit on the ground */
+  plotToWorld: (slug: string, x: number, z: number) => THREE.Vector3 | null;
+  pickPlot: (ndcX: number, ndcY: number) => { slug: string | null; x: number; z: number; world: THREE.Vector3 } | null;
 };
 
 function tint(b: ResolvedBuilding, led?: string): ResolvedBuilding {
@@ -93,6 +99,7 @@ type Entry = { room: LiveRoom; b: ResolvedBuilding; group: THREE.Group; body: TH
 
 export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityOptions = {}): Promise<CityHandle> {
   let quality: Quality = opts.quality ?? ctx.quality ?? "medium";
+  const editor = opts.editor === true;
   let daylight = opts.daylight ?? ctx.daylight ?? 0;
   if (typeof document !== "undefined" && document.fonts?.ready) await document.fonts.ready.catch(() => {});
 
@@ -147,7 +154,7 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
   const buildings = new THREE.Group();
   buildings.name = "buildings";
   root.add(buildings);
-  let life = new CityLife(L, cityMat, quality, brandColours(rooms), kit);
+  let life = new CityLife(L, cityMat, editor ? "low" : quality, brandColours(rooms), kit);
   root.add(life.group);
 
   const entries = new Map<string, Entry>();
@@ -167,7 +174,7 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
       if (e.room.slug === hidden) continue;
       const { x, z } = e.group.position;
       const s = 0.62;
-      cc.set(e.b.led ?? e.b.facade);
+      cc.set(e.room.profile.space?.ambient?.light ?? e.b.led ?? e.b.facade);
       const base = pos.length / 3;
       for (const [dx, dz, u, v] of [
         [-s, -s, 0, 0],
@@ -194,10 +201,37 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
   decalMesh.renderOrder = 2;
   decalMesh.name = "decals";
   root.add(decalMesh);
+  // ---------------------------------------------------------------- brand spaces (profile.space)
+  let spaces: SpaceLayer | null = null;
+  let spaceSig = "";
+  let spaceGen = 0;
+  function rebuildSpaces() {
+    const list = [...entries.values()]
+      .filter((e) => e.room.profile.space && e.room.slug !== hidden)
+      .map((e) => ({ slug: e.room.slug, gx: e.room.x, gz: e.room.y, top: 0.025 + e.top, space: e.room.profile.space!, customUrl: e.room.profile.space!.customModel ? `/api/space/model/${encodeURIComponent(e.room.profile.space!.customModel.id)}` : undefined }));
+    const sig = JSON.stringify([quality, list.map((s) => [s.slug, s.top, s.space])]);
+    if (sig === spaceSig) return;
+    spaceSig = sig;
+    const gen = ++spaceGen;
+    void buildSpaces(kit, list, editor ? "high" : quality, uniforms, ctx.requestRender).then((layer) => {
+      if (gen !== spaceGen || disposed) return layer.dispose();
+      if (spaces) {
+        root.remove(spaces.group);
+        spaces.dispose();
+      }
+      spaces = layer;
+      root.add(layer.group);
+      if (wantsFrames()) startAnim();
+      ctx.requestRender();
+    });
+  }
+  let disposed = false;
+
   let lastSlots: ReturnType<typeof rebuildAtlas> = new Map();
   function rebuildDecals(slots: ReturnType<typeof rebuildAtlas>) {
     lastSlots = slots;
     rebuildPools();
+    queueMicrotask(rebuildSpaces);
     if (kit) return rebuildKit(slots);
     const geos: THREE.BufferGeometry[] = [];
     for (const e of entries.values()) {
@@ -359,15 +393,23 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
 
   // ---------------------------------------------------------------- animation
   let elapsed = 0;
+  let slowDt = 1 / 60;
+  let lifeAcc = 0;
   let unFrame: (() => void) | null = null;
   function wantsFrames() {
-    return (life.animated && quality !== "low") || [...entries.values()].some((e) => e.rise);
+    return (life.animated && quality !== "low") || !!spaces?.animated || [...entries.values()].some((e) => e.rise);
   }
   function frame(dt: number) {
     dt = Math.min(dt, 0.1);
     elapsed += dt;
     uniforms.uTime.value = elapsed;
-    if (quality !== "low") life.update(dt);
+    // adaptive: on slow machines (smoothed frame > 20 ms) traffic updates at 30 Hz, not every frame
+    slowDt = slowDt * 0.9 + dt * 0.1;
+    lifeAcc += dt;
+    if (quality !== "low" && (slowDt < 0.02 || lifeAcc >= 1 / 30)) {
+      life.update(lifeAcc);
+      lifeAcc = 0;
+    }
     for (const e of entries.values()) {
       if (!e.rise) continue;
       e.rise.t = Math.min(1, e.rise.t + dt / 1.1);
@@ -418,7 +460,7 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
         life.dispose();
         L = layout(list);
         ground = buildGround(L, cityMat, quality, kit);
-        life = new CityLife(L, cityMat, quality, brandColours(list), kit);
+        life = new CityLife(L, cityMat, editor ? "low" : quality, brandColours(list), kit);
         root.add(ground.group, life.group);
         fitShadow();
         applyDaylight();
@@ -430,6 +472,14 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
     pick(x, y) {
       ndc.set(x, y);
       ray.setFromCamera(ndc, ctx.camera);
+      if (spaces?.screens.length) {
+        const sh = ray.intersectObjects(spaces.screens, false)[0];
+        if (sh) {
+          const d = sh.object.userData as { slug: string; screenId: string };
+          screenClick(d.slug, d.screenId);
+          return d.slug;
+        }
+      }
       const hits = ray.intersectObjects(
         [...entries.values()].map((e) => e.body),
         false,
@@ -451,6 +501,8 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
       handle.hover(null);
       for (const e of entries.values()) e.group.visible = e.room.slug !== hidden;
       if (kit) rebuildKit(lastSlots);
+      rebuildPools();
+      rebuildSpaces();
       ctx.requestRender();
     },
     hover(slug) {
@@ -476,6 +528,20 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
     unfocus() {
       handle.focus(null);
     },
+    plotToWorld(slug, x, z) {
+      const e = entries.get(slug);
+      return e ? new THREE.Vector3(e.room.x + x, 0.025, e.room.y + z) : null;
+    },
+    pickPlot(x, y) {
+      ndc.set(x, y);
+      ray.setFromCamera(ndc, ctx.camera);
+      const hit = new THREE.Vector3();
+      if (!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.025), hit)) return null;
+      const gx = Math.floor(hit.x);
+      const gz = Math.floor(hit.z);
+      const e = [...entries.values()].find((v) => v.room.x === gx && v.room.y === gz);
+      return { slug: e?.room.slug ?? null, x: hit.x - gx, z: hit.z - gz, world: hit };
+    },
     setDaylight(d) {
       daylight = Math.max(0, Math.min(1, d));
       applyDaylight();
@@ -490,7 +556,7 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
       ground.dispose();
       life.dispose();
       ground = buildGround(L, cityMat, q, kit);
-      life = new CityLife(L, cityMat, q, brandColours(rooms), kit);
+      life = new CityLife(L, cityMat, editor ? "low" : q, brandColours(rooms), kit);
       root.add(ground.group, life.group);
       applyDaylight();
       if (wantsFrames()) startAnim();
@@ -498,7 +564,12 @@ export async function mountCity(ctx: CityContext, rooms: LiveRoom[], opts: CityO
       ctx.requestRender();
     },
     dispose() {
+      disposed = true;
       offSettings?.();
+      if (spaces) {
+        root.remove(spaces.group);
+        spaces.dispose();
+      }
       stopAnim();
       hiddenOff?.();
       handle.unfocus();
