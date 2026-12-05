@@ -52,3 +52,35 @@ Tower of N tiles (`towerTiles(netVotes)`): the room floor is lifted by
 | `lot-empty.svg` | same, animated (marching dashes + breathing glow) | (256, 256) |
 
 Regenerate: `node art/world-assets.mjs` (after `blender -b -P art/blender/world_slabs.py`). See `art/README.md`.
+
+## Ground tiles (between / around plots) — seamless
+| File | Size | Diamond |
+|---|---|---|
+| `ground-night.webp` (+`@2x`) | **512 x 256** (5.8 KB; @2x 13 KB) | the cell diamond FILLS the image: top (256,0) right (512,128) bottom (256,256) left (0,128) |
+| `ground-day.webp` (+`@2x`) | **512 x 256** (7 KB; @2x 15 KB) | same |
+
+Night: dark paved promenade (6x6 pavers per cell) with a faint warm light seam on the cell edges.
+Day: light concrete pavers with a thin lawn border (5 % of the cell on each edge, so two
+neighbours make a 10 % lawn strip). The pattern is in cell coordinates and the diamond is
+over-drawn by 1 px, so tiles meet without hairlines. Placement for cell (x, y), s = TILE_W/512:
+`left = cellTop(x,y).x - 256*s; top = cellTop(x,y).y; width = 512*s; height = 256*s`
+(i.e. the same box as a plinth, but 256 tall). To shrink a room to ~88 % of its cell, draw
+the ground tile at 100 % and the room/plinth scaled about the cell centre.
+
+## Decor sprite sheet
+`decor.webp` (30 KB, room-canvas px) + `decor@2x.webp` (47 KB, every value x2) + `decor.json`:
+```
+{ "width": 512, "height": ..., "sprites": { "<name>": { "x", "y", "w", "h", "ax", "ay" } } }
+```
+(ax, ay) = the object's FOOT (the point that touches the ground), relative to the sprite's
+top-left. Sprites use the room camera, light and octane look, so draw them at the same
+scale as room art (s = TILE_W/512 = 0.5) with the foot on the ground point:
+`drawImage(sheet, x, y, w, h, gx - ax*s, gy - ay*s, w*s, h*s)`.
+Painter's order: sort by the foot's screen y.
+Sprites: `tree-a` (round tree in a square planter), `tree-b` (conifer in a round pot),
+`lamp` (day), `lamp-lit` (night, with halo), `bench`, `bollard-lit`, `person-1`, `person-2`
+(standing), `person-walk-1` (walking toward screen-left-down), `person-walk-2` (toward
+screen-right-up), `flower-bed`.
+
+Regenerate: `blender -b --factory-startup -P art/blender/decor.py` then `node art/decor-sheet.mjs`;
+`node art/ground-tiles.mjs` for the ground.
