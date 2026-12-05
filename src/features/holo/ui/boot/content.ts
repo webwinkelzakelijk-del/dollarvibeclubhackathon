@@ -44,6 +44,18 @@ export async function loadBootFonts(ms = 1500) {
   await Promise.race([Promise.all([document.fonts.load(`20px ${f.dos}`), document.fonts.load(`900 60px ${f.serif}`)]).catch(() => {}), t]);
 }
 
+type Layout = {
+  logX: number;
+  logY: number;
+  logLh: number;
+  logSize: number;
+  logLines: number;
+  bar: { x: number; y: number; w: number; h: number };
+  pctSize: number;
+  promptSize: number;
+  promptGap: number;
+};
+
 export class BootContent {
   readonly canvas: HTMLCanvasElement;
   readonly W: number;
@@ -55,10 +67,14 @@ export class BootContent {
   private fonts = bootFonts();
   private lastKey = "";
   private s: number; // layout scale
+  /** portrait phone screen: stacked logo, wrapped title, full-width bar */
+  readonly portrait: boolean;
+  private L!: Layout;
 
   constructor(W: number, H: number) {
     this.W = W;
     this.H = H;
+    this.portrait = H > W;
     // text scale: full size on wide screens, a little smaller on the 4:3 phone screen
     this.s = W >= 600 ? 1 : Math.max(0.86, W / 560);
     this.canvas = document.createElement("canvas");
@@ -88,29 +104,24 @@ export class BootContent {
     const key = `${blocks}|${st.log.join("\n")}|${st.prompt ? (st.promptOn ? 1 : 0) : "-"}|${st.touch}`;
     if (key === this.lastKey) return false;
     this.lastKey = key;
-    const { ctx, W, H, s } = this;
+    const { ctx, W } = this;
     ctx.drawImage(this.base, 0, 0);
 
+    const L = this.L;
     // boot log, left-aligned in a column under the title lines
-    const logX = Math.round(W / 2 - 150 * s);
-    let y = Math.round(H * 0.555);
-    const lh = Math.round(13 * s) + 1;
-    const logSize = Math.round(14 * s);
+    let y = L.logY;
     this.crisp((c) => {
-      c.font = `${logSize}px ${this.fonts.dos}`;
+      c.font = `${L.logSize}px ${this.fonts.dos}`;
       c.fillStyle = CREAM_DIM;
       c.textBaseline = "top";
-      st.log.slice(-4).forEach((line) => {
-        c.fillText(line, logX, y);
-        y += lh;
+      st.log.slice(-L.logLines).forEach((line) => {
+        c.fillText(line, L.logX, y);
+        y += L.logLh;
       });
     });
 
     // segmented bar in a double-line frame
-    const bw = Math.round(Math.min(W * 0.52, 300 * s + 40));
-    const bh = Math.round(26 * s);
-    const bx = Math.round((W - bw) / 2);
-    const by = Math.round(H * 0.74);
+    const { x: bx, y: by, w: bw, h: bh } = L.bar;
     ctx.fillStyle = CREAM;
     ctx.fillRect(bx, by, bw, 1);
     ctx.fillRect(bx, by + bh - 1, bw, 1);
@@ -131,15 +142,16 @@ export class BootContent {
 
     // percentage under the bar (right) + prompt
     this.crisp((c) => {
-      c.font = `${Math.round(16 * s)}px ${this.fonts.dos}`;
+      c.font = `${L.pctSize}px ${this.fonts.dos}`;
       c.fillStyle = CREAM;
       c.textBaseline = "top";
       c.textAlign = "right";
       c.fillText(`${String(Math.round(st.progress * 100)).padStart(3, " ")}%`, bx + bw, by + bh + 3);
       if (st.prompt && st.promptOn) {
         c.textAlign = "center";
-        c.font = `${Math.round(18 * s)}px ${this.fonts.dos}`;
-        c.fillText(st.touch ? "TAP TO START" : "PRESS ENTER OR CLICK TO START", W / 2, by + bh + Math.round(20 * s));
+        c.font = `${L.promptSize}px ${this.fonts.dos}`;
+        const msg = st.touch ? "TAP TO START" : this.portrait ? "PRESS ENTER OR TAP" : "PRESS ENTER OR CLICK TO START";
+        c.fillText(msg, W / 2, by + bh + L.promptGap);
       }
     });
     return true;
@@ -164,11 +176,25 @@ export class BootContent {
   private paintBase() {
     const { W, H, s } = this;
     const b = this.base.getContext("2d")!;
+    b.setTransform(1, 0, 0, 1, 0, 0);
     const g = b.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, BLUE_TOP);
     g.addColorStop(1, BLUE_BOT);
     b.fillStyle = g;
     b.fillRect(0, 0, W, H);
+    if (this.portrait) return this.paintPortrait(b);
+    this.L = {
+      logX: Math.round(W / 2 - 150 * s),
+      logY: Math.round(H * 0.555),
+      logLh: Math.round(13 * s) + 1,
+      logSize: Math.round(14 * s),
+      logLines: 4,
+      bar: { x: 0, y: Math.round(H * 0.74), w: Math.round(Math.min(W * 0.52, 300 * s + 40)), h: Math.round(26 * s) },
+      pctSize: Math.round(16 * s),
+      promptSize: Math.round(18 * s),
+      promptGap: Math.round(20 * s),
+    };
+    this.L.bar.x = Math.round((W - this.L.bar.w) / 2);
 
     // ---- logo row: striped arch mark + italic serif wordmark
     // fit the logo row into 86% of the width
@@ -207,6 +233,58 @@ export class BootContent {
       c.font = `${Math.round(16 * s)}px ${this.fonts.dos}`;
       c.fillText("Copyright (c) Vibe Tribe 2026. All Rights Reserved.", W / 2, H - Math.round(28 * s));
     }, b);
+  }
+
+  /** Portrait phone screen: mark above the wordmark, wrapped title, larger DOS text, full-width bar. */
+  private paintPortrait(b: CanvasRenderingContext2D) {
+    const { W, H } = this;
+    const k = W / 300; // portrait content is ~300 px wide
+    const markH = Math.round(70 * k);
+    const markW = Math.round(markH * 1.05);
+    const top = Math.round(H * 0.1);
+    this.stripedArch(b, Math.round((W - markW) / 2), top, markW, markH);
+    b.font = `900 64px ${this.fonts.serif}`;
+    const w64 = b.measureText("VIBE TRIBE").width;
+    const wordSize = Math.round(Math.min(56 * k, (64 * W * 0.86) / (w64 * 1.06)));
+    const base = top + markH + Math.round(12 * k) + Math.round(wordSize * 0.78);
+    this.crisp((c) => {
+      c.font = `900 ${wordSize}px ${this.fonts.serif}`;
+      c.fillStyle = CREAM;
+      c.textAlign = "center";
+      c.textBaseline = "alphabetic";
+      c.setTransform(1, 0, -0.2, 1, base * 0.2, 0);
+      c.fillText("VIBE TRIBE", W / 2, base);
+    }, b);
+    const titleY = base + Math.round(34 * k);
+    const tSize = Math.round(20 * k);
+    const tLh = Math.round(19 * k);
+    this.crisp((c) => {
+      c.fillStyle = CREAM;
+      c.textAlign = "center";
+      c.textBaseline = "top";
+      c.font = `${tSize}px ${this.fonts.dos}`;
+      c.fillText("Vibe Tribe Business District", W / 2, titleY);
+      c.fillText("World Client", W / 2, titleY + tLh);
+      c.fillText("Version 1.0", W / 2, titleY + tLh * 2);
+      c.font = `${Math.round(16 * k)}px ${this.fonts.dos}`;
+      c.fillText("Copyright (c) Vibe Tribe 2026.", W / 2, H - Math.round(44 * k));
+      c.fillText("All Rights Reserved.", W / 2, H - Math.round(28 * k));
+    }, b);
+    const padX = Math.round(W * 0.07);
+    const logY = titleY + tLh * 3 + Math.round(26 * k);
+    const logLh = Math.round(15 * k);
+    const barY = logY + logLh * 5 + Math.round(28 * k);
+    this.L = {
+      logX: padX,
+      logY,
+      logLh,
+      logSize: Math.round(15 * k),
+      logLines: 5,
+      bar: { x: padX, y: barY, w: W - padX * 2, h: Math.round(30 * k) },
+      pctSize: Math.round(17 * k),
+      promptSize: Math.round(20 * k),
+      promptGap: Math.round(34 * k),
+    };
   }
 
   /** Our arch mark as horizontal stripes that thin out and step right toward the bottom. */
