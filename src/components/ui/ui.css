@@ -17,7 +17,7 @@
   --holo-chamfer: 14px;
 }
 :root {
-  --hp-display: var(--font-holo-display), "Archivo", var(--font-geist-sans), system-ui, sans-serif;
+  --hp-display: var(--font-holo-sans), "Inter Tight", var(--font-geist-sans), system-ui, sans-serif;
   --hp-mono: var(--font-holo-mono), "JetBrains Mono", var(--font-geist-mono), ui-monospace, monospace;
   --hp-line-strong: rgba(120, 170, 255, 0.32);
   --hp-fill: #071330;
