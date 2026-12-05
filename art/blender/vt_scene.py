@@ -303,8 +303,31 @@ def _soft_shader(nt, lit_socket, shade=0.5, tint=SHADOW_TINT, mottle=0.12, kind=
     return mix
 
 
+ROUGH = {"prop": 0.45, "stone": 0.8, "foliage": 0.7, "metal": 0.3, "soft": 0.9}
+
+
+def gltf_mat(name, color, kind="prop", emission=None, strength=1.0):
+    """Plain Principled material (exports 1:1 to glTF)."""
+    key = ("gltf", name)
+    if key in STATE["mats"]:
+        return STATE["mats"][key]
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    p = m.node_tree.nodes.get("Principled BSDF")
+    p.inputs["Base Color"].default_value = (*hex_rgb(color), 1)
+    p.inputs["Roughness"].default_value = ROUGH.get(kind, 0.5)
+    p.inputs["Metallic"].default_value = 0.8 if kind == "metal" else 0.0
+    if emission:
+        p.inputs["Emission Color"].default_value = (*hex_rgb(emission), 1)
+        p.inputs["Emission Strength"].default_value = strength
+    STATE["mats"][key] = m
+    return m
+
+
 def toon(name, color, shade=0.5, tint=SHADOW_TINT, mottle=0.1, kind=None):
     """Soft toon material with a cool shadow tint and painterly mottling."""
+    if looks.is_gltf():
+        return gltf_mat(f"M_{name}", color, kind or _kind_for(name))
     key = ("toon", name)
     if key in STATE["mats"]:
         return STATE["mats"][key]
@@ -321,6 +344,8 @@ def toon(name, color, shade=0.5, tint=SHADOW_TINT, mottle=0.1, kind=None):
 
 def emit(name, color, strength=1.0):
     """Unlit emissive material (screens, bulbs, signs)."""
+    if looks.is_gltf():
+        return gltf_mat(f"E_{name}", color, "prop", emission=color, strength=strength)
     key = ("emit", name)
     if key in STATE["mats"]:
         return STATE["mats"][key]
@@ -350,6 +375,8 @@ FLOOR_STYLES = {
 
 
 def tex_mat(name, c1, c2, mortar, bw=1.0, rh=1.0, ms=0.02, scale=1.0, mscale=(1, 1, 1), shade=0.55, mottle=0.12, offset=0.5, vertical=False, kind="stone"):
+    if looks.is_gltf():
+        return gltf_mat(f"M_{name}", c1, kind)
     key = ("tex", name)
     if key in STATE["mats"]:
         return STATE["mats"][key]
@@ -533,7 +560,10 @@ def plane(name, w, h, loc, mat, facing="x", lines=False):
     else:
         co = [(-w / 2, -h / 2, 0), (w / 2, -h / 2, 0), (w / 2, h / 2, 0), (-w / 2, h / 2, 0)]
     vs = [bm.verts.new(c) for c in co]
-    bm.faces.new(vs)
+    f = bm.faces.new(vs)
+    uv = bm.loops.layers.uv.new("UVMap")  # 0..1 quad UVs (bl, br, tr, tl) for sign/logo faces
+    for loop, t in zip(f.loops, ((0, 0), (1, 0), (1, 1), (0, 1))):
+        loop[uv].uv = t
     obj = _mesh_obj(name, bm, mat, lines)
     obj.location = loc
     return obj

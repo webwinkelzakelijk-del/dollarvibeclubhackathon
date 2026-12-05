@@ -1,0 +1,478 @@
+{
+  "glass-tower__ground": {
+    "kind": "ground",
+    "tris": 598,
+    "materials": [
+      "Brand_Primary",
+      "E_city_interior",
+      "Glass",
+      "LED_Brand",
+      "Logo_Face",
+      "M_city_steel",
+      "Sign_Face",
+      "Windows_Lit"
+    ]
+  },
+  "glass-tower__floor": {
+    "kind": "floor",
+    "tris": 466,
+    "materials": [
+      "Brand_Primary",
+      "Glass",
+      "LED_Brand",
+      "Logo_Face",
+      "M_city_steel",
+      "Windows_Lit"
+    ]
+  },
+  "office__ground": {
+    "kind": "ground",
+    "tris": 332,
+    "materials": [
+      "Brand_Primary",
+      "LED_Brand",
+      "Logo_Face",
+      "M_city_steel",
+      "Sign_Face",
+      "Windows_Lit"
+    ]
+  },
+  "office__floor": {
+    "kind": "floor",
+    "tris": 342,
+    "materials": [
+      "Brand_Primary",
+      "LED_Brand",
+      "Logo_Face",
+      "M_city_steel",
+      "Windows_Lit"
+    ]
+  },
+  "brick-loft__ground": {
+    "kind": "ground",
+    "tris": 496,
+    "materials": [
+      "Brand_Primary",
+      "Logo_Face",
+      "M_city_steel",
+      "M_city_terra",
+      "Sign_Face",
+      "Windows_Lit"
+    ]
+  },
+  "brick-loft__floor": {
+    "kind": "floor",
+    "tris": 1290,
+    "materials": [
+      "Brand_Primary",
+      "Logo_Face",
+      "M_city_steel",
+      "M_city_terra",
+      "M_loft_leaf",
+      "Windows_Lit"
+    ]
+  },
+  "storefront__ground": {
+    "kind": "ground",
+    "tris": 520,
+    "materials": [
+      "Brand_Primary",
+      "E_city_interior",
+      "LED_Brand",
+      "Logo_Face",
+      "M_city_steel",
+      "Sign_Face",
+      "Windows_Lit"
+    ]
+  },
+  "storefront__floor": {
+    "kind": "floor",
+    "tris": 438,
+    "materials": [
+      "Brand_Primary",
+      "LED_Brand",
+      "Logo_Face",
+      "M_city_composite",
+      "Windows_Lit"
+    ]
+  },
+  "studio__ground": {
+    "kind": "ground",
+    "tris": 286,
+    "materials": [
+      "Brand_Primary",
+      "LED_Brand",
+      "Logo_Face",
+      "M_city_steel",
+      "Sign_Face",
+      "Windows_Lit"
+    ]
+  },
+  "studio__floor": {
+    "kind": "floor",
+    "tris": 234,
+    "materials": [
+      "Brand_Primary",
+      "LED_Brand",
+      "Logo_Face",
+      "M_city_graphite"
+    ]
+  },
+  "landmark__ground": {
+    "kind": "ground",
+    "tris": 832,
+    "materials": [
+      "LED_Brand",
+      "Logo_Face",
+      "M_city_lm_white",
+      "M_city_steel",
+      "Sign_Face",
+      "Windows_Lit"
+    ]
+  },
+  "landmark__floor": {
+    "kind": "floor",
+    "tris": 1054,
+    "materials": [
+      "LED_Brand",
+      "Logo_Face",
+      "M_city_lm_white",
+      "Windows_Lit"
+    ]
+  },
+  "roof__flat": {
+    "kind": "roof",
+    "tris": 1040,
+    "materials": [
+      "E_pad_lamp",
+      "LED_Brand",
+      "M_city_pad",
+      "M_city_pad_mark",
+      "M_city_roof"
+    ]
+  },
+  "roof__garden": {
+    "kind": "roof",
+    "tris": 1144,
+    "materials": [
+      "Glass",
+      "LED_Brand",
+      "M_city_deck",
+      "M_city_planter",
+      "M_city_roof",
+      "M_roof_lawn",
+      "M_roof_leaf"
+    ]
+  },
+  "roof__terrace": {
+    "kind": "roof",
+    "tris": 900,
+    "materials": [
+      "Brand_Accent",
+      "E_bulb",
+      "LED_Brand",
+      "M_city_deck",
+      "M_city_lounge",
+      "M_city_roof",
+      "M_city_steel",
+      "M_city_table"
+    ]
+  },
+  "roof__antenna": {
+    "kind": "roof",
+    "tris": 692,
+    "materials": [
+      "E_beacon",
+      "LED_Brand",
+      "M_city_composite",
+      "M_city_roof",
+      "M_city_steel"
+    ]
+  },
+  "roof__billboard": {
+    "kind": "roof",
+    "tris": 286,
+    "materials": [
+      "Billboard_Face",
+      "Brand_Accent",
+      "LED_Brand",
+      "M_city_roof",
+      "M_city_steel"
+    ]
+  },
+  "roof__dome": {
+    "kind": "roof",
+    "tris": 836,
+    "materials": [
+      "Brand_Accent",
+      "Glass",
+      "LED_Brand",
+      "M_city_composite",
+      "M_city_roof"
+    ]
+  },
+  "road__straight": {
+    "kind": "piece",
+    "tris": 120,
+    "materials": [
+      "E_line_#8FE3DA",
+      "E_line_#E9EEF2",
+      "M_city_asphalt"
+    ]
+  },
+  "road__crosswalk": {
+    "kind": "piece",
+    "tris": 228,
+    "materials": [
+      "E_line_#8FE3DA",
+      "E_line_#E9EEF2",
+      "E_line_#EEF1F4",
+      "M_city_asphalt"
+    ]
+  },
+  "road__cross": {
+    "kind": "piece",
+    "tris": 820,
+    "materials": [
+      "E_hub",
+      "E_line_#EEF1F4",
+      "M_city_asphalt"
+    ]
+  },
+  "sidewalk__block": {
+    "kind": "piece",
+    "tris": 168,
+    "materials": [
+      "E_line_#FFE3B8",
+      "M_city_asphalt",
+      "M_city_pavers",
+      "M_curb",
+      "M_soil"
+    ]
+  },
+  "park__tile": {
+    "kind": "piece",
+    "tris": 916,
+    "materials": [
+      "E_path_light",
+      "E_pond",
+      "M_city_lawn",
+      "M_fl0",
+      "M_fl1",
+      "M_fl2",
+      "M_hedge",
+      "M_park_path",
+      "M_rim"
+    ]
+  },
+  "water__open": {
+    "kind": "piece",
+    "tris": 12,
+    "materials": [
+      "city_water"
+    ]
+  },
+  "quay__edge": {
+    "kind": "piece",
+    "tris": 192,
+    "materials": [
+      "E_line_#8FE3DA",
+      "M_city_pavers",
+      "M_city_steel",
+      "M_quay_edge",
+      "city_water.001"
+    ]
+  },
+  "lot__for_lease": {
+    "kind": "piece",
+    "tris": 606,
+    "materials": [
+      "E_line_#F2C06B",
+      "E_line_#FFE3B8",
+      "M_city_asphalt",
+      "M_city_composite",
+      "M_city_gravel",
+      "M_city_pavers",
+      "M_city_steel",
+      "M_curb",
+      "M_soil",
+      "Sign_Face"
+    ]
+  },
+  "plaza__center": {
+    "kind": "piece",
+    "tris": 2728,
+    "materials": [
+      "E_arch",
+      "E_teal_edge",
+      "M_bench_m",
+      "M_bench_w",
+      "M_gold",
+      "M_leafA",
+      "M_leafB",
+      "M_plaza_pavers",
+      "M_plaza_rim",
+      "M_t_pit",
+      "M_tile_glass",
+      "M_trunk"
+    ]
+  },
+  "maglev__track": {
+    "kind": "piece",
+    "tris": 84,
+    "materials": [
+      "E_track_led",
+      "M_composite"
+    ]
+  },
+  "prop__flyer_1": {
+    "kind": "prop",
+    "tris": 520,
+    "materials": [
+      "E_car_led",
+      "E_headlight",
+      "E_taillight",
+      "E_thr_glow",
+      "Glass",
+      "M_car_#F1F2F4",
+      "M_thr"
+    ]
+  },
+  "prop__flyer_2": {
+    "kind": "prop",
+    "tris": 520,
+    "materials": [
+      "E_car_led",
+      "E_headlight",
+      "E_taillight",
+      "E_thr_glow",
+      "Glass",
+      "M_car_#3A3F48",
+      "M_thr"
+    ]
+  },
+  "prop__flyer_3": {
+    "kind": "prop",
+    "tris": 520,
+    "materials": [
+      "E_car_led",
+      "E_headlight",
+      "E_taillight",
+      "E_thr_glow",
+      "Glass",
+      "M_car_#B9C0C8",
+      "M_thr"
+    ]
+  },
+  "prop__flyer_4": {
+    "kind": "prop",
+    "tris": 520,
+    "materials": [
+      "E_car_led",
+      "E_headlight",
+      "E_taillight",
+      "E_thr_glow",
+      "Glass",
+      "M_car_#2E4466",
+      "M_thr"
+    ]
+  },
+  "prop__drone": {
+    "kind": "prop",
+    "tris": 376,
+    "materials": [
+      "E_drone_led",
+      "M_city_composite",
+      "M_parcel",
+      "M_rotor"
+    ]
+  },
+  "prop__maglev_head": {
+    "kind": "prop",
+    "tris": 68,
+    "materials": [
+      "E_headlight",
+      "E_ml_led",
+      "Glass",
+      "M_city_composite",
+      "M_skid"
+    ]
+  },
+  "prop__maglev_car": {
+    "kind": "prop",
+    "tris": 56,
+    "materials": [
+      "E_ml_led",
+      "Glass",
+      "M_city_composite",
+      "M_skid"
+    ]
+  },
+  "prop__hoverboat": {
+    "kind": "prop",
+    "tris": 40,
+    "materials": [
+      "E_hb_glow",
+      "Glass",
+      "M_city_composite"
+    ]
+  },
+  "prop__tree": {
+    "kind": "prop",
+    "tris": 480,
+    "materials": [
+      "M_leafA",
+      "M_leafB",
+      "M_t_pit",
+      "M_trunk"
+    ]
+  },
+  "prop__tree_big": {
+    "kind": "prop",
+    "tris": 480,
+    "materials": [
+      "M_leafA",
+      "M_leafB",
+      "M_t_pit",
+      "M_trunk"
+    ]
+  },
+  "prop__lamp": {
+    "kind": "prop",
+    "tris": 112,
+    "materials": [
+      "E_lamp_led",
+      "M_city_composite",
+      "M_city_steel"
+    ]
+  },
+  "prop__bench": {
+    "kind": "prop",
+    "tris": 36,
+    "materials": [
+      "M_bench_wood",
+      "M_city_composite"
+    ]
+  },
+  "prop__car": {
+    "kind": "prop",
+    "tris": 280,
+    "materials": [
+      "E_car_led",
+      "E_headlight",
+      "E_taillight",
+      "Glass",
+      "M_car_#F1F2F4",
+      "M_tyre"
+    ]
+  },
+  "prop__boat": {
+    "kind": "prop",
+    "tris": 44,
+    "materials": [
+      "Glass",
+      "M_band",
+      "M_city_composite"
+    ]
+  }
+}

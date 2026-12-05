@@ -1,0 +1,298 @@
+{
+  "version": 1,
+  "file": "kit.glb",
+  "bytes": 327648,
+  "contract": "src/lib/city3d.ts (1 unit = 1 cell, Y up, block 0.76, ground floor 0.22, floor 0.16)",
+  "styles": [
+    "glass-tower",
+    "office",
+    "brick-loft",
+    "storefront",
+    "studio",
+    "landmark"
+  ],
+  "roofs": [
+    "flat",
+    "garden",
+    "terrace",
+    "antenna",
+    "billboard",
+    "dome"
+  ],
+  "origins": {
+    "building": "<style>__ground/__floor and roof__*: origin = block ground centre; place at (gx+0.5, base, gy+0.5); ground base 0, floor k base 0.22+0.16*(k-1), roof base 0.22+0.16*(floors-1)",
+    "piece": "road__*, sidewalk__block, park__tile, water__open, quay__edge, lot__for_lease, maglev__track: origin = cell centre at y=0; place at (gx+0.5, 0, gy+0.5)",
+    "plaza": "plaza__center: origin = centre of the 2x2 plaza = (1, 0, 1)",
+    "prop": "prop__*: origin = foot on the ground (trees, lamp, bench, car, boat) or craft centre (flyers, drone, maglev cars, hoverboat)"
+  },
+  "orientation": {
+    "facades": "front-left facade = +Z face, front-right facade = +X face (seen by the +X+Z camera). Sign_Face is on the +Z face of <style>__ground; Logo_Face on the +X face of each part (use the top part's).",
+    "faceUVs": "Sign_Face / Logo_Face / Billboard_Face are single quads with UV (0,0) bottom-left .. (1,1) top-right as seen by the camera.",
+    "road__straight": "lanes along X; rotate 90° about Y for lanes along Z",
+    "road__crosswalk": "lanes along X, zebra across the middle",
+    "quay__edge": "land (quay) along the -X edge of the cell, water elsewhere; rotate about Y for other sides",
+    "maglev__track": "beam along X at height 0.55, one cell long; maglev cars ride on top (y ≈ 0.6)",
+    "vehicles": "flyers / car / maglev / hoverboat / boat face +X (front = +X)"
+  },
+  "materials": {
+    "Brand_Primary": [
+      "glass-tower__ground",
+      "glass-tower__floor",
+      "office__ground",
+      "office__floor",
+      "brick-loft__ground",
+      "brick-loft__floor",
+      "storefront__ground",
+      "storefront__floor",
+      "studio__ground",
+      "studio__floor"
+    ],
+    "Brand_Accent": [
+      "roof__terrace",
+      "roof__billboard",
+      "roof__dome"
+    ],
+    "LED_Brand": [
+      "glass-tower__ground",
+      "glass-tower__floor",
+      "office__ground",
+      "office__floor",
+      "storefront__ground",
+      "storefront__floor",
+      "studio__ground",
+      "studio__floor",
+      "landmark__ground",
+      "landmark__floor",
+      "roof__flat",
+      "roof__garden",
+      "roof__terrace",
+      "roof__antenna",
+      "roof__billboard",
+      "roof__dome"
+    ],
+    "Windows_Lit": [
+      "glass-tower__ground",
+      "glass-tower__floor",
+      "office__ground",
+      "office__floor",
+      "brick-loft__ground",
+      "brick-loft__floor",
+      "storefront__ground",
+      "storefront__floor",
+      "studio__ground",
+      "landmark__ground",
+      "landmark__floor"
+    ],
+    "Glass": [
+      "glass-tower__ground",
+      "glass-tower__floor",
+      "roof__garden",
+      "roof__dome",
+      "prop__flyer_1",
+      "prop__flyer_2",
+      "prop__flyer_3",
+      "prop__flyer_4",
+      "prop__maglev_head",
+      "prop__maglev_car",
+      "prop__hoverboat",
+      "prop__car",
+      "prop__boat"
+    ],
+    "Sign_Face": [
+      "glass-tower__ground",
+      "office__ground",
+      "brick-loft__ground",
+      "storefront__ground",
+      "studio__ground",
+      "landmark__ground",
+      "lot__for_lease"
+    ],
+    "Logo_Face": [
+      "glass-tower__ground",
+      "glass-tower__floor",
+      "office__ground",
+      "office__floor",
+      "brick-loft__ground",
+      "brick-loft__floor",
+      "storefront__ground",
+      "storefront__floor",
+      "studio__ground",
+      "studio__floor",
+      "landmark__ground",
+      "landmark__floor"
+    ],
+    "Billboard_Face": [
+      "roof__billboard"
+    ]
+  },
+  "nodes": {
+    "glass-tower__ground": {
+      "kind": "ground",
+      "tris": 598
+    },
+    "glass-tower__floor": {
+      "kind": "floor",
+      "tris": 466
+    },
+    "office__ground": {
+      "kind": "ground",
+      "tris": 332
+    },
+    "office__floor": {
+      "kind": "floor",
+      "tris": 342
+    },
+    "brick-loft__ground": {
+      "kind": "ground",
+      "tris": 496
+    },
+    "brick-loft__floor": {
+      "kind": "floor",
+      "tris": 1290
+    },
+    "storefront__ground": {
+      "kind": "ground",
+      "tris": 520
+    },
+    "storefront__floor": {
+      "kind": "floor",
+      "tris": 438
+    },
+    "studio__ground": {
+      "kind": "ground",
+      "tris": 286
+    },
+    "studio__floor": {
+      "kind": "floor",
+      "tris": 234
+    },
+    "landmark__ground": {
+      "kind": "ground",
+      "tris": 832
+    },
+    "landmark__floor": {
+      "kind": "floor",
+      "tris": 1054
+    },
+    "roof__flat": {
+      "kind": "roof",
+      "tris": 1040
+    },
+    "roof__garden": {
+      "kind": "roof",
+      "tris": 1144
+    },
+    "roof__terrace": {
+      "kind": "roof",
+      "tris": 900
+    },
+    "roof__antenna": {
+      "kind": "roof",
+      "tris": 692
+    },
+    "roof__billboard": {
+      "kind": "roof",
+      "tris": 286
+    },
+    "roof__dome": {
+      "kind": "roof",
+      "tris": 836
+    },
+    "road__straight": {
+      "kind": "piece",
+      "tris": 120
+    },
+    "road__crosswalk": {
+      "kind": "piece",
+      "tris": 228
+    },
+    "road__cross": {
+      "kind": "piece",
+      "tris": 820
+    },
+    "sidewalk__block": {
+      "kind": "piece",
+      "tris": 168
+    },
+    "park__tile": {
+      "kind": "piece",
+      "tris": 916
+    },
+    "water__open": {
+      "kind": "piece",
+      "tris": 12
+    },
+    "quay__edge": {
+      "kind": "piece",
+      "tris": 192
+    },
+    "lot__for_lease": {
+      "kind": "piece",
+      "tris": 606
+    },
+    "plaza__center": {
+      "kind": "piece",
+      "tris": 2728
+    },
+    "maglev__track": {
+      "kind": "piece",
+      "tris": 84
+    },
+    "prop__flyer_1": {
+      "kind": "prop",
+      "tris": 520
+    },
+    "prop__flyer_2": {
+      "kind": "prop",
+      "tris": 520
+    },
+    "prop__flyer_3": {
+      "kind": "prop",
+      "tris": 520
+    },
+    "prop__flyer_4": {
+      "kind": "prop",
+      "tris": 520
+    },
+    "prop__drone": {
+      "kind": "prop",
+      "tris": 376
+    },
+    "prop__maglev_head": {
+      "kind": "prop",
+      "tris": 68
+    },
+    "prop__maglev_car": {
+      "kind": "prop",
+      "tris": 56
+    },
+    "prop__hoverboat": {
+      "kind": "prop",
+      "tris": 40
+    },
+    "prop__tree": {
+      "kind": "prop",
+      "tris": 480
+    },
+    "prop__tree_big": {
+      "kind": "prop",
+      "tris": 480
+    },
+    "prop__lamp": {
+      "kind": "prop",
+      "tris": 112
+    },
+    "prop__bench": {
+      "kind": "prop",
+      "tris": 36
+    },
+    "prop__car": {
+      "kind": "prop",
+      "tris": 280
+    },
+    "prop__boat": {
+      "kind": "prop",
+      "tris": 44
+    }
+  }
+}
