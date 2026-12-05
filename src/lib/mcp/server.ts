@@ -10,9 +10,9 @@ import { renderRoomPreview } from "@/lib/render-preview";
 import { sanitizeSvg, SvgRejected } from "@/lib/svg-sanitize";
 import { MCP_TOOL_EXTENSIONS } from "@/extensions/mcp-registry";
 import { freshUser, getOwnDraft, getStatus, roomBrief, STATUS_MEANING, summarizeVersion, urls, worldSnapshot } from "./agent-service";
-import { EXAMPLE_ROOM } from "./example-room";
+import { EXAMPLE_BRAND, EXAMPLE_ROOM } from "./example-room";
 
-const SERVER_INSTRUCTIONS = `Vibe Tribe is an isometric world map where every business owns one square room. You are building the room for the account you are linked to.
+const SERVER_INSTRUCTIONS = `Vibe Tribe is a premium business district on an isometric map: every brand (a law firm, a bank, a florist, a creator, a SaaS) owns one square plot with its own pavilion. The district is neutral; the brand supplies the colour. You are building the room for the account you are linked to.
 Flow: get_status -> (if unpaid, ask the owner, then simulate_listing_payment) -> get_room_brief -> interview the owner with the profile questions -> design an SVG room on the 512x512 template -> preview_room (you get a PNG back; look at it and fix issues) -> create_room_draft -> show the owner -> submit_for_review.
 Drafts are private until an admin approves them. Never invent facts, metrics or contact details about the owner's business: ask.`;
 
@@ -142,6 +142,12 @@ export function createMcpServer(authUser: User, origin: string): McpServer {
       const q = brief.profile.questions.map((x) => `- ${x.field}${x.required ? " (required)" : ""}: ${x.ask}`).join("\n");
       const summary = [
         "ROOM BRIEF",
+        `Look: ${brief.look.summary}`,
+        `Night: ${brief.look.night}`,
+        `Day: ${brief.look.day}`,
+        `Do: ${brief.look.do.join("; ")}. Avoid: ${brief.look.avoid.join("; ")}.`,
+        `Brand kit: ${brief.brandKit.what} ${brief.brandKit.useInArt}`,
+        "",
         `Canvas ${brief.canvas.width}x${brief.canvas.height}, transparent. Floor diamond: ${brief.floor.polygon}.`,
         `Iso helper: ${brief.isoHelper}`,
         "",
@@ -156,7 +162,7 @@ export function createMcpServer(authUser: User, origin: string): McpServer {
       ].join("\n");
       const content: CallToolResult["content"] = [{ type: "text", text: summary }];
       try {
-        const pv = await renderRoomPreview({ art: { kind: "svg", svg: EXAMPLE_ROOM.svg }, mainframe: EXAMPLE_ROOM.mainframe, label: "EXAMPLE", title: "Example room" });
+        const pv = await renderRoomPreview({ art: { kind: "svg", svg: EXAMPLE_ROOM.svg }, mainframe: EXAMPLE_ROOM.mainframe, label: "EXAMPLE", title: "Lumen Studio (example)", brand: EXAMPLE_BRAND.primary });
         content.push({ type: "image", data: pv.png.toString("base64"), mimeType: "image/png" });
       } catch (e) {
         console.error("[mcp] example preview failed", e);
@@ -188,26 +194,27 @@ export function createMcpServer(authUser: User, origin: string): McpServer {
     {
       title: "Preview a room (returns an image)",
       description:
-        "Renders a room to PNG and returns it as an IMAGE so you can see it: the art on the dark world canvas, with the slab the world adds underneath, dashed neighbour tiles, and the mainframe hotspot outlined in teal. Also runs template checks (transparent background, nothing below the floor, floor filled, mainframe box wraps something) and lists what to fix. Pass either { svg, mainframe } to dry-run without saving, or { versionId } to preview a saved draft. Use it after every significant change, before create_room_draft and before submit_for_review.",
+        "Renders a room to PNG and returns it as an IMAGE so you can see it: the art standing on the world's night plinth (dark glass with a light edge in the brand colour), dim neighbour plots, and the mainframe hotspot outlined in teal. Also runs template checks (transparent background, nothing below the floor, floor filled, mainframe box wraps something) and lists what to fix. Pass either { svg, mainframe, brand } to dry-run without saving, or { versionId } to preview a saved draft (its profile.brand colours the edge). Use it after every significant change, before create_room_draft and before submit_for_review.",
       inputSchema: {
         versionId: z.string().optional().describe("A saved version id (ver_...) from create_room_draft or list_my_drafts"),
         svg: z.string().optional().describe("Raw SVG to dry-run (not saved)"),
         mainframe: MainframeSchema.optional().describe("Mainframe bounding box for the dry-run { x, y, w, h } in canvas px"),
         title: z.string().max(60).optional().describe("Optional business name to label the preview"),
+        brand: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional().describe("Brand primary colour #RRGGBB for the plinth light edge (defaults to gold #F2C06B)"),
       },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    safe(async (args: { versionId?: string; svg?: string; mainframe?: z.infer<typeof MainframeSchema>; title?: string }) => {
+    safe(async (args: { versionId?: string; svg?: string; mainframe?: z.infer<typeof MainframeSchema>; title?: string; brand?: string }) => {
       let preview;
       let caption: string;
       if (args.versionId) {
         const { version } = await getOwnDraft(await me(), args.versionId);
         const art = version.artKind === "png" && version.artPng ? { kind: "png" as const, png: version.artPng } : { kind: "svg" as const, svg: version.artSvg ?? "" };
-        preview = await renderRoomPreview({ art, mainframe: version.mainframe, label: `${version.status.replace("_", " ").toUpperCase()} · v${version.version}`, title: version.profile.name });
+        preview = await renderRoomPreview({ art, mainframe: version.mainframe, label: `${version.status.replace("_", " ").toUpperCase()} · v${version.version}`, title: version.profile.name, brand: version.profile.brand?.primary });
         caption = `Preview of ${version.profile.name} v${version.version} (${version.id}), status: ${version.status}.`;
       } else if (args.svg) {
         const clean = sanitizeSvg(args.svg);
-        preview = await renderRoomPreview({ art: { kind: "svg", svg: clean }, mainframe: args.mainframe ?? null, label: "DRY RUN", title: args.title });
+        preview = await renderRoomPreview({ art: { kind: "svg", svg: clean }, mainframe: args.mainframe ?? null, label: "DRY RUN", title: args.title, brand: args.brand });
         caption = `Dry-run preview (not saved).${args.mainframe ? "" : " Tip: pass mainframe { x, y, w, h } to check the hotspot too."}`;
       } else {
         return { isError: true, content: [{ type: "text", text: "Pass either versionId (a saved draft) or svg (+ mainframe) to dry-run." }] };
@@ -216,7 +223,7 @@ export function createMcpServer(authUser: User, origin: string): McpServer {
       return {
         content: [
           { type: "image", data: preview.png.toString("base64"), mimeType: "image/png" },
-          { type: "text", text: `${caption}\n${checks}\nLook at the image critically: is the business obvious at a glance, is the name on a sign, is the mainframe clear? Static render: CSS/SMIL animation is not shown here but plays on the map.` },
+          { type: "text", text: `${caption}\n${checks}\nLook at the image critically: does it read as a premium branded pavilion or storefront, is the business obvious at a glance, is the name on a sign in the brand colour, is the mainframe clear? Static render: CSS/SMIL animation is not shown here but plays on the map.` },
         ],
       };
     }),
@@ -228,7 +235,7 @@ export function createMcpServer(authUser: User, origin: string): McpServer {
     {
       title: "Save the room as a private draft",
       description:
-        "Saves the owner's room as a new PRIVATE draft version (only the owner and admins can see it): { profile, mainframe, svg }. The profile is shown when visitors tap the mainframe; fill it with the owner's real answers only. The mainframe is the bounding box { x, y, w, h } of the computer/screen in your SVG, in 512x512 canvas px. Returns the version id and links. Afterwards call preview_room { versionId } and, once the owner approves, submit_for_review.",
+        "Saves the owner's room as a new PRIVATE draft version (only the owner and admins can see it): { profile, mainframe, svg }. The profile is shown when visitors tap the mainframe; fill it with the owner's real answers only, including profile.brand { primary, accent?, logo? } (the world uses it for the sign glow, plinth edge and profile card). The mainframe is the bounding box { x, y, w, h } of the computer/screen in your SVG, in 512x512 canvas px. Returns the version id and links. Afterwards call preview_room { versionId } and, once the owner approves, submit_for_review.",
       inputSchema: {
         profile: ProfileSchema.describe("The public business profile (see get_room_brief -> profile.schema)"),
         mainframe: MainframeSchema.describe("Mainframe hotspot bounding box in canvas px"),
@@ -335,8 +342,8 @@ Follow these steps with the vibetribe tools:
 1. Call get_status. If membership is unpaid, ask me whether to pay the simulated $10 listing fee (no real money) and only then call simulate_listing_payment with confirm=true.
 2. Call get_room_brief and read the template, art rules, palette and example room.
 3. Interview me with the profile questions, two or three at a time. Use only my answers; never invent numbers, quotes or contact details. Required: name, tagline, ownerName, category, country, story, cta (label + URL).
-4. Design a 512x512 SVG room on the 2:1 isometric floor diamond that makes my business obvious at a glance: themed props, a sign with the name in #F2C06B, a mainframe (computer/terminal/screen, screen in #72C6BD), #F4F1E9 outlines, light from the upper left, shadows down-right, transparent background, nothing drawn below the floor. A little CSS/SMIL animation is welcome.
-5. Call preview_room with { svg, mainframe } and look at the image. Fix every reported check and anything that looks off, then preview again.
+4. Ask for my brand colours (primary hex, optional accent) and logo if I have one. Design a 512x512 SVG room on the 2:1 isometric floor diamond as a premium branded pavilion or storefront in a business district (not a game): clean architecture, glass, warm interior light, furniture for my industry, my name on a sign in my brand colour, and a mainframe (computer/terminal/screen visitors tap, screen in #72C6BD). Light from the upper left, shadows down-right, transparent background, nothing drawn below the floor. Subtle motion is welcome (a glow breathing, light sweeping across glass).
+5. Call preview_room with { svg, mainframe, brand } and look at the image. Fix every reported check and anything that looks off, then preview again.
 6. Call create_room_draft { profile, mainframe, svg }, then preview_room { versionId } and show me the result.
 7. When I say it's good, call submit_for_review and tell me where to follow it (${u.dashboard}).`,
           },
