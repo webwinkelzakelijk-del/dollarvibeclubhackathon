@@ -4,10 +4,10 @@ import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/db";
 import type { RoomVersion, User } from "@/db/schema";
 import { HttpError } from "@/lib/auth";
-import { MainframeSchema, ProfileSchema } from "@/lib/profile";
+import { BrandSchema, MainframeSchema, ProfileSchema } from "@/lib/profile";
 import { ART_RULES, FLOOR, FLOOR_POLYGON, PALETTE, PLAZA_CELLS, ROOM_CANVAS, SLAB_HEIGHT } from "@/lib/room-template";
 import { getRoomByOwner, getVersionForViewer, listLiveRooms, listVersionsForOwner, openSlots } from "@/lib/rooms";
-import { EXAMPLE_ROOM, ISO_HELPER } from "./example-room";
+import { EXAMPLE_BRAND, EXAMPLE_ROOM, ISO_HELPER } from "./example-room";
 
 /**
  * Shared "agent gateway" logic for the MCP server and the /api/v1 REST API,
@@ -157,6 +157,7 @@ const QUESTION_TEXT: Record<string, string> = {
   contact: "How can visitors reach you (email and/or a contact URL)?",
   featuredWork: "Any featured work to show (up to 6: title, one-line description, link)?",
   website: "Your website URL?",
+  brand: "What are your brand colours (primary hex like #3B82F6, optional accent)? Do you have a square logo (SVG preferred) to put on your sign?",
 };
 
 function isOptional(s: z.ZodType): boolean {
@@ -190,6 +191,7 @@ export const EXAMPLE_PROFILE = {
   contact: { email: "hello@example.com", label: "Email Sam" },
   featuredWork: [{ title: "The Pebble", description: "Our bestselling oak lamp.", url: "https://example.com/pebble" }],
   website: "https://example.com",
+  brand: EXAMPLE_BRAND,
 };
 
 export function roomBrief(origin: string) {
@@ -200,6 +202,20 @@ export function roomBrief(origin: string) {
     slabHeight: SLAB_HEIGHT,
     isoHelper: ISO_HELPER,
     palette: PALETTE,
+    look: {
+      summary:
+        "Vibe Tribe is a premium business district, not a game. Every plot is the same neutral plinth; your room is a branded glass pavilion or storefront standing on it, and your brand supplies the colour.",
+      night: "Default view: dark-glass plinths with a thin light edge (your brand colour) on a calm navy ground; your sign and accent walls glow in your brand colour; warm interior light.",
+      day: "The same district as a warm-white architect's scale model (white plinths, slate sides, light concrete paths). The world blends between the two with a real-time day/night cycle, so design for both: clean materials, readable sign, warm interior.",
+      do: ["glass facades with thin light frames", "your name/logo on a fascia sign in your brand colour", "furniture and fittings for your industry (desk, counter, shelving, screens)", "warm interior light", "subtle motion: a breathing glow, light sweeping across glass", "one or two small human silhouettes for scale"],
+      avoid: ["fantasy terrain, rocks or grass slabs", "cartoon or game-style props", "busy full-colour backgrounds", "drawing the plinth or anything below the floor"],
+    },
+    brandKit: {
+      what: "profile.brand = { primary: '#RRGGBB', accent?: '#RRGGBB', logo?: 'data:image/svg+xml;base64,...' }. The world uses it for the room's sign glow, the plinth's light edge on hover/selection, the profile card accent and share cards. Without a brand kit the world falls back to gold #F2C06B.",
+      schema: z.toJSONSchema(BrandSchema, { io: "input" }),
+      example: EXAMPLE_BRAND,
+      useInArt: "Use brand.primary for the fascia/sign and accent walls in your SVG too, so the room and its plinth edge match.",
+    },
     artRules: [...ART_RULES],
     mainframe: {
       what: "The computer / terminal / screen visitors tap to open your profile. Declare its bounding box in canvas px.",
@@ -215,8 +231,8 @@ export function roomBrief(origin: string) {
     workflow: [
       "1. get_status: check membership + existing drafts.",
       "2. Interview the owner with profile.questions (a couple at a time). Never invent facts, metrics or contact details.",
-      "3. Design the room as SVG on the template: floor diamond, props that say what the business is, a sign with the name, and the mainframe.",
-      "4. preview_room with { svg, mainframe } to SEE it; fix any reported checks.",
+      "3. Design the room as SVG on the template: a branded pavilion or storefront on the floor diamond, fittings that say what the business is, the name on a sign in the brand colour, and the mainframe.",
+      "4. preview_room with { svg, mainframe, brand } to SEE it on its plinth; fix any reported checks.",
       "5. create_room_draft { profile, mainframe, svg } -> private draft.",
       "6. Show the owner, then submit_for_review. An admin approves it onto the world map.",
     ],

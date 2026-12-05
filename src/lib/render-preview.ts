@@ -160,42 +160,40 @@ function warningsFor(c: PreviewChecks, mainframe: Mainframe | null): string[] {
   return w;
 }
 
-/** World slab under the floor: stone band + earth layer, left face lit (key light upper-left). */
-function slabSvg(S: number): string {
-  const band = Math.round(S * 0.42);
+export const DEFAULT_BRAND = "#F2C06B";
+const HEX = /^#[0-9a-fA-F]{6}$/;
+export const safeBrand = (c?: string | null) => (c && HEX.test(c) ? c : DEFAULT_BRAND);
+
+/**
+ * The world's night plinth under the floor: dark glass sides and a thin light edge in the
+ * room's brand colour (gold fallback), with a soft reflection on the navy ground.
+ */
+function plinthSvg(S: number, brand: string): string {
   const L = FLOOR.left;
   const Bm = FLOOR.bottom;
   const R = FLOOR.right;
-  const face = (a: { x: number; y: number }, b: { x: number; y: number }, d0: number, d1: number, fill: string) =>
-    `<polygon points="${a.x},${a.y + d0} ${b.x},${b.y + d0} ${b.x},${b.y + d1} ${a.x},${a.y + d1}" fill="${fill}"/>`;
-  const joints = (a: { x: number; y: number }, b: { x: number; y: number }, stroke: string) => {
-    const out: string[] = [];
-    for (let i = 1; i < 8; i++) {
-      const t = i / 8 + (i % 2 ? 0.02 : -0.02);
-      const x = a.x + (b.x - a.x) * t;
-      const y = a.y + (b.y - a.y) * t;
-      out.push(`<line x1="${x}" y1="${y + 1}" x2="${x}" y2="${y + band - 1}" stroke="${stroke}" stroke-width="1.2"/>`);
-    }
-    return out.join("");
-  };
-  const rocks = (a: { x: number; y: number }, b: { x: number; y: number }, fill: string) => {
-    const out: string[] = [];
-    for (let i = 0; i < 6; i++) {
-      const t = (i + 0.5) / 6;
-      const x = a.x + (b.x - a.x) * t;
-      const y = a.y + (b.y - a.y) * t + band + (S - band) * (i % 2 ? 0.6 : 0.4);
-      out.push(`<ellipse cx="${x}" cy="${y}" rx="${7 + (i % 3) * 2}" ry="3.2" fill="${fill}"/>`);
-    }
-    return out.join("");
-  };
-  return `<g>
-    ${face(L, Bm, band, S, "#8A6643")}${face(Bm, R, band, S, "#664A30")}
-    ${rocks(L, Bm, "#6E4F33")}${rocks(Bm, R, "#4F3925")}
-    ${face(L, Bm, 0, band, "#8E9DAA")}${face(Bm, R, 0, band, "#677785")}
-    ${joints(L, Bm, "#6B7A87")}${joints(Bm, R, "#4E5C69")}
-    <polyline points="${L.x},${L.y} ${L.x},${L.y + S} ${Bm.x},${Bm.y + S} ${R.x},${R.y + S} ${R.x},${R.y}" fill="none" stroke="#0B0F15" stroke-width="1.6" stroke-linejoin="round"/>
-    <line x1="${Bm.x}" y1="${Bm.y}" x2="${Bm.x}" y2="${Bm.y + S}" stroke="#0B0F15" stroke-opacity="0.5" stroke-width="1.2"/>
-  </g>`;
+  const T = FLOOR.top;
+  return `<defs>
+    <linearGradient id="pl-l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#26303C"/><stop offset="1" stop-color="#121820"/></linearGradient>
+    <linearGradient id="pl-r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#19212B"/><stop offset="1" stop-color="#0C1117"/></linearGradient>
+    <filter id="pl-blur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="10"/></filter>
+    <filter id="pl-glow" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="3.5"/></filter>
+  </defs>
+  <polygon points="${L.x},${L.y + S + 6} ${Bm.x},${Bm.y + S + 6} ${R.x},${R.y + S + 6} ${Bm.x},${Bm.y + S - 40}" fill="${brand}" opacity="0.22" filter="url(#pl-blur)"/>
+  <polygon points="${L.x},${L.y} ${Bm.x},${Bm.y} ${Bm.x},${Bm.y + S} ${L.x},${L.y + S}" fill="url(#pl-l)"/>
+  <polygon points="${Bm.x},${Bm.y} ${R.x},${R.y} ${R.x},${R.y + S} ${Bm.x},${Bm.y + S}" fill="url(#pl-r)"/>
+  <polyline points="${L.x},${L.y + S} ${Bm.x},${Bm.y + S} ${R.x},${R.y + S}" fill="none" stroke="${brand}" stroke-opacity="0.35" stroke-width="1.2"/>
+  <line x1="${Bm.x}" y1="${Bm.y}" x2="${Bm.x}" y2="${Bm.y + S}" stroke="#F4F1E9" stroke-opacity="0.12" stroke-width="1"/>
+  <polygon points="${T.x},${T.y} ${R.x},${R.y} ${Bm.x},${Bm.y} ${L.x},${L.y}" fill="none" stroke="${brand}" stroke-width="5" opacity="0.5" filter="url(#pl-glow)"/>`;
+}
+
+/** The plinth's front light edge, drawn over the art so it reads crisp. */
+function plinthEdgeSvg(brand: string): string {
+  const L = FLOOR.left;
+  const Bm = FLOOR.bottom;
+  const R = FLOOR.right;
+  return `<polyline points="${L.x},${L.y} ${Bm.x},${Bm.y} ${R.x},${R.y}" fill="none" stroke="${brand}" stroke-width="5" opacity="0.55" filter="url(#pl-glow)"/>
+  <polyline points="${L.x},${L.y} ${Bm.x},${Bm.y} ${R.x},${R.y}" fill="none" stroke="${brand}" stroke-width="1.8" stroke-linejoin="round"/>`;
 }
 
 export type PreviewInput = {
@@ -203,6 +201,8 @@ export type PreviewInput = {
   mainframe?: Mainframe | null;
   label?: string; // e.g. "DRAFT · v3"
   title?: string; // business name
+  /** Brand primary colour (#RRGGBB) for the plinth edge; falls back to gold. */
+  brand?: string | null;
   /** Output width in px (default 600; keep small for 512 MiB instances). */
   width?: number;
 };
@@ -240,9 +240,10 @@ export async function renderRoomPreview(input: PreviewInput): Promise<RoomPrevie
   const vb = { x: -84, y: -64, w: 680, h: 640 };
   const S = SLAB_HEIGHT;
   const ghost = (dx: number, dy: number) =>
-    `<polygon points="${[FLOOR.top, FLOOR.right, FLOOR.bottom, FLOOR.left].map((p) => `${p.x + dx},${p.y + dy}`).join(" ")}" fill="none" stroke="${PALETTE.shadows}" stroke-width="1.2" stroke-dasharray="5 7" opacity="0.55"/>`;
+    `<polygon points="${[FLOOR.top, FLOOR.right, FLOOR.bottom, FLOOR.left].map((p) => `${p.x + dx},${p.y + dy}`).join(" ")}" fill="#121922" stroke="#2A3442" stroke-width="1.2" opacity="0.7"/>`;
   const dots: string[] = [];
-  for (let y = vb.y + 16; y < vb.y + vb.h; y += 32) for (let x = vb.x + 16; x < vb.x + vb.w; x += 32) dots.push(`<circle cx="${x}" cy="${y}" r="1" fill="#1D2633"/>`);
+  for (let y = vb.y + 16; y < vb.y + vb.h; y += 32) for (let x = vb.x + 16; x < vb.x + vb.w; x += 32) dots.push(`<circle cx="${x}" cy="${y}" r="0.9" fill="#1A222D"/>`);
+  const brand = safeBrand(input.brand);
 
   const mf = mainframe
     ? `<g>
@@ -262,16 +263,18 @@ export async function renderRoomPreview(input: PreviewInput): Promise<RoomPrevie
   <rect x="${vb.x}" y="${vb.y}" width="${vb.w}" height="${vb.h}" fill="${PALETTE.canvas}"/>
   ${dots.join("")}
   ${ghost(-256, -128)}${ghost(256, -128)}${ghost(-256, 128)}${ghost(256, 128)}
-  <!-- slab drawn by the world renderer: blue-grey stone band over brown earth (concept 10) -->
-  ${slabSvg(S)}
+  <!-- night plinth drawn by the world renderer: dark glass + brand-coloured light edge -->
+  ${plinthSvg(S, brand)}
   <polygon points="${FLOOR_POLYGON}" fill="#151C25" stroke="${PALETTE.shadows}" stroke-width="1" stroke-dasharray="4 6"/>
   <image x="0" y="0" width="${W}" height="${H}" xlink:href="data:image/png;base64,${roomPng.toString("base64")}"/>
+  ${plinthEdgeSvg(brand)}
   ${violationsPng ? `<image x="0" y="0" width="${W}" height="${H}" xlink:href="data:image/png;base64,${violationsPng.toString("base64")}"/>` : ""}
   ${mf}
   <text x="${vb.x + 20}" y="${vb.y + 30}" font-family="Geist, sans-serif" font-size="12" font-weight="700" letter-spacing="2.4" fill="${PALETTE.signs}">VIBE TRIBE · ${label}</text>
+  <circle cx="${vb.x + vb.w - 160}" cy="${vb.y + 63}" r="5" fill="${brand}" stroke="#F4F1E9" stroke-opacity="0.5"/>
   <text x="${vb.x + 20}" y="${vb.y + 54}" font-family="Geist, sans-serif" font-size="20" font-weight="600" fill="${PALETTE.outline}">${title}</text>
   ${warnBadge}
-  <text x="${vb.x + 20}" y="${vb.y + vb.h - 16}" font-family="Geist, sans-serif" font-size="10.5" fill="#6E7C8A">512×512 canvas · dashed diamonds = neighbour tiles · slab added by the world</text>
+  <text x="${vb.x + 20}" y="${vb.y + vb.h - 16}" font-family="Geist, sans-serif" font-size="10.5" fill="#6E7C8A">512×512 canvas · neighbour plots shown dim · plinth + brand edge added by the world</text>
 </svg>`;
 
   const outW = input.width ?? 600;
