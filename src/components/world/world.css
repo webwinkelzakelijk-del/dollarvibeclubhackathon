@@ -2887,3 +2887,76 @@ html:has(.vt-world) body {
 .vt-room.is-city.is-dimmed {
   opacity: 0.22;
 }
+
+/* ---- quality tiers (data-quality on .vt-world, set by the host) ---- */
+.vt-world[data-quality="low"] .vt-mote,
+.vt-world[data-quality="low"] .vt-room-glow,
+.vt-world[data-quality="low"] .vt-plaza-glow {
+  display: none;
+}
+.vt-world[data-quality="low"] :is(.vt-lot, .vt-ripple, .vt-spray, .vt-arch-sweep, .vt-live-dot, .vt-hotspot-hint > span),
+.vt-world[data-quality="medium"] :is(.vt-arch-sweep) {
+  animation: none !important;
+}
+.vt-world[data-quality="low"] :is(.vt-pl-edge, .pz-arch-edge, .vt-pill-btn i, .vt-label-dot) {
+  filter: none !important;
+  box-shadow: none !important;
+}
+.vt-world[data-quality="low"] .vt-ground {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.vt-world:is([data-quality="low"], [data-quality="medium"]) .vt-decor {
+  background-image: url("/world/decor.webp");
+}
+.vt-world[data-quality="medium"] .vt-mote:nth-child(2n) {
+  display: none;
+}
+
+/* quality control in the tools rail */
+.vt-quality {
+  position: relative;
+}
+.vt-quality-btn span {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+.vt-quality-menu {
+  position: absolute;
+  right: calc(100% + 8px);
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 150px;
+  padding: 6px;
+  border-radius: 14px;
+  background: rgba(16, 21, 29, 0.96);
+  border: 1px solid var(--vt-line);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
+  animation: vt-toast-in 0.18s ease both;
+}
+.vt-quality-menu button {
+  text-align: left;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #f4f1e9;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.vt-quality-menu button:hover {
+  background: rgba(244, 241, 233, 0.08);
+}
+.vt-quality-menu button.is-on {
+  color: var(--vt-gold);
+}
+
+/* logo mark in the wordmark */
+.vt-logo-mark {
+  width: 22px;
+  height: 22px;
+  margin: -3px 0;
+}

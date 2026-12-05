@@ -7,7 +7,6 @@ import { WorldContext } from "@/extensions/world-context";
 import type { WorldEvent } from "@/lib/events";
 import { CameraController, type CameraState as CamState } from "./camera";
 import {
-  ART_SCALE,
   cellCenter,
   cellTop,
   inPolygon,
@@ -46,18 +45,30 @@ const targetKey = (t: Target) => (!t ? "" : t.kind === "room" ? `r:${t.slug}` : 
 const PLAZA_BOX = plazaArtBox();
 const PLAZA_Z = zIndexOf(0.5, 0.5);
 /** Plaza hit area in its 1024-canvas coordinates (floor diamond + arch). */
+/** Plaza hit area in its 1024-canvas coordinates: the floor diamond + its own sides only, so rooms behind the arch stay tappable. */
 const PLAZA_HIT: ReadonlyArray<readonly [number, number]> = [
-  [0, 768],
-  [330, 610],
-  [330, 300],
-  [694, 300],
-  [694, 610],
+  [512, 512],
   [1024, 768],
-  [512, 1024 + SLAB_H],
+  [1024, 768 + 56],
+  [512, 1024 + 56],
+  [0, 768 + 56],
+  [0, 768],
 ];
 const PLAZA_SCALE = (PLAZA_BOX.width / 1024) * PLOT;
 /** the plaza is drawn at PLOT size too, centred on its 2x2 block (canvas centre 512,768) */
 const PLAZA_OFF = { x: (1 - PLOT) * 512 * (PLAZA_BOX.width / 1024), y: (1 - PLOT) * 768 * (PLAZA_BOX.width / 1024) };
+type Quality = "low" | "medium" | "high";
+type QualityPref = Quality | "auto";
+/** First guess from the device; refined by a 2 s fps probe. */
+function detectQuality(): Quality {
+  const n = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
+  const mem = n.deviceMemory ?? 8;
+  const cores = n.hardwareConcurrency ?? 8;
+  if (n.connection?.saveData || window.matchMedia("(prefers-reduced-motion: reduce)").matches || mem <= 2 || cores <= 2) return "low";
+  if (mem <= 4 || cores <= 4) return "medium";
+  return "high";
+}
+
 /**
  * City mode: estimated building height in world px above the footprint's top vertex
  * (base floors + one floor per tower tile + roof). Lane K's exact metrics can replace this.
@@ -191,6 +202,46 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
   useLayoutEffect(() => {
     cityModeRef.current = cityMode;
   }, [cityMode]);
+  /* ----------------------------- render quality (host-owned tier) ----------------------------- */
+  const [qualityPref, setQualityPref] = useState<QualityPref>("auto");
+  const [qualityAuto, setQualityAuto] = useState<Quality>("medium");
+  const quality: Quality = qualityPref === "auto" ? qualityAuto : qualityPref;
+  const [qualityOpen, setQualityOpen] = useState(false);
+  useEffect(() => {
+    try {
+      const v = localStorage.getItem("vt_quality") as QualityPref | null;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- persisted client preference
+      if (v && ["auto", "low", "medium", "high"].includes(v)) setQualityPref(v);
+    } catch {}
+    const first = detectQuality();
+    setQualityAuto(first);
+    // 2 s fps probe once the world has settled: downgrade the auto tier on slow machines
+    let frames = 0;
+    let raf = 0;
+    let start = 0;
+    const probe = (t: number) => {
+      if (!start) start = t;
+      frames++;
+      if (t - start < 2000) raf = requestAnimationFrame(probe);
+      else {
+        const fps = (frames * 1000) / (t - start);
+        if (!document.hidden) setQualityAuto((q) => (fps < 24 ? "low" : fps < 42 && q === "high" ? "medium" : q));
+      }
+    };
+    const t = window.setTimeout(() => (raf = requestAnimationFrame(probe)), 2500);
+    return () => {
+      clearTimeout(t);
+      cancelAnimationFrame(raf);
+    };
+  }, []);
+  const chooseQuality = (q: QualityPref) => {
+    setQualityPref(q);
+    setQualityOpen(false);
+    try {
+      localStorage.setItem("vt_quality", q);
+    } catch {}
+  };
+
   const [daylightAuto, setDaylightAuto] = useState(0);
   const [daylightOverride, setDaylightOverride] = useState<number | null>(null);
   const daylight = daylightOverride ?? daylightAuto;
@@ -340,6 +391,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
     tick();
     const fromUrl = daylightFromUrl(window.location.search);
     if (fromUrl != null) setDaylightOverride(fromUrl);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- clock is client-only
     setClockReady(true);
     const t = window.setInterval(tick, 60_000);
     return () => clearInterval(t);
@@ -357,6 +409,10 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
       if (!im.getAttribute("src") && (v === "single" || (v === "night" && daylight < 1) || (v === "day" && daylight > 0))) im.src = im.dataset.src!;
     });
   }, [daylight, clockReady]);
+
+  useEffect(() => {
+    worldRef.current?.setAttribute("data-quality", quality);
+  }, [quality]);
 
   // pause every CSS animation while the tab is hidden
   useEffect(() => {
@@ -868,8 +924,9 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
       highlight,
       daylight,
       setDaylightOverride,
+      quality,
     }),
-    [rooms, bySlug, viewer, refresh, cameraApi, focused, profile, enterRoom, exitRoom, openProfile, closeProfile, toast, highlight, daylight],
+    [rooms, bySlug, viewer, refresh, cameraApi, focused, profile, enterRoom, exitRoom, openProfile, closeProfile, toast, highlight, daylight, quality],
   );
 
   /* ---------------------------------------------- render ---------------------------------------------- */
@@ -1017,12 +1074,13 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
                     lod={focused === r.slug ? (profile ? 1 : 2) : lodTier}
                     revealDelay={Math.round(dist * 110)}
                     assets={slabAssets}
+                    hiDpi={quality === "high"}
                     Exterior={Exterior}
                     zoom={cityZoom}
                   />
                 );
               })}
-              {!cityMode && <Decor rooms={rooms} lots={lots} sheet={assets.decor} />}
+              {!cityMode && <Decor rooms={rooms} lots={lots} sheet={assets.decor} quality={quality} />}
             </div>
 
             {/* per-room overlays above all art, following the tower height: the host's name pill + plugin TileOverlays.
@@ -1145,7 +1203,9 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
                 else void camera.flyTo(fitCam());
               }}
             >
-              <ArchGlyph /> Vibe Tribe
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img className="vt-logo-mark" src="/brand/vibe-tribe-mark.svg" alt="" width={24} height={24} />
+              Vibe Tribe
             </Link>
             {focusedRoom ? (
               <div className="vt-title-row">
@@ -1199,6 +1259,20 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
             </button>
           )}
           {hudFor("bottom-right")}
+          <div className={`vt-quality${qualityOpen ? " is-open" : ""}`}>
+            <button className="vt-daylight vt-quality-btn" onClick={() => setQualityOpen((o) => !o)} aria-expanded={qualityOpen} aria-label={`Render quality: ${qualityPref}`} title={`Quality: ${qualityPref === "auto" ? `Auto (${quality})` : qualityPref}`}>
+              <span>{qualityPref === "auto" ? "A" : qualityPref[0].toUpperCase()}</span>
+            </button>
+            {qualityOpen && (
+              <div className="vt-quality-menu" role="menu" aria-label="Render quality">
+                {(["auto", "low", "medium", "high"] as const).map((q) => (
+                  <button key={q} role="menuitemradio" aria-checked={qualityPref === q} className={qualityPref === q ? "is-on" : ""} onClick={() => chooseQuality(q)}>
+                    {q === "auto" ? `Auto · ${qualityAuto}` : q[0].toUpperCase() + q.slice(1)}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
           <button
             className="vt-daylight"
             onClick={() => setDaylightOverride((o) => (o == null ? (daylightAuto >= 0.5 ? 0 : 1) : o >= 0.5 ? (daylightAuto >= 0.5 ? null : 0) : daylightAuto < 0.5 ? null : 1))}
@@ -1379,14 +1453,6 @@ function MoonGlyph() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z" />
-    </svg>
-  );
-}
-function ArchGlyph() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
-      <path d="M4 21V11a8 8 0 0 1 16 0v10" />
-      <path d="M9 21v-8a3 3 0 0 1 6 0v8" />
     </svg>
   );
 }
