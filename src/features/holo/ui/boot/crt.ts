@@ -81,12 +81,12 @@ void main() {
   float ly = 1.2 - fract(uTime / 3.6) * 1.45;
   float dy = suv.y - ly;
   float tear = exp(-dy * dy * 3000.0) * sweep;
-  suv.x += tear * 0.0035 * sin(suv.y * 700.0 + uTime * 37.0);
+  suv.x += tear * 0.002 * sin(suv.y * 700.0 + uTime * 37.0);
   float sline = exp(-dy * dy * 160000.0) * sweep;
   float trail = step(0.0, dy) * exp(-dy * 16.0) * 0.06 * sweep;
 
   // text layer with radial RGB fringe
-  vec2 fr = cc * (0.0016 + 0.0045 * r2) * (1.0 - uFlat);
+  vec2 fr = cc * (0.0012 + 0.0035 * r2) * (1.0 - uFlat);
   vec4 tc = texture(uTex, suv);
   vec3 txt = vec3(texture(uTex, suv + fr).r, tc.g, texture(uTex, suv - fr).b);
   float ta = tc.a;
