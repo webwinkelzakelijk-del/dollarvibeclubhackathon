@@ -116,6 +116,9 @@
 }
 
 .tag {
+  /* host integration: constant on-screen size at any zoom (cancel world zoom * avatar counter-scale) */
+  transform: scale(calc(var(--iz, 1) / var(--game-s, 1)));
+  transform-origin: 50% 100%;
   margin-bottom: 3px;
   padding: 2px 7px 2px;
   border-radius: 999px;
