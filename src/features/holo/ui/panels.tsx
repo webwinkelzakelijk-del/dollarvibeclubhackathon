@@ -35,6 +35,11 @@ export function countFilters(f: RoomFilters) {
 
 const WEEK = 7 * 24 * 3600 * 1000;
 
+/** placed on the map in the last 7 days */
+export function isNew(r: RoomLike, now = Date.now()) {
+  return !!r.placedAt && now - Date.parse(r.placedAt) < WEEK;
+}
+
 export function applyFilters<R extends RoomLike>(rooms: R[], f: RoomFilters, now = Date.now()): R[] {
   return rooms.filter((r) => {
     if (f.categories.length && !f.categories.includes(r.profile.category ?? "Other")) return false;
@@ -42,7 +47,7 @@ export function applyFilters<R extends RoomLike>(rooms: R[], f: RoomFilters, now
     if (f.votes === "top" && v < 10) return false;
     if (f.votes === "rising" && v <= 0) return false;
     if (f.status === "founding" && !r.isSeed) return false;
-    if (f.status === "new" && !(r.placedAt && now - Date.parse(r.placedAt) < WEEK)) return false;
+    if (f.status === "new" && !isNew(r, now)) return false;
     return true;
   });
 }
@@ -58,10 +63,21 @@ export function categoriesOf(rooms: RoomLike[]): { id: string; count: number }[]
 
 /* ------------------------------------------------------------------ Drawer shell */
 
+const PHONE_Q = "(max-width: 760px)";
+const subPhone = (cb: () => void) => {
+  const m = window.matchMedia(PHONE_Q);
+  m.addEventListener("change", cb);
+  return () => m.removeEventListener("change", cb);
+};
+/** true at phone widths (drawers become bottom sheets) */
+export function usePhone() {
+  return useSyncExternalStore(subPhone, () => window.matchMedia(PHONE_Q).matches, () => false);
+}
+
 function Drawer({
   open,
   onClose,
-  side,
+  side: sideProp,
   title,
   index,
   children,
@@ -78,6 +94,8 @@ function Drawer({
   label: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const phone = usePhone();
+  const side = phone ? "bottom" : sideProp;
   const [mounted, setMounted] = useState(open);
   if (open && !mounted) setMounted(true);
   useEffect(() => {
@@ -92,13 +110,13 @@ function Drawer({
     const g = holoGsap();
     const reduce = prefersReducedMotion();
     const fromX = side === "left" ? -40 : side === "right" ? 40 : 0;
-    const fromY = side === "bottom" ? 40 : 0;
+    const fromY = side === "bottom" ? 100 : 0; // bottom sheet slides up its full height
     if (open) {
       holoSound.play("open");
       g.fromTo(
         el,
-        { autoAlpha: 0, x: reduce ? 0 : fromX, y: reduce ? 0 : fromY },
-        { autoAlpha: 1, x: 0, y: 0, duration: reduce ? 0.01 : HOLO_MOTION.durFast, ease: HOLO_MOTION.ease },
+        { autoAlpha: side === "bottom" ? 1 : 0, x: reduce ? 0 : fromX, yPercent: reduce ? 0 : fromY, y: 0 },
+        { autoAlpha: 1, x: 0, yPercent: 0, duration: reduce ? 0.01 : HOLO_MOTION.durFast, ease: HOLO_MOTION.ease },
       );
       if (!reduce)
         g.from(el.querySelectorAll("[data-holo-row]"), {
@@ -114,15 +132,34 @@ function Drawer({
     } else {
       holoSound.play("close");
       g.to(el, {
-        autoAlpha: 0,
+        autoAlpha: side === "bottom" && !reduce ? 1 : 0,
         x: reduce ? 0 : fromX,
-        y: reduce ? 0 : fromY,
+        yPercent: reduce ? 0 : fromY,
         duration: reduce ? 0.01 : 0.35,
         ease: "power2.in",
         onComplete: () => setMounted(false),
       });
     }
   }, [open, mounted, side]);
+  // bottom sheet: drag the handle down to dismiss
+  const drag = useRef<{ y0: number; dy: number } | null>(null);
+  const onHandleDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    drag.current = { y0: e.clientY, dy: 0 };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const onHandleMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!drag.current || !ref.current) return;
+    drag.current.dy = Math.max(0, e.clientY - drag.current.y0);
+    holoGsap().set(ref.current, { y: drag.current.dy });
+  };
+  const onHandleUp = () => {
+    const d = drag.current;
+    drag.current = null;
+    if (!d || !ref.current) return;
+    if (d.dy > 70) onClose();
+    else holoGsap().to(ref.current, { y: 0, duration: 0.35, ease: HOLO_MOTION.ease });
+  };
+
   if (!mounted) return null;
   return (
     <div
@@ -133,7 +170,19 @@ function Drawer({
       aria-modal="false"
       style={{ visibility: "hidden" }}
     >
-      <Panel cut={side === "left" ? "tr br" : "tl bl"} hair="strong" className="holo-drawer-panel">
+      <Panel cut={side === "left" ? "tr br" : side === "bottom" ? "tl tr" : "tl bl"} hair="strong" className="holo-drawer-panel">
+        {side === "bottom" && (
+          <div
+            className="holo-sheet-handle"
+            onPointerDown={onHandleDown}
+            onPointerMove={onHandleMove}
+            onPointerUp={onHandleUp}
+            onPointerCancel={onHandleUp}
+            aria-hidden
+          >
+            <i />
+          </div>
+        )}
         <div className="holo-drawer-head">
           <div className="holo-drawer-title">
             {index && <span className="holo-num holo-dim">{index}</span>}
@@ -212,7 +261,11 @@ export function RoomList<R extends RoomLike>({
             >
               <span className="holo-num holo-dim holo-roomrow-n">{String(i + 1).padStart(3, "0")}</span>
               <span className="holo-roomrow-main">
-                <span className="holo-roomrow-name">{r.profile.name}</span>
+                <span className="holo-roomrow-name">
+                  <span className="holo-live-dot" title="Live on the map" aria-hidden />
+                  {r.profile.name}
+                  {isNew(r) && <Tag tone="teal">New</Tag>}
+                </span>
                 {r.profile.tagline && <span className="holo-roomrow-tag">{r.profile.tagline}</span>}
               </span>
               <span className="holo-roomrow-meta">

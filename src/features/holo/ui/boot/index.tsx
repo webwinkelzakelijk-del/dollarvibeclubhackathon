@@ -20,7 +20,7 @@ import { SoundToggle } from "../hud";
 import { prefersReducedMotion } from "../../tokens";
 
 const LOG = [
-  { at: 0.06, text: "Vibe Tribe BIOS v1.0 ... memory test 640K OK" },
+  { at: 0.06, text: "Vibe Tribe BIOS v1.0 .... 640K OK" },
   { at: 0.2, text: "Mounting district map ........... OK" },
   { at: 0.42, text: "Loading brand rooms ............. OK" },
   { at: 0.66, text: "Connecting to Tribe Center ...... OK" },
@@ -43,24 +43,30 @@ function hasWebGL() {
   }
 }
 
-/** Content resolution for this viewport: 360 rows; 4:3 letterbox on portrait phones. */
+const PORTRAIT_MARGIN = 10;
+
+/** Content resolution for this viewport: 360 rows landscape; a 300 px wide portrait screen on phones. */
 function contentSize(vw: number, vh: number) {
+  if (vw / vh < 1.05) {
+    const W = 300;
+    const aspect = (vh - 2 * PORTRAIT_MARGIN) / (vw - 2 * PORTRAIT_MARGIN);
+    return { W, H: Math.round(Math.max(400, Math.min(660, W * aspect))) };
+  }
   const H = 360;
-  if (vw / vh < 1.05) return { W: 480, H };
   return { W: Math.max(480, Math.min(720, Math.round((H * vw) / vh / 1.02))), H };
 }
 
 function screenRect(vw: number, vh: number, aspect: number): Rect {
   const portrait = vw / vh < 1.05;
-  const mx = portrait ? 12 : Math.max(14, vw * 0.022);
-  const my = portrait ? 12 : Math.max(14, vh * 0.03);
+  const mx = portrait ? PORTRAIT_MARGIN : Math.max(14, vw * 0.022);
+  const my = portrait ? PORTRAIT_MARGIN : Math.max(14, vh * 0.03);
   let w = vw - 2 * mx;
   let h = w / aspect;
   if (h > vh - 2 * my) {
     h = vh - 2 * my;
     w = h * aspect;
   }
-  return { x: (vw - w) / 2, y: portrait ? Math.max(my, vh * 0.42 - h / 2) : (vh - h) / 2, w, h };
+  return { x: (vw - w) / 2, y: (vh - h) / 2, w, h };
 }
 
 export function HoloBoot({ short, progress, onDone }: BootProps) {
@@ -157,41 +163,59 @@ export function HoloBoot({ short, progress, onDone }: BootProps) {
       });
     };
 
-    // ---------- exit (power off)
+    // ---------- exit: the camera pushes through the CRT glass into the HOLO navy (1.2 s)
     const exit = () => {
       if (st.exiting) return;
       st.exiting = true;
       setReady(false);
-      holoSound.play("whoosh", { gain: 0.6 });
-      const finish = () => {
+      holoSound.play("whoosh", { gain: 0.8 });
+      const done = () => {
         if (st.done) return;
         st.done = true;
-        g.to(root, { autoAlpha: 0, duration: reduce ? 0.2 : 0.45, ease: "power2.out", onComplete: () => onDoneRef.current() });
+        onDoneRef.current();
       };
-      if (reduce) return finish();
-      g.to(st, {
-        off: 1,
-        duration: short ? 0.45 : 0.75,
-        ease: "power2.in",
-        onUpdate: () => {
-          crt?.set({ off: st.off });
-          if (!crt) fb.style.transform = `scale(${1 - Math.max(0, st.off - 0.5) * 2}, ${Math.max(0.004, 1 - st.off * 2)})`;
-          dirty = true;
-        },
-        onComplete: finish,
-      });
+      if (reduce) {
+        g.to(root, { autoAlpha: 0, duration: 0.25, ease: "power1.out", onComplete: done });
+        return;
+      }
+      const z = { zoom: 1, flat: 0, tint: 0, grid: 0 };
+      const push = () => {
+        crt?.set(z);
+        if (!crt) {
+          fb.style.transform = `scale(${z.zoom})`;
+          fb.style.filter = `hue-rotate(${z.tint * 18}deg) brightness(${1 - z.tint * 0.85})`;
+        }
+        dirty = true;
+      };
+      const k = short ? 0.6 : 1; // returning visitors: same move, faster
+      g.timeline({ onUpdate: push, onComplete: done })
+        .to(z, { zoom: 7, duration: 1.15 * k, ease: "power3.in" }, 0)
+        .to(z, { flat: 1, duration: 0.6 * k, ease: "power2.inOut" }, 0.15 * k)
+        .to(z, { tint: 1, duration: 0.6 * k, ease: "power2.inOut" }, 0.42 * k)
+        .to(z, { grid: 1, duration: 0.4 * k, ease: "power1.out" }, 0.7 * k)
+        .to(root, { autoAlpha: 0, duration: 0.3 * k, ease: "power1.out" }, 0.9 * k);
     };
     startRef.current = () => {
       if (state.prompt) exit();
     };
 
-    // ---------- main loop
+    // ---------- main loop (+ a tiny FPS governor: drop shader resolution if frames are slow)
+    let slow = 0;
+    let frames = 0;
     let last = performance.now();
     const t0 = last;
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
-      const dt = Math.min(0.05, (now - last) / 1000);
+      const raw = now - last;
+      const dt = Math.min(0.05, raw / 1000);
       last = now;
+      if (crt && !reduce && ++frames > 20) {
+        slow = raw > 24 ? slow + 1 : Math.max(0, slow - 1);
+        if (slow > 12) {
+          slow = 0;
+          crt.lowerResolution();
+        }
+      }
       const t = (now - t0) / 1000;
       if (st.powered && !st.exiting) {
         const target = Math.min(1, Math.max(0, progressRef.current));
