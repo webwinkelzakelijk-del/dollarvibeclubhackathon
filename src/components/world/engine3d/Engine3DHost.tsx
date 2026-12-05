@@ -20,6 +20,8 @@ export default function Engine3DHost({
   hovered,
   onApi,
   onFail,
+  probe,
+  onProbe,
 }: {
   camera: CameraController;
   rooms: LiveRoom[];
@@ -29,6 +31,9 @@ export default function Engine3DHost({
   hovered: string | null;
   onApi: (api: EngineApi | null) => void;
   onFail: (reason: string) => void;
+  /** run the 2 s fps probe after the first frame (default-engine devices only) */
+  probe?: boolean;
+  onProbe?: (fps: number) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<Engine | null>(null);
@@ -63,6 +68,10 @@ export default function Engine3DHost({
           daylight: L.daylight,
           rooms: withSynthetic(L.rooms),
           loadCity: () => import("@/features/city3d") as Promise<CityModule>,
+          onCityChange: () => {
+            const e = engineRef.current;
+            if (e) onApi({ pick: e.pick, buildingTopY: e.buildingTopY, version: Date.now() });
+          },
         });
         if (disposed) return engine.dispose();
         engineRef.current = engine;
@@ -74,6 +83,20 @@ export default function Engine3DHost({
         // perf probes for tests: window.__vt3d
         (window as unknown as { __vt3d?: unknown }).__vt3d = { stats: engine.stats, mountMs: () => engine.stats.firstFrameAt - t0, ctx: engine.ctx };
         canvas.classList.add("is-ready");
+        if (probe) {
+          // fps probe: keep the loop busy for 2 s once the detailed city had a chance to start
+          setTimeout(() => {
+            if (disposed || document.hidden) return;
+            const f0 = engine.stats.frames;
+            const t1 = performance.now();
+            engine.ctx.setAnimating(true);
+            setTimeout(() => {
+              engine.ctx.setAnimating(false);
+              if (disposed || document.hidden) return;
+              onProbe?.(((engine.stats.frames - f0) * 1000) / (performance.now() - t1));
+            }, 2000);
+          }, 1500);
+        }
       } catch (e) {
         console.warn("[engine3d] failed to start", e);
         if (!disposed) onFail(e instanceof Error ? e.message : String(e));

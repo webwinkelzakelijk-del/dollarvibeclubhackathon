@@ -10,7 +10,7 @@ import { brandOf } from "./daylight";
 type Tab = string;
 type TabDef = { id: string; label: string; Component?: ComponentType<RoomProps>; owner?: string };
 /** Plugin ProfileActions shown inline next to CTA / Contact / vote; all others live in the "More" menu. */
-const INLINE_ACTIONS = new Set(["launches"]);
+const INLINE_ACTIONS = new Set(["launches", "showcase"]);
 const HOST_TABS: TabDef[] = [
   { id: "story", label: "Story" },
   { id: "work", label: "Featured work" },

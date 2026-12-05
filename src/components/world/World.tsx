@@ -35,7 +35,7 @@ import { BASE_H, RoomTile, type ExteriorComponent } from "./RoomTile";
 import { SlotBoundary } from "./SlotBoundary";
 import type { LiveRoom, Toast, ToastTone, Viewer, WorldAssets } from "./types";
 import { fitCamera, roomCamera } from "./boot";
-import { engineFailedThisSession, hasWebGL2, markEngineFailed, wantedEngine, type EngineMode } from "./engine3d/mode";
+import { chooseEngine, hasWebGL2, markEngineFailed, MIN_FPS, setExplicitEngine, type EngineMode } from "./engine3d/mode";
 import type { EngineApi } from "./engine3d/types";
 import { worldToStagePx } from "@/lib/city3d";
 
@@ -236,6 +236,10 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
   const [qualityPref, setQualityPref] = useState<QualityPref>("auto");
   const [qualityAuto, setQualityAuto] = useState<Quality>("medium");
   const quality: Quality = qualityPref === "auto" ? qualityAuto : qualityPref;
+  const qualityRef = useRef(quality);
+  useEffect(() => {
+    qualityRef.current = quality;
+  }, [quality]);
   const [qualityOpen, setQualityOpen] = useState(false);
   useEffect(() => {
     try {
@@ -415,15 +419,14 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
     };
   }, []);
 
+  const engineExplicit = useRef(false);
   useEffect(() => {
-    const want = wantedEngine();
-    let next: EngineMode = want;
-    if (want === "3d" && !hasWebGL2()) {
-      next = "2d";
-      toast("3D view needs WebGL2 — showing the 2D map.", { tone: "plain" });
-    } else if (want === "3d" && engineFailedThisSession()) next = "2d";
+    const c = chooseEngine();
+    engineExplicit.current = c.explicit;
+    if (c.reason && (c.explicit || engine3dHint)) toast(`${c.reason} — showing the 2D map.`, { tone: "plain" });
     // eslint-disable-next-line react-hooks/set-state-in-effect -- client capability check
-    setEngineMode(next);
+    setEngineMode(c.mode);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [toast]);
   const onEngineApi = useCallback((a: EngineApi | null) => {
     engineApiRef.current = a;
@@ -435,10 +438,49 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
       engineApiRef.current = null;
       setEngineApi(null);
       setEngineMode("2d");
-      toast("3D view unavailable on this device — showing the 2D map.", { tone: "plain" });
+      toast("Showing the 2D map on this device — you can try 3D from the tools.", { tone: "plain" });
     },
     [toast],
   );
+  // fps probe (default-engine devices only): one retry at the low tier, then fall back to 2D
+  const probedLow = useRef(false);
+  const onProbe = useCallback(
+    (fps: number) => {
+      if (fps >= MIN_FPS) return;
+      if (!probedLow.current && qualityRef.current !== "low") {
+        probedLow.current = true;
+        setQualityAuto("low");
+        return;
+      }
+      onEngineFail(`slow (${Math.round(fps)} fps)`);
+    },
+    [onEngineFail],
+  );
+  const toggleEngine = useCallback(() => {
+    const next: EngineMode = engineMode === "3d" ? "2d" : "3d";
+    if (next === "3d" && !hasWebGL2()) {
+      toast("3D view needs WebGL2 on this device.", { tone: "plain" });
+      return;
+    }
+    setExplicitEngine(next);
+    engineExplicit.current = true;
+    if (next === "2d") {
+      engineApiRef.current = null;
+      setEngineApi(null);
+    }
+    setEngineMode(next);
+  }, [engineMode, toast]);
+  // the 2D map stays mounted as a crossfading placeholder until 0.6 s after the first 3D frame
+  const [twoDGone, setTwoDGone] = useState(false);
+  useEffect(() => {
+    if (!engineApi) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- follows the engine
+      setTwoDGone(false);
+      return;
+    }
+    const t = window.setTimeout(() => setTwoDGone(true), 650);
+    return () => clearTimeout(t);
+  }, [engineApi]);
 
   // day/night from the viewer's clock (+ ?time=day|night|dusk / ?daylight=0..1 for demos)
   useEffect(() => {
@@ -1050,7 +1092,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
         id="vt-world"
         ref={worldRef}
         suppressHydrationWarning
-        className={`vt-world${focused ? " is-focus" : ""}${profile ? " has-profile" : ""}${highlighted ? " has-highlight" : ""}${railCollapsed ? " rail-collapsed" : ""}${is3d ? " engine-3d" : ""}${engineApi ? " engine-3d-ready" : ""}`}
+        className={`vt-world${focused ? " is-focus" : ""}${profile ? " has-profile" : ""}${highlighted ? " has-highlight" : ""}${railCollapsed ? " rail-collapsed" : ""}${is3d ? " engine-3d" : ""}${engineApi ? " engine-3d-ready" : ""}${twoDGone ? " engine-3d-only" : ""}`}
       >
         <div ref={viewportRef} className="vt-viewport" aria-label="World map. Drag to pan, scroll or pinch to zoom.">
           {is3d && (
@@ -1065,22 +1107,18 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
                   hovered={hover?.kind === "room" ? hover.slug : null}
                   onApi={onEngineApi}
                   onFail={onEngineFail}
+                  probe={!engineExplicit.current}
+                  onProbe={onProbe}
                 />
               </Suspense>
               {focused && <div className="vt-3d-dim" />}
-              {!engineApi && (
-                <div className="vt-3d-loading" role="status">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src="/brand/vibe-tribe-mark.svg" alt="" width={44} height={44} />
-                  <span>Building the city…</span>
-                </div>
-              )}
+
             </SlotBoundary>
           )}
           <div id="vt-stage" ref={stageRef} className="vt-stage" suppressHydrationWarning>
             {/* ground: grid, plaza glow, open lots, plugin ground layers */}
             <div className="vt-layer vt-layer-ground" aria-hidden>
-              {is3d ? null : assets.groundNight && assets.groundDay ? <GroundPlane bounds={bounds} night={assets.groundNight} day={assets.groundDay} /> : <GroundGrid bounds={bounds} />}
+              {twoDGone ? null : assets.groundNight && assets.groundDay ? <GroundPlane bounds={bounds} night={assets.groundNight} day={assets.groundDay} /> : <GroundGrid bounds={bounds} />}
               <div className="vt-plaza-glow" style={{ left: plazaTop.x, top: plazaTop.y }} />
               {lots.map((l) => {
                 const top = cellTop(l.x, l.y);
@@ -1130,7 +1168,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
 
             {/* depth: plaza + rooms in painter's order */}
             <div className="vt-layer vt-layer-depth">
-              {!is3d && (
+              {!twoDGone && (
               <div
                 className={`vt-plaza${hover?.kind === "plaza" ? " is-hover" : ""}`}
                 style={{ left: PLAZA_BOX.left, top: PLAZA_BOX.top, width: PLAZA_BOX.width, height: PLAZA_BOX.height, zIndex: PLAZA_Z }}
@@ -1157,7 +1195,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
               )}
               {rooms.map((r) => {
                 // engine=3d: the 3D scene draws the city; the DOM only shows the entered room's interior
-                if (is3d && focused !== r.slug) return null;
+                if (twoDGone && focused !== r.slug) return null;
                 const dist = Math.hypot(r.x - 0.5, r.y - 0.5);
                 return (
                   <RoomTile
@@ -1180,7 +1218,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
                   />
                 );
               })}
-              {!cityMode && !is3d && <Decor rooms={rooms} lots={lots} sheet={assets.decor} quality={quality} />}
+              {!cityMode && !twoDGone && <Decor rooms={rooms} lots={lots} sheet={assets.decor} quality={quality} />}
             </div>
 
             {/* per-room overlays above all art, following the tower height: the host's name pill + plugin TileOverlays.
@@ -1389,6 +1427,15 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
             </button>
           )}
           {hudFor("bottom-right")}
+          <button
+            className="vt-daylight vt-engine-btn"
+            onClick={toggleEngine}
+            aria-pressed={engineMode === "3d"}
+            aria-label={engineMode === "3d" ? "Switch to the 2D map" : "Try the 3D city"}
+            title={engineMode === "3d" ? "Switch to the 2D map" : "Try the 3D city"}
+          >
+            <span>{engineMode === "3d" ? "2D" : "3D"}</span>
+          </button>
           <div className={`vt-quality${qualityOpen ? " is-open" : ""}`}>
             <button className="vt-daylight vt-quality-btn" onClick={() => setQualityOpen((o) => !o)} aria-expanded={qualityOpen} aria-label={`Render quality: ${qualityPref}`} title={`Quality: ${qualityPref === "auto" ? `Auto (${quality})` : qualityPref}`}>
               <span>{qualityPref === "auto" ? "A" : qualityPref[0].toUpperCase()}</span>
