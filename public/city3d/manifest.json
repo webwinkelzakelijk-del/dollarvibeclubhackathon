@@ -1,7 +1,7 @@
 {
   "version": 1,
   "file": "kit.glb",
-  "bytes": 867368,
+  "bytes": 867416,
   "contract": "src/lib/city3d.ts (1 unit = 1 cell, Y up, block 0.76, ground floor 0.22, floor 0.16)",
   "styles": [
     "glass-tower",
@@ -294,5 +294,3184 @@
       "kind": "prop",
       "tris": 44
     }
+  },
+  "library": {
+    "note": "Lazy-loaded packs (load a pack only when its category is needed). Node names <prefix>__<variant>. Origin = foot on the ground, centred (flyers: craft centre). Vehicles/boats/flyers/maglev face +X. Sizes in cells [x, y(height), z]. All assets are CC0 (see LICENSES.md); every face uses the shared palette materials (L_*, P_*, C_*, Glass, Windows_Lit, Brand_Primary, Brand_Accent, LED_Brand).",
+    "packs": {
+      "buildings": {
+        "file": "library-buildings.glb",
+        "bytes": 571640,
+        "nodes": [
+          "building__building_a",
+          "building__building_b",
+          "building__building_c",
+          "building__building_d",
+          "building__building_e",
+          "building__building_f",
+          "building__building_g",
+          "building__building_h",
+          "building__building_i",
+          "building__building_j",
+          "building__building_k",
+          "building__building_l",
+          "building__building_m",
+          "building__building_n",
+          "building__building_skyscraper_a",
+          "building__building_skyscraper_b",
+          "building__building_skyscraper_c",
+          "building__building_skyscraper_d",
+          "building__building_skyscraper_e",
+          "building__detail_awning_wide",
+          "building__detail_parasol_a",
+          "building__detail_overhang_wide"
+        ]
+      },
+      "civic": {
+        "file": "library-civic.glb",
+        "bytes": 173620,
+        "nodes": [
+          "plaza__fountain",
+          "plaza__stage",
+          "plaza__led_wall",
+          "plaza__flags",
+          "plaza__sculpture_ring",
+          "plaza__sculpture_arc",
+          "plaza__info_kiosk",
+          "street__smart_bin",
+          "street__bike_rack",
+          "street__ev_charger",
+          "street__wayfinding",
+          "street__bollard_light",
+          "street__planter_big",
+          "street__lamp_twin",
+          "street__bus_stop",
+          "street__bench",
+          "street__holo_billboard",
+          "street__pad_ring",
+          "water__pier",
+          "water__marina",
+          "water__boardwalk",
+          "water__hoverboat",
+          "water__yacht",
+          "water__water_taxi",
+          "people__silhouette_navy",
+          "people__silhouette_stone",
+          "people__silhouette_teal",
+          "people__silhouette_gold",
+          "flyer__pod_white",
+          "flyer__pod_graphite",
+          "flyer__pod_silver_l",
+          "flyer__pod_navy_l",
+          "flyer__drone"
+        ]
+      },
+      "nature": {
+        "file": "library-nature.glb",
+        "bytes": 137748,
+        "nodes": [
+          "tree__tree_default",
+          "tree__tree_oak",
+          "tree__tree_detailed",
+          "tree__tree_fat",
+          "tree__tree_simple",
+          "tree__tree_small",
+          "tree__tree_tall",
+          "tree__tree_thin",
+          "tree__tree_cone",
+          "tree__tree_blocks",
+          "tree__tree_plateau",
+          "tree__tree_pinerounda",
+          "tree__tree_pinetalla",
+          "tree__tree_pinesmalla",
+          "tree__tree_palmtall",
+          "tree__tree_palm",
+          "tree__tree_default_dark",
+          "tree__tree_oak_dark",
+          "plant__plant_bush",
+          "plant__plant_bushlarge",
+          "plant__plant_bushdetailed",
+          "plant__plant_bushsmall",
+          "plant__plant_bushtriangle",
+          "plant__flower_reda",
+          "plant__flower_purplea",
+          "plant__flower_yellowa",
+          "plant__flower_redb",
+          "plant__grass_large",
+          "plant__pot_large",
+          "plant__pot_small",
+          "plant__lily_large",
+          "plant__rock_smalla",
+          "plant__stone_largea"
+        ]
+      },
+      "people": {
+        "file": "library-people.glb",
+        "bytes": 230152,
+        "nodes": [
+          "person__character_female_a",
+          "person__character_female_b",
+          "person__character_female_c",
+          "person__character_female_d",
+          "person__character_female_e",
+          "person__character_female_f",
+          "person__character_male_a",
+          "person__character_male_b",
+          "person__character_male_c",
+          "person__character_male_d",
+          "person__character_male_e",
+          "person__character_male_f",
+          "person__character_robot"
+        ]
+      },
+      "plaza": {
+        "file": "library-plaza.glb",
+        "bytes": 77364,
+        "nodes": [
+          "sculpture__statue_obelisk",
+          "sculpture__statue_ring",
+          "sculpture__statue_column",
+          "sculpture__statue_block",
+          "sculpture__statue_head",
+          "sculpture__bronze_whale_statue",
+          "sculpture__bronze_ray_statue",
+          "sculpture__bronze_shark_statue"
+        ]
+      },
+      "street": {
+        "file": "library-street.glb",
+        "bytes": 304432,
+        "nodes": [
+          "street__light_curved",
+          "street__light_curved_double",
+          "street__light_square",
+          "street__light_square_double",
+          "street__light_curved_cross",
+          "street__traffic_light",
+          "street__traffic_light_hanging",
+          "street__road_sign_empty",
+          "street__road_sign_empty_hanging",
+          "street__sign_highway",
+          "street__sign_highway_wide",
+          "street__construction_barrier",
+          "street__construction_cone",
+          "street__construction_light",
+          "street__dumpster",
+          "street__planter",
+          "street__fence_low",
+          "street__fence",
+          "street__path_stones_short",
+          "tech__satellitedish",
+          "tech__satellitedish_large",
+          "tech__machine_wireless",
+          "tech__machine_generator",
+          "tech__platform_small",
+          "tech__platform_large",
+          "tech__rocket_basea",
+          "tech__rocket_fuela",
+          "tech__rocket_topa",
+          "tech__desk_computerscreen",
+          "tech__barrels",
+          "ph__street_lamp_01",
+          "ph__street_lamp_02",
+          "ph__modular_street_seating",
+          "ph__planter_box_01",
+          "ph__planter_box_02",
+          "ph__planter_box_03",
+          "ph__wooden_picnic_table",
+          "ph__outdoor_table_chair_set_01",
+          "ph__potted_plant_02"
+        ]
+      },
+      "styles": {
+        "file": "library-styles.glb",
+        "bytes": 454128,
+        "nodes": [
+          "glass-tower__ground__v2",
+          "glass-tower__floor__v2",
+          "glass-tower__ground__v3",
+          "glass-tower__floor__v3",
+          "glass-tower__ground__v4",
+          "glass-tower__floor__v4",
+          "office__ground__v2",
+          "office__floor__v2",
+          "office__ground__v3",
+          "office__floor__v3",
+          "office__ground__v4",
+          "office__floor__v4",
+          "brick-loft__ground__v2",
+          "brick-loft__floor__v2",
+          "brick-loft__ground__v3",
+          "brick-loft__floor__v3",
+          "brick-loft__ground__v4",
+          "brick-loft__floor__v4",
+          "storefront__ground__v2",
+          "storefront__floor__v2",
+          "storefront__ground__v3",
+          "storefront__floor__v3",
+          "storefront__ground__v4",
+          "storefront__floor__v4",
+          "studio__ground__v2",
+          "studio__floor__v2",
+          "studio__ground__v3",
+          "studio__floor__v3",
+          "studio__ground__v4",
+          "studio__floor__v4",
+          "landmark__ground__v2",
+          "landmark__floor__v2",
+          "landmark__ground__v3",
+          "landmark__floor__v3",
+          "landmark__ground__v4",
+          "landmark__floor__v4",
+          "roof__solar",
+          "roof__pool",
+          "topper__crown",
+          "topper__halo",
+          "topper__spires",
+          "topper__wind",
+          "skybridge__span",
+          "skybridge__long"
+        ]
+      },
+      "vehicles": {
+        "file": "library-vehicles.glb",
+        "bytes": 263532,
+        "nodes": [
+          "car__sedan",
+          "car__sedan_sports",
+          "car__hatchback_sports",
+          "car__suv",
+          "car__suv_luxury",
+          "car__van",
+          "car__delivery",
+          "car__delivery_flat",
+          "car__truck",
+          "car__race_future",
+          "flyer__craft_speedera",
+          "flyer__craft_speederb",
+          "flyer__craft_speederc",
+          "flyer__craft_speederd",
+          "flyer__craft_racer",
+          "flyer__craft_cargoa",
+          "flyer__craft_cargob",
+          "flyer__craft_miner",
+          "maglev__monorail_trainfront",
+          "maglev__monorail_trainpassenger",
+          "maglev__monorail_traincargo",
+          "maglev__monorail_trainend",
+          "maglev_track__monorail_trackstraight",
+          "maglev_track__monorail_tracksupport",
+          "maglev_track__monorail_trackcornerlarge"
+        ]
+      },
+      "water": {
+        "file": "library-water.glb",
+        "bytes": 118132,
+        "nodes": [
+          "boat__boat_speed_a",
+          "boat__boat_speed_b",
+          "boat__boat_speed_c",
+          "boat__boat_speed_e",
+          "boat__boat_sail_a",
+          "boat__boat_sail_b",
+          "boat__boat_fishing_small",
+          "boat__boat_row_small",
+          "boat__ship_small",
+          "boat__ship_ocean_liner_small",
+          "boat__boat_tug_a",
+          "boat__buoy",
+          "boat__buoy_flag"
+        ]
+      }
+    },
+    "assets": {
+      "car__sedan": {
+        "category": "vehicles",
+        "pack": "library-vehicles.glb",
+        "tris": 776,
+        "size": [
+          0.24,
+          0.1224,
+          0.1412
+        ],
+        "origin": "foot",
+        "source": "kenney/car-kit"
+      },
+      "car__sedan_sports": {
+        "category": "vehicles",
+        "pack": "library-vehicles.glb",
+        "tris": 776,
+        "size": [
+          0.24,
+          0.106,
+          0.1242
+        ],
+        "origin": "foot",
+        "source": "kenney/car-kit"
+      },
+      "car__hatchback_sports": {
+        "category": "vehicles",
+        "pack": "library-vehicles.glb",
+        "tris": 776,
+        "size": [
+          0.2682,
+          0.1035,
+          0.1237
+        ],
+        "origin": "foot",
+        "source": "kenney/car-kit"
+      },
+      "car__suv": {
+        "category": "vehicles",
+        "pack": "library-vehicles.glb",
+        "tris": 776,
+        "size": [
+          0.2543,
+          0.1224,
+          0.1412
+        ],
+        "origin": "foot",
+        "source": "kenney/car-kit"
+      },
+      "car__suv_luxury": {
+        "category": "vehicles",
+        "pack": "library-vehicles.glb",
+        "tris": 776,
+        "size": [
+          0.2682,
+          0.1224,
+          0.1439
+        ],
+        "origin": "foot",
+        "source": "kenney/car-kit"
+      },
+      "car__van": {
+        "category": "vehicles",
+        "pack": "library-vehicles.glb",
+        "tris": 776,
+        "size": [
+          0.2588,
+          0.1271,
+          0.1412
+        ],
+        "origin": "foot",
+        "source": "kenney/car-kit"
+      },
+      "car__delivery": {
+        "category": "vehicles",
+        "pack": "library-vehicles.glb",
+        "tris": 776,
+        "size": [
+          0.3059,
+          0.1553,
+          0.1412
+        ],
+        "origin": "foot",
+        "source": "kenney/car-kit"
+      },
+      "car__delivery_flat": {
+        "category": "vehicles",
+        "pack": "library-vehicles.glb",
+        "tris": 776,
+        "size": [
+          0.3059,
+          0.1271,
+          0.1412
+        ],
+        "origin": "foot",
+        "source": "kenney/car-kit"
+      },
+      "car__truck": {
+        "category": "vehicles",
+        "pack": "library-vehicles.glb",
+        "tris": 776,
+        "size": [
+          0.2776,
+          0.1224,
+          0.1412
+        ],
+        "origin": "foot",
+        "source": "kenney/car-kit"
+      },
+      "car__race_future": {
+        "category": "vehicles",
+        "pack": "library-vehicles.glb",
+        "tris": 776,
+        "size": [
+          0.2674,
+          0.0784,
+          0.1156
+        ],
+        "origin": "foot",
+        "source": "kenney/car-kit"
+      },
+      "flyer__craft_speedera": {
+        "category": "vehicles",
+        "pack": "library-vehicles.glb",
+        "tris": 280,
+        "size": [
+          0.3,
+          0.1143,
+          0.2857
+        ],
+        "origin": "centre",
+        "source": "kenney/space-kit"
+      },
+      "flyer__craft_speederb": {
+        "category": "vehicles",
+        "pack": "library-vehicles.glb",
+        "tris": 270,
+        "size": [
+          0.2894,
+          0.0857,
+          0.2857
+        ],
+        "origin": "centre",
+        "source": "kenney/space-kit"
+      },
+      "flyer__craft_speederc": {
+        "category": "vehicles",
+        "pack": "library-vehicles.glb",
+        "tris": 292,
+        "size": [
+          0.2751,
+          0.0857,
+          0.4
+        ],
+        "origin": "centre",
+        "source": "kenney/space-kit"
+      },
+      "flyer__craft_speederd": {
+        "category": "vehicles",
+        "pack": "library-vehicles.glb",
+        "tris": 322,
+        "size": [
+          0.318,
+          0.1286,
+          0.4
+        ],
+        "origin": "centre",
+        "source": "kenney/space-kit"
+      },
+      "flyer__craft_racer": {
+        "category": "vehicles",
+        "pack": "library-vehicles.glb",
+        "tris": 280,
+        "size": [
+          0.2894,
+          0.1071,
+          0.1714
+        ],
+        "origin": "centre",
+        "source": "kenney/space-kit"
+      },
+      "flyer__craft_cargoa": {
+        "category": "vehicles",
+        "pack": "library-vehicles.glb",
+        "tris": 264,
+        "size": [
+          0.35,
+          0.1143,
+          0.2286
+        ],
+        "origin": "centre",
+        "source": "kenney/space-kit"
+      },
+      "flyer__craft_cargob": {
+        "category": "vehicles",
+        "pack": "library-vehicles.glb",
+        "tris": 380,
+        "size": [
+          0.3571,
+          0.1286,
+          0.2143
+        ],
+        "origin": "centre",
+        "source": "kenney/space-kit"
+      },
+      "flyer__craft_miner": {
+        "category": "vehicles",
+        "pack": "library-vehicles.glb",
+        "tris": 384,
+        "size": [
+          0.3714,
+          0.1,
+          0.2571
+        ],
+        "origin": "centre",
+        "source": "kenney/space-kit"
+      },
+      "maglev__monorail_trainfront": {
+        "category": "vehicles",
+        "pack": "library-vehicles.glb",
+        "tris": 242,
+        "size": [
+          0.525,
+          0.4,
+          0.3
+        ],
+        "origin": "foot",
+        "source": "kenney/space-kit"
+      },
+      "maglev__monorail_trainpassenger": {
+        "category": "vehicles",
+        "pack": "library-vehicles.glb",
+        "tris": 164,
+        "size": [
+          0.5,
+          0.4,
+          0.25
+        ],
+        "origin": "foot",
+        "source": "kenney/space-kit"
+      },
+      "maglev__monorail_traincargo": {
+        "category": "vehicles",
+        "pack": "library-vehicles.glb",
+        "tris": 776,
+        "size": [
+          0.5,
+          0.32,
+          0.25
+        ],
+        "origin": "foot",
+        "source": "kenney/space-kit"
+      },
+      "maglev__monorail_trainend": {
+        "category": "vehicles",
+        "pack": "library-vehicles.glb",
+        "tris": 190,
+        "size": [
+          0.5,
+          0.4,
+          0.25
+        ],
+        "origin": "foot",
+        "source": "kenney/space-kit"
+      },
+      "maglev_track__monorail_trackstraight": {
+        "category": "vehicles",
+        "pack": "library-vehicles.glb",
+        "tris": 28,
+        "size": [
+          1,
+          0.13,
+          0.2
+        ],
+        "origin": "foot",
+        "source": "kenney/space-kit"
+      },
+      "maglev_track__monorail_tracksupport": {
+        "category": "vehicles",
+        "pack": "library-vehicles.glb",
+        "tris": 176,
+        "size": [
+          0.2,
+          0.5,
+          0.2
+        ],
+        "origin": "foot",
+        "source": "kenney/space-kit"
+      },
+      "maglev_track__monorail_trackcornerlarge": {
+        "category": "vehicles",
+        "pack": "library-vehicles.glb",
+        "tris": 204,
+        "size": [
+          1.6,
+          0.13,
+          1.6
+        ],
+        "origin": "foot",
+        "source": "kenney/space-kit"
+      },
+      "boat__boat_speed_a": {
+        "category": "water",
+        "pack": "library-water.glb",
+        "tris": 156,
+        "size": [
+          0.42,
+          0.1869,
+          0.2225
+        ],
+        "origin": "foot",
+        "source": "kenney/watercraft-kit"
+      },
+      "boat__boat_speed_b": {
+        "category": "water",
+        "pack": "library-water.glb",
+        "tris": 148,
+        "size": [
+          0.4102,
+          0.1985,
+          0.2225
+        ],
+        "origin": "foot",
+        "source": "kenney/watercraft-kit"
+      },
+      "boat__boat_speed_c": {
+        "category": "water",
+        "pack": "library-water.glb",
+        "tris": 154,
+        "size": [
+          0.3951,
+          0.162,
+          0.2225
+        ],
+        "origin": "foot",
+        "source": "kenney/watercraft-kit"
+      },
+      "boat__boat_speed_e": {
+        "category": "water",
+        "pack": "library-water.glb",
+        "tris": 265,
+        "size": [
+          0.3577,
+          0.1818,
+          0.2491
+        ],
+        "origin": "foot",
+        "source": "kenney/watercraft-kit"
+      },
+      "boat__boat_sail_a": {
+        "category": "water",
+        "pack": "library-water.glb",
+        "tris": 386,
+        "size": [
+          0.4699,
+          0.5906,
+          0.2225
+        ],
+        "origin": "foot",
+        "source": "kenney/watercraft-kit"
+      },
+      "boat__boat_sail_b": {
+        "category": "water",
+        "pack": "library-water.glb",
+        "tris": 426,
+        "size": [
+          0.5072,
+          0.5584,
+          0.2225
+        ],
+        "origin": "foot",
+        "source": "kenney/watercraft-kit"
+      },
+      "boat__boat_fishing_small": {
+        "category": "water",
+        "pack": "library-water.glb",
+        "tris": 237,
+        "size": [
+          0.4823,
+          0.324,
+          0.2225
+        ],
+        "origin": "foot",
+        "source": "kenney/watercraft-kit"
+      },
+      "boat__boat_row_small": {
+        "category": "water",
+        "pack": "library-water.glb",
+        "tris": 168,
+        "size": [
+          0.2956,
+          0.1056,
+          0.3425
+        ],
+        "origin": "foot",
+        "source": "kenney/watercraft-kit"
+      },
+      "boat__ship_small": {
+        "category": "water",
+        "pack": "library-water.glb",
+        "tris": 776,
+        "size": [
+          1.3259,
+          1.2418,
+          0.5982
+        ],
+        "origin": "foot",
+        "source": "kenney/watercraft-kit"
+      },
+      "boat__ship_ocean_liner_small": {
+        "category": "water",
+        "pack": "library-water.glb",
+        "tris": 776,
+        "size": [
+          1.9333,
+          1.1134,
+          0.5932
+        ],
+        "origin": "foot",
+        "source": "kenney/watercraft-kit"
+      },
+      "boat__boat_tug_a": {
+        "category": "water",
+        "pack": "library-water.glb",
+        "tris": 471,
+        "size": [
+          0.4325,
+          0.2788,
+          0.2225
+        ],
+        "origin": "foot",
+        "source": "kenney/watercraft-kit"
+      },
+      "boat__buoy": {
+        "category": "water",
+        "pack": "library-water.glb",
+        "tris": 118,
+        "size": [
+          0.1157,
+          0.2298,
+          0.1157
+        ],
+        "origin": "foot",
+        "source": "kenney/watercraft-kit"
+      },
+      "boat__buoy_flag": {
+        "category": "water",
+        "pack": "library-water.glb",
+        "tris": 218,
+        "size": [
+          0.1607,
+          0.3387,
+          0.1157
+        ],
+        "origin": "foot",
+        "source": "kenney/watercraft-kit"
+      },
+      "tree__tree_default": {
+        "category": "nature",
+        "pack": "library-nature.glb",
+        "tris": 114,
+        "size": [
+          0.1857,
+          0.42,
+          0.1608
+        ],
+        "origin": "foot",
+        "source": "kenney/nature-kit"
+      },
+      "tree__tree_oak": {
+        "category": "nature",
+        "pack": "library-nature.glb",
+        "tris": 196,
+        "size": [
+          0.1575,
+          0.3016,
+          0.1819
+        ],
+        "origin": "foot",
+        "source": "kenney/nature-kit"
+      },
+      "tree__tree_detailed": {
+        "category": "nature",
+        "pack": "library-nature.glb",
+        "tris": 402,
+        "size": [
+          0.2083,
+          0.3277,
+          0.1873
+        ],
+        "origin": "foot",
+        "source": "kenney/nature-kit"
+      },
+      "tree__tree_fat": {
+        "category": "nature",
+        "pack": "library-nature.glb",
+        "tris": 50,
+        "size": [
+          0.1857,
+          0.2829,
+          0.1608
+        ],
+        "origin": "foot",
+        "source": "kenney/nature-kit"
+      },
+      "tree__tree_simple": {
+        "category": "nature",
+        "pack": "library-nature.glb",
+        "tris": 62,
+        "size": [
+          0.0872,
+          0.3737,
+          0.1007
+        ],
+        "origin": "foot",
+        "source": "kenney/nature-kit"
+      },
+      "tree__tree_small": {
+        "category": "nature",
+        "pack": "library-nature.glb",
+        "tris": 62,
+        "size": [
+          0.0872,
+          0.273,
+          0.1007
+        ],
+        "origin": "foot",
+        "source": "kenney/nature-kit"
+      },
+      "tree__tree_tall": {
+        "category": "nature",
+        "pack": "library-nature.glb",
+        "tris": 72,
+        "size": [
+          0.0983,
+          0.415,
+          0.1135
+        ],
+        "origin": "foot",
+        "source": "kenney/nature-kit"
+      },
+      "tree__tree_thin": {
+        "category": "nature",
+        "pack": "library-nature.glb",
+        "tris": 228,
+        "size": [
+          0.1673,
+          0.3665,
+          0.1516
+        ],
+        "origin": "foot",
+        "source": "kenney/nature-kit"
+      },
+      "tree__tree_cone": {
+        "category": "nature",
+        "pack": "library-nature.glb",
+        "tris": 132,
+        "size": [
+          0.1303,
+          0.3517,
+          0.1303
+        ],
+        "origin": "foot",
+        "source": "kenney/nature-kit"
+      },
+      "tree__tree_blocks": {
+        "category": "nature",
+        "pack": "library-nature.glb",
+        "tris": 132,
+        "size": [
+          0.1476,
+          0.2914,
+          0.1476
+        ],
+        "origin": "foot",
+        "source": "kenney/nature-kit"
+      },
+      "tree__tree_plateau": {
+        "category": "nature",
+        "pack": "library-nature.glb",
+        "tris": 215,
+        "size": [
+          0.1504,
+          0.3072,
+          0.1611
+        ],
+        "origin": "foot",
+        "source": "kenney/nature-kit"
+      },
+      "tree__tree_pinerounda": {
+        "category": "nature",
+        "pack": "library-nature.glb",
+        "tris": 204,
+        "size": [
+          0.1517,
+          0.336,
+          0.1752
+        ],
+        "origin": "foot",
+        "source": "kenney/nature-kit"
+      },
+      "tree__tree_pinetalla": {
+        "category": "nature",
+        "pack": "library-nature.glb",
+        "tris": 78,
+        "size": [
+          0.095,
+          0.3762,
+          0.0964
+        ],
+        "origin": "foot",
+        "source": "kenney/nature-kit"
+      },
+      "tree__tree_pinesmalla": {
+        "category": "nature",
+        "pack": "library-nature.glb",
+        "tris": 164,
+        "size": [
+          0.123,
+          0.2379,
+          0.123
+        ],
+        "origin": "foot",
+        "source": "kenney/nature-kit"
+      },
+      "tree__tree_palmtall": {
+        "category": "nature",
+        "pack": "library-nature.glb",
+        "tris": 190,
+        "size": [
+          0.2544,
+          0.3334,
+          0.2544
+        ],
+        "origin": "foot",
+        "source": "kenney/nature-kit"
+      },
+      "tree__tree_palm": {
+        "category": "nature",
+        "pack": "library-nature.glb",
+        "tris": 186,
+        "size": [
+          0.2301,
+          0.3725,
+          0.2491
+        ],
+        "origin": "foot",
+        "source": "kenney/nature-kit"
+      },
+      "tree__tree_default_dark": {
+        "category": "nature",
+        "pack": "library-nature.glb",
+        "tris": 114,
+        "size": [
+          0.1857,
+          0.42,
+          0.1608
+        ],
+        "origin": "foot",
+        "source": "kenney/nature-kit"
+      },
+      "tree__tree_oak_dark": {
+        "category": "nature",
+        "pack": "library-nature.glb",
+        "tris": 196,
+        "size": [
+          0.1575,
+          0.3016,
+          0.1819
+        ],
+        "origin": "foot",
+        "source": "kenney/nature-kit"
+      },
+      "plant__plant_bush": {
+        "category": "nature",
+        "pack": "library-nature.glb",
+        "tris": 32,
+        "size": [
+          0.0974,
+          0.0601,
+          0.0974
+        ],
+        "origin": "foot",
+        "source": "kenney/nature-kit"
+      },
+      "plant__plant_bushlarge": {
+        "category": "nature",
+        "pack": "library-nature.glb",
+        "tris": 60,
+        "size": [
+          0.092,
+          0.0597,
+          0.0826
+        ],
+        "origin": "foot",
+        "source": "kenney/nature-kit"
+      },
+      "plant__plant_bushdetailed": {
+        "category": "nature",
+        "pack": "library-nature.glb",
+        "tris": 104,
+        "size": [
+          0.1482,
+          0.0886,
+          0.1482
+        ],
+        "origin": "foot",
+        "source": "kenney/nature-kit"
+      },
+      "plant__plant_bushsmall": {
+        "category": "nature",
+        "pack": "library-nature.glb",
+        "tris": 16,
+        "size": [
+          0.0942,
+          0.051,
+          0.0827
+        ],
+        "origin": "foot",
+        "source": "kenney/nature-kit"
+      },
+      "plant__plant_bushtriangle": {
+        "category": "nature",
+        "pack": "library-nature.glb",
+        "tris": 30,
+        "size": [
+          0.0896,
+          0.0727,
+          0.1017
+        ],
+        "origin": "foot",
+        "source": "kenney/nature-kit"
+      },
+      "plant__flower_reda": {
+        "category": "nature",
+        "pack": "library-nature.glb",
+        "tris": 76,
+        "size": [
+          0.0391,
+          0.0719,
+          0.0445
+        ],
+        "origin": "foot",
+        "source": "kenney/nature-kit"
+      },
+      "plant__flower_purplea": {
+        "category": "nature",
+        "pack": "library-nature.glb",
+        "tris": 76,
+        "size": [
+          0.0391,
+          0.0596,
+          0.0445
+        ],
+        "origin": "foot",
+        "source": "kenney/nature-kit"
+      },
+      "plant__flower_yellowa": {
+        "category": "nature",
+        "pack": "library-nature.glb",
+        "tris": 76,
+        "size": [
+          0.0391,
+          0.0473,
+          0.0445
+        ],
+        "origin": "foot",
+        "source": "kenney/nature-kit"
+      },
+      "plant__flower_redb": {
+        "category": "nature",
+        "pack": "library-nature.glb",
+        "tris": 98,
+        "size": [
+          0.051,
+          0.0636,
+          0.0588
+        ],
+        "origin": "foot",
+        "source": "kenney/nature-kit"
+      },
+      "plant__grass_large": {
+        "category": "nature",
+        "pack": "library-nature.glb",
+        "tris": 224,
+        "size": [
+          0.1006,
+          0.0625,
+          0.1003
+        ],
+        "origin": "foot",
+        "source": "kenney/nature-kit"
+      },
+      "plant__pot_large": {
+        "category": "nature",
+        "pack": "library-nature.glb",
+        "tris": 68,
+        "size": [
+          0.1386,
+          0.0492,
+          0.12
+        ],
+        "origin": "foot",
+        "source": "kenney/nature-kit"
+      },
+      "plant__pot_small": {
+        "category": "nature",
+        "pack": "library-nature.glb",
+        "tris": 72,
+        "size": [
+          0.0795,
+          0.0659,
+          0.0689
+        ],
+        "origin": "foot",
+        "source": "kenney/nature-kit"
+      },
+      "plant__lily_large": {
+        "category": "nature",
+        "pack": "library-nature.glb",
+        "tris": 86,
+        "size": [
+          0.0669,
+          0.0241,
+          0.0772
+        ],
+        "origin": "foot",
+        "source": "kenney/nature-kit"
+      },
+      "plant__rock_smalla": {
+        "category": "nature",
+        "pack": "library-nature.glb",
+        "tris": 16,
+        "size": [
+          0.0887,
+          0.047,
+          0.0887
+        ],
+        "origin": "foot",
+        "source": "kenney/nature-kit"
+      },
+      "plant__stone_largea": {
+        "category": "nature",
+        "pack": "library-nature.glb",
+        "tris": 80,
+        "size": [
+          0.193,
+          0.0639,
+          0.2497
+        ],
+        "origin": "foot",
+        "source": "kenney/nature-kit"
+      },
+      "person__character_female_a": {
+        "category": "people",
+        "pack": "library-people.glb",
+        "tris": 776,
+        "size": [
+          0.1637,
+          0.1155,
+          0.0744
+        ],
+        "origin": "foot",
+        "source": "kenney/mini-characters"
+      },
+      "person__character_female_b": {
+        "category": "people",
+        "pack": "library-people.glb",
+        "tris": 790,
+        "size": [
+          0.1143,
+          0.1078,
+          0.0623
+        ],
+        "origin": "foot",
+        "source": "kenney/mini-characters"
+      },
+      "person__character_female_c": {
+        "category": "people",
+        "pack": "library-people.glb",
+        "tris": 780,
+        "size": [
+          0.1143,
+          0.1155,
+          0.0744
+        ],
+        "origin": "foot",
+        "source": "kenney/mini-characters"
+      },
+      "person__character_female_d": {
+        "category": "people",
+        "pack": "library-people.glb",
+        "tris": 776,
+        "size": [
+          0.1143,
+          0.1155,
+          0.0744
+        ],
+        "origin": "foot",
+        "source": "kenney/mini-characters"
+      },
+      "person__character_female_e": {
+        "category": "people",
+        "pack": "library-people.glb",
+        "tris": 776,
+        "size": [
+          0.1143,
+          0.1067,
+          0.0785
+        ],
+        "origin": "foot",
+        "source": "kenney/mini-characters"
+      },
+      "person__character_female_f": {
+        "category": "people",
+        "pack": "library-people.glb",
+        "tris": 776,
+        "size": [
+          0.1143,
+          0.1,
+          0.0657
+        ],
+        "origin": "foot",
+        "source": "kenney/mini-characters"
+      },
+      "person__character_male_a": {
+        "category": "people",
+        "pack": "library-people.glb",
+        "tris": 771,
+        "size": [
+          0.1143,
+          0.1,
+          0.0506
+        ],
+        "origin": "foot",
+        "source": "kenney/mini-characters"
+      },
+      "person__character_male_b": {
+        "category": "people",
+        "pack": "library-people.glb",
+        "tris": 686,
+        "size": [
+          0.1143,
+          0.0985,
+          0.058
+        ],
+        "origin": "foot",
+        "source": "kenney/mini-characters"
+      },
+      "person__character_male_c": {
+        "category": "people",
+        "pack": "library-people.glb",
+        "tris": 776,
+        "size": [
+          0.1143,
+          0.1181,
+          0.0686
+        ],
+        "origin": "foot",
+        "source": "kenney/mini-characters"
+      },
+      "person__character_male_d": {
+        "category": "people",
+        "pack": "library-people.glb",
+        "tris": 759,
+        "size": [
+          0.1143,
+          0.1075,
+          0.0506
+        ],
+        "origin": "foot",
+        "source": "kenney/mini-characters"
+      },
+      "person__character_male_e": {
+        "category": "people",
+        "pack": "library-people.glb",
+        "tris": 758,
+        "size": [
+          0.1143,
+          0.1007,
+          0.0509
+        ],
+        "origin": "foot",
+        "source": "kenney/mini-characters"
+      },
+      "person__character_male_f": {
+        "category": "people",
+        "pack": "library-people.glb",
+        "tris": 749,
+        "size": [
+          0.1143,
+          0.1,
+          0.0506
+        ],
+        "origin": "foot",
+        "source": "kenney/mini-characters"
+      },
+      "person__character_robot": {
+        "category": "people",
+        "pack": "library-people.glb",
+        "tris": 776,
+        "size": [
+          0.1144,
+          0.1258,
+          0.048
+        ],
+        "origin": "foot",
+        "source": "kenney/mini-characters"
+      },
+      "building__building_a": {
+        "category": "buildings",
+        "pack": "library-buildings.glb",
+        "tris": 1252,
+        "size": [
+          0.7144,
+          1.0454,
+          0.76
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-commercial"
+      },
+      "building__building_b": {
+        "category": "buildings",
+        "pack": "library-buildings.glb",
+        "tris": 1276,
+        "size": [
+          0.76,
+          1.0131,
+          0.7365
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-commercial"
+      },
+      "building__building_c": {
+        "category": "buildings",
+        "pack": "library-buildings.glb",
+        "tris": 1195,
+        "size": [
+          0.6161,
+          0.6226,
+          0.76
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-commercial"
+      },
+      "building__building_d": {
+        "category": "buildings",
+        "pack": "library-buildings.glb",
+        "tris": 1100,
+        "size": [
+          0.7093,
+          1.0919,
+          0.76
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-commercial"
+      },
+      "building__building_e": {
+        "category": "buildings",
+        "pack": "library-buildings.glb",
+        "tris": 1509,
+        "size": [
+          0.76,
+          0.4138,
+          0.4671
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-commercial"
+      },
+      "building__building_f": {
+        "category": "buildings",
+        "pack": "library-buildings.glb",
+        "tris": 1794,
+        "size": [
+          0.6198,
+          1.2492,
+          0.76
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-commercial"
+      },
+      "building__building_g": {
+        "category": "buildings",
+        "pack": "library-buildings.glb",
+        "tris": 2006,
+        "size": [
+          0.76,
+          1.3265,
+          0.7224
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-commercial"
+      },
+      "building__building_h": {
+        "category": "buildings",
+        "pack": "library-buildings.glb",
+        "tris": 1512,
+        "size": [
+          0.6663,
+          0.975,
+          0.76
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-commercial"
+      },
+      "building__building_i": {
+        "category": "buildings",
+        "pack": "library-buildings.glb",
+        "tris": 2544,
+        "size": [
+          0.7238,
+          0.9806,
+          0.76
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-commercial"
+      },
+      "building__building_j": {
+        "category": "buildings",
+        "pack": "library-buildings.glb",
+        "tris": 2910,
+        "size": [
+          0.7597,
+          0.6181,
+          0.4888
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-commercial"
+      },
+      "building__building_k": {
+        "category": "buildings",
+        "pack": "library-buildings.glb",
+        "tris": 2960,
+        "size": [
+          0.76,
+          0.5362,
+          0.3436
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-commercial"
+      },
+      "building__building_l": {
+        "category": "buildings",
+        "pack": "library-buildings.glb",
+        "tris": 2910,
+        "size": [
+          0.7427,
+          1.2305,
+          0.76
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-commercial"
+      },
+      "building__building_m": {
+        "category": "buildings",
+        "pack": "library-buildings.glb",
+        "tris": 2910,
+        "size": [
+          0.7588,
+          1.9278,
+          0.76
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-commercial"
+      },
+      "building__building_n": {
+        "category": "buildings",
+        "pack": "library-buildings.glb",
+        "tris": 2909,
+        "size": [
+          0.758,
+          0.8124,
+          0.5942
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-commercial"
+      },
+      "building__building_skyscraper_a": {
+        "category": "buildings",
+        "pack": "library-buildings.glb",
+        "tris": 1292,
+        "size": [
+          0.76,
+          1.6094,
+          0.76
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-commercial"
+      },
+      "building__building_skyscraper_b": {
+        "category": "buildings",
+        "pack": "library-buildings.glb",
+        "tris": 1592,
+        "size": [
+          0.76,
+          2.5035,
+          0.76
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-commercial"
+      },
+      "building__building_skyscraper_c": {
+        "category": "buildings",
+        "pack": "library-buildings.glb",
+        "tris": 1704,
+        "size": [
+          0.7009,
+          2.2342,
+          0.76
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-commercial"
+      },
+      "building__building_skyscraper_d": {
+        "category": "buildings",
+        "pack": "library-buildings.glb",
+        "tris": 1892,
+        "size": [
+          0.7009,
+          2.9953,
+          0.76
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-commercial"
+      },
+      "building__building_skyscraper_e": {
+        "category": "buildings",
+        "pack": "library-buildings.glb",
+        "tris": 1156,
+        "size": [
+          0.76,
+          2.3944,
+          0.7289
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-commercial"
+      },
+      "building__detail_awning_wide": {
+        "category": "buildings",
+        "pack": "library-buildings.glb",
+        "tris": 40,
+        "size": [
+          0.6468,
+          0.3234,
+          0.1196
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-commercial"
+      },
+      "building__detail_parasol_a": {
+        "category": "buildings",
+        "pack": "library-buildings.glb",
+        "tris": 96,
+        "size": [
+          0.2801,
+          0.3638,
+          0.3234
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-commercial"
+      },
+      "building__detail_overhang_wide": {
+        "category": "buildings",
+        "pack": "library-buildings.glb",
+        "tris": 64,
+        "size": [
+          0.8085,
+          0.3234,
+          0.1617
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-commercial"
+      },
+      "glass-tower__ground__v2": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 598,
+        "size": [
+          0.821,
+          0.2375,
+          0.821
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "glass-tower__floor__v2": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 658,
+        "size": [
+          0.793,
+          0.17,
+          0.793
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "glass-tower__ground__v3": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 598,
+        "size": [
+          0.821,
+          0.2375,
+          0.821
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "glass-tower__floor__v3": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 466,
+        "size": [
+          0.7855,
+          0.17,
+          0.776
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "glass-tower__ground__v4": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 598,
+        "size": [
+          0.821,
+          0.2375,
+          0.821
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "glass-tower__floor__v4": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 538,
+        "size": [
+          0.7855,
+          0.17,
+          0.776
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "office__ground__v2": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 332,
+        "size": [
+          0.783,
+          0.22,
+          0.783
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "office__floor__v2": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 558,
+        "size": [
+          0.8055,
+          0.17,
+          0.8055
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "office__ground__v3": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 332,
+        "size": [
+          0.783,
+          0.22,
+          0.783
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "office__floor__v3": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 438,
+        "size": [
+          0.8555,
+          0.17,
+          0.8555
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "office__ground__v4": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 332,
+        "size": [
+          0.783,
+          0.22,
+          0.783
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "office__floor__v4": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 462,
+        "size": [
+          0.783,
+          0.17,
+          0.771
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "brick-loft__ground__v2": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 496,
+        "size": [
+          0.78,
+          0.22,
+          0.83
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "brick-loft__floor__v2": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 1386,
+        "size": [
+          0.7975,
+          0.17,
+          0.7962
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "brick-loft__ground__v3": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 592,
+        "size": [
+          0.78,
+          0.22,
+          0.8312
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "brick-loft__floor__v3": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 1410,
+        "size": [
+          0.7962,
+          0.17,
+          0.795
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "brick-loft__ground__v4": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 496,
+        "size": [
+          0.78,
+          0.22,
+          0.83
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "brick-loft__floor__v4": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 1386,
+        "size": [
+          0.85,
+          0.17,
+          0.85
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "storefront__ground__v2": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 520,
+        "size": [
+          0.831,
+          0.2375,
+          0.831
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "storefront__floor__v2": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 438,
+        "size": [
+          0.786,
+          0.17,
+          0.777
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "storefront__ground__v3": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 520,
+        "size": [
+          0.831,
+          0.2375,
+          0.831
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "storefront__floor__v3": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 438,
+        "size": [
+          0.786,
+          0.17,
+          0.777
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "storefront__ground__v4": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 520,
+        "size": [
+          0.831,
+          0.2375,
+          0.831
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "storefront__floor__v4": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 534,
+        "size": [
+          0.8585,
+          0.17,
+          0.8585
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "studio__ground__v2": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 286,
+        "size": [
+          0.783,
+          0.22,
+          0.783
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "studio__floor__v2": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 114,
+        "size": [
+          0.7775,
+          0.17,
+          0.761
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "studio__ground__v3": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 430,
+        "size": [
+          0.783,
+          0.22,
+          0.783
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "studio__floor__v3": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 378,
+        "size": [
+          0.7775,
+          0.17,
+          0.765
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "studio__ground__v4": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 286,
+        "size": [
+          0.783,
+          0.22,
+          0.783
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "studio__floor__v4": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 198,
+        "size": [
+          0.785,
+          0.17,
+          0.761
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "landmark__ground__v2": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 832,
+        "size": [
+          0.7775,
+          0.235,
+          0.7775
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "landmark__floor__v2": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 818,
+        "size": [
+          0.7775,
+          0.17,
+          0.7655
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "landmark__ground__v3": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 952,
+        "size": [
+          0.795,
+          0.235,
+          0.795
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "landmark__floor__v3": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 1174,
+        "size": [
+          0.795,
+          0.17,
+          0.795
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "landmark__ground__v4": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 832,
+        "size": [
+          0.7775,
+          0.235,
+          0.7775
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "landmark__floor__v4": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 890,
+        "size": [
+          0.7775,
+          0.17,
+          0.7655
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "roof__solar": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 504,
+        "size": [
+          0.767,
+          0.0975,
+          0.767
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "roof__pool": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 368,
+        "size": [
+          0.767,
+          0.18,
+          0.767
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "topper__crown": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 972,
+        "size": [
+          0.767,
+          0.5875,
+          0.767
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "topper__halo": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 892,
+        "size": [
+          0.767,
+          0.2587,
+          0.767
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "topper__spires": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 432,
+        "size": [
+          0.767,
+          0.4875,
+          0.767
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "topper__wind": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 408,
+        "size": [
+          0.767,
+          0.2916,
+          0.767
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "skybridge__span": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 72,
+        "size": [
+          0.35,
+          0.14,
+          0.1925
+        ],
+        "origin": "centre",
+        "source": "procedural/vibe-tribe"
+      },
+      "skybridge__long": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 72,
+        "size": [
+          1.275,
+          0.14,
+          0.1925
+        ],
+        "origin": "centre",
+        "source": "procedural/vibe-tribe"
+      },
+      "plaza__fountain": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 808,
+        "size": [
+          0.51,
+          0.2125,
+          0.51
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "plaza__stage": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 230,
+        "size": [
+          0.655,
+          0.6,
+          0.4062
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "plaza__led_wall": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 50,
+        "size": [
+          0.51,
+          0.5075,
+          0.0325
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "plaza__flags": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 120,
+        "size": [
+          0.3125,
+          0.45,
+          0.1337
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "plaza__sculpture_ring": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 420,
+        "size": [
+          0.27,
+          0.4125,
+          0.27
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "plaza__sculpture_arc": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 192,
+        "size": [
+          0.244,
+          0.375,
+          0.244
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "plaza__info_kiosk": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 50,
+        "size": [
+          0.105,
+          0.335,
+          0.11
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "street__smart_bin": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 132,
+        "size": [
+          0.0825,
+          0.125,
+          0.084
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "street__bike_rack": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 400,
+        "size": [
+          0.0075,
+          0.095,
+          0.3
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "street__ev_charger": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 122,
+        "size": [
+          0.0662,
+          0.1875,
+          0.06
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "street__wayfinding": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 26,
+        "size": [
+          0.0475,
+          0.3275,
+          0.1025
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "street__bollard_light": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 120,
+        "size": [
+          0.041,
+          0.125,
+          0.041
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "street__planter_big": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 480,
+        "size": [
+          0.25,
+          0.195,
+          0.25
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "street__lamp_twin": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 92,
+        "size": [
+          0.3,
+          0.51,
+          0.03
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "street__bus_stop": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 86,
+        "size": [
+          0.3,
+          0.275,
+          0.14
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "street__bench": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 36,
+        "size": [
+          0.225,
+          0.0875,
+          0.075
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "street__holo_billboard": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 58,
+        "size": [
+          0.35,
+          0.525,
+          0.025
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "street__pad_ring": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 840,
+        "size": [
+          0.5575,
+          0.0075,
+          0.5575
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "water__pier": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 292,
+        "size": [
+          1,
+          0.185,
+          0.255
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "water__marina": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 172,
+        "size": [
+          1,
+          0.0425,
+          0.425
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "water__boardwalk": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 168,
+        "size": [
+          1,
+          0.215,
+          0.35
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "water__hoverboat": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 40,
+        "size": [
+          0.325,
+          0.1,
+          0.125
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "water__yacht": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 44,
+        "size": [
+          0.475,
+          0.105,
+          0.1525
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "water__water_taxi": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 84,
+        "size": [
+          0.3375,
+          0.115,
+          0.13
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "people__silhouette_navy": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 388,
+        "size": [
+          0.0629,
+          0.3786,
+          0.0629
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "people__silhouette_stone": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 388,
+        "size": [
+          0.0629,
+          0.3786,
+          0.0629
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "people__silhouette_teal": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 388,
+        "size": [
+          0.0629,
+          0.3786,
+          0.0629
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "people__silhouette_gold": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 388,
+        "size": [
+          0.0629,
+          0.3786,
+          0.0629
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "flyer__pod_white": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 520,
+        "size": [
+          0.2152,
+          0.059,
+          0.17
+        ],
+        "origin": "centre",
+        "source": "procedural/vibe-tribe"
+      },
+      "flyer__pod_graphite": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 520,
+        "size": [
+          0.2152,
+          0.059,
+          0.17
+        ],
+        "origin": "centre",
+        "source": "procedural/vibe-tribe"
+      },
+      "flyer__pod_silver_l": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 520,
+        "size": [
+          0.2896,
+          0.0796,
+          0.2295
+        ],
+        "origin": "centre",
+        "source": "procedural/vibe-tribe"
+      },
+      "flyer__pod_navy_l": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 520,
+        "size": [
+          0.2896,
+          0.0796,
+          0.2295
+        ],
+        "origin": "centre",
+        "source": "procedural/vibe-tribe"
+      },
+      "flyer__drone": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 376,
+        "size": [
+          0.1092,
+          0.0412,
+          0.1092
+        ],
+        "origin": "centre",
+        "source": "procedural/vibe-tribe"
+      },
+      "street__light_curved": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 92,
+        "size": [
+          0.04,
+          0.54,
+          0.18
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-roads"
+      },
+      "street__light_curved_double": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 152,
+        "size": [
+          0.04,
+          0.54,
+          0.32
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-roads"
+      },
+      "street__light_square": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 60,
+        "size": [
+          0.04,
+          0.48,
+          0.19
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-roads"
+      },
+      "street__light_square_double": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 88,
+        "size": [
+          0.04,
+          0.48,
+          0.34
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-roads"
+      },
+      "street__light_curved_cross": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 270,
+        "size": [
+          0.32,
+          0.54,
+          0.32
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-roads"
+      },
+      "street__traffic_light": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 212,
+        "size": [
+          0.0941,
+          0.412,
+          0.072
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-roads"
+      },
+      "street__traffic_light_hanging": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 230,
+        "size": [
+          0.0941,
+          0.4073,
+          0.236
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-roads"
+      },
+      "street__road_sign_empty": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 42,
+        "size": [
+          0.04,
+          0.38,
+          0.04
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-roads"
+      },
+      "street__road_sign_empty_hanging": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 112,
+        "size": [
+          0.072,
+          0.38,
+          0.236
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-roads"
+      },
+      "street__sign_highway": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 180,
+        "size": [
+          0.1059,
+          0.5659,
+          0.8
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-roads"
+      },
+      "street__sign_highway_wide": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 144,
+        "size": [
+          0.1059,
+          0.5659,
+          0.8
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-roads"
+      },
+      "street__construction_barrier": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 60,
+        "size": [
+          0.1084,
+          0.104,
+          0.18
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-roads"
+      },
+      "street__construction_cone": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 66,
+        "size": [
+          0.06,
+          0.075,
+          0.06
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-roads"
+      },
+      "street__construction_light": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 144,
+        "size": [
+          0.06,
+          0.187,
+          0.06
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-roads"
+      },
+      "street__dumpster": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 234,
+        "size": [
+          0.22,
+          0.1676,
+          0.296
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-roads"
+      },
+      "street__planter": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 204,
+        "size": [
+          0.2,
+          0.0886,
+          0.15
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-suburban"
+      },
+      "street__fence_low": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 180,
+        "size": [
+          0.6375,
+          0.085,
+          0.4187
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-suburban"
+      },
+      "street__fence": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 88,
+        "size": [
+          0.2375,
+          0.135,
+          0.0375
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-suburban"
+      },
+      "street__path_stones_short": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 24,
+        "size": [
+          0.07,
+          0.005,
+          0.1
+        ],
+        "origin": "foot",
+        "source": "kenney/city-kit-suburban"
+      },
+      "tech__satellitedish": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 274,
+        "size": [
+          0.3442,
+          0.3082,
+          0.2832
+        ],
+        "origin": "foot",
+        "source": "kenney/space-kit"
+      },
+      "tech__satellitedish_large": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 186,
+        "size": [
+          0.4244,
+          0.4071,
+          0.3684
+        ],
+        "origin": "foot",
+        "source": "kenney/space-kit"
+      },
+      "tech__machine_wireless": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 174,
+        "size": [
+          0.375,
+          0.3,
+          0.25
+        ],
+        "origin": "foot",
+        "source": "kenney/space-kit"
+      },
+      "tech__machine_generator": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 406,
+        "size": [
+          0.35,
+          0.2,
+          0.2625
+        ],
+        "origin": "foot",
+        "source": "kenney/space-kit"
+      },
+      "tech__platform_small": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 76,
+        "size": [
+          0.5,
+          0.05,
+          0.5
+        ],
+        "origin": "foot",
+        "source": "kenney/space-kit"
+      },
+      "tech__platform_large": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 76,
+        "size": [
+          1,
+          0.05,
+          1
+        ],
+        "origin": "foot",
+        "source": "kenney/space-kit"
+      },
+      "tech__rocket_basea": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 300,
+        "size": [
+          0.9,
+          0.8,
+          0.9
+        ],
+        "origin": "foot",
+        "source": "kenney/space-kit"
+      },
+      "tech__rocket_fuela": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 94,
+        "size": [
+          0.5,
+          0.25,
+          0.5
+        ],
+        "origin": "foot",
+        "source": "kenney/space-kit"
+      },
+      "tech__rocket_topa": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 50,
+        "size": [
+          0.5,
+          0.4,
+          0.5
+        ],
+        "origin": "foot",
+        "source": "kenney/space-kit"
+      },
+      "tech__desk_computerscreen": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 108,
+        "size": [
+          0.2625,
+          0.3187,
+          0.1125
+        ],
+        "origin": "foot",
+        "source": "kenney/space-kit"
+      },
+      "tech__barrels": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 268,
+        "size": [
+          0.275,
+          0.175,
+          0.2482
+        ],
+        "origin": "foot",
+        "source": "kenney/space-kit"
+      },
+      "sculpture__statue_obelisk": {
+        "category": "plaza",
+        "pack": "library-plaza.glb",
+        "tris": 38,
+        "size": [
+          0.1929,
+          0.55,
+          0.1929
+        ],
+        "origin": "foot",
+        "source": "kenney/nature-kit"
+      },
+      "sculpture__statue_ring": {
+        "category": "plaza",
+        "pack": "library-plaza.glb",
+        "tris": 76,
+        "size": [
+          0.377,
+          0.5004,
+          0.2513
+        ],
+        "origin": "foot",
+        "source": "kenney/nature-kit"
+      },
+      "sculpture__statue_column": {
+        "category": "plaza",
+        "pack": "library-plaza.glb",
+        "tris": 122,
+        "size": [
+          0.1885,
+          0.6283,
+          0.1885
+        ],
+        "origin": "foot",
+        "source": "kenney/nature-kit"
+      },
+      "sculpture__statue_block": {
+        "category": "plaza",
+        "pack": "library-plaza.glb",
+        "tris": 140,
+        "size": [
+          0.2513,
+          0.2513,
+          0.2513
+        ],
+        "origin": "foot",
+        "source": "kenney/nature-kit"
+      },
+      "sculpture__statue_head": {
+        "category": "plaza",
+        "pack": "library-plaza.glb",
+        "tris": 196,
+        "size": [
+          0.4561,
+          0.6283,
+          0.3483
+        ],
+        "origin": "foot",
+        "source": "kenney/nature-kit"
+      },
+      "ph__street_lamp_01": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 719,
+        "size": [
+          0.0911,
+          0.5,
+          0.0492
+        ],
+        "origin": "foot",
+        "source": "polyhaven/street_lamp_01"
+      },
+      "ph__street_lamp_02": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 719,
+        "size": [
+          0.0494,
+          0.2166,
+          0.1043
+        ],
+        "origin": "foot",
+        "source": "polyhaven/street_lamp_02"
+      },
+      "ph__modular_street_seating": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 720,
+        "size": [
+          0.5608,
+          0.1276,
+          0.0996
+        ],
+        "origin": "foot",
+        "source": "polyhaven/modular_street_seating"
+      },
+      "ph__planter_box_01": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 720,
+        "size": [
+          0.1191,
+          0.0558,
+          0.0548
+        ],
+        "origin": "foot",
+        "source": "polyhaven/planter_box_01"
+      },
+      "ph__planter_box_02": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 720,
+        "size": [
+          0.1641,
+          0.0588,
+          0.0623
+        ],
+        "origin": "foot",
+        "source": "polyhaven/planter_box_02"
+      },
+      "ph__planter_box_03": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 720,
+        "size": [
+          0.1197,
+          0.111,
+          0.0868
+        ],
+        "origin": "foot",
+        "source": "polyhaven/planter_box_03"
+      },
+      "ph__wooden_picnic_table": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 720,
+        "size": [
+          0.2892,
+          0.0963,
+          0.3904
+        ],
+        "origin": "foot",
+        "source": "polyhaven/wooden_picnic_table"
+      },
+      "ph__outdoor_table_chair_set_01": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 720,
+        "size": [
+          0.0958,
+          0.1105,
+          0.2221
+        ],
+        "origin": "foot",
+        "source": "polyhaven/outdoor_table_chair_set_01"
+      },
+      "ph__potted_plant_02": {
+        "category": "street",
+        "pack": "library-street.glb",
+        "tris": 719,
+        "size": [
+          0.0901,
+          0.1101,
+          0.0851
+        ],
+        "origin": "foot",
+        "source": "polyhaven/potted_plant_02"
+      },
+      "sculpture__bronze_whale_statue": {
+        "category": "plaza",
+        "pack": "library-plaza.glb",
+        "tris": 719,
+        "size": [
+          0.3073,
+          0.3545,
+          0.4491
+        ],
+        "origin": "foot",
+        "source": "polyhaven/bronze_whale_statue"
+      },
+      "sculpture__bronze_ray_statue": {
+        "category": "plaza",
+        "pack": "library-plaza.glb",
+        "tris": 720,
+        "size": [
+          0.2333,
+          0.1947,
+          0.1773
+        ],
+        "origin": "foot",
+        "source": "polyhaven/bronze_ray_statue"
+      },
+      "sculpture__bronze_shark_statue": {
+        "category": "plaza",
+        "pack": "library-plaza.glb",
+        "tris": 720,
+        "size": [
+          0.1164,
+          0.1422,
+          0.2505
+        ],
+        "origin": "foot",
+        "source": "polyhaven/bronze_shark_statue"
+      }
+    },
+    "sources": [
+      {
+        "id": "kenney/city-kit-commercial",
+        "title": "City Kit (Commercial)",
+        "license": "CC0 1.0 Universal (public domain dedication)",
+        "url": "https://kenney.nl/assets/city-kit-commercial"
+      },
+      {
+        "id": "kenney/city-kit-suburban",
+        "title": "City Kit (Suburban)",
+        "license": "CC0 1.0 Universal (public domain dedication)",
+        "url": "https://kenney.nl/assets/city-kit-suburban"
+      },
+      {
+        "id": "kenney/city-kit-industrial",
+        "title": "City Kit (Industrial)",
+        "license": "CC0 1.0 Universal (public domain dedication)",
+        "url": "https://kenney.nl/assets/city-kit-industrial"
+      },
+      {
+        "id": "kenney/city-kit-roads",
+        "title": "City Kit (Roads)",
+        "license": "CC0 1.0 Universal (public domain dedication)",
+        "url": "https://kenney.nl/assets/city-kit-roads"
+      },
+      {
+        "id": "kenney/car-kit",
+        "title": "Car Kit",
+        "license": "CC0 1.0 Universal (public domain dedication)",
+        "url": "https://kenney.nl/assets/car-kit"
+      },
+      {
+        "id": "kenney/nature-kit",
+        "title": "Nature Kit",
+        "license": "CC0 1.0 Universal (public domain dedication)",
+        "url": "https://kenney.nl/assets/nature-kit"
+      },
+      {
+        "id": "kenney/watercraft-kit",
+        "title": "Watercraft Kit",
+        "license": "CC0 1.0 Universal (public domain dedication)",
+        "url": "https://kenney.nl/assets/watercraft-kit"
+      },
+      {
+        "id": "kenney/mini-characters",
+        "title": "Mini Characters",
+        "license": "CC0 1.0 Universal (public domain dedication)",
+        "url": "https://kenney.nl/assets/mini-characters"
+      },
+      {
+        "id": "kenney/space-kit",
+        "title": "Space Kit",
+        "license": "CC0 1.0 Universal (public domain dedication)",
+        "url": "https://kenney.nl/assets/space-kit"
+      },
+      {
+        "id": "polyhaven/street_lamp_01",
+        "title": "Poly Haven — Street Lamp 01",
+        "license": "CC0 1.0 Universal (public domain dedication)",
+        "url": "https://polyhaven.com/a/street_lamp_01"
+      },
+      {
+        "id": "polyhaven/street_lamp_02",
+        "title": "Poly Haven — Street Lamp 02",
+        "license": "CC0 1.0 Universal (public domain dedication)",
+        "url": "https://polyhaven.com/a/street_lamp_02"
+      },
+      {
+        "id": "polyhaven/modular_street_seating",
+        "title": "Poly Haven — Modular Street Seating",
+        "license": "CC0 1.0 Universal (public domain dedication)",
+        "url": "https://polyhaven.com/a/modular_street_seating"
+      },
+      {
+        "id": "polyhaven/planter_box_01",
+        "title": "Poly Haven — Planter Box 01",
+        "license": "CC0 1.0 Universal (public domain dedication)",
+        "url": "https://polyhaven.com/a/planter_box_01"
+      },
+      {
+        "id": "polyhaven/planter_box_02",
+        "title": "Poly Haven — Planter Box 02",
+        "license": "CC0 1.0 Universal (public domain dedication)",
+        "url": "https://polyhaven.com/a/planter_box_02"
+      },
+      {
+        "id": "polyhaven/planter_box_03",
+        "title": "Poly Haven — Planter Box 03",
+        "license": "CC0 1.0 Universal (public domain dedication)",
+        "url": "https://polyhaven.com/a/planter_box_03"
+      },
+      {
+        "id": "polyhaven/bronze_whale_statue",
+        "title": "Poly Haven — Bronze Whale Statue",
+        "license": "CC0 1.0 Universal (public domain dedication)",
+        "url": "https://polyhaven.com/a/bronze_whale_statue"
+      },
+      {
+        "id": "polyhaven/bronze_ray_statue",
+        "title": "Poly Haven — Bronze Ray Statue",
+        "license": "CC0 1.0 Universal (public domain dedication)",
+        "url": "https://polyhaven.com/a/bronze_ray_statue"
+      },
+      {
+        "id": "polyhaven/bronze_shark_statue",
+        "title": "Poly Haven — Bronze Shark Statue",
+        "license": "CC0 1.0 Universal (public domain dedication)",
+        "url": "https://polyhaven.com/a/bronze_shark_statue"
+      },
+      {
+        "id": "polyhaven/wooden_picnic_table",
+        "title": "Poly Haven — Wooden Picnic Table",
+        "license": "CC0 1.0 Universal (public domain dedication)",
+        "url": "https://polyhaven.com/a/wooden_picnic_table"
+      },
+      {
+        "id": "polyhaven/outdoor_table_chair_set_01",
+        "title": "Poly Haven — Outdoor Table Chair Set 01",
+        "license": "CC0 1.0 Universal (public domain dedication)",
+        "url": "https://polyhaven.com/a/outdoor_table_chair_set_01"
+      },
+      {
+        "id": "polyhaven/potted_plant_02",
+        "title": "Poly Haven — Potted Plant 02",
+        "license": "CC0 1.0 Universal (public domain dedication)",
+        "url": "https://polyhaven.com/a/potted_plant_02"
+      }
+    ]
   }
 }

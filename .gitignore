@@ -48,3 +48,11 @@ next-env.d.ts
 # Raw Blender renders (regenerate with art/blender/build_all.py)
 art/renders/
 /public/city3d/kit.raw.glb
+
+# third-party downloads (fetched by art/library/fetch.mjs)
+/art/vendor/
+/public/city3d/*.raw.glb
+
+# python bytecode
+**/__pycache__/
+*.pyc

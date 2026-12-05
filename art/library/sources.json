@@ -1,0 +1,296 @@
+{
+  "note": "Third-party sources of the 3D city library. Only CC0 / public-domain assets are shipped.",
+  "sources": [
+    {
+      "id": "kenney/city-kit-commercial",
+      "title": "City Kit (Commercial)",
+      "author": "Kenney (kenney.nl)",
+      "url": "https://kenney.nl/assets/city-kit-commercial",
+      "license": "CC0 1.0 Universal (public domain dedication)",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "evidence": [
+        "https://kenney.nl/assets/city-kit-commercial — \"CC0 licensed\"",
+        "kenney\\city-kit-commercial\\License.txt — License: (Creative Commons Zero, CC0)"
+      ],
+      "retrieved": "2026-12-05",
+      "bytes": 4096974
+    },
+    {
+      "id": "kenney/city-kit-suburban",
+      "title": "City Kit (Suburban)",
+      "author": "Kenney (kenney.nl)",
+      "url": "https://kenney.nl/assets/city-kit-suburban",
+      "license": "CC0 1.0 Universal (public domain dedication)",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "evidence": [
+        "https://kenney.nl/assets/city-kit-suburban — \"CC0 licensed\"",
+        "kenney\\city-kit-suburban\\License.txt — License: (Creative Commons Zero, CC0)"
+      ],
+      "retrieved": "2026-12-05",
+      "bytes": 3038740
+    },
+    {
+      "id": "kenney/city-kit-industrial",
+      "title": "City Kit (Industrial)",
+      "author": "Kenney (kenney.nl)",
+      "url": "https://kenney.nl/assets/city-kit-industrial",
+      "license": "CC0 1.0 Universal (public domain dedication)",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "evidence": [
+        "https://kenney.nl/assets/city-kit-industrial — \"CC0 licensed\"",
+        "kenney\\city-kit-industrial\\License.txt — License: (Creative Commons Zero, CC0)"
+      ],
+      "retrieved": "2026-12-05",
+      "bytes": 5045077
+    },
+    {
+      "id": "kenney/city-kit-roads",
+      "title": "City Kit (Roads)",
+      "author": "Kenney (kenney.nl)",
+      "url": "https://kenney.nl/assets/city-kit-roads",
+      "license": "CC0 1.0 Universal (public domain dedication)",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "evidence": [
+        "https://kenney.nl/assets/city-kit-roads — \"CC0 licensed\"",
+        "kenney\\city-kit-roads\\License.txt — License: (Creative Commons Zero, CC0)"
+      ],
+      "retrieved": "2026-12-05",
+      "bytes": 2852289
+    },
+    {
+      "id": "kenney/car-kit",
+      "title": "Car Kit",
+      "author": "Kenney (kenney.nl)",
+      "url": "https://kenney.nl/assets/car-kit",
+      "license": "CC0 1.0 Universal (public domain dedication)",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "evidence": [
+        "https://kenney.nl/assets/car-kit — \"CC0 licensed\"",
+        "kenney\\car-kit\\License.txt — License: (Creative Commons Zero, CC0)"
+      ],
+      "retrieved": "2026-12-05",
+      "bytes": 4814237
+    },
+    {
+      "id": "kenney/nature-kit",
+      "title": "Nature Kit",
+      "author": "Kenney (kenney.nl)",
+      "url": "https://kenney.nl/assets/nature-kit",
+      "license": "CC0 1.0 Universal (public domain dedication)",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "evidence": [
+        "https://kenney.nl/assets/nature-kit — \"CC0 licensed\"",
+        "kenney\\nature-kit\\License.txt — License: (Creative Commons Zero, CC0)"
+      ],
+      "retrieved": "2026-12-05",
+      "bytes": 10537521
+    },
+    {
+      "id": "kenney/watercraft-kit",
+      "title": "Watercraft Kit",
+      "author": "Kenney (kenney.nl)",
+      "url": "https://kenney.nl/assets/watercraft-kit",
+      "license": "CC0 1.0 Universal (public domain dedication)",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "evidence": [
+        "https://kenney.nl/assets/watercraft-kit — \"CC0 licensed\"",
+        "kenney\\watercraft-kit\\License.txt — License: (Creative Commons Zero, CC0)"
+      ],
+      "retrieved": "2026-12-05",
+      "bytes": 1870991
+    },
+    {
+      "id": "kenney/mini-characters",
+      "title": "Mini Characters",
+      "author": "Kenney (kenney.nl)",
+      "url": "https://kenney.nl/assets/mini-characters",
+      "license": "CC0 1.0 Universal (public domain dedication)",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "evidence": [
+        "https://kenney.nl/assets/mini-characters — \"CC0 licensed\"",
+        "kenney\\mini-characters\\License.txt — License: (Creative Commons Zero, CC0)"
+      ],
+      "retrieved": "2026-12-05",
+      "bytes": 4024187
+    },
+    {
+      "id": "kenney/space-kit",
+      "title": "Space Kit",
+      "author": "Kenney (kenney.nl)",
+      "url": "https://kenney.nl/assets/space-kit",
+      "license": "CC0 1.0 Universal (public domain dedication)",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "evidence": [
+        "https://kenney.nl/assets/space-kit — \"CC0 licensed\"",
+        "kenney\\space-kit\\License.txt — License: (Creative Commons Zero, CC0)"
+      ],
+      "retrieved": "2026-12-05",
+      "bytes": 6677531
+    },
+    {
+      "id": "polyhaven/street_lamp_01",
+      "title": "Poly Haven — Street Lamp 01",
+      "author": "Josh Dean",
+      "url": "https://polyhaven.com/a/street_lamp_01",
+      "license": "CC0 1.0 Universal (public domain dedication)",
+      "licenseUrl": "https://polyhaven.com/license",
+      "evidence": [
+        "https://polyhaven.com/license — \"CC0 means absolute freedom\"",
+        "https://api.polyhaven.com/info/street_lamp_01"
+      ],
+      "retrieved": "2026-12-05"
+    },
+    {
+      "id": "polyhaven/street_lamp_02",
+      "title": "Poly Haven — Street Lamp 02",
+      "author": "Josh Dean",
+      "url": "https://polyhaven.com/a/street_lamp_02",
+      "license": "CC0 1.0 Universal (public domain dedication)",
+      "licenseUrl": "https://polyhaven.com/license",
+      "evidence": [
+        "https://polyhaven.com/license — \"CC0 means absolute freedom\"",
+        "https://api.polyhaven.com/info/street_lamp_02"
+      ],
+      "retrieved": "2026-12-05"
+    },
+    {
+      "id": "polyhaven/modular_street_seating",
+      "title": "Poly Haven — Modular Street Seating",
+      "author": "Stuart Attenborrow",
+      "url": "https://polyhaven.com/a/modular_street_seating",
+      "license": "CC0 1.0 Universal (public domain dedication)",
+      "licenseUrl": "https://polyhaven.com/license",
+      "evidence": [
+        "https://polyhaven.com/license — \"CC0 means absolute freedom\"",
+        "https://api.polyhaven.com/info/modular_street_seating"
+      ],
+      "retrieved": "2026-12-05"
+    },
+    {
+      "id": "polyhaven/planter_box_01",
+      "title": "Poly Haven — Planter Box 01",
+      "author": "James Ray Cock",
+      "url": "https://polyhaven.com/a/planter_box_01",
+      "license": "CC0 1.0 Universal (public domain dedication)",
+      "licenseUrl": "https://polyhaven.com/license",
+      "evidence": [
+        "https://polyhaven.com/license — \"CC0 means absolute freedom\"",
+        "https://api.polyhaven.com/info/planter_box_01"
+      ],
+      "retrieved": "2026-12-05"
+    },
+    {
+      "id": "polyhaven/planter_box_02",
+      "title": "Poly Haven — Planter Box 02",
+      "author": "James Ray Cock",
+      "url": "https://polyhaven.com/a/planter_box_02",
+      "license": "CC0 1.0 Universal (public domain dedication)",
+      "licenseUrl": "https://polyhaven.com/license",
+      "evidence": [
+        "https://polyhaven.com/license — \"CC0 means absolute freedom\"",
+        "https://api.polyhaven.com/info/planter_box_02"
+      ],
+      "retrieved": "2026-12-05"
+    },
+    {
+      "id": "polyhaven/planter_box_03",
+      "title": "Poly Haven — Planter Box 03",
+      "author": "James Ray Cock",
+      "url": "https://polyhaven.com/a/planter_box_03",
+      "license": "CC0 1.0 Universal (public domain dedication)",
+      "licenseUrl": "https://polyhaven.com/license",
+      "evidence": [
+        "https://polyhaven.com/license — \"CC0 means absolute freedom\"",
+        "https://api.polyhaven.com/info/planter_box_03"
+      ],
+      "retrieved": "2026-12-05"
+    },
+    {
+      "id": "polyhaven/bronze_whale_statue",
+      "title": "Poly Haven — Bronze Whale Statue",
+      "author": "Tina",
+      "url": "https://polyhaven.com/a/bronze_whale_statue",
+      "license": "CC0 1.0 Universal (public domain dedication)",
+      "licenseUrl": "https://polyhaven.com/license",
+      "evidence": [
+        "https://polyhaven.com/license — \"CC0 means absolute freedom\"",
+        "https://api.polyhaven.com/info/bronze_whale_statue"
+      ],
+      "retrieved": "2026-12-05"
+    },
+    {
+      "id": "polyhaven/bronze_ray_statue",
+      "title": "Poly Haven — Bronze Ray Statue",
+      "author": "Tina",
+      "url": "https://polyhaven.com/a/bronze_ray_statue",
+      "license": "CC0 1.0 Universal (public domain dedication)",
+      "licenseUrl": "https://polyhaven.com/license",
+      "evidence": [
+        "https://polyhaven.com/license — \"CC0 means absolute freedom\"",
+        "https://api.polyhaven.com/info/bronze_ray_statue"
+      ],
+      "retrieved": "2026-12-05"
+    },
+    {
+      "id": "polyhaven/bronze_shark_statue",
+      "title": "Poly Haven — Bronze Shark Statue",
+      "author": "Tina",
+      "url": "https://polyhaven.com/a/bronze_shark_statue",
+      "license": "CC0 1.0 Universal (public domain dedication)",
+      "licenseUrl": "https://polyhaven.com/license",
+      "evidence": [
+        "https://polyhaven.com/license — \"CC0 means absolute freedom\"",
+        "https://api.polyhaven.com/info/bronze_shark_statue"
+      ],
+      "retrieved": "2026-12-05"
+    },
+    {
+      "id": "polyhaven/wooden_picnic_table",
+      "title": "Poly Haven — Wooden Picnic Table",
+      "author": "Ulan Cabanilla",
+      "url": "https://polyhaven.com/a/wooden_picnic_table",
+      "license": "CC0 1.0 Universal (public domain dedication)",
+      "licenseUrl": "https://polyhaven.com/license",
+      "evidence": [
+        "https://polyhaven.com/license — \"CC0 means absolute freedom\"",
+        "https://api.polyhaven.com/info/wooden_picnic_table"
+      ],
+      "retrieved": "2026-12-05"
+    },
+    {
+      "id": "polyhaven/outdoor_table_chair_set_01",
+      "title": "Poly Haven — Outdoor Table Chair Set 01",
+      "author": "James Ray Cock",
+      "url": "https://polyhaven.com/a/outdoor_table_chair_set_01",
+      "license": "CC0 1.0 Universal (public domain dedication)",
+      "licenseUrl": "https://polyhaven.com/license",
+      "evidence": [
+        "https://polyhaven.com/license — \"CC0 means absolute freedom\"",
+        "https://api.polyhaven.com/info/outdoor_table_chair_set_01"
+      ],
+      "retrieved": "2026-12-05"
+    },
+    {
+      "id": "polyhaven/potted_plant_02",
+      "title": "Poly Haven — Potted Plant 02",
+      "author": "Rico Cilliers",
+      "url": "https://polyhaven.com/a/potted_plant_02",
+      "license": "CC0 1.0 Universal (public domain dedication)",
+      "licenseUrl": "https://polyhaven.com/license",
+      "evidence": [
+        "https://polyhaven.com/license — \"CC0 means absolute freedom\"",
+        "https://api.polyhaven.com/info/potted_plant_02"
+      ],
+      "retrieved": "2026-12-05"
+    }
+  ],
+  "evaluated": [
+    {
+      "id": "quaternius",
+      "url": "https://quaternius.com/",
+      "license": "CC0 1.0 (stated on every pack page)",
+      "status": "not shipped",
+      "reason": "pack downloads are Google Drive folders that currently return Drive \"Quota exceeded\" pages, so the files and the pack License.txt could not be fetched and verified by script on 2026-12-05"
+    }
+  ]
+}

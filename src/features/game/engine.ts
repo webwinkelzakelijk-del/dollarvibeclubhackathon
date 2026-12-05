@@ -258,7 +258,7 @@ export function useGameEngine(layerRef: React.RefObject<HTMLDivElement | null>) 
       el.style.setProperty("--game-s", sc.toFixed(3));
       // Far out: hide resident labels and still the stride/breathing animations.
       el.classList.toggle(s.farOut, z < 0.42);
-      el.classList.toggle(s.quiet, z < 0.9);
+      el.classList.toggle(s.quiet, z < 1.6); // resident "<Brand> team" tags only when zoomed in close
     };
     apply(world.camera.get().zoom);
     return world.camera.onChange((c) => apply(c.zoom));
@@ -310,6 +310,9 @@ export function useGameEngine(layerRef: React.RefObject<HTMLDivElement | null>) 
       if (!downAt || Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 8 || performance.now() - downAt.t > 700) return;
       const target = e.target as HTMLElement | null;
       if (!target || target.closest("[data-game-ui]")) return;
+      // host integration: a tap the host used to enter a building (3D facades overlap plaza cells) never walks
+      const tapRoom = Number(document.querySelector<HTMLElement>(".vt-viewport")?.dataset.tapRoom ?? 0);
+      if (tapRoom && performance.now() - tapRoom < 600) return;
       const stage = findStage(layerRef.current);
       const surface = stage?.parentElement;
       if (!stage || !surface || !surface.contains(target)) return;

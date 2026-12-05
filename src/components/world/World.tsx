@@ -35,7 +35,7 @@ import { BASE_H, RoomTile, type ExteriorComponent } from "./RoomTile";
 import { SlotBoundary } from "./SlotBoundary";
 import type { LiveRoom, Toast, ToastTone, Viewer, WorldAssets } from "./types";
 import { fitCamera, roomCamera } from "./boot";
-import { engineFailedThisSession, hasWebGL2, markEngineFailed, wantedEngine, type EngineMode } from "./engine3d/mode";
+import { chooseEngine, hasWebGL2, markEngineFailed, MIN_FPS, setExplicitEngine, type EngineMode } from "./engine3d/mode";
 import type { EngineApi } from "./engine3d/types";
 import { worldToStagePx } from "@/lib/city3d";
 
@@ -140,6 +140,8 @@ type Props = {
   initialRooms: LiveRoom[];
   /** Deep link: open the world centred on this room with its profile already open. */
   initialSlug?: string | null;
+  /** Server-side engine hint (cookie / ?engine=3d): render no 2D art so 3D mode never downloads it. */
+  engine3dHint?: boolean;
   /** Server's guess of the viewer's daylight (district clock), so the right plaza starts downloading with the HTML. */
   likelyDaylight?: number;
   /** Deep link `?tab=<id>`: profile tab to open (host or plugin tab id). */
@@ -163,7 +165,7 @@ const NO_ASSETS: WorldAssets = {
   decor: null,
 };
 
-export function World({ initialRooms, initialSlug = null, initialTab = null, assets = NO_ASSETS, likelyDaylight = 0, children }: Props) {
+export function World({ initialRooms, initialSlug = null, initialTab = null, assets = NO_ASSETS, likelyDaylight = 0, engine3dHint = false, children }: Props) {
   const slabAssets = useMemo(
     () => ({ baseNight: assets.plinthNight, baseDay: assets.plinthDay, segNight: assets.segmentNight, segDay: assets.segmentDay }),
     [assets.plinthNight, assets.plinthDay, assets.segmentNight, assets.segmentDay],
@@ -219,7 +221,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
   /** Plugins load after first paint (own lazy chunk) so they never delay the world's LCP. */
   const [EXTENSIONS, setExtensions] = useState<WorldExtension[]>([]);
   /* ------------------------------ engine (2D DOM map / 3D three.js) ------------------------------ */
-  const [engineMode, setEngineMode] = useState<EngineMode>("2d");
+  const [engineMode, setEngineMode] = useState<EngineMode>(engine3dHint ? "3d" : "2d");
   const [engineApi, setEngineApi] = useState<EngineApi | null>(null);
   const engineApiRef = useRef<EngineApi | null>(null);
   const is3d = engineMode === "3d";
@@ -234,6 +236,10 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
   const [qualityPref, setQualityPref] = useState<QualityPref>("auto");
   const [qualityAuto, setQualityAuto] = useState<Quality>("medium");
   const quality: Quality = qualityPref === "auto" ? qualityAuto : qualityPref;
+  const qualityRef = useRef(quality);
+  useEffect(() => {
+    qualityRef.current = quality;
+  }, [quality]);
   const [qualityOpen, setQualityOpen] = useState(false);
   useEffect(() => {
     try {
@@ -413,15 +419,14 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
     };
   }, []);
 
+  const engineExplicit = useRef(false);
   useEffect(() => {
-    if (wantedEngine() !== "3d") return;
-    if (!hasWebGL2()) {
-      toast("3D view needs WebGL2 — showing the 2D map.", { tone: "plain" });
-      return;
-    }
-    if (engineFailedThisSession()) return;
+    const c = chooseEngine();
+    engineExplicit.current = c.explicit;
+    if (c.reason && (c.explicit || engine3dHint)) toast(`${c.reason} — showing the 2D map.`, { tone: "plain" });
     // eslint-disable-next-line react-hooks/set-state-in-effect -- client capability check
-    setEngineMode("3d");
+    setEngineMode(c.mode);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [toast]);
   const onEngineApi = useCallback((a: EngineApi | null) => {
     engineApiRef.current = a;
@@ -433,10 +438,49 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
       engineApiRef.current = null;
       setEngineApi(null);
       setEngineMode("2d");
-      toast("3D view unavailable on this device — showing the 2D map.", { tone: "plain" });
+      toast("Showing the 2D map on this device — you can try 3D from the tools.", { tone: "plain" });
     },
     [toast],
   );
+  // fps probe (default-engine devices only): one retry at the low tier, then fall back to 2D
+  const probedLow = useRef(false);
+  const onProbe = useCallback(
+    (fps: number) => {
+      if (fps >= MIN_FPS) return;
+      if (!probedLow.current && qualityRef.current !== "low") {
+        probedLow.current = true;
+        setQualityAuto("low");
+        return;
+      }
+      onEngineFail(`slow (${Math.round(fps)} fps)`);
+    },
+    [onEngineFail],
+  );
+  const toggleEngine = useCallback(() => {
+    const next: EngineMode = engineMode === "3d" ? "2d" : "3d";
+    if (next === "3d" && !hasWebGL2()) {
+      toast("3D view needs WebGL2 on this device.", { tone: "plain" });
+      return;
+    }
+    setExplicitEngine(next);
+    engineExplicit.current = true;
+    if (next === "2d") {
+      engineApiRef.current = null;
+      setEngineApi(null);
+    }
+    setEngineMode(next);
+  }, [engineMode, toast]);
+  // the 2D map stays mounted as a crossfading placeholder until 0.6 s after the first 3D frame
+  const [twoDGone, setTwoDGone] = useState(false);
+  useEffect(() => {
+    if (!engineApi) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- follows the engine
+      setTwoDGone(false);
+      return;
+    }
+    const t = window.setTimeout(() => setTwoDGone(true), 650);
+    return () => clearTimeout(t);
+  }, [engineApi]);
 
   // day/night from the viewer's clock (+ ?time=day|night|dusk / ?daylight=0..1 for demos)
   useEffect(() => {
@@ -713,6 +757,8 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
       }
       const t = hitTest(p.x, p.y);
       if (d.touch) setHoverIfChanged(null); // mobile: release enters
+      // tell world-space plugins (e.g. tap-to-walk) that this tap was a building/room tap
+      if (t?.kind === "room") vp.dataset.tapRoom = String(Math.round(performance.now()));
       activate(t);
     };
 
@@ -990,8 +1036,9 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
       daylight,
       setDaylightOverride,
       quality,
+      engine: engineApi ? "3d" : "2d",
     }),
-    [rooms, bySlug, viewer, refresh, cameraApi, focused, profile, enterRoom, exitRoom, openProfile, closeProfile, toast, highlight, daylight, quality],
+    [rooms, bySlug, viewer, refresh, cameraApi, focused, profile, enterRoom, exitRoom, openProfile, closeProfile, toast, highlight, daylight, quality, engineApi],
   );
 
   /* ---------------------------------------------- render ---------------------------------------------- */
@@ -1045,7 +1092,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
         id="vt-world"
         ref={worldRef}
         suppressHydrationWarning
-        className={`vt-world${focused ? " is-focus" : ""}${profile ? " has-profile" : ""}${highlighted ? " has-highlight" : ""}${railCollapsed ? " rail-collapsed" : ""}${is3d ? " engine-3d" : ""}${engineApi ? " engine-3d-ready" : ""}`}
+        className={`vt-world${focused ? " is-focus" : ""}${profile ? " has-profile" : ""}${highlighted ? " has-highlight" : ""}${railCollapsed ? " rail-collapsed" : ""}${is3d ? " engine-3d" : ""}${engineApi ? " engine-3d-ready" : ""}${twoDGone ? " engine-3d-only" : ""}`}
       >
         <div ref={viewportRef} className="vt-viewport" aria-label="World map. Drag to pan, scroll or pinch to zoom.">
           {is3d && (
@@ -1060,15 +1107,18 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
                   hovered={hover?.kind === "room" ? hover.slug : null}
                   onApi={onEngineApi}
                   onFail={onEngineFail}
+                  probe={!engineExplicit.current}
+                  onProbe={onProbe}
                 />
               </Suspense>
               {focused && <div className="vt-3d-dim" />}
+
             </SlotBoundary>
           )}
           <div id="vt-stage" ref={stageRef} className="vt-stage" suppressHydrationWarning>
             {/* ground: grid, plaza glow, open lots, plugin ground layers */}
             <div className="vt-layer vt-layer-ground" aria-hidden>
-              {assets.groundNight && assets.groundDay ? <GroundPlane bounds={bounds} night={assets.groundNight} day={assets.groundDay} /> : <GroundGrid bounds={bounds} />}
+              {twoDGone ? null : assets.groundNight && assets.groundDay ? <GroundPlane bounds={bounds} night={assets.groundNight} day={assets.groundDay} /> : <GroundGrid bounds={bounds} />}
               <div className="vt-plaza-glow" style={{ left: plazaTop.x, top: plazaTop.y }} />
               {lots.map((l) => {
                 const top = cellTop(l.x, l.y);
@@ -1118,6 +1168,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
 
             {/* depth: plaza + rooms in painter's order */}
             <div className="vt-layer vt-layer-depth">
+              {!twoDGone && (
               <div
                 className={`vt-plaza${hover?.kind === "plaza" ? " is-hover" : ""}`}
                 style={{ left: PLAZA_BOX.left, top: PLAZA_BOX.top, width: PLAZA_BOX.width, height: PLAZA_BOX.height, zIndex: PLAZA_Z }}
@@ -1141,7 +1192,10 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
                   )}
                 </div>
               </div>
+              )}
               {rooms.map((r) => {
+                // engine=3d: the 3D scene draws the city; the DOM only shows the entered room's interior
+                if (twoDGone && focused !== r.slug) return null;
                 const dist = Math.hypot(r.x - 0.5, r.y - 0.5);
                 return (
                   <RoomTile
@@ -1164,7 +1218,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
                   />
                 );
               })}
-              {!cityMode && <Decor rooms={rooms} lots={lots} sheet={assets.decor} quality={quality} />}
+              {!cityMode && !twoDGone && <Decor rooms={rooms} lots={lots} sheet={assets.decor} quality={quality} />}
             </div>
 
             {/* per-room overlays above all art, following the tower height: the host's name pill + plugin TileOverlays.
@@ -1259,6 +1313,25 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
               {hover?.kind === "lot" && (
                 <HoverLabel key={`lot${hover.x},${hover.y}`} at={{ ...cellCenter(hover.x, hover.y), y: cellCenter(hover.x, hover.y).y - 16 }} title="Open lot" sub="Your room could be here" gold />
               )}
+              {focusedRoom &&
+                EXTENSIONS.map((e) => {
+                  if (!e.InteriorOverlay) return null;
+                  const IO = e.InteriorOverlay;
+                  const rb = roomArtBox(focusedRoom.x, focusedRoom.y);
+                  const box = {
+                    left: rb.left + PLOT_OFFSET.x,
+                    top: rb.top + PLOT_OFFSET.y - towerRaise(focusedRoom.netVotes) * PLOT_SCALE,
+                    width: 512 * PLOT_SCALE,
+                    height: 512 * PLOT_SCALE,
+                  };
+                  return (
+                    <div key={e.id} className="vt-interior-overlay" data-plugin={e.id}>
+                      <SlotBoundary name={`${e.id}.InteriorOverlay`}>
+                        <IO room={focusedRoom} box={box} />
+                      </SlotBoundary>
+                    </div>
+                  );
+                })}
               {focusedRoom && <MainframeHotspot ref={hotspotRef} room={focusedRoom} active={!profile} onOpen={(rect) => openProfile(focusedRoom.slug, null, rect)} />}
             </div>
 
@@ -1354,6 +1427,15 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
             </button>
           )}
           {hudFor("bottom-right")}
+          <button
+            className="vt-daylight vt-engine-btn"
+            onClick={toggleEngine}
+            aria-pressed={engineMode === "3d"}
+            aria-label={engineMode === "3d" ? "Switch to the 2D map" : "Try the 3D city"}
+            title={engineMode === "3d" ? "Switch to the 2D map" : "Try the 3D city"}
+          >
+            <span>{engineMode === "3d" ? "2D" : "3D"}</span>
+          </button>
           <div className={`vt-quality${qualityOpen ? " is-open" : ""}`}>
             <button className="vt-daylight vt-quality-btn" onClick={() => setQualityOpen((o) => !o)} aria-expanded={qualityOpen} aria-label={`Render quality: ${qualityPref}`} title={`Quality: ${qualityPref === "auto" ? `Auto (${quality})` : qualityPref}`}>
               <span>{qualityPref === "auto" ? "A" : qualityPref[0].toUpperCase()}</span>

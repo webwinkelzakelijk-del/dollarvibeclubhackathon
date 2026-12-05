@@ -4,7 +4,8 @@ import { listLeads, resolveAnalyticsRoom } from "@/lib/business/server";
 export const dynamic = "force-dynamic";
 
 const cell = (v: string) => {
-  const s = /^[=+\-@]/.test(v) ? `'${v}` : v; // neutralise spreadsheet formulas
+  // neutralise spreadsheet formulas (SECURITY lane S: also leading TAB / CR, which Excel treats as formula starts)
+  const s = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 

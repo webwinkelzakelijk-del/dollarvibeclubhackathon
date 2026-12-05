@@ -2,6 +2,7 @@ import "server-only";
 import { Resvg } from "@resvg/resvg-js";
 import sharp from "sharp";
 import { chooseColors, classify, dominantColors, logoCandidates, meta, normHex, parseHead, pickName, pickTagline, pngFromIco, shorten, type BuildingStyle, type HeadInfo, type KitId, type LogoCandidate, type Rooftop } from "./extract";
+import { svgHasExternalRefs } from "@/lib/svg-sanitize";
 import { FetchBlocked, normalizeInputUrl, safeFetch } from "./net";
 
 /**
@@ -49,8 +50,11 @@ async function toSquarePng(buf: Buffer, contentType: string, url: string): Promi
     if (buf.length > 400_000) return null;
     const svg = buf.toString("utf8");
     if (/<\s*script|<\s*foreignObject/i.test(svg)) return null;
+    // SECURITY (lane S): resvg does not fetch URLs but DOES read <image href="/abs/path"> from the
+    // local disk (a hostile site could point it at /dev/zero). Only #refs / data:image rasters pass.
+    if (svgHasExternalRefs(svg)) return null;
     try {
-      // resvg never fetches external resources; it renders the vector at 256 px.
+      // resvg renders the vector at 256 px.
       input = Buffer.from(new Resvg(svg, { fitTo: { mode: "width", value: 256 }, font: { loadSystemFonts: false } }).render().asPng());
     } catch {
       return null;

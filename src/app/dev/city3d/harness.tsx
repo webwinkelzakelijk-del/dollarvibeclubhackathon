@@ -35,7 +35,8 @@ export function City3dHarness() {
       ]);
       if (disposed || !host.current) return;
       const n = Number(sp.get("n") || 0);
-      const rooms = n > 0 ? synthetic(world.rooms, n) : world.rooms;
+      let rooms = n > 0 ? synthetic(world.rooms, n) : world.rooms;
+      if (sp.get("space") === "1") rooms = withDemoSpaces(rooms);
       const el = host.current;
       const dpr = Math.min(window.devicePixelRatio, q0 === "high" ? 2 : q0 === "medium" ? 1.25 : 1);
       const renderer = new THREE.WebGLRenderer({ antialias: q0 !== "low", powerPreference: "high-performance" });
@@ -190,5 +191,36 @@ function synthetic(seed: LiveRoom[], n: number): LiveRoom[] {
   return cells.slice(0, n).map(([x, y], i) => {
     const s = seed[i % seed.length];
     return { ...s, id: `syn-${i}`, slug: `${s.slug}-${i}`, x, y, netVotes: (i * 13) % 40 };
+  });
+}
+
+/** ?space=1: demo brand spaces (placements, screens, ambient) on a few rooms. */
+function withDemoSpaces(rooms: LiveRoom[]): LiveRoom[] {
+  const demo: Record<string, NonNullable<LiveRoom["profile"]["space"]>> = {
+    tommyyipxyz: {
+      placements: [
+        { id: "p1", asset: "prop__bench", anchor: "plot", x: 0.12, z: 0.6, y: 0, rotY: 90, scale: 1.4 },
+        { id: "p2", asset: "prop__tree_big", anchor: "plot", x: 0.88, z: 0.12, y: 0, rotY: 0, scale: 1.2 },
+        { id: "p3", asset: "prop__drone", anchor: "roof", x: 0.3, z: 0.3, y: 0.15, rotY: 30, scale: 2, tint: "#ff3da5" },
+      ],
+      screens: [
+        { id: "s1", slot: "rooftop-billboard", kind: "youtube", src: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", title: "New video every week" },
+        { id: "s2", slot: "plaza-front", kind: "product", title: "AI Builder Course", body: "Ship your first agent in a weekend", price: "$49" },
+      ],
+      hotspots: [],
+      ambient: { light: "#ff3da5", effect: "sparkles" },
+    },
+    yiplabs: {
+      placements: [{ id: "p1", asset: "prop__car", anchor: "plot", x: 0.85, z: 0.5, y: 0, rotY: 90, scale: 1.3, tint: "#2563eb" }],
+      screens: [{ id: "s1", slot: "facade-led", kind: "text", title: "We build AI products", body: "Strategy, design and engineering for teams that want to ship." }],
+      hotspots: [],
+      ambient: { light: "#38bdf8", effect: "snow" },
+    },
+    novafront: { placements: [], screens: [{ id: "s1", slot: "lobby", kind: "text", title: "NovaFront", body: "Open daily" }], hotspots: [], ambient: { effect: "aurora", light: "#a78bfa" } },
+    vital: { placements: [], screens: [], hotspots: [], ambient: { effect: "confetti" } },
+  };
+  return rooms.map((r) => {
+    const s = demo[r.slug.replace(/-d+$/, "")];
+    return s ? { ...r, profile: { ...r.profile, space: s } } : r;
   });
 }

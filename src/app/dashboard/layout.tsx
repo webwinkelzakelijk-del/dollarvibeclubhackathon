@@ -17,7 +17,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   const user = await getCurrentUser();
   if (!user) return <>{children}</>; // pages redirect to /login themselves
 
-  const flags: NavFlags = { kits: hasRoute("dashboard/kits"), launches: hasRoute("dashboard/launches"), poll: hasRoute("dashboard/poll"), upload: hasRoute("dashboard/upload") };
+  const flags: NavFlags = { kits: hasRoute("dashboard/kits"), launches: hasRoute("dashboard/launches"), poll: hasRoute("dashboard/poll"), upload: hasRoute("dashboard/upload"), showcase: hasRoute("dashboard/showcase"), space: hasRoute("dashboard/space"), building: hasRoute("dashboard/building") };
   const [plan, room] = await Promise.all([getPlanState(user.id), getRoomByOwner(user.id)]);
   let newLeads = 0;
   if (room) {

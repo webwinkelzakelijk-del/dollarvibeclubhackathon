@@ -147,124 +147,131 @@ def build(name, fn, kind):
     return ob
 
 
-# ------------------------------------------------------------------ buildings --
-for style, (ground, floor) in C.STYLES.items():
-    build(f"{style}__ground", ground, "ground")
-    build(f"{style}__floor", floor, "floor")
-for roof, fn in C.ROOFS.items():
-    build(f"roof__{roof}", fn, "roof")
+def main():
+    """Build every part, bake AO, export (kit.py run directly). Importing kit gives build()."""
+    global REPORT
+    # ------------------------------------------------------------------ buildings --
+    for style, (ground, floor) in C.STYLES.items():
+        build(f"{style}__ground", ground, "ground")
+        build(f"{style}__floor", floor, "floor")
+    for roof, fn in C.ROOFS.items():
+        build(f"roof__{roof}", fn, "roof")
 
 
-# --------------------------------------------------------------- city pieces --
-def plaza():
-    """2x2 Tribe Center plaza (8 model units) with the arch-logo landmark at its centre."""
-    pv = gltf_mat("M_plaza_pavers", "#E7E9EC", "stone")
-    box("plaza", (8, 8, 0.04), (0, 0, 0), pv)
-    rim = gltf_mat("M_plaza_rim", "#C9CED5", "stone")
-    for (sx, sy, lx, ly) in ((8, 0.1, 0, -3.95), (8, 0.1, 0, 3.95), (0.1, 8, -3.95, 0), (0.1, 8, 3.95, 0)):
-        box("rim", (sx, sy, 0.06), (lx, ly, 0), rim)
-    # glass tile with teal light edge
-    g = gltf_mat("M_tile_glass", "#1A2433", "metal")
-    T = 2.8
-    box("tile", (T, T, 0.28), (0, 0, 0.04), g)
-    teal = gltf_mat("E_teal_edge", "#72C6BD", "prop", emission="#72C6BD", strength=3.0)
-    for (sx, sy, lx, ly) in ((T, 0.05, 0, -T / 2), (T, 0.05, 0, T / 2), (0.05, T, -T / 2, 0), (0.05, T, T / 2, 0)):
-        box("edge", (sx, sy, 0.04), (lx, ly, 0.3), teal)
-    gold = gltf_mat("M_gold", "#F2C06B", "metal")
-    arch = vt.poly_prism("arch", vt.arch_pts(2.0, 3.1, 0.47, 24), 0.42, (0, 0, 0.32), gold, axis="y")
-    arch.rotation_euler = (0, 0, math.radians(45))
-    inner = vt.poly_prism("arch_glow", vt.arch_pts(1.06, 2.62, 0.035, 24), 0.44, (0, 0, 0.32), gltf_mat("E_arch", "#FFE7C2", "prop", emission="#FFE7C2", strength=3.0), axis="y")
-    inner.rotation_euler = (0, 0, math.radians(45))
-    sphere("signal", 0.13, (0, 0, 3.95), teal, seg=12, rings=8)
-    # trees, benches, lamps around
-    for (x, y) in ((-3, 3), (3, 3), (-3, -3), (3, -3)):
-        PR_tree(x, y)
-    for (x, y, f) in ((-2.0, -1.0, "y"), (1.0, -2.2, "x")):
-        P.bench("bench", (x, y), w=1.1, facing=f, wood="#C9A27A")
-    return {}
+    # --------------------------------------------------------------- city pieces --
+    def plaza():
+        """2x2 Tribe Center plaza (8 model units) with the arch-logo landmark at its centre."""
+        pv = gltf_mat("M_plaza_pavers", "#E7E9EC", "stone")
+        box("plaza", (8, 8, 0.04), (0, 0, 0), pv)
+        rim = gltf_mat("M_plaza_rim", "#C9CED5", "stone")
+        for (sx, sy, lx, ly) in ((8, 0.1, 0, -3.95), (8, 0.1, 0, 3.95), (0.1, 8, -3.95, 0), (0.1, 8, 3.95, 0)):
+            box("rim", (sx, sy, 0.06), (lx, ly, 0), rim)
+        # glass tile with teal light edge
+        g = gltf_mat("M_tile_glass", "#1A2433", "metal")
+        T = 2.8
+        box("tile", (T, T, 0.28), (0, 0, 0.04), g)
+        teal = gltf_mat("E_teal_edge", "#72C6BD", "prop", emission="#72C6BD", strength=3.0)
+        for (sx, sy, lx, ly) in ((T, 0.05, 0, -T / 2), (T, 0.05, 0, T / 2), (0.05, T, -T / 2, 0), (0.05, T, T / 2, 0)):
+            box("edge", (sx, sy, 0.04), (lx, ly, 0.3), teal)
+        gold = gltf_mat("M_gold", "#F2C06B", "metal")
+        arch = vt.poly_prism("arch", vt.arch_pts(2.0, 3.1, 0.47, 24), 0.42, (0, 0, 0.32), gold, axis="y")
+        arch.rotation_euler = (0, 0, math.radians(45))
+        inner = vt.poly_prism("arch_glow", vt.arch_pts(1.06, 2.62, 0.035, 24), 0.44, (0, 0, 0.32), gltf_mat("E_arch", "#FFE7C2", "prop", emission="#FFE7C2", strength=3.0), axis="y")
+        inner.rotation_euler = (0, 0, math.radians(45))
+        sphere("signal", 0.13, (0, 0, 3.95), teal, seg=12, rings=8)
+        # trees, benches, lamps around
+        for (x, y) in ((-3, 3), (3, 3), (-3, -3), (3, -3)):
+            PR_tree(x, y)
+        for (x, y, f) in ((-2.0, -1.0, "y"), (1.0, -2.2, "x")):
+            P.bench("bench", (x, y), w=1.1, facing=f, wood="#C9A27A")
+        return {}
 
 
-def PR_tree(x, y):
-    before = set(bpy.data.objects)
-    PR.tree(True)
-    for o in set(bpy.data.objects) - before:
-        if o.parent is None:
-            o.location.x += x
-            o.location.y += y
+    def PR_tree(x, y):
+        before = set(bpy.data.objects)
+        PR.tree(True)
+        for o in set(bpy.data.objects) - before:
+            if o.parent is None:
+                o.location.x += x
+                o.location.y += y
 
 
-def maglev_track():
-    """One cell of elevated maglev track along X (model units: 4 long), pillar at the centre."""
-    w = gltf_mat("M_composite", "#F1F2F4", "prop")
-    box("beam", (4.0, 0.5, 0.16), (0, 0, 2.2), w)
-    box("rail_led", (4.0, 0.52, 0.03), (0, 0, 2.3), gltf_mat("E_track_led", "#8FE3DA", "prop", emission="#8FE3DA", strength=2.0))
-    cyl("pillar", 0.16, 2.2, (0, 0, 0), w, seg=16, r2=0.12)
-    return {}
+    def maglev_track():
+        """One cell of elevated maglev track along X (model units: 4 long), pillar at the centre."""
+        w = gltf_mat("M_composite", "#F1F2F4", "prop")
+        box("beam", (4.0, 0.5, 0.16), (0, 0, 2.2), w)
+        box("rail_led", (4.0, 0.52, 0.03), (0, 0, 2.3), gltf_mat("E_track_led", "#8FE3DA", "prop", emission="#8FE3DA", strength=2.0))
+        cyl("pillar", 0.16, 2.2, (0, 0, 0), w, seg=16, r2=0.12)
+        return {}
 
 
-PIECES = {
-    "road__straight": lambda: TL.road("x"),
-    "road__crosswalk": lambda: (TL.road("x"), TL.zebra("x", 0.0)),
-    "road__cross": TL.tile_road_cross,
-    "sidewalk__block": TL.tile_sidewalk_block,
-    "park__tile": TL.tile_park,
-    "water__open": TL.tile_water,
-    "quay__edge": lambda: TL.tile_water_edge("nw"),
-    "lot__for_lease": TL.tile_lot,
-    "plaza__center": plaza,
-    "maglev__track": maglev_track,
-}
-for name, fn in PIECES.items():
-    build(name, fn, "piece")
+    PIECES = {
+        "road__straight": lambda: TL.road("x"),
+        "road__crosswalk": lambda: (TL.road("x"), TL.zebra("x", 0.0)),
+        "road__cross": TL.tile_road_cross,
+        "sidewalk__block": TL.tile_sidewalk_block,
+        "park__tile": TL.tile_park,
+        "water__open": TL.tile_water,
+        "quay__edge": lambda: TL.tile_water_edge("nw"),
+        "lot__for_lease": TL.tile_lot,
+        "plaza__center": plaza,
+        "maglev__track": maglev_track,
+    }
+    for name, fn in PIECES.items():
+        build(name, fn, "piece")
 
-PROPS = {
-    "prop__flyer_1": lambda: PR.flyer("#F1F2F4", "f", "s"),
-    "prop__flyer_2": lambda: PR.flyer("#3A3F48", "f", "s"),
-    "prop__flyer_3": lambda: PR.flyer("#B9C0C8", "f", "l"),
-    "prop__flyer_4": lambda: PR.flyer("#2E4466", "f", "l"),
-    "prop__drone": PR.drone,
-    "prop__maglev_head": lambda: PR.maglev("head"),
-    "prop__maglev_car": lambda: PR.maglev("car"),
-    "prop__hoverboat": PR.hoverboat,
-    "prop__tree": lambda: PR.tree(False),
-    "prop__tree_big": lambda: PR.tree(True),
-    "prop__lamp": lambda: PR.lamp(True),
-    "prop__bench": PR.bench,
-    "prop__car": lambda: PR.car("#F1F2F4", "f"),
-    "prop__boat": lambda: PR.boat("yacht"),
-}
-for name, fn in PROPS.items():
-    build(name, fn, "prop")
+    PROPS = {
+        "prop__flyer_1": lambda: PR.flyer("#F1F2F4", "f", "s"),
+        "prop__flyer_2": lambda: PR.flyer("#3A3F48", "f", "s"),
+        "prop__flyer_3": lambda: PR.flyer("#B9C0C8", "f", "l"),
+        "prop__flyer_4": lambda: PR.flyer("#2E4466", "f", "l"),
+        "prop__drone": PR.drone,
+        "prop__maglev_head": lambda: PR.maglev("head"),
+        "prop__maglev_car": lambda: PR.maglev("car"),
+        "prop__hoverboat": PR.hoverboat,
+        "prop__tree": lambda: PR.tree(False),
+        "prop__tree_big": lambda: PR.tree(True),
+        "prop__lamp": lambda: PR.lamp(True),
+        "prop__bench": PR.bench,
+        "prop__car": lambda: PR.car("#F1F2F4", "f"),
+        "prop__boat": lambda: PR.boat("yacht"),
+    }
+    for name, fn in PROPS.items():
+        build(name, fn, "prop")
 
-# ---------------------------------------------------------------------- export --
-os.makedirs(OUT_DIR, exist_ok=True)
-for o in list(bpy.context.scene.objects):
-    if o.type in ("LIGHT", "EMPTY"):
-        bpy.data.objects.remove(o, do_unlink=True)
-if vt.ARGS.get("ao", "1") == "1":
-    sys.path.insert(0, HERE)
-    import bake_ao
-    t0 = time.time()
-    img = bake_ao.bake(list(KIT.objects), size=int(vt.ARGS.get("ao_size", "1024")))
-    print(f"[kit] baked AO atlas {img.size[0]}px in {time.time() - t0:.1f}s", flush=True)
-# single-sided in glTF (closed meshes; face quads point at the camera) -> cheaper in three.js
-for o in KIT.objects:
-    for m in o.data.materials:
-        if m:
-            m.use_backface_culling = True
-bpy.ops.object.select_all(action="DESELECT")
-for o in KIT.objects:
-    o.select_set(True)
-raw = os.path.join(OUT_DIR, "kit.raw.glb")
-bpy.ops.export_scene.gltf(filepath=raw, export_format="GLB", use_selection=True, export_apply=True,
-                          export_yup=True, export_lights=False, export_cameras=False,
-                          export_materials="EXPORT", export_texcoords=True, export_normals=True,
-                          export_image_format="WEBP", export_image_quality=72)
-with open(os.path.join(HERE, "kit-report.json"), "w") as f:
-    json.dump(REPORT, f, indent=2)
-print(f"[kit] exported {len(KIT.objects)} nodes -> {raw}")
+    # ---------------------------------------------------------------------- export --
+    os.makedirs(OUT_DIR, exist_ok=True)
+    for o in list(bpy.context.scene.objects):
+        if o.type in ("LIGHT", "EMPTY"):
+            bpy.data.objects.remove(o, do_unlink=True)
+    if vt.ARGS.get("ao", "1") == "1":
+        sys.path.insert(0, HERE)
+        import bake_ao
+        t0 = time.time()
+        img = bake_ao.bake(list(KIT.objects), size=int(vt.ARGS.get("ao_size", "1024")))
+        print(f"[kit] baked AO atlas {img.size[0]}px in {time.time() - t0:.1f}s", flush=True)
+    # single-sided in glTF (closed meshes; face quads point at the camera) -> cheaper in three.js
+    for o in KIT.objects:
+        for m in o.data.materials:
+            if m:
+                m.use_backface_culling = True
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in KIT.objects:
+        o.select_set(True)
+    raw = os.path.join(OUT_DIR, "kit.raw.glb")
+    bpy.ops.export_scene.gltf(filepath=raw, export_format="GLB", use_selection=True, export_apply=True,
+                              export_yup=True, export_lights=False, export_cameras=False,
+                              export_materials="EXPORT", export_texcoords=True, export_normals=True,
+                              export_image_format="WEBP", export_image_quality=72)
+    with open(os.path.join(HERE, "kit-report.json"), "w") as f:
+        json.dump(REPORT, f, indent=2)
+    print(f"[kit] exported {len(KIT.objects)} nodes -> {raw}")
 
-# --------------------------------------------------------------------- preview --
-if vt.ARGS.get("preview") == "1":
-    import runpy
-    runpy.run_path(os.path.join(HERE, "preview.py"), init_globals={"KIT": KIT, "REPORT": REPORT, "ROOT": ROOT}, run_name="__main__")
+    # --------------------------------------------------------------------- preview --
+    if vt.ARGS.get("preview") == "1":
+        import runpy
+        runpy.run_path(os.path.join(HERE, "preview.py"), init_globals={"KIT": KIT, "REPORT": REPORT, "ROOT": ROOT}, run_name="__main__")
+
+
+if __name__ == "__main__":
+    main()

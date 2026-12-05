@@ -11,7 +11,7 @@ import { orthoForDomCamera, worldToStagePx } from "@/lib/city3d";
 import type { LiveRoom } from "@/lib/rooms";
 import type { CityHandle, CityModule, Quality, Scene3D } from "./types";
 
-export type EngineStats = { frames: number; lastFrameMs: number; totalMs: number; firstFrameAt: number; drawCalls: number; triangles: number };
+export type EngineStats = { frames: number; lastFrameMs: number; totalMs: number; firstFrameAt: number; detailAt: number; drawCalls: number; triangles: number };
 
 export type Engine = {
   ctx: Scene3D;
@@ -24,6 +24,7 @@ export type Engine = {
   setHovered: (slug: string | null) => void;
   pick: (ndcX: number, ndcY: number) => string | null;
   buildingTopY: (slug: string) => number;
+  isDetailed: () => boolean;
   stats: EngineStats;
   dispose: () => void;
 };
@@ -35,7 +36,16 @@ const DAY_SKY = [new THREE.Color("#f1ece2"), new THREE.Color("#cfe2f3")];
 
 export async function createEngine(
   canvas: HTMLCanvasElement,
-  init: { width: number; height: number; quality: Quality; daylight: number; rooms: LiveRoom[]; loadCity: () => Promise<CityModule> },
+  init: {
+    width: number;
+    height: number;
+    quality: Quality;
+    daylight: number;
+    rooms: LiveRoom[];
+    loadCity: () => Promise<CityModule>;
+    /** the detailed city replaced the massing (building heights changed) */
+    onCityChange?: () => void;
+  },
 ): Promise<Engine> {
   let quality = init.quality;
   let daylight = init.daylight;
@@ -53,6 +63,8 @@ export async function createEngine(
   renderer.info.autoReset = false; // count draw calls across all passes of a frame
 
   const scene = new THREE.Scene();
+  /** false once the city module brings its own light rig */
+  let shellLights = true;
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
 
   // sky: tiny vertical gradient texture, recoloured on daylight change
@@ -87,7 +99,7 @@ export async function createEngine(
   let hidden = document.hidden;
   const frameCbs = new Set<(dt: number, t: number) => void>();
   const settingsCbs = new Set<(s: { quality: Quality; daylight: number }) => void>();
-  const stats: EngineStats = { frames: 0, lastFrameMs: 0, totalMs: 0, firstFrameAt: 0, drawCalls: 0, triangles: 0 };
+  const stats: EngineStats = { frames: 0, lastFrameMs: 0, totalMs: 0, firstFrameAt: 0, detailAt: 0, drawCalls: 0, triangles: 0 };
   let composer: { render: (dt?: number) => void; setSize: (w: number, h: number) => void; setPixelRatio: (r: number) => void; dispose?: () => void } | null = null;
   let bloomPass: { strength: number } | null = null;
 
@@ -176,7 +188,7 @@ export async function createEngine(
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, DPR_CAP[quality]));
     renderer.setSize(w, h, false);
     renderer.shadowMap.enabled = quality === "high";
-    sun.castShadow = quality === "high";
+    sun.castShadow = quality === "high" && shellLights;
     scene.traverse((o) => {
       const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
       if (m) for (const mm of Array.isArray(m) ? m : [m]) mm.needsUpdate = true;
@@ -231,19 +243,106 @@ export async function createEngine(
     requestRender();
   };
 
-  /* ------------------------------ city ------------------------------ */
+  /* ------------------------------ city (progressive) ------------------------------ */
+  // 1) instant massing from data (instanced boxes, ~4 draw calls) -> first meaningful frame right away
+  // 2) the detailed city module (kit.glb, packs, textures) streams in after first paint and replaces it
   let rooms = init.rooms;
-  let city: CityHandle | null = null;
   let focused: string | null = null;
-  try {
-    const mod = await init.loadCity();
-    city = await mod.mountCity(ctx, rooms, { focused });
-  } catch (e) {
-    console.warn("[engine3d] city module failed, using the placeholder city", e);
-    const ph = await import("./placeholder");
-    city = ph.mountCity(ctx, rooms);
-  }
+  let hovered: string | null = null;
+  const ph = await import("./placeholder");
+  let city: CityHandle = ph.mountCity(ctx, rooms);
+  let detailed = false;
+  let disposed = false;
   requestRender();
+
+  const upgrade = async () => {
+    try {
+      const mod = await init.loadCity();
+      if (disposed) return;
+      const next = await mod.mountCity(ctx, rooms, { focused, daylight, quality });
+      if (disposed) return next.dispose();
+      next.update(rooms);
+      // The city module lights its own scene (sun with a fitted shadow camera + hemisphere + PMREM environment).
+      // Two light rigs double the exposure (washed-out day), so the shell's rig steps aside.
+      let cityLights = 0;
+      scene.traverse((o) => {
+        if ((o as THREE.Light).isLight && o !== hemi && o !== sun) cityLights++;
+      });
+      if (cityLights > 0) {
+        scene.remove(hemi, sun, sun.target);
+        shellLights = false;
+      }
+      const old = city;
+      city = next;
+      detailed = true;
+      old.dispose();
+      if (focused) city.focus?.(focused);
+      highlight(hovered);
+      stats.detailAt = performance.now();
+      init.onCityChange?.();
+      requestRender();
+    } catch (e) {
+      console.warn("[engine3d] detailed city failed; keeping the massing city", e);
+    }
+  };
+  // after first paint (idle), so the massing frame is never delayed by the big chunk
+  const ric = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+  if (ric) ric(() => void upgrade(), { timeout: 400 });
+  else setTimeout(() => void upgrade(), 50);
+
+  /* ------------------------------ hover / press feedback ------------------------------ */
+  // brand-colour rim (edges) + a soft additive brightening shell + a glow on the ground
+  const hl = new THREE.Group();
+  hl.visible = false;
+  const hlEdgesMat = new THREE.LineBasicMaterial({ color: 0xf2c06b, toneMapped: false, transparent: true, opacity: 0.95 });
+  const hlEdges = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), hlEdgesMat);
+  const hlShellMat = new THREE.MeshBasicMaterial({ color: 0xf2c06b, transparent: true, opacity: 0.14, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const hlShell = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), hlShellMat);
+  const glowTex = (() => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 64;
+    const g = c.getContext("2d")!;
+    const grd = g.createRadialGradient(32, 32, 2, 32, 32, 32);
+    grd.addColorStop(0, "rgba(255,255,255,0.9)");
+    grd.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = grd;
+    g.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(c);
+  })();
+  const hlGlowMat = new THREE.MeshBasicMaterial({ map: glowTex, color: 0xf2c06b, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const hlGlow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), hlGlowMat);
+  hlGlow.rotation.x = -Math.PI / 2;
+  hl.add(hlEdges, hlShell, hlGlow);
+  scene.add(hl);
+  function highlight(slug: string | null) {
+    hovered = slug;
+    if (city.hover) {
+      city.hover(slug);
+      hl.visible = false;
+      requestRender();
+      return;
+    }
+    const r = slug && slug !== focused ? rooms.find((x) => x.slug === slug) : undefined;
+    if (!r) {
+      hl.visible = false;
+      requestRender();
+      return;
+    }
+    const top = city.buildingTopY(r.slug) ?? 0.3;
+    const s = 0.8;
+    const col = new THREE.Color(r.profile.brand?.primary ?? "#F2C06B");
+    hlEdgesMat.color.copy(col);
+    hlShellMat.color.copy(col);
+    hlGlowMat.color.copy(col);
+    hlEdges.scale.set(s, top + 0.02, s);
+    hlEdges.position.set(r.x + 0.5, (top + 0.02) / 2, r.y + 0.5);
+    hlShell.scale.set(s - 0.01, top + 0.01, s - 0.01);
+    hlShell.position.copy(hlEdges.position);
+    hlGlow.scale.set(1.5, 1.5, 1);
+    hlGlow.position.set(r.x + 0.5, 0.012, r.y + 0.5);
+    hl.visible = true;
+    requestRender();
+  }
 
   return {
     ctx,
@@ -264,34 +363,44 @@ export async function createEngine(
       if (q === quality) return;
       quality = q;
       void applyQuality();
+      city.setQuality?.(q);
     },
     setDaylight(d) {
       if (Math.abs(d - daylight) < 0.001) return;
       daylight = d;
       applyDaylight();
+      city.setDaylight?.(d);
       for (const cb of settingsCbs) cb({ quality, daylight });
       requestRender();
     },
     setRooms(next) {
       rooms = next;
-      city?.update(next);
+      city.update(next);
       requestRender();
     },
     setFocused(slug) {
       focused = slug;
-      city?.focus?.(slug);
+      if (slug) highlight(null);
+      if (slug) city.focus?.(slug);
+      else if (city.unfocus) city.unfocus();
+      else city.focus?.(null);
       requestRender();
     },
     setHovered(slug) {
-      city?.hover?.(slug);
-      requestRender();
+      highlight(slug);
     },
-    pick: (x, y) => city?.pick(x, y) ?? null,
-    buildingTopY: (slug) => city?.buildingTopY(slug) ?? 0.3,
+    pick: (x, y) => city.pick(x, y) ?? null,
+    buildingTopY: (slug) => city.buildingTopY(slug) ?? 0.3,
+    isDetailed: () => detailed,
     dispose() {
+      disposed = true;
+      hlEdges.geometry.dispose();
+      hlShell.geometry.dispose();
+      hlGlow.geometry.dispose();
+      glowTex.dispose();
       cancelAnimationFrame(raf);
       document.removeEventListener("visibilitychange", onVis);
-      city?.dispose();
+      city.dispose();
       composer?.dispose?.();
       skyTex.dispose();
       renderer.dispose();
