@@ -10,7 +10,7 @@ import * as THREE from "three";
 import { orthoForDomCamera, worldToStagePx } from "@/lib/city3d";
 import type { LiveRoom } from "@/lib/rooms";
 import { cellToTerrace, storefrontTopY, terraceBounds, terraceFrame, terraceTier } from "@/lib/terraces";
-import type { CityHandle, CityModule, Quality, Scene3D } from "./types";
+import type { CityHandle, CityModule, EntranceApi, Quality, Scene3D } from "./types";
 
 export type EngineStats = { frames: number; lastFrameMs: number; totalMs: number; firstFrameAt: number; detailAt: number; drawCalls: number; triangles: number };
 
@@ -31,6 +31,8 @@ export type Engine = {
   bounds: NonNullable<CityHandle["bounds"]>;
   frame: NonNullable<CityHandle["frame"]>;
   hasAnchors: () => boolean;
+  /** the dome's entrance (terrace mall only), null until its chunk has loaded */
+  entrance: () => EntranceApi | null;
   /** subscribe to "the detailed city replaced the massing" (also for engines started before hydration) */
   onCityChange: (cb: () => void) => () => void;
   construct: (slug: string) => Promise<number | null>;
@@ -318,6 +320,51 @@ export async function createEngine(
   const cityChangeCbs = new Set<() => void>();
   requestRender();
 
+  /* ------------------------------ the dome entrance (terrace mall, mounted by the city's mall extras) ------------------------------ */
+  const ray = new THREE.Raycaster();
+  const entranceOf = () => city.mallExtras?.()?.entrance ?? null;
+  // door animations run on the shell's loop while they are in flight: the mall extras only tick the entrance
+  // while the city's own animation loop runs (not on the low tier / when nothing else animates)
+  let driving = 0;
+  frameCbs.add((dt, t) => {
+    if (!driving) return;
+    const x = city.mallExtras?.();
+    if (x && !x.busy) x.entrance.update(dt, t, camera);
+  });
+  const drive = (p: Promise<void> | undefined) => {
+    if (!p) return Promise.resolve();
+    driving++;
+    ctx.setAnimating(true);
+    return p.finally(() => {
+      driving--;
+      ctx.setAnimating(false);
+    });
+  };
+  const entranceApi: EntranceApi = {
+    corners: () => (entranceOf()?.anchor().corners ?? []).map((v) => ({ x: v.x, y: v.y, z: v.z })),
+    door: () => {
+      const v = entranceOf()?.anchor().door;
+      return v ? { x: v.x, y: v.y, z: v.z } : { x: 0, y: 0, z: 0 };
+    },
+    inside: () => {
+      const v = entranceOf()?.anchor().inside;
+      return v ? { x: v.x, y: v.y, z: v.z } : { x: 0, y: 0, z: 0 };
+    },
+    pick: (x, y) => {
+      const e = entranceOf();
+      if (!e) return false;
+      camera.updateMatrixWorld();
+      ray.setFromCamera(new THREE.Vector2(x, y), camera);
+      return e.pick(ray);
+    },
+    openDoors: (ms) => drive(entranceOf()?.openDoors(ms)),
+    closeDoors: (ms) => drive(entranceOf()?.closeDoors(ms)),
+    setReveal: (r) => {
+      city.mallExtras?.()?.setReveal(r);
+      requestRender();
+    },
+  };
+
   const upgrade = async () => {
     try {
       const mod = await init.loadCity();
@@ -464,9 +511,20 @@ export async function createEngine(
     pick: (x, y) => city.pick(x, y) ?? null,
     click: (x, y) => city.click?.(x, y) ?? false,
     anchorOf: (slug) => (city.anchorOf ? city.anchorOf(slug) : city.layout === "mall" ? terraceAnchor(rooms, slug) : null),
-    bounds: () => (city.bounds ? city.bounds() : city.layout === "mall" ? terraceBounds(rooms) : null),
+    bounds: () => {
+      const b = city.bounds ? city.bounds() : city.layout === "mall" ? terraceBounds(rooms) : null;
+      const entrance = entranceOf();
+      if (!b || !entrance) return b;
+      // pan limits also cover the entrance in front of the dome
+      const f = entrance.anchor().frame;
+      return {
+        min: { x: Math.min(b.min.x, f.min.x), y: Math.min(b.min.y, f.min.y), z: Math.min(b.min.z, f.min.z) },
+        max: { x: Math.max(b.max.x, f.max.x), y: Math.max(b.max.y, f.max.y), z: Math.max(b.max.z, f.max.z) },
+      };
+    },
     frame: () => (city.frame ? city.frame() : city.layout === "mall" ? terraceFrame(rooms) : null),
     hasAnchors: () => typeof city.anchorOf === "function" || city.layout === "mall",
+    entrance: () => (entranceOf() ? entranceApi : null),
     onCityChange(cb) {
       cityChangeCbs.add(cb);
       return () => cityChangeCbs.delete(cb);
