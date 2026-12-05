@@ -49,7 +49,7 @@ export function EmbedModal({ open, onClose, origin, slug, name }: { open: boolea
         </a>
       </div>
       <p className={s.hint} style={{ marginTop: 12 }}>
-        The card shows your room art (animated), tagline, upvotes and a “Visit in Vibe Tribe” link. The script version sizes itself to fit; it works in Webflow, Framer, WordPress, Notion-style embeds and plain HTML.
+        The card shows your room art (animated), tagline, upvotes and a “Visit in Vibe Tribe” link. The script version sizes itself to fit (Webflow, Framer, WordPress, plain HTML); use the iframe where scripts are not allowed.
       </p>
     </Modal>
   );
