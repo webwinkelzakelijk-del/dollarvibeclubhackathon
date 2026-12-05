@@ -17,6 +17,7 @@ import { CELL as CELL_M } from "@/features/holo/map/district";
 import { Boot, HowTo, Hud, holoToast } from "./lanes-ui";
 import { BlocksOverlay } from "@/features/holo/blocks/BlocksOverlay";
 import type { BlocksHandle } from "@/features/holo/blocks/types";
+import type { BillboardsBlocks, BillboardsHandle, BillboardsMap } from "@/features/holo/billboards";
 import { prefersReducedMotion } from "@/features/holo/tokens";
 import { holoSound, useHoloSound } from "@/features/holo/ui/sound";
 import "../world.css";
@@ -89,6 +90,8 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
   const hotspotRef = useRef<HTMLButtonElement>(null);
   const mapRef = useRef<HoloMap | null>(null);
   const blocksRef = useRef<HostBlocks | null>(null);
+  /** C-5 billboards + reflective streets */
+  const bbRef = useRef<BillboardsHandle | null>(null);
 
   /* ------------------------------------------------ toasts ------------------------------------------------ */
   const enterRoomRef = useRef<(slug: string) => void>(() => {});
@@ -244,6 +247,21 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
           onRoomView: (s) => setRoomView(s),
         });
         blocksRef.current = blocks;
+        // C-5: billboards + reflective streets (own layer; brand screens fly to the building, ads open the store / /pricing)
+        try {
+          const { mountBillboards } = await import("@/features/holo/billboards");
+          if (disposed) return;
+          bbRef.current = mountBillboards(map.layer("billboards"), {
+            rooms: roomsRef.current,
+            tier: tierIdx(startTier),
+            map: map as unknown as BillboardsMap,
+            blocks: blocks as unknown as BillboardsBlocks,
+            reducedMotion: prefersReducedMotion(),
+            onOpenUrl: (u) => (u.startsWith("/") ? window.location.assign(u) : void window.open(u, "_blank", "noopener,noreferrer")),
+          });
+        } catch (e) {
+          console.warn("[holo] billboards failed", e);
+        }
         // camera -> HUD (settled only, so React never renders per frame) + DOM anchors (every frame, no React)
         offs.push(
           map.onCamera((s) => {
@@ -287,6 +305,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
               map.setTier(tierIdx(t));
               setHtmlTier(tierIdx(t));
               blocks.setTier?.(tierIdx(t));
+              bbRef.current?.setTier(tierIdx(t));
             },
           });
           offs.push(map.onDrawn((t, full) => gov.frame(t, full)), () => gov.dispose());
@@ -319,6 +338,8 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
       disposed = true;
       ro.disconnect();
       for (const off of offs) off();
+      bbRef.current?.dispose();
+      bbRef.current = null;
       blocksRef.current?.dispose();
       blocksRef.current = null;
       mapRef.current?.dispose();
@@ -406,7 +427,10 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
             setHover(next);
             if (next) holoSound.play("hover");
           }
-          canvas.style.cursor = next ? "pointer" : "";
+          // C-5: billboards (a brand's facade screen counts as its building)
+          const bh = !next && !b.focused ? (bbRef.current?.pick(x, y) ?? null) : null;
+          bbRef.current?.hover(bh && bh.kind !== "brand" ? bh : null);
+          canvas.style.cursor = next || (bh && bh.action) ? "pointer" : "";
         });
     };
     const onUp = (e: PointerEvent) => {
@@ -422,6 +446,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
       if (!b || !m) return;
       const [x, y] = ndc(e.clientX, e.clientY);
       if (b.focused && b.click(x, y)) return; // mainframe pillar: H-3 calls onOpenProfile
+      if (!b.focused && bbRef.current?.click(x, y)) return; // C-5: billboard -> fly to the brand / sponsor store / pricing
       const s = b.pick(x, y);
       if (!s) return;
       if (s === "__hub") {
@@ -476,6 +501,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
     roomsRef.current = next;
     setRooms(next);
     blocksRef.current?.update(next);
+    bbRef.current?.update(next);
     (mapRef.current as (HoloMap & { setRooms?: (r: LiveRoom[]) => void }) | null)?.setRooms?.(next);
   }, []);
   const applyNet = useCallback(
@@ -488,6 +514,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
       roomsRef.current = next;
       setRooms(next);
       blocksRef.current?.update(next); // animates the vote floors
+      bbRef.current?.update(next);
       if (after > before) toast(`${net} net votes · ${after} floors high — ${r.profile.name} just grew.`, { tone: "gold", action: { label: "Visit", slug: r.slug } });
     },
     [toast],
