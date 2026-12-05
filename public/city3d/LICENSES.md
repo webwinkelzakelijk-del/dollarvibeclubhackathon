@@ -125,3 +125,7 @@ No CC-BY-NC, ShareAlike, editorial-only, game-ripped or AI-generated assets are 
   - Fabric030 — https://ambientcg.com/view?id=Fabric030 (`fabric`)
   - Travertine009 — https://ambientcg.com/view?id=Travertine009 (`facadeStone`: warm travertine exterior panels, joints added)
 - The environment lighting is generated in code (three.js `RoomEnvironment`, MIT); no HDRI files are shipped.
+
+## The world around the dome (T-9)
+- City, island, bridge, landmarks, trees, boats, blimps, sky, clouds, rain/snow/lightning: all procedural three.js geometry and GLSL written for this project (`src/features/terrace/world/`); no third-party models or textures.
+- Live weather (optional, "auto" in the weather picker): **Open-Meteo** forecast API (https://open-meteo.com), called from the visitor's browser without a key. Weather data by Open-Meteo.com, licensed **CC BY 4.0** (https://open-meteo.com/en/license); the API software is AGPL/MIT-licensed open source, we only call the public endpoint. The location is approximated from the browser time zone (no geolocation prompt, no IP lookup).
