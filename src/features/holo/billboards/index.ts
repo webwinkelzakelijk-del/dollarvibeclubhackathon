@@ -615,7 +615,9 @@ export function mountBillboards(layerRoot: THREE.Object3D, opts: BillboardsOptio
     rc.setFromCamera(v2, map.camera());
     const ray = rc.ray;
     let best = -1;
-    let bestD = Infinity;
+    // the ground occludes: nothing behind the point where the ray meets it (a tap on a room's floor never
+    // reaches a screen far behind it)
+    let bestD = ray.direction.y < -1e-4 ? ray.origin.y / -ray.direction.y : Infinity;
     for (let i = 0; i < slots.length; i++) {
       const s = slots[i];
       if (i === local.uHide.value) continue;
