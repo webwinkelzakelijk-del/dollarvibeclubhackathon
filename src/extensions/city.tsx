@@ -2,8 +2,9 @@
 import type { WorldExtension } from "./types";
 
 /**
- * Lane K - city mode: brand buildings on plots, streets, cars, waterfront
- * OWNER: Lane K. Provides RoomExterior (each brand's building) and StreetLayer. Components in src/features/city/**.
+ * Lane K - city. The 3D city scene lives in src/features/city3d (mounted by the host's engine=3d
+ * shell via mountCity()); the 2D map keeps the host's own rendering. Nothing is added to the
+ * 2D world bundle from here.
  */
 export const extension: WorldExtension = {
   id: "city",

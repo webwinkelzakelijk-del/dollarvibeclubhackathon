@@ -56,6 +56,68 @@ export const BuildingSchema = z.object({
 });
 export type Building = z.infer<typeof BuildingSchema>;
 
+/**
+ * THE BRAND'S SPACE — massive customisation of the plot they paid for (Lane N edits it,
+ * Lane K renders the exterior in 3D, the host renders interior hotspots). Goes through
+ * admin approval like every edit. Limits per plan are enforced server-side by Lane N.
+ */
+const SafeUrl = z.string().url().max(2000).refine((u) => /^https?:\/\//i.test(u), "http(s) only");
+export const PlacementSchema = z.object({
+  id: z.string().min(1).max(40),
+  /** Asset id from public/city3d/manifest.json (library), or "custom" for the brand's uploaded model. */
+  asset: z.string().min(1).max(80),
+  /** Where: around the building on the plot, on the roof, or on a facade. */
+  anchor: z.enum(["plot", "roof", "facade-left", "facade-right"]).default("plot"),
+  /** Plot-local position, 0..1 across the cell (x along X, z along Z); facade: 0..1 along the face. */
+  x: z.number().min(0).max(1),
+  z: z.number().min(0).max(1),
+  /** Height offset in world units (e.g. hang on a facade), 0..3. */
+  y: z.number().min(0).max(3).default(0),
+  rotY: z.number().min(-360).max(360).default(0),
+  scale: z.number().min(0.2).max(3).default(1),
+  tint: HEX.optional(),
+  label: z.string().max(40).optional(),
+  link: SafeUrl.optional(),
+});
+export const ScreenSchema = z.object({
+  id: z.string().min(1).max(40),
+  slot: z.enum(["facade-led", "rooftop-billboard", "lobby", "plaza-front"]),
+  kind: z.enum(["image", "text", "youtube", "product"]),
+  /** image: an uploaded asset id (/api/space/media/<id>); youtube: video URL; text/product: unused. */
+  src: z.string().max(2000).optional(),
+  title: z.string().max(60).optional(),
+  body: z.string().max(200).optional(),
+  price: z.string().max(30).optional(),
+  link: SafeUrl.optional(),
+});
+export const HotspotSchema = z.object({
+  id: z.string().min(1).max(40),
+  /** Position on the interior room art, in 512-canvas px. */
+  x: z.number().min(0).max(512),
+  y: z.number().min(0).max(512),
+  kind: z.enum(["link", "product", "video", "lead", "info"]),
+  label: z.string().min(1).max(40),
+  body: z.string().max(300).optional(),
+  price: z.string().max(30).optional(),
+  url: SafeUrl.optional(),
+  image: z.string().max(200).optional().describe("uploaded media id"),
+});
+export const SpaceSchema = z.object({
+  placements: z.array(PlacementSchema).max(200).default([]),
+  screens: z.array(ScreenSchema).max(12).default([]),
+  hotspots: z.array(HotspotSchema).max(24).default([]),
+  ambient: z
+    .object({
+      light: HEX.optional().describe("Accent light colour pooled around the building at night"),
+      effect: z.enum(["none", "sparkles", "confetti", "aurora", "snow"]).default("none"),
+      music: SafeUrl.optional().describe("Ambient music URL; never autoplays — visitors press play"),
+    })
+    .default({ effect: "none" }),
+  /** The brand's own glTF, uploaded + validated by Lane N (asset id), placed via a placement with asset "custom". */
+  customModel: z.object({ id: z.string().max(60), scale: z.number().min(0.1).max(3).default(1) }).optional(),
+});
+export type Space = z.infer<typeof SpaceSchema>;
+
 export const ProfileSchema = z.object({
   name: z.string().min(1).max(60).describe("Business or project name, e.g. 'CoLateral'"),
   tagline: z.string().min(1).max(120).describe("One sentence: what it is"),
@@ -91,6 +153,7 @@ export const ProfileSchema = z.object({
   website: HttpUrl.optional(),
   brand: BrandSchema.optional().describe("Brand kit: the world stays neutral; these colours + logo style the room's sign, glow, plinth edge and profile card"),
   building: BuildingSchema.optional().describe("The brand's building on the city map (exterior). The room art is its interior."),
+  space: SpaceSchema.optional().describe("Everything the brand customises in the space it paid for: placed objects, screens, interior hotspots, atmosphere, custom 3D model."),
 });
 export type Profile = z.infer<typeof ProfileSchema>;
 
