@@ -47,13 +47,18 @@ export function toolError(e: unknown, origin: string): CallToolResult {
         msg = `${e.message}\nNext step: this account has no registered agent connection yet. Reconnect the MCP server (OAuth) or use an API key from ${u.dashboard}, then retry.`;
         break;
       case 400:
-        msg = `${e.message}\nNext step: fix the SVG to follow the template rules (get_room_brief -> artRules): root <svg>, no <script>/<foreignObject>/event handlers, no external URLs (only #ids and data:image/ URIs). Dry-run it with preview_room { svg } before saving.`;
+        // feature tools (launches, showcase, polls…) share this handler: only point at the SVG rules for art errors
+        msg = /svg|png|art\b|mainframe/i.test(e.message)
+          ? `${e.message}\nNext step: fix the SVG to follow the template rules (get_room_brief -> artRules): root <svg>, no <script>/<foreignObject>/event handlers, no external URLs (only #ids and data:image/ URIs). Dry-run it with preview_room { svg } before saving.`
+          : `${e.message}\nNext step: fix that argument and call the tool again.`;
         break;
       case 404:
-        msg = `${e.message}`;
+        msg = /draft|version/i.test(e.message) ? `${e.message}\nNext step: call list_my_drafts to see the version ids (ver_...) on this account.` : e.message;
         break;
       case 409:
-        msg = `${e.message}\nNext step: only versions in "draft" or "changes_requested" can be submitted. Call list_my_drafts to see each version's status.`;
+        msg = /^Version is /.test(e.message)
+          ? `${e.message}\nNext step: only versions in "draft" or "changes_requested" can be submitted. Call list_my_drafts to see each version's status.`
+          : e.message;
         break;
       default:
         msg = e.message;

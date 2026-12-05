@@ -71,16 +71,18 @@ export function ConsoleNav({
     { href: "/dashboard/plan", label: "Plan", icon: ICON.plan },
     { href: "/dashboard/settings", label: "Settings", icon: ICON.settings },
   ];
-  const buildChild = (href: string) => (href.includes("#") ? path === href.split("#")[0] && hash === "#" + href.split("#")[1] : path.startsWith(href));
+  // segment match: /dashboard/build must not light up on /dashboard/building
+  const under = (href: string) => path === href || path.startsWith(href + "/");
+  const buildChild = (href: string) => (href.includes("#") ? path === href.split("#")[0] && hash === "#" + href.split("#")[1] : under(href));
   const isActive = (it: Item) =>
-    it.href === "/dashboard" ? path === "/dashboard" : path.startsWith(it.href) || !!it.children?.some((c) => !c.href.includes("#") && path.startsWith(c.href));
+    it.href === "/dashboard" ? path === "/dashboard" : under(it.href) || !!it.children?.some((c) => !c.href.includes("#") && under(c.href));
 
   if (variant === "bar") {
     const flat = items.flatMap((it) => (it.children ? [{ ...it, children: undefined }, ...it.children.filter((c) => !c.href.includes("#")).map((c) => ({ href: c.href, label: c.label, icon: null }))] : [it]));
     return (
       <nav aria-label="Owner console" className="flex gap-1 overflow-x-auto px-4 py-2 [scrollbar-width:none]">
         {flat.map((it) => {
-          const active = it.href === "/dashboard" ? path === "/dashboard" : path.startsWith(it.href);
+          const active = it.href === "/dashboard" ? path === "/dashboard" : under(it.href);
           return (
             <Link
               key={it.href}
@@ -122,7 +124,7 @@ export function ConsoleNav({
               {it.label}
               {!!it.badge && <span className="ml-auto rounded-full bg-[#F2C06B] px-1.5 py-px text-[10.5px] font-bold text-[#10151D]">{it.badge}</span>}
             </Link>
-            {it.children && (active || path.startsWith("/dashboard/build")) && (
+            {it.children && (active || under("/dashboard/build")) && (
               <div className="ml-[22px] mt-0.5 flex flex-col border-l border-white/10 pl-3">
                 {it.children.map((c) => (
                   <Link

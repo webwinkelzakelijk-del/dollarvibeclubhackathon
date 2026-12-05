@@ -45,7 +45,13 @@ export default async function OverviewPage() {
     const shown = liveVersion ?? latest;
     let status: { label: string; tone: PillTone; note: string };
     if (latest.status === "submitted") status = { label: "In review", tone: "amber", note: live ? `v${latest.version} is with the curators; visitors still see v${liveVersion!.version}` : "A curator is reviewing your room" };
-    else if (latest.status === "changes_requested") status = { label: "Changes requested", tone: "coral", note: "A curator left a note on your latest version" };
+    else if (latest.status === "changes_requested")
+      status = {
+        label: "Changes requested",
+        tone: "coral",
+        // show the curator's words right on the overview, not only under My room
+        note: latest.adminNote ? `Curator's note: “${latest.adminNote.length > 220 ? `${latest.adminNote.slice(0, 219)}…` : latest.adminNote}”` : "A curator left a note on your latest version",
+      };
     else if (latest.status === "draft") status = { label: live ? "Live · draft pending" : "Private draft", tone: live ? "teal" : "neutral", note: live ? `v${latest.version} is a private draft` : "Submit it for review when it looks right" };
     else status = { label: "Live", tone: "teal", note: `Visitors see v${shown.version}` };
     overviewRoom = {
@@ -78,7 +84,7 @@ export default async function OverviewPage() {
   const steps: OverviewStep[] = [
     { key: "pay", title: "Pay the listing fee", desc: "$10 one-time, simulated — no real money.", done: paid, action: "pay", cta: "Pay $10" },
     { key: "connect", title: "Connect your agent", desc: "MCP server or API key. Flips the moment your agent signs in.", done: connected, href: "/dashboard/build", cta: "Connect" },
-    { key: "build", title: "Build your room", desc: "Ask your agent, POST with your key, or upload a PNG.", done: versions.length > 0, href: "/dashboard/build", cta: "Build" },
+    { key: "build", title: "Build your room", desc: hasRoute("dashboard/kits") ? "Pick a ready-made room kit, ask your agent, or upload a PNG." : "Ask your agent, POST with your key, or upload a PNG.", done: versions.length > 0, href: "/dashboard/build", cta: "Build" },
     {
       key: "submit",
       title: latest?.status === "changes_requested" ? "Update and resubmit" : "Submit for review",

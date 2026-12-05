@@ -6,6 +6,7 @@ import type { LiveRoom, VoteState } from "./types";
 import { towerTiles, VOTES_PER_TILE } from "./iso";
 import { SlotBoundary } from "./SlotBoundary";
 import { brandOf } from "./daylight";
+import { track } from "@/lib/track";
 
 type Tab = string;
 type TabDef = { id: string; label: string; Component?: ComponentType<RoomProps>; owner?: string };
@@ -73,6 +74,8 @@ export function ProfilePanel({
   const closeBtn = useRef<HTMLButtonElement>(null);
   const tabs = useMemo(() => buildTabs(EXTENSIONS), [EXTENSIONS]);
   const [tab, setTab] = useState<Tab>(initialTab ?? "story");
+  // owner analytics (/dashboard/analytics): one profile_open per opened profile
+  useEffect(() => track("profile_open", room.slug), [room.slug]);
   // openProfile(slug, tab) while already open, or ?tab= once plugin tabs arrive
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- follow the host's requested tab
@@ -82,6 +85,15 @@ export function ProfilePanel({
   const [vote, setVote] = useState<VoteState | null>(null);
   const [busy, setBusy] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  // the "More" menu closes on a tap/click outside it
+  useEffect(() => {
+    if (!moreOpen) return;
+    const down = (e: PointerEvent) => {
+      if (!(e.target as Element | null)?.closest?.(".vt-more")) setMoreOpen(false);
+    };
+    window.addEventListener("pointerdown", down);
+    return () => window.removeEventListener("pointerdown", down);
+  }, [moreOpen]);
   const [signInPrompt, setSignInPrompt] = useState(false);
   const [updates, setUpdates] = useState<Update[] | null>(null);
   const closing = useRef(false);
@@ -127,6 +139,9 @@ export function ProfilePanel({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        // A modal opened from the profile (Book a call, demo, share sheet, checkout…) closes itself first.
+        const modals = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
+        if (Array.from(modals).some((d) => d !== ref.current && d.getClientRects().length > 0)) return;
         e.stopPropagation();
         close();
       }
@@ -224,10 +239,10 @@ export function ProfilePanel({
           <span className="vt-dot" /> Public profile
         </span>
         <div className="vt-profile-bar-actions">
-          <button className="vt-btn vt-btn-ghost" onClick={copyLink}>
+          <button className="vt-btn vt-btn-ghost" onClick={copyLink} aria-label="Copy profile link">
             <IconLink /> <span className="vt-hide-sm">Copy profile link</span>
           </button>
-          <button className="vt-btn vt-btn-ghost" onClick={share}>
+          <button className="vt-btn vt-btn-ghost" onClick={share} aria-label="Share">
             <IconShare /> <span className="vt-hide-sm">Share</span>
           </button>
           <button ref={closeBtn} className="vt-btn vt-btn-icon" onClick={close} aria-label="Close profile">
@@ -258,7 +273,7 @@ export function ProfilePanel({
                 </p>
               )}
               <div className="vt-hero-actions">
-                <a className="vt-btn vt-btn-gold vt-cta" href={p.cta.url} target="_blank" rel="noopener noreferrer nofollow">
+                <a className="vt-btn vt-btn-gold vt-cta" href={p.cta.url} target="_blank" rel="noopener noreferrer nofollow" onClick={() => track("cta_click", room.slug)}>
                   {p.cta.label} →
                 </a>
                 {(p.contact.email || p.contact.url || p.website) && (
@@ -272,13 +287,13 @@ export function ProfilePanel({
                   </a>
                 )}
                 <div className="vt-vote-group" role="group" aria-label="Vote">
-                  <button className={`vt-vote${myVote === 1 ? " is-on" : ""}`} onClick={() => castVote(1)} disabled={busy} aria-pressed={myVote === 1} title="Upvote">
+                  <button className={`vt-vote${myVote === 1 ? " is-on" : ""}`} onClick={() => castVote(1)} disabled={busy} aria-pressed={myVote === 1} title="Upvote" aria-label="Upvote">
                     ▲ <span>Upvote</span>
                   </button>
                   <span className="vt-net" aria-live="polite" title="Net votes">
                     {net > 0 ? `+${net}` : net}
                   </span>
-                  <button className={`vt-vote is-down${myVote === -1 ? " is-on" : ""}`} onClick={() => castVote(-1)} disabled={busy} aria-pressed={myVote === -1} title="Downvote">
+                  <button className={`vt-vote is-down${myVote === -1 ? " is-on" : ""}`} onClick={() => castVote(-1)} disabled={busy} aria-pressed={myVote === -1} title="Downvote" aria-label="Downvote">
                     ▼ <span>Downvote</span>
                   </button>
                 </div>
@@ -297,7 +312,17 @@ export function ProfilePanel({
                       More <span aria-hidden>▾</span>
                     </button>
                     {/* kept mounted (hidden) so plugin modals opened from the menu survive closing it */}
-                    <div className="vt-more-menu" role="menu" hidden={!moreOpen}>
+                    <div
+                      className="vt-more-menu"
+                      role="menu"
+                      hidden={!moreOpen}
+                      // picking an item closes the menu (so it doesn't float above a modal backdrop or cover the
+                      // tab it switched to); a toggle for an inline popover (aria-expanded) and the popover itself keep it open
+                      onClick={(e) => {
+                        const item = (e.target as HTMLElement).closest?.("button, a");
+                        if (item && !item.hasAttribute("aria-expanded") && !item.closest('[role="dialog"]')) setMoreOpen(false);
+                      }}
+                    >
                       {EXTENSIONS.filter((ext) => ext.ProfileActions && !INLINE_ACTIONS.has(ext.id)).map((ext) => {
                         const A = ext.ProfileActions!;
                         return (

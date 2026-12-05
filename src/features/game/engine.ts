@@ -206,7 +206,7 @@ export function useGameEngine(layerRef: React.RefObject<HTMLDivElement | null>) 
         worldLatest.current.toast(
           window.matchMedia("(pointer: coarse)").matches
             ? "You're on the map. Tap the plaza to walk; tap a place to visit."
-            : "You're on the map. Click the plaza or double-click to walk · WASD · E to visit · 1–3 reactions",
+            : "You're on the map. Click the plaza or double-click to walk; click a place to visit. Arrow keys move, E enters a nearby place.",
           { tone: "info", durationMs: 6500 },
         );
         setUi({ hintSeen: true });
