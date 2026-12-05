@@ -223,6 +223,8 @@ void main() {
   float s = sin(aA.z);
   vec3 w = vec3(aA.x + p.x * c - p.z * s, p.y, aA.y + p.x * s + p.z * c);
   w.y -= (1.0 - holoRise(prog)) * uDrop;
+  // C-2 hover: buildings near the cursor lift a few metres (whole building, roof edges included)
+  w.y += holoCursor(aA.xy) * 4.0;
   vN = vec3(normal.x * c - normal.z * s, normal.y, normal.x * s + normal.z * c);
   vLocal = p;
   vSize = size;

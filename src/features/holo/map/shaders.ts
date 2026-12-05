@@ -23,6 +23,8 @@ export type SharedUniforms = {
   uDrop: THREE.IUniform<number>;
   uRoadGain: THREE.IUniform<number>;
   uViewportH: THREE.IUniform<number>;
+  /** C-2 cursor light on the ground: x, z, radius (m), strength 0..1 */
+  uCursor: THREE.IUniform<THREE.Vector4>;
 };
 
 export function createSharedUniforms(): SharedUniforms {
@@ -39,6 +41,7 @@ export function createSharedUniforms(): SharedUniforms {
     uDrop: { value: TILE_DROP },
     uRoadGain: { value: 1 },
     uViewportH: { value: 900 },
+    uCursor: { value: new THREE.Vector4(0, 0, 100, 0) },
   };
 }
 
@@ -56,6 +59,13 @@ uniform float uTile;
 uniform float uDrop;
 uniform float uRoadGain;
 uniform float uViewportH;
+uniform vec4 uCursor;
+
+/** 0..1 soft falloff around the cursor's ground point (C-2 hover light) */
+float holoCursor(vec2 xz) {
+  vec2 d = (xz - uCursor.xy) / max(uCursor.z, 1.0);
+  return exp(-dot(d, d) * 2.2) * uCursor.w;
+}
 
 float holoHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 
@@ -168,7 +178,9 @@ void main() {
   vec2 sfw = fwidth(sc);
   vec2 sg = abs(fract(sc - 0.5) - 0.5) / max(sfw, vec2(1e-4));
   float sub = (1.0 - min(min(sg.x, sg.y), 1.0)) * (1.0 - smoothstep(0.1, 0.35, max(sfw.x, sfw.y)));
+  float cur = holoCursor(vWorld.xz) * (1.0 - water);
   col += uDeep * (grid * 0.16 + sub * 0.05) * (1.0 - water);
+  col += uGlow * (cur * 0.045 + (grid * 0.5 + sub * 0.3) * cur * 0.35);
   if (uDetail > 0.01) {
     // plots on the room grid: faint outlines + slightly lifted fill
     vec2 f = fract(vWorld.xz / uCell) - 0.5;

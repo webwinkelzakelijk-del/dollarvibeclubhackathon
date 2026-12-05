@@ -322,8 +322,8 @@ void main() {
   vec4 c = viewMatrix * modelMatrix * vec4(instanceMatrix[3].xyz + vec3(0.0, aLab.w + aLab.y * uLift, 0.0), 1.0);
   float wpp = -c.z * 2.0 / (projectionMatrix[1][1] * uViewportH);
   float prem = aLab2.x;
-  float mid = smoothstep(uSignNear * 0.85, uSignNear * 1.2, uFocusDist) * (1.0 - smoothstep(uMidFar * 0.85, uMidFar * 1.15, uFocusDist));
-  float far = smoothstep(uMidFar * 0.85, uMidFar * 1.15, uFocusDist);
+  float mid = smoothstep(uSignNear * 0.92, uSignNear * 1.05, uFocusDist) * (1.0 - smoothstep(uMidFar * 0.95, uMidFar * 1.08, uFocusDist));
+  float far = smoothstep(uMidFar * 0.95, uMidFar * 1.08, uFocusDist);
   float w = uPx * wpp * mix(1.0, 0.92, far);
   float side = mod(aLab2.y, 2.0) < 0.5 ? 1.0 : -1.0;
   c.xy += position.xy * vec2(w, w / 8.0);
@@ -375,7 +375,7 @@ void main() {
   float col = mod(aSign.x, uCols);
   float row = floor(aSign.x / uCols);
   vUv = vec2((col + uv.x) / uCols, 1.0 - (row + 1.0 - uv.y) / uRows);
-  vA = aSign.w * (1.0 - smoothstep(uSignNear * 0.9, uSignNear * 1.25, uFocusDist));
+  vA = aSign.w * (1.0 - smoothstep(uSignNear * 0.95, uSignNear * 1.08, uFocusDist));
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }
 `;
