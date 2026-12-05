@@ -1,25 +1,31 @@
 /**
  * THE TERRACE MALL — layout contract (owner: T-1). Pure math, no three.js.
  * Used by the structure (T-1, src/features/city3d), the storefronts (T-2) and the host (T-3).
+ * Binding reference: C:\Users\Kevin\vibe-tribe-concepts\out\21-kevin-terrace-mall.jpg
  *
  * The SERVER IS UNCHANGED: rooms are placed on grid cells (openSlots / approveVersion). Every
- * cell maps DETERMINISTICALLY to a terrace slot through a fixed global cell order (the same order
- * openSlots uses: distance to the plaza centre, then y, then x), so a cell's slot never changes.
+ * cell maps DETERMINISTICALLY to a storefront slot through a fixed global cell order (the same
+ * order openSlots uses: distance to the plaza centre, then y, then x), so a cell's slot never changes.
  *
  * WORLD UNITS + CAMERA: same as the 3D city (src/lib/city3d.ts): Y up, ortho dimetric camera
- * looking from +X+Z; overlays use `worldToStagePx` from city3d.ts unchanged.
+ * looking from +X+Z toward −X−Z; overlays use `worldToStagePx` from city3d.ts unchanged.
  *
- * SHAPE ("giant staircase you look down into"):
- *   - Levels are wide terraces whose ROWS RUN ALONG X. Level 0 is in front (+Z) at ground height;
- *     every next level sits LEVEL_HEIGHT higher and LEVEL_DEPTH further back (−Z).
- *   - Each level: open front floor (activity zones, glass railing on its front edge) and, at the
- *     back, a row of STOREFRONTS facing +Z (the camera). One unit per brand, dividing walls.
- *   - TRIBE CENTER (Kevin's option b): a wide void/atrium IN THE MIDDLE of the stack. On levels
- *     0..PLAZA_LEVELS-1 each row is split into a LEFT and a RIGHT wing around the void; the plaza
- *     floor is at ground height under the void. From level PLAZA_LEVELS up the row is continuous and
- *     its middle holds two wide ANCHOR units overlooking the plaza.
- *   - Growth: a level holds `levelCapacity(L)` units; when the cells mapped to a level are all
- *     taken, the next level (behind and above) is shown with available units.
+ * SHAPE (as the reference): large rectangular FLOOR PLATES stepping UP and BACK toward the far
+ * corner (−X −Z).
+ *   - Level 0 = the big ground plate [x0, front] × [z0, front]; Tribe Center (the main plaza) is
+ *     its centre, with fenced activity zones (courts, arcade, lounge, café) around it.
+ *   - Level L ≥ 1 = an L-shaped plate wrapping the back of level L−1, levelHeight higher:
+ *     region [X_L, front] × [Z_L, front] minus the plate of level L−1. Arm depths vary per level
+ *     (irregular plates).
+ *   - Each level's TWO BACK WALLS are tall dark charcoal walls (the risers of the level behind):
+ *       wall "A" at z = Z_L, running along X, facing +Z  (the far-right wall in the iso view)
+ *       wall "B" at x = X_L, running along Z, facing +X  (the far-left wall in the iso view)
+ *     Storefronts are recessed into those walls: an L-shaped shop street with a corner.
+ *     The front edges (toward the camera) are open, with low glass railings on dark slab edges.
+ *   - Shop widths vary (narrow / normal / wide anchor). Each row ends in an END BAY with a dark
+ *     metal staircase up to the next level.
+ *   - Growth: a level holds `levelCapacity(L)` storefronts; when the top level is full, the next
+ *     level (behind and above) is built.
  */
 import type { LiveRoom } from "./rooms";
 import { plotTier, TIERS, type PlotTier } from "./business/plans";
@@ -27,64 +33,96 @@ import { towerTiles } from "./room-template";
 
 /* ------------------------------------------------------------------ geometry */
 export const TERRACE = {
-  /** storefront width along the row (X) and depth (Z) */
-  unitWidth: 2.0,
+  /** storefront depth (recess into the back wall) */
   unitDepth: 1.2,
-  /** base storefront height (glass + fascia) and extra per vote tier */
+  /** opening height for tier 1, extra per vote tier, fascia sign band above the opening */
   unitHeight: 0.72,
-  tierHeight: 0.1,
+  tierHeight: 0.08,
   maxTier: 5,
-  /** fascia sign band above the glass */
   fasciaHeight: 0.3,
-  /** open floor in front of the storefronts (activity zones) */
-  floorDepth: 1.1,
-  /** vertical step between levels and slab thickness */
-  levelHeight: 1.2,
-  slab: 0.12,
-  /** units per wing on the plaza levels (left + right) */
-  wingUnits: 6,
-  /** plaza void width along X (world units); also = total width of the 2 anchor units above it */
-  plazaWidth: 6,
-  /** number of levels the plaza void cuts through */
-  plazaLevels: 2,
-  /** plaza centre (matches the city's Tribe Center so camera defaults keep working) */
-  plazaCentre: { x: 1, z: 1 },
+  /** floor-to-floor height between levels (the back walls are this tall) */
+  levelHeight: 1.35,
+  slab: 0.14,
+  /** level 0's back walls and the shared front extent (toward the camera) */
+  x0: -5,
+  z0: -5,
+  front: 10.4,
+  /** end bay at the far end of every row (staircase) */
+  endBay: 2.3,
+  /** plaza (Tribe Center) centre + half size on level 0 */
+  plazaCentre: { x: 2.9, z: 2.9 },
+  plazaHalf: 3.1,
+  /** (compat) the plaza sits on the ground plate */
+  plazaLevels: 1,
 } as const;
 
-/** depth of one terrace level (open floor + storefront row) */
-export const LEVEL_DEPTH = TERRACE.floorDepth + TERRACE.unitDepth;
-/** X where the left wing ends / the right wing starts (the void edges) */
-export const VOID_X0 = TERRACE.plazaCentre.x - TERRACE.plazaWidth / 2;
-export const VOID_X1 = TERRACE.plazaCentre.x + TERRACE.plazaWidth / 2;
-/** Z of level 0's front edge (the plaza spans plazaLevels levels deep, centred on plazaCentre.z) */
-export const FRONT_Z = TERRACE.plazaCentre.z + (TERRACE.plazaLevels * LEVEL_DEPTH) / 2;
+/** widths of consecutive storefronts along a wall (repeating; 2.6 = wide anchor) */
+const WIDTHS = [2.0, 1.6, 2.6, 2.0, 1.6, 1.8];
+const ANCHOR_W = 2.6;
 
-/** floor height of level L */
+/** arm depth of level L (≥1) along X and along Z: storefront row + open floor with zones (irregular) */
+export function armDepth(L: number): { x: number; z: number } {
+  const v = [0, 3.4, 3.0, 3.6, 3.2, 3.4, 3.0];
+  const w = [0, 3.0, 3.6, 3.2, 3.6, 3.0, 3.4];
+  return { x: v[L % v.length] || 3.2, z: w[L % w.length] || 3.2 };
+}
+/** back wall X of level L (wall B) */
+export function levelX(L: number): number {
+  let x = TERRACE.x0;
+  for (let i = 1; i <= L; i++) x -= armDepth(i).x;
+  return x;
+}
+/** back wall Z of level L (wall A) */
+export function levelZ(L: number): number {
+  let z = TERRACE.z0;
+  for (let i = 1; i <= L; i++) z -= armDepth(i).z;
+  return z;
+}
 export const levelY = (L: number) => L * TERRACE.levelHeight;
-/** front edge Z of level L (open floor starts here, going −Z) */
-export const levelFrontZ = (L: number) => FRONT_Z - L * LEVEL_DEPTH;
-/** Z of the storefront glass line of level L (units sit behind it, facing +Z) */
-export const shopfrontZ = (L: number) => levelFrontZ(L) - TERRACE.floorDepth;
-/** back wall Z of level L (= riser of level L+1) */
-export const levelBackZ = (L: number) => levelFrontZ(L) - LEVEL_DEPTH;
-/** left/right extent of a level (X) */
-export function levelSpan(L: number): { x0: number; x1: number } {
-  void L;
-  const half = TERRACE.plazaWidth / 2 + TERRACE.wingUnits * TERRACE.unitWidth;
-  return { x0: TERRACE.plazaCentre.x - half, x1: TERRACE.plazaCentre.x + half };
+
+/** Floor plate of level L as rectangles (level 0: one; L ≥ 1: the two arms of the L). */
+export function levelPlate(L: number): { x0: number; z0: number; x1: number; z1: number }[] {
+  const F = TERRACE.front;
+  if (L === 0) return [{ x0: TERRACE.x0, z0: TERRACE.z0, x1: F, z1: F }];
+  const X = levelX(L),
+    Z = levelZ(L),
+    Xp = levelX(L - 1),
+    Zp = levelZ(L - 1);
+  return [
+    { x0: X, z0: Z, x1: F, z1: Zp }, // back arm (along X), behind level L−1
+    { x0: X, z0: Zp, x1: Xp, z1: F }, // left arm (along Z)
+  ];
+}
+/** The open front edges of level L (drop to level L−1), for railings: segments in world XZ. */
+export function levelFrontEdges(L: number): { a: [number, number]; b: [number, number] }[] {
+  const F = TERRACE.front;
+  if (L === 0) return [];
+  const Xp = levelX(L - 1),
+    Zp = levelZ(L - 1);
+  return [
+    { a: [Xp, Zp], b: [F, Zp] },
+    { a: [Xp, Zp], b: [Xp, F] },
+  ];
 }
 
-/** The plaza (Tribe Center): ground floor under the void. */
+/** The plaza (Tribe Center): centre of level 0's ground plate. */
 export const PLAZA = {
-  x0: VOID_X0,
-  x1: VOID_X1,
-  z0: levelBackZ(TERRACE.plazaLevels - 1),
-  z1: FRONT_Z,
+  x0: TERRACE.plazaCentre.x - TERRACE.plazaHalf,
+  x1: TERRACE.plazaCentre.x + TERRACE.plazaHalf,
+  z0: TERRACE.plazaCentre.z - TERRACE.plazaHalf,
+  z1: TERRACE.plazaCentre.z + TERRACE.plazaHalf,
   y: 0,
 } as const;
 
+/* ---- compatibility shims for the first contract (T-2 harness); prefer levelPlate / levelX / levelZ ---- */
+export const VOID_X0 = PLAZA.x0;
+export const VOID_X1 = PLAZA.x1;
+export const levelBackZ = (L: number) => levelZ(L);
+export const levelFrontZ = (L: number) => (L === 0 ? TERRACE.front : levelZ(L - 1));
+export const levelSpan = (L: number) => ({ x0: levelX(L), x1: TERRACE.front });
+
 /* ------------------------------------------------------------------ slots */
-export type Wing = "left" | "right" | "center";
+export type Wing = "A" | "B";
 export type TerraceKind = "shop" | "anchor" | "premium";
 export type Premium = "sponsored" | "prime" | null;
 
@@ -93,36 +131,74 @@ export type TerraceSlot = {
   /** global order of the cell (stable): 0 = first brand slot */
   order: number;
   level: number;
-  /** index within the level (0 = nearest the plaza, alternating left/right) */
+  /** index within the level (alternating wall A / wall B, from the corner outward) */
   index: number;
+  /** "A" = back wall along X (opening faces +Z); "B" = back wall along Z (opening faces +X) */
   wing: Wing;
   kind: TerraceKind;
   premium: Premium;
   anchor: boolean;
-  /** Lane D plot tier (pricing) of the underlying cell */
   plotTier: PlotTier;
-  /** storefront centre at floor level, on the glass line (world units) */
+  /** centre of the shop opening (the glass line) at floor level, world units */
   position: { x: number; y: number; z: number };
-  /** storefronts always face +Z (toward the camera) */
-  facing: "+z";
-  /** width along X (anchors are wider) */
+  /** direction the shopfront faces (toward the open floor / camera) */
+  facing: "+z" | "+x";
+  /** opening width along the wall */
   width: number;
-  /** unit box (floor rectangle) */
+  /** recess footprint: back of the shop at the wall side, glass on the facing side */
   box: { x0: number; z0: number; x1: number; z1: number };
 };
 
-/** units on level L */
-export function levelCapacity(L: number): number {
-  return L < TERRACE.plazaLevels ? TERRACE.wingUnits * 2 : TERRACE.wingUnits * 2 + 2;
+type RowUnit = { wing: Wing; u0: number; u1: number; width: number };
+
+/** Storefronts along the two back walls of level L (wall A along X, wall B along Z). */
+function levelRows(L: number): RowUnit[] {
+  const X = levelX(L),
+    Z = levelZ(L),
+    D = TERRACE.unitDepth,
+    end = TERRACE.front - TERRACE.endBay;
+  const runs: { wing: Wing; start: number }[] = [
+    { wing: "A", start: X + D },
+    { wing: "B", start: Z + D },
+  ];
+  const perWall: RowUnit[][] = runs.map(({ wing, start }) => {
+    const out: RowUnit[] = [];
+    let u = start;
+    let i = (L * 2 + (wing === "A" ? 0 : 3)) % WIDTHS.length; // vary the pattern per level / wall
+    for (;;) {
+      const w = WIDTHS[i % WIDTHS.length];
+      if (u + w > end + 1e-6) break;
+      out.push({ wing, u0: u, u1: u + w, width: w });
+      u += w;
+      i++;
+    }
+    return out;
+  });
+  // interleave A0, B0, A1, B1, ... (corner outward)
+  const out: RowUnit[] = [];
+  for (let k = 0; k < Math.max(perWall[0].length, perWall[1].length); k++) {
+    if (perWall[0][k]) out.push(perWall[0][k]);
+    if (perWall[1][k]) out.push(perWall[1][k]);
+  }
+  return out;
+}
+const rowsCache = new Map<number, RowUnit[]>();
+function rows(L: number): RowUnit[] {
+  let r = rowsCache.get(L);
+  if (!r) rowsCache.set(L, (r = levelRows(L)));
+  return r;
 }
 
+/** storefronts on level L */
+export function levelCapacity(L: number): number {
+  return rows(L).length;
+}
 /** first global order on level L */
 export function levelStart(L: number): number {
   let n = 0;
   for (let i = 0; i < L; i++) n += levelCapacity(i);
   return n;
 }
-
 /** global order -> level + index */
 export function orderToLevel(order: number): { level: number; index: number } {
   let L = 0;
@@ -161,58 +237,34 @@ export function orderToCell(n: number): [number, number] | null {
   return cellsByOrder[n] ?? null;
 }
 
-/** Slot for (level, index) without a cell. */
+/** Slot for (level, index). */
 export function slotAt(level: number, index: number, cell: [number, number] = [NaN, NaN], ord = levelStart(level) + index): TerraceSlot {
-  const W = TERRACE.unitWidth;
+  const list = rows(level);
+  const u = list[index] ?? list[list.length - 1];
   const y = levelY(level);
-  const zGlass = shopfrontZ(level);
-  const box = (x0: number, x1: number) => ({ x0, x1, z0: zGlass - TERRACE.unitDepth, z1: zGlass });
-  const hasVoid = level < TERRACE.plazaLevels;
-  let wing: Wing;
-  let x0: number;
-  let x1: number;
-  let anchor = false;
-  if (!hasVoid && index < 2) {
-    // two wide anchors over the plaza
-    wing = "center";
-    anchor = true;
-    const half = TERRACE.plazaWidth / 2;
-    x0 = index === 0 ? VOID_X0 : VOID_X0 + half;
-    x1 = x0 + half;
+  const D = TERRACE.unitDepth;
+  const X = levelX(level),
+    Z = levelZ(level);
+  const anchor = u.width >= ANCHOR_W - 1e-6;
+  let box: TerraceSlot["box"];
+  let position: TerraceSlot["position"];
+  let facing: TerraceSlot["facing"];
+  if (u.wing === "A") {
+    box = { x0: u.u0, x1: u.u1, z0: Z, z1: Z + D };
+    position = { x: (u.u0 + u.u1) / 2, y, z: Z + D };
+    facing = "+z";
   } else {
-    const k = hasVoid ? index : index - 2; // position among wing units
-    const side = k % 2 === 0 ? "left" : "right";
-    const step = Math.floor(k / 2); // 0 = next to the void / anchors
-    wing = side;
-    if (side === "left") {
-      x1 = VOID_X0 - step * W;
-      x0 = x1 - W;
-    } else {
-      x0 = VOID_X1 + step * W;
-      x1 = x0 + W;
-    }
+    box = { x0: X, x1: X + D, z0: u.u0, z1: u.u1 };
+    position = { x: X + D, y, z: (u.u0 + u.u1) / 2 };
+    facing = "+x";
   }
-  const nearPlaza = hasVoid ? index < 2 : index < 4;
-  const premium: Premium = anchor || (level <= TERRACE.plazaLevels && nearPlaza) ? "prime" : null;
+  // premium: every ground-floor unit (they face the main plaza) + wide anchors
+  const premium: Premium = level === 0 || anchor ? "prime" : null;
   const tier = Number.isFinite(cell[0]) ? plotTier(cell[0], cell[1]) : "standard";
-  return {
-    cell,
-    order: ord,
-    level,
-    index,
-    wing,
-    kind: anchor ? "anchor" : premium ? "premium" : "shop",
-    premium,
-    anchor,
-    plotTier: tier,
-    position: { x: (x0 + x1) / 2, y, z: zGlass },
-    facing: "+z",
-    width: x1 - x0,
-    box: box(x0, x1),
-  };
+  return { cell, order: ord, level, index, wing: u.wing, kind: anchor ? "anchor" : premium ? "premium" : "shop", premium, anchor, plotTier: tier, position, facing, width: u.width, box };
 }
 
-/** Cell -> terrace slot (deterministic, stable). */
+/** Cell -> storefront slot (deterministic, stable). */
 export function cellToTerrace(x: number, y: number): TerraceSlot {
   const n = cellOrder(x, y);
   const { level, index } = orderToLevel(Math.max(0, n));
@@ -228,7 +280,7 @@ export function withSponsor(slot: TerraceSlot, sponsored: boolean): TerraceSlot 
 export function terraceTier(netVotes: number): number {
   return Math.min(TERRACE.maxTier, towerTiles(netVotes));
 }
-/** storefront height (glass + fascia) for a vote tier; tier ≥3 adds a mezzanine band */
+/** storefront height (opening + fascia) for a vote tier */
 export function storefrontHeight(tier: number): number {
   const t = Math.max(1, Math.min(TERRACE.maxTier, tier));
   return TERRACE.unitHeight + (t - 1) * TERRACE.tierHeight + TERRACE.fasciaHeight;
@@ -239,7 +291,7 @@ export function storefrontTopY(slot: TerraceSlot, tier: number): number {
 }
 
 /* ------------------------------------------------------------------ the whole mall */
-/** Number of levels to build: up to the highest occupied level, plus the next one when that is full. */
+/** Number of levels to build: up to the highest occupied level, plus the next one when that is full (min 3). */
 export function levelCount(rooms: Pick<LiveRoom, "x" | "y">[]): number {
   let top = 0;
   const taken = new Set<number>();
@@ -250,8 +302,7 @@ export function levelCount(rooms: Pick<LiveRoom, "x" | "y">[]): number {
   }
   let full = true;
   for (let i = levelStart(top); i < levelStart(top + 1); i++) if (!taken.has(i)) full = false;
-  // always at least the plaza levels + the anchor level, so the stack reads as terraces
-  return Math.max(top + 1 + (full ? 1 : 0), TERRACE.plazaLevels + 1);
+  return Math.max(top + 1 + (full ? 1 : 0), 3);
 }
 
 /** Every storefront to draw: occupied units + available units on all built levels. */
@@ -273,23 +324,19 @@ export function terraceSlots(rooms: Pick<LiveRoom, "x" | "y" | "slug">[]): { slo
 /** World bounds of the built mall (fit-to-screen, pan limits). */
 export function terraceBounds(rooms: Pick<LiveRoom, "x" | "y">[]): { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } } {
   const L = levelCount(rooms);
-  const s = levelSpan(0);
-  return { min: { x: s.x0, y: 0, z: levelBackZ(L - 1) }, max: { x: s.x1, y: levelY(L - 1) + storefrontHeight(TERRACE.maxTier), z: FRONT_Z } };
+  return { min: { x: levelX(L - 1), y: 0, z: levelZ(L - 1) }, max: { x: TERRACE.front, y: levelY(L - 1) + TERRACE.levelHeight, z: TERRACE.front } };
 }
 
 /* ------------------------------------------------------------------ admin helpers */
-/** Human label: "Level 2 · left wing · unit 5 · Prime $49 · ★ premium spot". */
+/** Human label: "Level 2 · right wall · unit 5 · Prime $49 · ★ premium spot". */
 export function terraceLabel(slot: TerraceSlot): string {
-  const wing = slot.wing === "center" ? "centre (anchor, double width)" : `${slot.wing} wing`;
+  const wing = slot.wing === "A" ? "right wall" : "left wall";
   const t = TIERS[slot.plotTier];
   const prem = slot.premium === "sponsored" ? " · sponsored" : slot.premium === "prime" ? " · ★ premium spot" : "";
-  return `Level ${slot.level === 0 ? "G" : slot.level} · ${wing} · unit ${slot.index + 1} · ${t.label} ${t.price}${prem}`;
+  return `Level ${slot.level === 0 ? "G" : slot.level} · ${wing} · unit ${slot.index + 1}${slot.anchor ? " · anchor (wide)" : ""} · ${t.label} ${t.price}${prem}`;
 }
 
-/**
- * Rank the server's open cells (openSlots()) for the admin slot picker / "next open slot":
- * lowest level first, premium spots flagged, then the stable order. Returns cells + labels.
- */
+/** Rank the server's open cells (openSlots()) for the admin slot picker / "next open slot". */
 export function rankOpenCells(open: [number, number][]): { cell: [number, number]; slot: TerraceSlot; label: string }[] {
   return open
     .map((c) => ({ cell: c, slot: cellToTerrace(c[0], c[1]) }))
@@ -299,14 +346,14 @@ export function rankOpenCells(open: [number, number][]): { cell: [number, number
 
 /* ------------------------------------------------------------------ storefront renderer contract (T-2) */
 /**
- * T-2 exports `renderStorefront(kit, input): StorefrontOutput` from src/features/city3d/storefront.ts
- * (or src/features/terrace/shops). T-1's structure calls it once per slot (rooms AND available units)
- * and again when the room's profile / votes / sponsorship change. Objects are in WORLD space
- * (use slot.box / slot.position). The unit's back wall sits at slot.box.z0; glass at slot.box.z1.
+ * T-2 registers `fn(kit, input): StorefrontOutput` with registerStorefrontRenderer
+ * (src/features/city3d/storefronts.ts). Objects in WORLD space. The unit is a recess in a dark
+ * back wall: `slot.box` is the recess footprint; the opening/glass line is at `slot.position`;
+ * `slot.facing` is "+z" (wall A, opening at box.z1) or "+x" (wall B, opening at box.x1).
  */
 export type StorefrontInput = {
   slot: TerraceSlot;
-  /** null = available unit (hoarding; premium -> "PREMIUM SPOT AVAILABLE" -> /pricing) */
+  /** null = available unit (dark shutter; premium -> gold "PREMIUM SPOT AVAILABLE" -> /pricing) */
   room: LiveRoom | null;
   tier: number;
   quality: "low" | "medium" | "high";
@@ -314,15 +361,11 @@ export type StorefrontInput = {
   daylight: number;
 };
 export type StorefrontOutput = {
-  /** THREE.Object3D in world space */
   object: unknown;
   /** world Y of the top of the fascia sign (pills) */
   topY: number;
-  /** meshes to raycast for pick() (default: object) */
   pickables?: unknown[];
-  /** per-frame animation while the scene animates */
   update?: (dt: number, t: number) => void;
-  /** called by the structure on daylight changes (lit windows / signs) */
   setDaylight?: (d: number) => void;
   dispose: () => void;
 };
