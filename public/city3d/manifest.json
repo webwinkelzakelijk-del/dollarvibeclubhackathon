@@ -326,6 +326,45 @@
           "building__detail_overhang_wide"
         ]
       },
+      "civic": {
+        "file": "library-civic.glb",
+        "bytes": 173620,
+        "nodes": [
+          "plaza__fountain",
+          "plaza__stage",
+          "plaza__led_wall",
+          "plaza__flags",
+          "plaza__sculpture_ring",
+          "plaza__sculpture_arc",
+          "plaza__info_kiosk",
+          "street__smart_bin",
+          "street__bike_rack",
+          "street__ev_charger",
+          "street__wayfinding",
+          "street__bollard_light",
+          "street__planter_big",
+          "street__lamp_twin",
+          "street__bus_stop",
+          "street__bench",
+          "street__holo_billboard",
+          "street__pad_ring",
+          "water__pier",
+          "water__marina",
+          "water__boardwalk",
+          "water__hoverboat",
+          "water__yacht",
+          "water__water_taxi",
+          "people__silhouette_navy",
+          "people__silhouette_stone",
+          "people__silhouette_teal",
+          "people__silhouette_gold",
+          "flyer__pod_white",
+          "flyer__pod_graphite",
+          "flyer__pod_silver_l",
+          "flyer__pod_navy_l",
+          "flyer__drone"
+        ]
+      },
       "nature": {
         "file": "library-nature.glb",
         "bytes": 137748,
@@ -429,6 +468,56 @@
           "tech__rocket_topa",
           "tech__desk_computerscreen",
           "tech__barrels"
+        ]
+      },
+      "styles": {
+        "file": "library-styles.glb",
+        "bytes": 454128,
+        "nodes": [
+          "glass-tower__ground__v2",
+          "glass-tower__floor__v2",
+          "glass-tower__ground__v3",
+          "glass-tower__floor__v3",
+          "glass-tower__ground__v4",
+          "glass-tower__floor__v4",
+          "office__ground__v2",
+          "office__floor__v2",
+          "office__ground__v3",
+          "office__floor__v3",
+          "office__ground__v4",
+          "office__floor__v4",
+          "brick-loft__ground__v2",
+          "brick-loft__floor__v2",
+          "brick-loft__ground__v3",
+          "brick-loft__floor__v3",
+          "brick-loft__ground__v4",
+          "brick-loft__floor__v4",
+          "storefront__ground__v2",
+          "storefront__floor__v2",
+          "storefront__ground__v3",
+          "storefront__floor__v3",
+          "storefront__ground__v4",
+          "storefront__floor__v4",
+          "studio__ground__v2",
+          "studio__floor__v2",
+          "studio__ground__v3",
+          "studio__floor__v3",
+          "studio__ground__v4",
+          "studio__floor__v4",
+          "landmark__ground__v2",
+          "landmark__floor__v2",
+          "landmark__ground__v3",
+          "landmark__floor__v3",
+          "landmark__ground__v4",
+          "landmark__floor__v4",
+          "roof__solar",
+          "roof__pool",
+          "topper__crown",
+          "topper__halo",
+          "topper__spires",
+          "topper__wind",
+          "skybridge__span",
+          "skybridge__long"
         ]
       },
       "vehicles": {
@@ -2174,6 +2263,930 @@
         ],
         "origin": "foot",
         "source": "kenney/city-kit-commercial"
+      },
+      "glass-tower__ground__v2": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 598,
+        "size": [
+          0.821,
+          0.2375,
+          0.821
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "glass-tower__floor__v2": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 658,
+        "size": [
+          0.793,
+          0.17,
+          0.793
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "glass-tower__ground__v3": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 598,
+        "size": [
+          0.821,
+          0.2375,
+          0.821
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "glass-tower__floor__v3": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 466,
+        "size": [
+          0.7855,
+          0.17,
+          0.776
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "glass-tower__ground__v4": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 598,
+        "size": [
+          0.821,
+          0.2375,
+          0.821
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "glass-tower__floor__v4": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 538,
+        "size": [
+          0.7855,
+          0.17,
+          0.776
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "office__ground__v2": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 332,
+        "size": [
+          0.783,
+          0.22,
+          0.783
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "office__floor__v2": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 558,
+        "size": [
+          0.8055,
+          0.17,
+          0.8055
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "office__ground__v3": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 332,
+        "size": [
+          0.783,
+          0.22,
+          0.783
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "office__floor__v3": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 438,
+        "size": [
+          0.8555,
+          0.17,
+          0.8555
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "office__ground__v4": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 332,
+        "size": [
+          0.783,
+          0.22,
+          0.783
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "office__floor__v4": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 462,
+        "size": [
+          0.783,
+          0.17,
+          0.771
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "brick-loft__ground__v2": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 496,
+        "size": [
+          0.78,
+          0.22,
+          0.83
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "brick-loft__floor__v2": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 1386,
+        "size": [
+          0.7975,
+          0.17,
+          0.7962
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "brick-loft__ground__v3": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 592,
+        "size": [
+          0.78,
+          0.22,
+          0.8312
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "brick-loft__floor__v3": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 1410,
+        "size": [
+          0.7962,
+          0.17,
+          0.795
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "brick-loft__ground__v4": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 496,
+        "size": [
+          0.78,
+          0.22,
+          0.83
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "brick-loft__floor__v4": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 1386,
+        "size": [
+          0.85,
+          0.17,
+          0.85
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "storefront__ground__v2": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 520,
+        "size": [
+          0.831,
+          0.2375,
+          0.831
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "storefront__floor__v2": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 438,
+        "size": [
+          0.786,
+          0.17,
+          0.777
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "storefront__ground__v3": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 520,
+        "size": [
+          0.831,
+          0.2375,
+          0.831
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "storefront__floor__v3": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 438,
+        "size": [
+          0.786,
+          0.17,
+          0.777
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "storefront__ground__v4": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 520,
+        "size": [
+          0.831,
+          0.2375,
+          0.831
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "storefront__floor__v4": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 534,
+        "size": [
+          0.8585,
+          0.17,
+          0.8585
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "studio__ground__v2": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 286,
+        "size": [
+          0.783,
+          0.22,
+          0.783
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "studio__floor__v2": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 114,
+        "size": [
+          0.7775,
+          0.17,
+          0.761
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "studio__ground__v3": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 430,
+        "size": [
+          0.783,
+          0.22,
+          0.783
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "studio__floor__v3": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 378,
+        "size": [
+          0.7775,
+          0.17,
+          0.765
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "studio__ground__v4": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 286,
+        "size": [
+          0.783,
+          0.22,
+          0.783
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "studio__floor__v4": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 198,
+        "size": [
+          0.785,
+          0.17,
+          0.761
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "landmark__ground__v2": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 832,
+        "size": [
+          0.7775,
+          0.235,
+          0.7775
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "landmark__floor__v2": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 818,
+        "size": [
+          0.7775,
+          0.17,
+          0.7655
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "landmark__ground__v3": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 952,
+        "size": [
+          0.795,
+          0.235,
+          0.795
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "landmark__floor__v3": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 1174,
+        "size": [
+          0.795,
+          0.17,
+          0.795
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "landmark__ground__v4": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 832,
+        "size": [
+          0.7775,
+          0.235,
+          0.7775
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "landmark__floor__v4": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 890,
+        "size": [
+          0.7775,
+          0.17,
+          0.7655
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "roof__solar": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 504,
+        "size": [
+          0.767,
+          0.0975,
+          0.767
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "roof__pool": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 368,
+        "size": [
+          0.767,
+          0.18,
+          0.767
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "topper__crown": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 972,
+        "size": [
+          0.767,
+          0.5875,
+          0.767
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "topper__halo": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 892,
+        "size": [
+          0.767,
+          0.2587,
+          0.767
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "topper__spires": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 432,
+        "size": [
+          0.767,
+          0.4875,
+          0.767
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "topper__wind": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 408,
+        "size": [
+          0.767,
+          0.2916,
+          0.767
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "skybridge__span": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 72,
+        "size": [
+          0.35,
+          0.14,
+          0.1925
+        ],
+        "origin": "centre",
+        "source": "procedural/vibe-tribe"
+      },
+      "skybridge__long": {
+        "category": "styles",
+        "pack": "library-styles.glb",
+        "tris": 72,
+        "size": [
+          1.275,
+          0.14,
+          0.1925
+        ],
+        "origin": "centre",
+        "source": "procedural/vibe-tribe"
+      },
+      "plaza__fountain": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 808,
+        "size": [
+          0.51,
+          0.2125,
+          0.51
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "plaza__stage": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 230,
+        "size": [
+          0.655,
+          0.6,
+          0.4062
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "plaza__led_wall": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 50,
+        "size": [
+          0.51,
+          0.5075,
+          0.0325
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "plaza__flags": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 120,
+        "size": [
+          0.3125,
+          0.45,
+          0.1337
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "plaza__sculpture_ring": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 420,
+        "size": [
+          0.27,
+          0.4125,
+          0.27
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "plaza__sculpture_arc": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 192,
+        "size": [
+          0.244,
+          0.375,
+          0.244
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "plaza__info_kiosk": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 50,
+        "size": [
+          0.105,
+          0.335,
+          0.11
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "street__smart_bin": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 132,
+        "size": [
+          0.0825,
+          0.125,
+          0.084
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "street__bike_rack": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 400,
+        "size": [
+          0.0075,
+          0.095,
+          0.3
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "street__ev_charger": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 122,
+        "size": [
+          0.0662,
+          0.1875,
+          0.06
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "street__wayfinding": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 26,
+        "size": [
+          0.0475,
+          0.3275,
+          0.1025
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "street__bollard_light": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 120,
+        "size": [
+          0.041,
+          0.125,
+          0.041
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "street__planter_big": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 480,
+        "size": [
+          0.25,
+          0.195,
+          0.25
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "street__lamp_twin": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 92,
+        "size": [
+          0.3,
+          0.51,
+          0.03
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "street__bus_stop": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 86,
+        "size": [
+          0.3,
+          0.275,
+          0.14
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "street__bench": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 36,
+        "size": [
+          0.225,
+          0.0875,
+          0.075
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "street__holo_billboard": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 58,
+        "size": [
+          0.35,
+          0.525,
+          0.025
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "street__pad_ring": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 840,
+        "size": [
+          0.5575,
+          0.0075,
+          0.5575
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "water__pier": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 292,
+        "size": [
+          1,
+          0.185,
+          0.255
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "water__marina": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 172,
+        "size": [
+          1,
+          0.0425,
+          0.425
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "water__boardwalk": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 168,
+        "size": [
+          1,
+          0.215,
+          0.35
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "water__hoverboat": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 40,
+        "size": [
+          0.325,
+          0.1,
+          0.125
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "water__yacht": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 44,
+        "size": [
+          0.475,
+          0.105,
+          0.1525
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "water__water_taxi": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 84,
+        "size": [
+          0.3375,
+          0.115,
+          0.13
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "people__silhouette_navy": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 388,
+        "size": [
+          0.0629,
+          0.3786,
+          0.0629
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "people__silhouette_stone": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 388,
+        "size": [
+          0.0629,
+          0.3786,
+          0.0629
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "people__silhouette_teal": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 388,
+        "size": [
+          0.0629,
+          0.3786,
+          0.0629
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "people__silhouette_gold": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 388,
+        "size": [
+          0.0629,
+          0.3786,
+          0.0629
+        ],
+        "origin": "foot",
+        "source": "procedural/vibe-tribe"
+      },
+      "flyer__pod_white": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 520,
+        "size": [
+          0.2152,
+          0.059,
+          0.17
+        ],
+        "origin": "centre",
+        "source": "procedural/vibe-tribe"
+      },
+      "flyer__pod_graphite": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 520,
+        "size": [
+          0.2152,
+          0.059,
+          0.17
+        ],
+        "origin": "centre",
+        "source": "procedural/vibe-tribe"
+      },
+      "flyer__pod_silver_l": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 520,
+        "size": [
+          0.2896,
+          0.0796,
+          0.2295
+        ],
+        "origin": "centre",
+        "source": "procedural/vibe-tribe"
+      },
+      "flyer__pod_navy_l": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 520,
+        "size": [
+          0.2896,
+          0.0796,
+          0.2295
+        ],
+        "origin": "centre",
+        "source": "procedural/vibe-tribe"
+      },
+      "flyer__drone": {
+        "category": "civic",
+        "pack": "library-civic.glb",
+        "tris": 376,
+        "size": [
+          0.1092,
+          0.0412,
+          0.1092
+        ],
+        "origin": "centre",
+        "source": "procedural/vibe-tribe"
       }
     },
     "sources": [
