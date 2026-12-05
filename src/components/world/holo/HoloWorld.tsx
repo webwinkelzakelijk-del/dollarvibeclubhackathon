@@ -661,6 +661,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
           if (!profileRef.current) void exitRoom();
         }}
         onOpenProfile={(slug) => openProfile(slug, null, hotspotRef.current?.getBoundingClientRect() ?? null)}
+        onOpenRoom={(slug) => void enterRoom(slug)}
         mainframeButton={false}
       />
 
