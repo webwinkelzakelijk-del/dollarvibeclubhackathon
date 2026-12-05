@@ -139,6 +139,20 @@ CREATE TABLE IF NOT EXISTS events (
 );
 `,
   },
+  {
+    id: "0002_core_art_lod",
+    sql: `
+ALTER TABLE room_versions ADD COLUMN IF NOT EXISTS art_hash text;
+CREATE TABLE IF NOT EXISTS art_thumbs (
+  version_id text NOT NULL REFERENCES room_versions(id) ON DELETE CASCADE,
+  width integer NOT NULL,
+  art_hash text NOT NULL,
+  png bytea NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (version_id, width)
+);
+`,
+  },
 ];
 
 /** Lanes A–E append to CORE above; lanes F–J use their own file in ./lane-migrations/. */

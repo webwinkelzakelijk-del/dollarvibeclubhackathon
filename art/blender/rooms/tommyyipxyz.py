@@ -1,83 +1,68 @@
-"""tommyyipxyz — livestream studio: big screen with a play button, ON AIR neon box,
-camera on a tripod, ring light, desk with a computer (mainframe), shelves, plants."""
+"""TOMMYYIPXYZ — a red livestream studio pavilion: big screen with a play button,
+ON AIR lightbox, camera on a tripod, ring light, creator desk, kiosk (mainframe)."""
 import os, sys, math
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import bpy, bmesh
 import vt_scene as vt
 import vt_props as P
+import vt_pavilion as V
 from vt_scene import box, cyl, plane, toon, emit, sphere
 
-vt.begin(floor_style="planks")
-P.room_shell("brick", h=2.15)
-P.rug("rug", (0.15, -0.1), 2.3, 2.1, "#B8433A")
+BRAND = "#E5322D"
+vt.begin(floor_style="oak")
+V.shell(BRAND, left_wall="#2A2E36")
+P.rug("rug", (0.1, -0.2), 2.2, 1.9, "#3A3F4A")
 
-# big screen on the right back wall
-box("screen_frame", (2.3, 0.08, 1.4), (-0.45, 1.76, 0.62), toon("frame", "#1B2029"))
-scr = plane("big_screen", 2.16, 1.26, (-0.45, 1.715, 0.62 + 0.7), emit("bigscr", "#2B3F86", 1.0), "y")
+# big screen on the brand wall, under the sign
+box("screen_frame", (2.0, 0.06, 1.12), (-0.35, 1.81, 0.42), toon("frame", "#15181E"))
+scr = plane("big_screen", 1.9, 1.02, (-0.35, 1.775, 0.42 + 0.56), emit("bigscr", "#1E2230", 1.0), "y")
 vt.anchor_quad("big_screen", scr)
-# track lights above it
-box("track", (2.2, 0.08, 0.06), (-0.45, 1.7, 2.02), toon("track", "#2B2F38", kind="metal"))
-for i, x in enumerate((-1.25, -0.45, 0.35)):
-    cyl(f"spot{i}", 0.08, 0.16, (x, 1.6, 1.86), toon("spotm", "#2B2F38", kind="metal"), seg=10, rot=(-35, 0, 0))
-    vt.anchor_point(f"spot{i}", (x, 1.52, 1.86))
 
-# ON AIR neon box on the left back wall
-box("onair_box", (0.1, 1.0, 0.4), (-1.78, 0.2, 1.45), toon("onair_case", "#1B2029"))
-onair = plane("onair_face", 0.92, 0.32, (-1.725, 0.2, 1.65), emit("onair", "#7A1F24", 1.0), "x")
+# ON AIR lightbox on the dark left wall
+box("onair_box", (0.08, 0.95, 0.34), (-1.84, 0.35, 1.55), toon("onair_case", "#15181E"))
+onair = plane("onair_face", 0.88, 0.27, (-1.795, 0.35, 1.72), emit("onair", "#8A1E1E", 1.0), "x")
 vt.anchor_quad("onair", onair)
+P.shelf_unit("shelfL", (-1.78, -1.0), w=0.9, h=1.55, facing="x", items=["#E5322D", "#F4F1E9", "#2A2E36", "#F2C06B"])
 
-# shelf + plants on the walls
-P.shelf_unit("shelfR", (1.3, 1.78), w=0.9, h=1.45, facing="y")
-P.plant("shelfplant", (1.15, 1.75), 0.45, pot="#E9E2D0", leaf="#7FAF4E")
-for o in bpy.data.objects:
-    if o.name.startswith("shelfplant"):
-        o.location.z += 1.49
-
-# desk + computer (mainframe) against the left wall, screen facing +X
-P.desk("desk", (-1.4, -0.75), w=1.35, d=0.62, facing="x", top="#9A6B47")
-mb, ms = P.monitor("pc", (-1.55, -0.62), 0.72, w=0.64, h=0.42, facing="x", screen="#3FD8C8")
+# creator desk against the left wall
+P.desk("desk", (-1.35, -0.35), w=1.3, d=0.62, facing="x", top="#F1EEE8", leg="#2A2E36")
+mb, ms = P.monitor("pc", (-1.5, -0.25), 0.72, w=0.62, h=0.38, facing="x", screen="#3A4A7A")
 vt.anchor_quad("pc_screen", ms)
-kb = box("keyboard", (0.18, 0.46, 0.025), (-1.25, -0.62, 0.72), toon("kb", "#2B3442"))
-tower = box("pc_tower", (0.42, 0.22, 0.5), (-1.45, -1.25, 0.72), toon("tower", "#1E2632"))
-strip = plane("tower_led", 0.03, 0.38, (-1.45, -1.361, 0.97), emit("tled", "#72C6BD", 2.0), "y")
-mug = cyl("mug", 0.05, 0.1, (-1.3, -0.15, 0.72), toon("mug", "#F4F1E9"), seg=12)
-vt.mainframe(mb, ms, kb)
-P.chair("chair", (-0.75, -0.65), facing="x", color="#C0392B")
-cyl("mic_pole", 0.015, 0.45, (-1.6, -0.2, 0.72), toon("mic", "#2B2F38", kind="metal"), seg=6)
-sphere("mic", 0.06, (-1.55, -0.25, 1.2), toon("micb", "#3A3F48"), seg=10, rings=6, scale=(1, 1, 1.5))
+box("keyboard", (0.16, 0.44, 0.02), (-1.2, -0.25, 0.72), toon("kb", "#2A2E36"))
+sphere("mic", 0.055, (-1.45, -0.85, 0.86), toon("mic", "#2A2E36", kind="metal"), seg=10, rings=6, scale=(1, 1, 1.6))
+cyl("mic_stand", 0.012, 0.12, (-1.45, -0.85, 0.72), toon("mic", "#2A2E36", kind="metal"), seg=6)
+P.chair("chair", (-0.7, -0.3), facing="x", color="#2A2E36")
 
 # ring light
-ring_c = (-0.05, 0.95)
-cyl("ring_base", 0.16, 0.04, (*ring_c, 0), toon("rb", "#1E2632"), seg=10)
-cyl("ring_pole", 0.02, 1.2, (*ring_c, 0.04), toon("rb", "#1E2632"), seg=6)
+ring_c = (0.25, 0.75)
+cyl("ring_base", 0.15, 0.03, (*ring_c, 0), toon("rb", "#2A2E36"), seg=10)
+cyl("ring_pole", 0.018, 1.15, (*ring_c, 0.03), toon("rb", "#2A2E36"), seg=6)
 bm = bmesh.new()
-bmesh.ops.create_circle(bm, cap_ends=False, segments=28, radius=0.3)
+bmesh.ops.create_circle(bm, cap_ends=False, segments=28, radius=0.27)
 me = bpy.data.meshes.new("ring")
 bm.to_mesh(me)
 ring = bpy.data.objects.new("ring_light", me)
 vt.STATE["noline"].objects.link(ring)
-ring.location = (ring_c[0], ring_c[1], 1.5)
-ring.rotation_euler = (math.radians(90), 0, math.radians(25))
+ring.location = (ring_c[0], ring_c[1], 1.42)
+ring.rotation_euler = (math.radians(90), 0, math.radians(60))
 ring.modifiers.new("skin", "SKIN")
 for v in me.skin_vertices[0].data:
-    v.radius = (0.035, 0.035)
+    v.radius = (0.03, 0.03)
 ring.modifiers.new("sub", "SUBSURF").levels = 1
-ring.data.materials.append(emit("ringglow", "#FFE2B0", 2.5))
-vt.anchor_point("ring", (ring_c[0], ring_c[1], 1.5))
+ring.data.materials.append(emit("ringglow", "#FFF1DC", 3.0))
+vt.anchor_point("ring", (ring_c[0], ring_c[1], 1.42))
 
-# camera on tripod aimed at the chair
-g, camb = P.tripod_camera("cam", (0.95, -0.35), h=1.4, yaw=172)
+# camera on tripod aimed at the host
+g, camb = P.tripod_camera("cam", (0.75, -0.55), h=1.35, yaw=178)
 vt.anchor_point("rec_dot", g.matrix_world @ vt.Vector((-0.05, 0, 0.36)))
 
-# plants, lantern crate, guitar-ish accent
-P.tall_plant("plant", (1.5, 1.2), 1.0)
-P.plant("plant2", (-1.55, 1.5), 0.85)
-P.plant("plant3", (1.45, -1.3), 0.75)
-box("crate", (0.5, 0.42, 0.3), (0.9, -1.35, 0), toon("crate", "#8A6347"))
-P.lantern("lantern", (0.9, -1.35), z=0.3)
-vt.anchor_point("lantern", (0.9, -1.35, 0.46))
+# softbox light
+cyl("soft_pole", 0.02, 1.5, (1.3, 0.9, 0), toon("rb", "#2A2E36"), seg=6)
+sb = box("softbox", (0.08, 0.5, 0.5), (1.3, 0.9, 1.35), emit("softbox", "#FFF4E2", 2.0), rot_z=-60)
+vt.anchor_point("softbox", (1.3, 0.9, 1.6))
 
-vt.point_light("key_warm", (0.6, -0.8, 2.2), "#FFC98A", energy=90, radius=0.5)
-vt.point_light("screen_spill", (-0.45, 1.25, 1.3), "#6C7CFF", energy=50, radius=0.6)
-vt.point_light("onair_spill", (-1.4, 0.2, 1.65), "#FF4A4A", energy=35, radius=0.3)
+V.kiosk((1.4, -1.2), facing="x", accent=BRAND)
+V.planter("planter", (1.45, 1.45), 1.0)
+V.person("visitor", (0.55, -1.5), color="#3B4352", rot=120)
+V.person("host", (-0.35, 0.25), color="#E5322D", rot=200)
 vt.finish("tommyyipxyz")

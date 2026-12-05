@@ -9,6 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import sharp from "sharp";
+import { XMLValidator } from "fast-xml-parser";
 import { BASE_CSS } from "./overlays/_lib.mjs";
 
 const ART = path.dirname(fileURLToPath(import.meta.url));
@@ -43,10 +44,10 @@ export async function encode(slug, { format = "webp" } = {}) {
   return { meta, maskUri, dataUri: `data:image/${format};base64,${buf.toString("base64")}` };
 }
 
-export async function buildSvg(slug, { format = "webp" } = {}) {
+export async function buildSvg(slug, { format = "webp", variant } = {}) {
   const { meta, dataUri, maskUri } = await encode(slug, { format });
   const mod = await import(pathToFileURL(path.join(ART, "overlays", `${slug}.mjs`)).href);
-  const fx = mod.default(meta);
+  const fx = mod.default({ ...meta, variant });
   const S = meta.canvas;
   const H = meta.canvas_h ?? S;
   const css = `${BASE_CSS}\n${fx.css}`.replace(/\n\s*/g, "\n").trim();
@@ -71,8 +72,22 @@ async function main() {
   fs.mkdirSync(outDir, { recursive: true });
   fs.mkdirSync(path.join(ROOT, "public", "world"), { recursive: true });
   for (const slug of list) {
+    if (slug === "plaza") {
+      // night (default) + day variants; plaza.svg = night for older clients
+      for (const variant of ["night", "day"]) {
+        const { svg } = await buildSvg(slug, { variant });
+        const valid = XMLValidator.validate(svg);
+        if (valid !== true) throw new Error(`plaza-${variant}: invalid XML: ${JSON.stringify(valid.err)}`);
+        fs.writeFileSync(path.join(ROOT, "public", "world", `plaza-${variant}.svg`), svg);
+        if (variant === "night") fs.writeFileSync(path.join(ROOT, "public", "world", "plaza.svg"), svg);
+        console.log(`plaza-${variant}     ${(Buffer.byteLength(svg) / 1024).toFixed(1).padStart(7)} KB`);
+      }
+      continue;
+    }
     const { svg, meta } = await buildSvg(slug);
     if (/<script|\son\w+=|href="(?!data:|#)/i.test(svg)) throw new Error(`${slug}: unsafe content in SVG`);
+    const valid = XMLValidator.validate(svg);
+    if (valid !== true) throw new Error(`${slug}: invalid XML: ${JSON.stringify(valid.err)}`);
     if (slug === "plaza") {
       fs.writeFileSync(path.join(ROOT, "public", "world", "plaza.svg"), svg);
     } else {

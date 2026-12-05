@@ -24,7 +24,7 @@ async function backfillSeedBrands(db: DB): Promise<void> {
     const art = seedArtFor(b.slug);
     if (art) {
       await db.execute(sql`
-        UPDATE room_versions v SET art_svg = ${art.svg}, art_kind = 'svg', mainframe = ${JSON.stringify(art.mainframe)}::jsonb
+        UPDATE room_versions v SET art_svg = ${art.svg}, art_kind = 'svg', art_hash = NULL, mainframe = ${JSON.stringify(art.mainframe)}::jsonb
         FROM rooms r
         WHERE r.slug = ${b.slug} AND r.is_seed = true AND v.room_id = r.id AND v.source = 'seed'
           AND v.art_svg IS DISTINCT FROM ${art.svg}`);
