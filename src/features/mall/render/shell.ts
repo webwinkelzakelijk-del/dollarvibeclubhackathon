@@ -120,12 +120,8 @@ export function buildShell(kit: MallKit, b: ReturnType<typeof mallBounds>): { fl
 
   // ---- skylight frame above the atrium (beams only: cutaway)
   const top = floorY(Math.max(2, b.maxFloor)) + 0.75;
-  const S = B(Math.max(2, b.maxFloor));
-  for (let i = 0; i <= 4; i++) {
-    S.box(ax.x0 - 0.2, top, ax.z0 - 0.2 + i * 0.6, ax.x1 + 0.2, top + 0.03, ax.z0 - 0.17 + i * 0.6, m("steel"));
-  }
-  S.box(ax.x0 - 0.2, top, ax.z0 - 0.2, ax.x0 - 0.17, top + 0.03, ax.z1 + 0.2, m("steel"));
-  S.box(ax.x1 + 0.17, top, ax.z0 - 0.2, ax.x1 + 0.2, top + 0.03, ax.z1 + 0.2, m("steel"));
+  // (cutaway: the skylight is suggested by light shafts, not by beams crossing the view)
+  void top;
 
   const floors: ShellFloors = new Map();
   for (const [f, bld] of per) floors.set(f, bld.build(`shell-f${f}`));

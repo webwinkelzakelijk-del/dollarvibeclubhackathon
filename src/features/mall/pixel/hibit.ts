@@ -58,6 +58,10 @@ export class HiBit {
         uDepthRange: { value: 240 },
         uEdge: { value: 0.12 },
         uNight: { value: 0 },
+        uBloom: { value: 0.0 },
+        uGrade: { value: 1.0 },
+        uHaze: { value: 0.0 },
+        uVignette: { value: 0.0 },
       },
       vertexShader: /* glsl */ `
         varying vec2 vUv;
@@ -83,6 +87,15 @@ export class HiBit {
     const uniq = [...new Set(hexes.map((h) => h.toUpperCase()))].filter((h) => /^#[0-9A-F]{6}$/.test(h) && !base.includes(h));
     this.brand = uniq.slice(0, room);
     this.uploadPalette();
+  }
+
+  /** Post passes per quality tier: low = shading + outlines + quantise; medium = + bloom/grade/vignette; high = + haze. */
+  setQuality(q: "low" | "medium" | "high") {
+    const u = this.mat.uniforms;
+    u.uBloom.value = q === "low" ? 0 : q === "medium" ? 0.55 : 0.75;
+    u.uGrade.value = q === "low" ? 0 : 1;
+    u.uVignette.value = q === "low" ? 0 : 0.35;
+    u.uHaze.value = q === "high" ? 1 : 0;
   }
 
   setDaylight(d: number) {
@@ -163,6 +176,7 @@ uniform sampler2D uPalette;
 uniform float uCount;
 uniform vec2 uTexel;
 uniform float uExposure, uSat, uContrast, uDither, uOutline, uDepthRange, uEdge, uNight;
+uniform float uBloom, uGrade, uHaze, uVignette;
 varying vec2 vUv;
 
 vec3 aces(vec3 x) { // Narkowicz ACES fit
@@ -186,9 +200,51 @@ float bayer4(vec2 p) {
   return 0.0;
 }
 
+vec3 grade(vec3 c) {
+  // lift shadows toward navy #10151D, push golds and teals, slight split-toning (warm highs, cool lows)
+  vec3 navy = vec3(0.063, 0.082, 0.114);
+  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  c = mix(navy, vec3(1.0), 0.0) + c * (1.0 - navy * 0.9);
+  c += (1.0 - smoothstep(0.0, 0.45, l)) * vec3(-0.01, 0.0, 0.025) + smoothstep(0.55, 1.0, l) * vec3(0.03, 0.015, -0.02);
+  vec3 gold = vec3(0.949, 0.753, 0.420), teal = vec3(0.447, 0.776, 0.741);
+  float wg = max(0.0, 1.0 - distance(normalize(c + 1e-3), normalize(gold)) * 3.0);
+  float wt = max(0.0, 1.0 - distance(normalize(c + 1e-3), normalize(teal)) * 3.0);
+  c = mix(c, c * 1.12, max(wg, wt));
+  return clamp(c, 0.0, 1.0);
+}
+vec3 bright(vec2 uv) {
+  vec3 s = texture2D(tColor, uv).rgb * uExposure;
+  float l = max(s.r, max(s.g, s.b));
+  return s * smoothstep(0.85, 1.6, l);
+}
+
 void main() {
   vec4 src = texture2D(tColor, vUv);
-  vec3 c = toSRGB(aces(src.rgb * uExposure));
+  vec3 hdr = src.rgb;
+  // ---- chunky pixel bloom: 2 rings of taps around bright (emissive) pixels at low res
+  if (uBloom > 0.0) {
+    vec3 b = vec3(0.0);
+    for (int i = 0; i < 8; i++) {
+      float a = float(i) * 0.785398;
+      vec2 o = vec2(cos(a), sin(a)) * uTexel;
+      b += bright(vUv + o * 2.0) * 0.6 + bright(vUv + o * 4.0) * 0.4;
+    }
+    hdr += b / 8.0 * uBloom * (0.6 + 0.8 * uNight);
+  }
+  vec3 c = toSRGB(aces(hdr * uExposure));
+  if (uGrade > 0.0) c = grade(c);
+  // ---- depth haze on far geometry (navy tint)
+  if (uHaze > 0.0) {
+    float dz = texture2D(tDepth, vUv).r;
+    float hz = smoothstep(0.55, 0.62, dz) * 0.35 * uHaze;
+    c = mix(c, vec3(0.063, 0.082, 0.114) + vec3(0.02, 0.03, 0.05) * (1.0 - uNight), hz);
+  }
+  // ---- vignette toward #10151D
+  if (uVignette > 0.0) {
+    vec2 q = vUv - 0.5;
+    float v = smoothstep(0.35, 0.78, length(q * vec2(1.0, 1.25)));
+    c = mix(c, vec3(0.063, 0.082, 0.114), v * uVignette);
+  }
   // colour bandwidth: contrast around mid-grey + saturation
   c = (c - 0.5) * uContrast + 0.5;
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));

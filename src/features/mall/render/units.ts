@@ -57,9 +57,10 @@ export const fallbackUnit: RenderUnit = (kitAny, input: UnitInput): UnitOutput =
   const group = b.build(`unit-${slot.cell.join(",")}`);
 
   // camera-facing pixel sign above the shop front
-  const label = room ? (room.profile.building?.signText ?? room.profile.name) : slot.premium ? "PREMIUM SPOT · AVAILABLE" : "COMING SOON";
-  const big = (slot.premium && !!room) || tier >= 3;
-  const txt = kit.pixelText(label, { fg: room ? "#FFFDF7" : slot.premium ? "#F2C06B" : "#A5ACAF", bg: room ? brand : "#10151D", px: big ? 12 : 7, maxWidth: big ? 150 : 84 });
+  const label = room ? (room.profile.building?.signText ?? room.profile.name) : slot.premium ? "PREMIUM SPOT" : "AVAILABLE";
+  const fitTex = Math.floor((MALL.unitWidth * (slot.anchor ? 1.9 : 1)) / TEXEL.x) - 6; // sign never wider than the unit
+  const big = ((slot.premium && !!room) || tier >= 3) && label.length * 12 + 8 <= fitTex;
+  const txt = kit.pixelText(label, { fg: room ? "#FFFDF7" : slot.premium ? "#F2C06B" : "#8B949C", bg: room ? brand : "#10151D", px: big ? 12 : 7, maxWidth: fitTex });
   const sh = txt.height * TEXEL.y;
   const sw = txt.width * TEXEL.x;
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), new THREE.MeshBasicMaterial({ map: txt.texture as THREE.Texture, toneMapped: false }));
@@ -113,4 +114,3 @@ function faceCentre(facing: string, b: { x0: number; z0: number; x1: number; z1:
 function mix(a: string, b: string, t: number) {
   return "#" + new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString();
 }
-void MALL;

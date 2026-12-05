@@ -201,6 +201,7 @@ export async function mountMall(ctx: MallContext, rooms: LiveRoom[], opts: MallO
 
   sync(rooms);
   applyDaylight();
+  hibit.setQuality(quality);
 
   const ray = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
@@ -260,6 +261,7 @@ export async function mountMall(ctx: MallContext, rooms: LiveRoom[], opts: MallO
     setQuality(q) {
       if (q === quality) return;
       quality = q;
+      hibit.setQuality(q);
       syncUnits();
       ctx.requestRender();
     },
