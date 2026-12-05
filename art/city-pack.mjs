@@ -59,6 +59,23 @@ for (const roof of ROOFS) {
   manifest.roofs[roof] = { file, mask, lights, billboard: quad(meta.anchors.billboard), bytes: sizeOf(file) + sizeOf(mask) + sizeOf(lights) };
   total += manifest.roofs[roof].bytes;
 }
+// ---- city tiles: crop to the cell diamond (+1 px bleed) on the 512 x 256 tile canvas
+const DIAMOND = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="512" height="256"><polygon points="256,-1 513,128 256,257 -1,128" fill="#fff"/></svg>');
+async function tileWebp(src, dst, opts) {
+  if (!fs.existsSync(src)) return null;
+  const img = await sharp(src).resize(512, 256, { kernel: "lanczos3" }).ensureAlpha().composite([{ input: DIAMOND, blend: "dest-in" }]).png().toBuffer();
+  await sharp(img).webp(opts).toFile(dst);
+  return path.basename(dst);
+}
+manifest.tiles = {};
+const tileNames = fs.readdirSync(SRC).filter((f) => /^tile-.*\.png$/.test(f) && !f.endsWith("-lights.png")).map((f) => f.slice(5, -4));
+for (const t of tileNames) {
+  const meta = JSON.parse(fs.readFileSync(path.join(SRC, `tile-${t}.json`), "utf8"));
+  const file = await tileWebp(path.join(SRC, `tile-${t}.png`), path.join(OUT, `${t}.webp`), { quality: 80, alphaQuality: 90, effort: 6 });
+  const lights = await tileWebp(path.join(SRC, `tile-${t}-lights.png`), path.join(OUT, `${t}-lights.webp`), { quality: 70, alphaQuality: 80, effort: 6 });
+  manifest.tiles[t] = { file, lights, sign: quad(meta.anchors.sign), bytes: sizeOf(file) + sizeOf(lights) };
+  console.log(("tile " + t).padEnd(26), (manifest.tiles[t].bytes / 1024).toFixed(1), "KB");
+}
 fs.writeFileSync(path.join(OUT, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
 for (const [s, e] of Object.entries(manifest.styles)) console.log(s.padEnd(12), "ground", (e.ground.bytes / 1024).toFixed(1), "KB  floor", (e.floor.bytes / 1024).toFixed(1), "KB");
 for (const [r, e] of Object.entries(manifest.roofs)) console.log(("roof-" + r).padEnd(14), (e.bytes / 1024).toFixed(1), "KB");

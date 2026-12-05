@@ -519,5 +519,90 @@
       "lights": "roof-dome-lights.webp",
       "bytes": 13722
     }
+  },
+  "tiles": {
+    "lot-for-lease": {
+      "file": "lot-for-lease.webp",
+      "lights": "lot-for-lease-lights.webp",
+      "sign": [
+        [
+          239.3,
+          130.5
+        ],
+        [
+          267.5,
+          144.6
+        ],
+        [
+          267.5,
+          160.3
+        ],
+        [
+          239.3,
+          146.2
+        ]
+      ],
+      "bytes": 11364
+    },
+    "park": {
+      "file": "park.webp",
+      "lights": "park-lights.webp",
+      "bytes": 5862
+    },
+    "road-cross": {
+      "file": "road-cross.webp",
+      "lights": "road-cross-lights.webp",
+      "bytes": 9976
+    },
+    "road-ew-crosswalk": {
+      "file": "road-ew-crosswalk.webp",
+      "lights": "road-ew-crosswalk-lights.webp",
+      "bytes": 7266
+    },
+    "road-ew": {
+      "file": "road-ew.webp",
+      "lights": "road-ew-lights.webp",
+      "bytes": 6148
+    },
+    "road-ns-crosswalk": {
+      "file": "road-ns-crosswalk.webp",
+      "lights": "road-ns-crosswalk-lights.webp",
+      "bytes": 7476
+    },
+    "road-ns": {
+      "file": "road-ns.webp",
+      "lights": "road-ns-lights.webp",
+      "bytes": 6030
+    },
+    "sidewalk-block": {
+      "file": "sidewalk-block.webp",
+      "lights": "sidewalk-block-lights.webp",
+      "bytes": 7814
+    },
+    "water-edge-ne": {
+      "file": "water-edge-ne.webp",
+      "lights": "water-edge-ne-lights.webp",
+      "bytes": 5530
+    },
+    "water-edge-nw": {
+      "file": "water-edge-nw.webp",
+      "lights": "water-edge-nw-lights.webp",
+      "bytes": 5362
+    },
+    "water-edge-se": {
+      "file": "water-edge-se.webp",
+      "lights": "water-edge-se-lights.webp",
+      "bytes": 5726
+    },
+    "water-edge-sw": {
+      "file": "water-edge-sw.webp",
+      "lights": "water-edge-sw-lights.webp",
+      "bytes": 5204
+    },
+    "water": {
+      "file": "water.webp",
+      "lights": null,
+      "bytes": 3148
+    }
   }
 }
