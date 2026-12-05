@@ -25,13 +25,13 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   userScalable: false,
-  themeColor: "#020814",
+  themeColor: "#10151d",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} ${holoFontVars} h-full antialiased`}>
-      <body className="min-h-full bg-[#020814] text-[#DCE6FF]">{children}</body>
+      <body className="min-h-full bg-[#10151d] text-[#F4F1E9]">{children}</body>
     </html>
   );
 }

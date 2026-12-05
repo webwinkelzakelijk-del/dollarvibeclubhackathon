@@ -10,8 +10,8 @@ import { PageHead } from "@/components/dashboard/console/PageHead";
 import { buttonClass } from "@/components/ui/button-class";
 
 const input =
-  "h-11 w-full rounded-[3px] border border-[#6E7FA6] bg-[#020814] px-3 text-[15px] text-[#DCE6FF] placeholder:text-[#DCE6FF]/35 focus:border-[#5FB6FF] focus:outline-none";
-const label = "mb-1 block text-xs font-semibold hp-mono uppercase tracking-[0.12em] text-[#DCE6FF]/60";
+  "h-11 w-full rounded-[3px] border border-[#8593A1] bg-[#10151d] px-3 text-[15px] text-[#F4F1E9] placeholder:text-[#F4F1E9]/35 focus:border-[#9FD8D1] focus:outline-none";
+const label = "mb-1 block text-xs font-semibold hp-mono uppercase tracking-[0.12em] text-[#F4F1E9]/60";
 const primary = buttonClass("primary", "lg");
 const ghost = buttonClass("outline", "md");
 
@@ -62,7 +62,7 @@ export default function LaunchesDashboard({ initialRoom }: { initialRoom: string
     setTimeout(() => setFlash(null), 3500);
   };
 
-  if (error) return <Shell><p className="rounded-[3px] border border-[#5FB6FF]/50 p-4 text-sm">{error}</p></Shell>;
+  if (error) return <Shell><p className="rounded-[3px] border border-[#9FD8D1]/50 p-4 text-sm">{error}</p></Shell>;
   if (!data) return <Shell><div className="h-40 animate-pulse rounded-[3px] bg-white/5" /></Shell>;
 
   const target = data.room;
@@ -78,9 +78,9 @@ export default function LaunchesDashboard({ initialRoom }: { initialRoom: string
   return (
     <Shell>
       {data.isAdmin && (
-        <div className="mb-6 flex flex-wrap items-center gap-3 rounded-[3px] border border-dashed border-[#6E7FA6] p-3 text-sm">
-          <span className="text-[#DCE6FF]/70">Admin: manage launches for</span>
-          <select value={room || target?.slug || ""} onChange={(e) => pickRoom(e.target.value)} className="h-10 min-w-48 rounded-[3px] border border-[#6E7FA6] bg-[#020814] px-3 text-[15px] text-[#DCE6FF]">
+        <div className="mb-6 flex flex-wrap items-center gap-3 rounded-[3px] border border-dashed border-[#8593A1] p-3 text-sm">
+          <span className="text-[#F4F1E9]/70">Admin: manage launches for</span>
+          <select value={room || target?.slug || ""} onChange={(e) => pickRoom(e.target.value)} className="h-10 min-w-48 rounded-[3px] border border-[#8593A1] bg-[#10151d] px-3 text-[15px] text-[#F4F1E9]">
             {!target && <option value="">— pick a room —</option>}
             {data.rooms.map((r) => (
               <option key={r.slug} value={r.slug}>
@@ -94,7 +94,7 @@ export default function LaunchesDashboard({ initialRoom }: { initialRoom: string
       {!target ? (
         <div className="vt-ink p-5 sm:p-6">
           <p className="text-lg font-semibold">You don&apos;t have a live room yet</p>
-          <p className="mt-1 text-sm text-[#DCE6FF]/70">
+          <p className="mt-1 text-sm text-[#F4F1E9]/70">
             Launch nights are for rooms on the map. Build your room, submit it, and once an admin approves it you can schedule launches here or through your agent
             (MCP tool <code className="text-[#72C6BD]">schedule_launch</code>).
           </p>
@@ -107,7 +107,7 @@ export default function LaunchesDashboard({ initialRoom }: { initialRoom: string
           <div className="space-y-6">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="text-xl font-bold">
-                {target.name} <span className="text-sm font-normal text-[#DCE6FF]/50">· {data.followerCount} followers</span>
+                {target.name} <span className="text-sm font-normal text-[#F4F1E9]/50">· {data.followerCount} followers</span>
               </h2>
               <a href={`/p/${target.slug}`} className="text-sm text-[#72C6BD] underline underline-offset-4">
                 See it on the map →
@@ -123,7 +123,7 @@ export default function LaunchesDashboard({ initialRoom }: { initialRoom: string
         </div>
       )}
       {flash && (
-        <div role="status" className="vtl-pop fixed inset-x-0 bottom-6 z-50 mx-auto w-fit max-w-[90vw] hp-mono border border-[#5FB6FF]/70 bg-[#0A1733] px-4 py-2 text-[12px] uppercase tracking-[0.1em] text-[#DCE6FF] shadow-[0_0_18px_rgba(47,139,255,0.35)]">
+        <div role="status" className="vtl-pop fixed inset-x-0 bottom-6 z-50 mx-auto w-fit max-w-[90vw] hp-mono border border-[#9FD8D1]/70 bg-[#171D26] px-4 py-2 text-[12px] uppercase tracking-[0.1em] text-[#F4F1E9] shadow-[0_0_18px_rgba(114,198,189,0.35)]">
           {flash}
         </div>
       )}
@@ -133,7 +133,7 @@ export default function LaunchesDashboard({ initialRoom }: { initialRoom: string
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mx-auto max-w-5xl px-4 pb-24 pt-8 text-[#DCE6FF] sm:px-6 sm:pt-10">
+    <div className="mx-auto max-w-5xl px-4 pb-24 pt-8 text-[#F4F1E9] sm:px-6 sm:pt-10">
       <PageHead
         eyebrow="Launches"
         title="Launch events"
@@ -173,8 +173,8 @@ function FormFields({ form, set }: { form: Form; set: (f: Form) => void }) {
           </select>
         </div>
       </div>
-      <fieldset className="rounded-[3px] border border-[#6E7FA6]/70 p-3">
-        <legend className="px-1 text-xs font-semibold hp-mono uppercase tracking-[0.12em] text-[#DCE6FF]/60">Admission</legend>
+      <fieldset className="rounded-[3px] border border-[#8593A1]/70 p-3">
+        <legend className="px-1 text-xs font-semibold hp-mono uppercase tracking-[0.12em] text-[#F4F1E9]/60">Admission</legend>
         <div className="flex gap-2" role="radiogroup" aria-label="Admission">
           {[
             [false, "Free RSVP"],
@@ -186,7 +186,7 @@ function FormFields({ form, set }: { form: Form; set: (f: Form) => void }) {
               role="radio"
               aria-checked={form.paid === v}
               onClick={() => set({ ...form, paid: v as boolean })}
-              className={`h-10 flex-1 rounded-[2px] border text-sm ${form.paid === v ? "border-[#5FB6FF] bg-[#5FB6FF]/15 text-[#5FB6FF]" : "border-[#6E7FA6] text-[#DCE6FF]/75"}`}
+              className={`h-10 flex-1 rounded-[2px] border text-sm ${form.paid === v ? "border-[#9FD8D1] bg-[#9FD8D1]/15 text-[#9FD8D1]" : "border-[#8593A1] text-[#F4F1E9]/75"}`}
             >
               {l as string}
             </button>
@@ -208,7 +208,7 @@ function FormFields({ form, set }: { form: Form; set: (f: Form) => void }) {
             <input id="lc" type="number" min={1} inputMode="numeric" className={input} value={form.capacity} onChange={(e) => set({ ...form, capacity: e.target.value })} placeholder="Unlimited" />
           </div>
         </div>
-        {form.paid && <p className="mt-2 text-xs text-[#DCE6FF]/50">Payments are simulated in this demo: buyers see a labelled demo checkout and no card is charged.</p>}
+        {form.paid && <p className="mt-2 text-xs text-[#F4F1E9]/50">Payments are simulated in this demo: buyers see a labelled demo checkout and no card is charged.</p>}
       </fieldset>
       <div>
         <label className={label} htmlFor="lu">
@@ -266,9 +266,9 @@ function ScheduleForm({ roomSlug, onDone }: { roomSlug: string | null; onDone: (
   };
   return (
     <form onSubmit={submit} className="vt-ink space-y-4 p-5 sm:p-6">
-      <h3 className="text-sm font-bold hp-mono uppercase tracking-[0.12em] text-[#5FB6FF]">Schedule a launch</h3>
+      <h3 className="text-sm font-bold hp-mono uppercase tracking-[0.12em] text-[#9FD8D1]">Schedule a launch</h3>
       <FormFields form={form} set={setForm} />
-      {err && <p className="text-sm text-[#5FB6FF]">{err}</p>}
+      {err && <p className="text-sm text-[#9FD8D1]">{err}</p>}
       <button className={primary} disabled={busy}>
         {busy ? "Scheduling…" : "Schedule launch"}
       </button>
@@ -280,22 +280,22 @@ function LaunchList({ launches, roomSlug, onChange }: { launches: LaunchDTO[]; r
   const [editing, setEditing] = useState<string | null>(null);
   const now = useNow(30_000);
   void roomSlug;
-  if (!launches.length) return <p className="text-sm text-[#DCE6FF]/60">No launches yet.</p>;
+  if (!launches.length) return <p className="text-sm text-[#F4F1E9]/60">No launches yet.</p>;
   return (
     <section className="space-y-3">
-      <h3 className="text-sm font-bold hp-mono uppercase tracking-[0.12em] text-[#DCE6FF]/60">Your launches</h3>
+      <h3 className="text-sm font-bold hp-mono uppercase tracking-[0.12em] text-[#F4F1E9]/60">Your launches</h3>
       {launches.map((l) => {
         const s = Date.parse(l.startsAt);
         const status = now < s ? "upcoming" : now < s + l.durationMinutes * 60_000 ? "live" : "ended";
         return editing === l.id ? (
           <EditLaunch key={l.id} launch={l} onCancel={() => setEditing(null)} onDone={() => (setEditing(null), onChange("Launch updated."))} />
         ) : (
-          <div key={l.id} className="rounded-[3px] border border-[#6E7FA6] p-4">
+          <div key={l.id} className="rounded-[3px] border border-[#8593A1] p-4">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0">
                 <p className="font-semibold">{l.title}</p>
                 <p className="text-sm text-[#72C6BD]">{localWhen(l.startsAt)}</p>
-                <p className="text-xs text-[#DCE6FF]/55">
+                <p className="text-xs text-[#F4F1E9]/55">
                   {status === "upcoming" ? `in ${shortDuration(s - now)}` : status === "live" ? "LIVE now" : "ended"} · {l.rsvpCount}
                   {l.capacity ? ` / ${l.capacity}` : ""} attending · {shortDuration(l.durationMinutes * 60_000)} ·{" "}
                   {l.ticketPriceCents ? `${formatPrice(l.ticketPriceCents)} ticket` : "free RSVP"}
@@ -303,7 +303,7 @@ function LaunchList({ launches, roomSlug, onChange }: { launches: LaunchDTO[]; r
               </div>
               <span
                 className={`hp-mono px-2 py-[3px] text-[10px] font-bold uppercase tracking-[0.12em] ${
-                  status === "live" ? "border border-[#5FB6FF]/70 bg-[#2F8BFF]/20 text-[#8CCBFF]" : status === "upcoming" ? "border border-[#72C6BD] text-[#72C6BD]" : "border border-white/10 text-[#DCE6FF]/55"
+                  status === "live" ? "border border-[#9FD8D1]/70 bg-[#72C6BD]/20 text-[#9FD8D1]" : status === "upcoming" ? "border border-[#72C6BD] text-[#72C6BD]" : "border border-white/10 text-[#F4F1E9]/55"
                 }`}
               >
                 {status}
@@ -313,15 +313,15 @@ function LaunchList({ launches, roomSlug, onChange }: { launches: LaunchDTO[]; r
               <div className="mt-3 grid grid-cols-3 gap-2 rounded-[3px] bg-white/[0.04] p-3 text-center">
                 <div>
                   <p className="text-lg font-semibold tabular-nums">{l.ticketsSold}</p>
-                  <p className="text-[10px] hp-mono uppercase tracking-[0.12em] text-[#DCE6FF]/50">Tickets sold</p>
+                  <p className="text-[10px] hp-mono uppercase tracking-[0.12em] text-[#F4F1E9]/50">Tickets sold</p>
                 </div>
                 <div>
-                  <p className="text-lg font-semibold tabular-nums text-[#5FB6FF]">{formatPrice(l.ticketsSold * l.ticketPriceCents)}</p>
-                  <p className="text-[10px] hp-mono uppercase tracking-[0.12em] text-[#DCE6FF]/50">Revenue (sim.)</p>
+                  <p className="text-lg font-semibold tabular-nums text-[#9FD8D1]">{formatPrice(l.ticketsSold * l.ticketPriceCents)}</p>
+                  <p className="text-[10px] hp-mono uppercase tracking-[0.12em] text-[#F4F1E9]/50">Revenue (sim.)</p>
                 </div>
                 <div>
                   <p className="text-lg font-semibold tabular-nums">{l.spotsLeft ?? "∞"}</p>
-                  <p className="text-[10px] hp-mono uppercase tracking-[0.12em] text-[#DCE6FF]/50">Spots left</p>
+                  <p className="text-[10px] hp-mono uppercase tracking-[0.12em] text-[#F4F1E9]/50">Spots left</p>
                 </div>
               </div>
             ) : null}
@@ -387,10 +387,10 @@ function Attendees({ launchId, count }: { launchId: string; count: number }) {
           {err ? (
             <p className="p-3 text-sm text-[#F08A7E]">{err}</p>
           ) : !rows ? (
-            <p className="p-3 text-sm text-[#DCE6FF]/50">Loading…</p>
+            <p className="p-3 text-sm text-[#F4F1E9]/50">Loading…</p>
           ) : (
             <table className="w-full text-left text-sm">
-              <thead className="sticky top-0 bg-[#0A1733] text-[10px] hp-mono uppercase tracking-[0.12em] text-[#DCE6FF]/50">
+              <thead className="sticky top-0 bg-[#171D26] text-[10px] hp-mono uppercase tracking-[0.12em] text-[#F4F1E9]/50">
                 <tr>
                   <th className="px-3 py-2 font-semibold">Attendee</th>
                   <th className="px-3 py-2 font-semibold">Ticket</th>
@@ -401,9 +401,9 @@ function Attendees({ launchId, count }: { launchId: string; count: number }) {
                 {rows.map((r) => (
                   <tr key={r.username}>
                     <td className="px-3 py-2">
-                      {r.name} <span className="text-xs text-[#DCE6FF]/40">@{r.username}</span>
+                      {r.name} <span className="text-xs text-[#F4F1E9]/40">@{r.username}</span>
                     </td>
-                    <td className="px-3 py-2 font-mono text-xs text-[#DCE6FF]/70">{r.ticketCode ?? "RSVP"}</td>
+                    <td className="px-3 py-2 font-mono text-xs text-[#F4F1E9]/70">{r.ticketCode ?? "RSVP"}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{r.paidCents ? formatPrice(r.paidCents) : "—"}</td>
                   </tr>
                 ))}
@@ -446,7 +446,7 @@ function EditLaunch({ launch, onCancel, onDone }: { launch: LaunchDTO; onCancel:
       }}
     >
       <FormFields form={form} set={setForm} />
-      {err && <p className="text-sm text-[#5FB6FF]">{err}</p>}
+      {err && <p className="text-sm text-[#9FD8D1]">{err}</p>}
       <div className="flex gap-2">
         <button className={primary} disabled={busy}>
           Save
@@ -496,7 +496,7 @@ function UpdateForm({ roomSlug, launches, onDone }: { roomSlug: string | null; l
             aria-checked={f.kind === k}
             key={k}
             onClick={() => setF({ ...f, kind: k })}
-            className={`h-10 rounded-full border px-4 text-sm ${f.kind === k ? "border-[#5FB6FF] bg-[#5FB6FF]/15 text-[#5FB6FF]" : "border-[#6E7FA6] text-[#DCE6FF]/75"}`}
+            className={`h-10 rounded-full border px-4 text-sm ${f.kind === k ? "border-[#9FD8D1] bg-[#9FD8D1]/15 text-[#9FD8D1]" : "border-[#8593A1] text-[#F4F1E9]/75"}`}
           >
             {l}
           </button>
@@ -537,7 +537,7 @@ function UpdateForm({ roomSlug, launches, onDone }: { roomSlug: string | null; l
           </div>
         )}
       </div>
-      {err && <p className="text-sm text-[#5FB6FF]">{err}</p>}
+      {err && <p className="text-sm text-[#9FD8D1]">{err}</p>}
       <button className={primary} disabled={busy}>
         {busy ? "Posting…" : "Post to followers"}
       </button>
@@ -550,20 +550,20 @@ function UpdateList({ updates, onChange }: { updates: UpdateDTO[]; onChange: (m:
   if (!updates.length) return null;
   return (
     <section className="space-y-2">
-      <h3 className="text-sm font-bold hp-mono uppercase tracking-[0.12em] text-[#DCE6FF]/60">Recent updates</h3>
+      <h3 className="text-sm font-bold hp-mono uppercase tracking-[0.12em] text-[#F4F1E9]/60">Recent updates</h3>
       {updates.map((u) => (
-        <div key={u.id} className="flex items-start justify-between gap-3 rounded-[3px] border border-[#6E7FA6]/70 px-3 py-2">
+        <div key={u.id} className="flex items-start justify-between gap-3 rounded-[3px] border border-[#8593A1]/70 px-3 py-2">
           <div className="min-w-0">
             <p className="text-sm font-semibold">
-              <span className="text-[#DCE6FF]/50">{KIND_META[u.kind].label} · </span>{u.title}
+              <span className="text-[#F4F1E9]/50">{KIND_META[u.kind].label} · </span>{u.title}
             </p>
-            <p className="text-xs text-[#DCE6FF]/50">
+            <p className="text-xs text-[#F4F1E9]/50">
               {timeAgo(u.createdAt, now)} · {u.repostCount} reposts
             </p>
           </div>
           <button
             type="button"
-            className="shrink-0 text-xs text-[#DCE6FF]/50 underline hover:text-[#5FB6FF]"
+            className="shrink-0 text-xs text-[#F4F1E9]/50 underline hover:text-[#9FD8D1]"
             onClick={async () => {
               if (!window.confirm("Delete this update?")) return;
               try {

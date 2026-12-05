@@ -135,18 +135,18 @@ function QueueCard({
     <li
       id={`q-${v.id}`}
       className={cx(
-        "vt-fade-up vt-ink relative scroll-mt-24 overflow-hidden rounded-[3px] bg-[#0A1733]",
+        "vt-fade-up vt-ink relative scroll-mt-24 overflow-hidden rounded-[3px] bg-[#171D26]",
         highlight && "vt-highlight",
         phase.kind === "approved" && "!border-[#72C6BD]",
         phase.kind === "sent_back" && "vt-collapse",
       )}
     >
       {/* header */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-[#DCE6FF]/10 px-4 py-3 sm:px-5">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-[#F4F1E9]/10 px-4 py-3 sm:px-5">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="truncate text-lg font-semibold">{v.profile.name}</h3>
-            <span className="font-mono text-sm text-[#DCE6FF]/55">v{v.version}</span>
+            <span className="font-mono text-sm text-[#F4F1E9]/55">v{v.version}</span>
             <Pill tone="muted">{SOURCE_LABEL[v.source]}</Pill>
             {item.plan && item.plan !== "starter" && (
               <Pill tone="teal">
@@ -164,8 +164,8 @@ function QueueCard({
               </Pill>
             )}
           </div>
-          <p className="mt-0.5 text-[12.5px] text-[#DCE6FF]/55">
-            by <span className="text-[#DCE6FF]/85">{owner?.displayName ?? "unknown"}</span>
+          <p className="mt-0.5 text-[12.5px] text-[#F4F1E9]/55">
+            by <span className="text-[#F4F1E9]/85">{owner?.displayName ?? "unknown"}</span>
             {owner && <span className="font-mono"> @{owner.username}</span>} · submitted <TimeAgo iso={v.submittedAt} />
           </p>
         </div>
@@ -176,15 +176,15 @@ function QueueCard({
 
       {/* tile + full profile */}
       <div className="grid gap-5 p-4 sm:p-5 md:grid-cols-[260px_minmax(0,1fr)]">
-        <div className="self-start rounded-[3px] border border-[#DCE6FF]/10 bg-[#030B1C]/70 p-4">
+        <div className="self-start rounded-[3px] border border-[#F4F1E9]/10 bg-[#0C1017]/70 p-4">
           <RoomTile artUrl={v.artUrl} mainframe={v.mainframe} alt={`${v.profile.name} room art`} brand={brandColor(v.profile)} />
-          <p className="mt-2 text-center text-[11px] text-[#DCE6FF]/45">
+          <p className="mt-2 text-center text-[11px] text-[#F4F1E9]/45">
             Mainframe box {Math.round(v.mainframe.x)},{Math.round(v.mainframe.y)} · {Math.round(v.mainframe.w)}×{Math.round(v.mainframe.h)}
           </p>
         </div>
-        <div className="max-h-[440px] overflow-y-auto rounded-[3px] border border-[#5FB6FF]/25 bg-[#071330] [scrollbar-width:thin]">
+        <div className="max-h-[440px] overflow-y-auto rounded-[3px] border border-[#9FD8D1]/25 bg-[#10151d] [scrollbar-width:thin]">
           <ProfileCard profile={v.profile} />
-          <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-[#5FB6FF]/15 bg-[#04112A] px-5 py-3 font-mono text-[11px] text-[#DCE6FF]/55">
+          <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-[#9FD8D1]/15 bg-[#0C1017] px-5 py-3 font-mono text-[11px] text-[#F4F1E9]/55">
             <span>CTA → {v.profile.cta.url}</span>
             {v.profile.website && <span>web → {v.profile.website}</span>}
           </div>
@@ -192,19 +192,19 @@ function QueueCard({
       </div>
 
       {preview && (
-        <div className="vt-fade-up border-t border-[#DCE6FF]/10 bg-[#030B1C]/40 p-4 sm:p-5">
+        <div className="vt-fade-up border-t border-[#F4F1E9]/10 bg-[#0C1017]/40 p-4 sm:p-5">
           <DevicePreviews artUrl={v.artUrl} mainframe={v.mainframe} profile={v.profile} slug={room.slug} />
         </div>
       )}
 
       {/* actions */}
-      <div className="grid gap-5 border-t border-[#DCE6FF]/10 p-4 sm:p-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="grid gap-5 border-t border-[#F4F1E9]/10 p-4 sm:p-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div>
-          <p className="hp-label text-[#5FB6FF]">{isNew ? "Choose a plot" : "Placement"}</p>
+          <p className="hp-label text-[#9FD8D1]">{isNew ? "Choose a plot" : "Placement"}</p>
           {isNew ? (
             slots.length ? (
               <>
-                <div className="mt-2 rounded-[3px] border border-[#DCE6FF]/10 bg-[#030B1C]/70 p-2">
+                <div className="mt-2 rounded-[3px] border border-[#F4F1E9]/10 bg-[#0C1017]/70 p-2">
                   <SlotPicker
                     slots={slots}
                     occupied={occupied}
@@ -216,7 +216,7 @@ function QueueCard({
                   />
                 </div>
                 <TierLegend className="mt-2" compact />
-                <p className="mt-2 text-[12.5px] text-[#DCE6FF]/60">
+                <p className="mt-2 text-[12.5px] text-[#F4F1E9]/60">
                   {chosenTier && (
                     <span className="mr-1.5 inline-flex items-center border px-2 py-0.5 text-[11px] font-semibold" style={{ borderColor: `${chosenTier.color}80`, color: chosenTier.color }}>
                       {chosenTier.label} · {chosenTier.price}
@@ -228,10 +228,10 @@ function QueueCard({
                     </span>
                   )}
                   Plot{" "}
-                  <span className="font-mono font-semibold text-[#DCE6FF]">
+                  <span className="font-mono font-semibold text-[#F4F1E9]">
                     ({chosen?.[0]}, {chosen?.[1]})
                   </span>
-                  {chosenUnit && <span className="block pt-1 text-[12px] text-[#DCE6FF]/75">Mall storefront: {terraceLabel(chosenUnit)}</span>}
+                  {chosenUnit && <span className="block pt-1 text-[12px] text-[#F4F1E9]/75">Mall storefront: {terraceLabel(chosenUnit)}</span>}
                   {isRequested
                     ? ` · requested by the owner (${item.plan === "flagship" ? "Flagship, 2×2" : "Pro"})`
                     : requested && !isOpen(requested)
@@ -243,7 +243,7 @@ function QueueCard({
               <p className="mt-2 text-sm text-[#F08A7E]">No open plots.</p>
             )
           ) : (
-            <p className="mt-2 text-sm text-[#DCE6FF]/65">
+            <p className="mt-2 text-sm text-[#F4F1E9]/65">
               This is an edit of a live room — it keeps its spot at{" "}
               <span className="font-mono text-[#72C6BD]">
                 ({room.gridX}, {room.gridY})
@@ -274,7 +274,7 @@ function QueueCard({
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="What should they change?"
-                className="mt-1.5 w-full resize-y rounded-[2px] border-[1.5px] border-[#DCE6FF]/20 bg-[#030B1C] px-3 py-2 text-sm focus:border-[#F08A7E] focus:outline-none"
+                className="mt-1.5 w-full resize-y rounded-[2px] border-[1.5px] border-[#F4F1E9]/20 bg-[#0C1017] px-3 py-2 text-sm focus:border-[#F08A7E] focus:outline-none"
               />
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {QUICK_NOTES.map((q) => (
@@ -282,7 +282,7 @@ function QueueCard({
                     key={q}
                     type="button"
                     onClick={() => setNote((n) => (n ? `${n}\n${q}` : q))}
-                    className="border border-[#DCE6FF]/20 px-2.5 py-1 text-left text-[11px] text-[#DCE6FF]/70 hover:border-[#DCE6FF]/50 hover:text-[#DCE6FF]"
+                    className="border border-[#F4F1E9]/20 px-2.5 py-1 text-left text-[11px] text-[#F4F1E9]/70 hover:border-[#F4F1E9]/50 hover:text-[#F4F1E9]"
                   >
                     + {q.split(/[—.]/)[0].trim()}
                   </button>
@@ -306,7 +306,7 @@ function QueueCard({
           <span className="vt-sweep" aria-hidden />
           <div
             style={{ top: "max(50%, calc(100% - 170px))", boxShadow: `0 0 0 1px ${brandColor(v.profile)}55, 0 0 60px -10px ${brandColor(v.profile)}` }}
-            className="vt-stamp flex items-center gap-4 rounded-[3px] border border-white/10 bg-[#0A1733]/95 px-6 py-4"
+            className="vt-stamp flex items-center gap-4 rounded-[3px] border border-white/10 bg-[#171D26]/95 px-6 py-4"
           >
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#72C6BD]/15 text-[#72C6BD]">
               <svg viewBox="0 0 40 40" className="h-6 w-6" aria-hidden>
@@ -314,8 +314,8 @@ function QueueCard({
               </svg>
             </span>
             <span className="text-left">
-            <p className="text-xl font-semibold tracking-tight text-[#DCE6FF]">Approved</p>
-            <p className="text-sm text-[#DCE6FF]/65">{phase.slot ? `Opening on the map at plot (${phase.slot[0]}, ${phase.slot[1]})…` : "Live for every visitor now."}</p>
+            <p className="text-xl font-semibold tracking-tight text-[#F4F1E9]">Approved</p>
+            <p className="text-sm text-[#F4F1E9]/65">{phase.slot ? `Opening on the map at plot (${phase.slot[0]}, ${phase.slot[1]})…` : "Live for every visitor now."}</p>
             </span>
           </div>
         </div>
@@ -327,7 +327,7 @@ function QueueCard({
 /* ------------------------------ recent list ------------------------------ */
 
 function RecentList({ items }: { items: ReviewedItemDTO[] }) {
-  if (!items.length) return <p className="hp-mono border border-dashed border-[#5FB6FF]/20 px-4 py-6 text-center text-[11px] uppercase tracking-[0.12em] text-[#6E7FA6]">Nothing reviewed yet</p>;
+  if (!items.length) return <p className="hp-mono border border-dashed border-[#9FD8D1]/20 px-4 py-6 text-center text-[11px] uppercase tracking-[0.12em] text-[#8593A1]">Nothing reviewed yet</p>;
   return (
     <div className="vt-ink hp-flat overflow-x-auto">
       <table className="hp-table min-w-[640px]">
@@ -347,10 +347,10 @@ function RecentList({ items }: { items: ReviewedItemDTO[] }) {
               <td className="hp-tag">{String(i + 1).padStart(3, "0")}</td>
               <td>
                 <div className="flex items-center gap-3">
-                  <img src={v.artUrl} alt="" className="h-10 w-10 shrink-0 border border-[#5FB6FF]/20 bg-[#030B1C] object-contain" loading="lazy" />
+                  <img src={v.artUrl} alt="" className="h-10 w-10 shrink-0 border border-[#9FD8D1]/20 bg-[#0C1017] object-contain" loading="lazy" />
                   <div className="min-w-0">
                     <p className="truncate font-semibold">
-                      {v.profile.name} <span className="hp-mono text-[11px] text-[#6E7FA6]">v{v.version}</span>
+                      {v.profile.name} <span className="hp-mono text-[11px] text-[#8593A1]">v{v.version}</span>
                     </p>
                     {v.status === "changes_requested" && v.adminNote && <p className="line-clamp-1 max-w-[320px] text-[12px] italic text-[#F08A7E]/90">“{v.adminNote}”</p>}
                   </div>
@@ -359,8 +359,8 @@ function RecentList({ items }: { items: ReviewedItemDTO[] }) {
               <td>
                 <StatusPill status={v.status} />
               </td>
-              <td className="hp-mono text-[12px] text-[#DCE6FF]/70">@{owner?.username ?? "?"}</td>
-              <td className="text-[12px] text-[#DCE6FF]/55">
+              <td className="hp-mono text-[12px] text-[#F4F1E9]/70">@{owner?.username ?? "?"}</td>
+              <td className="text-[12px] text-[#F4F1E9]/55">
                 {reviewer?.username ?? "?"} · <TimeAgo iso={v.reviewedAt} />
               </td>
               <td className="text-right">
@@ -369,7 +369,7 @@ function RecentList({ items }: { items: ReviewedItemDTO[] }) {
                     ({room.gridX}, {room.gridY}) View →
                   </Link>
                 ) : (
-                  <span className="text-[#6E7FA6]">—</span>
+                  <span className="text-[#8593A1]">—</span>
                 )}
               </td>
             </tr>
@@ -403,21 +403,21 @@ function QueueTable({ queue }: { queue: QueueItemDTO[] }) {
               <tr key={v.id}>
                 <td className="hp-tag">{String(i + 1).padStart(3, "0")}</td>
                 <td>
-                  <a href={`#q-${v.id}`} className="flex items-center gap-3 hover:text-[#5FB6FF]">
-                    <img src={v.artUrl} alt="" className="h-10 w-10 shrink-0 border border-[#5FB6FF]/20 bg-[#030B1C] object-contain" loading="lazy" />
+                  <a href={`#q-${v.id}`} className="flex items-center gap-3 hover:text-[#9FD8D1]">
+                    <img src={v.artUrl} alt="" className="h-10 w-10 shrink-0 border border-[#9FD8D1]/20 bg-[#0C1017] object-contain" loading="lazy" />
                     <span className="truncate font-semibold">
-                      {v.profile.name} <span className="hp-mono text-[11px] text-[#6E7FA6]">v{v.version}</span>
+                      {v.profile.name} <span className="hp-mono text-[11px] text-[#8593A1]">v{v.version}</span>
                     </span>
                   </a>
                 </td>
                 <td>{item.liveVersion == null ? <Pill tone="amber" dot>New room</Pill> : <Pill tone="teal" dot>Update</Pill>}</td>
-                <td className="hp-mono text-[11px] uppercase tracking-[0.1em] text-[#DCE6FF]/70">{SOURCE_LABEL[v.source]}</td>
-                <td className="hp-mono text-[12px] text-[#DCE6FF]/70">@{item.owner?.username ?? "?"}</td>
-                <td className="text-[12px] text-[#DCE6FF]/55">
+                <td className="hp-mono text-[11px] uppercase tracking-[0.1em] text-[#F4F1E9]/70">{SOURCE_LABEL[v.source]}</td>
+                <td className="hp-mono text-[12px] text-[#F4F1E9]/70">@{item.owner?.username ?? "?"}</td>
+                <td className="text-[12px] text-[#F4F1E9]/55">
                   <TimeAgo iso={v.submittedAt} />
                 </td>
                 <td className="text-right">
-                  <a href={`#q-${v.id}`} className="hp-mono text-[11px] uppercase tracking-[0.12em] text-[#5FB6FF] hover:underline">
+                  <a href={`#q-${v.id}`} className="hp-mono text-[11px] uppercase tracking-[0.12em] text-[#9FD8D1] hover:underline">
                     Review ↓
                   </a>
                 </td>
@@ -520,18 +520,18 @@ export function AdminQueue({
     <div className="mx-auto max-w-6xl px-4 pb-24 pt-6 sm:px-6 sm:pt-10">
       <header className="vt-fade-up mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="hp-label flex items-center gap-2 text-[#5FB6FF]"><span className="hp-sq" aria-hidden />Admin · Curator console</p>
+          <p className="hp-label flex items-center gap-2 text-[#9FD8D1]"><span className="hp-sq" aria-hidden />Admin · Curator console</p>
           <h1 className="mt-1 flex items-center gap-3 text-2xl font-semibold tracking-tight sm:text-3xl">
             Approval queue
-            <span className={cx("hp-mono grid h-8 min-w-8 place-items-center border px-2 text-base", queue.length ? "border-[#5FB6FF] bg-[#2F8BFF]/20 text-[#8CCBFF] shadow-[0_0_14px_rgba(47,139,255,0.5)]" : "border-[#5FB6FF]/25 text-[#DCE6FF]/60")}>
+            <span className={cx("hp-mono grid h-8 min-w-8 place-items-center border px-2 text-base", queue.length ? "border-[#9FD8D1] bg-[#72C6BD]/20 text-[#9FD8D1] shadow-[0_0_14px_rgba(114,198,189,0.5)]" : "border-[#9FD8D1]/25 text-[#F4F1E9]/60")}>
               {queue.length}
             </span>
           </h1>
-          <p className="mt-1 text-sm text-[#DCE6FF]/60">Approve to drop a room onto the world map, or send it back with a note.</p>
+          <p className="mt-1 text-sm text-[#F4F1E9]/60">Approve to drop a room onto the world map, or send it back with a note.</p>
         </div>
         <div className="flex items-center gap-2">
-          <span className="hp-mono inline-flex items-center gap-2 border border-[#5FB6FF]/20 px-3 py-1.5 text-[10.5px] uppercase tracking-[0.12em] text-[#DCE6FF]/70">
-            <span className={cx("h-2 w-2", live ? "vt-ring bg-[#72C6BD]" : "bg-[#6E7FA6]")} />
+          <span className="hp-mono inline-flex items-center gap-2 border border-[#9FD8D1]/20 px-3 py-1.5 text-[10.5px] uppercase tracking-[0.12em] text-[#F4F1E9]/70">
+            <span className={cx("h-2 w-2", live ? "vt-ring bg-[#72C6BD]" : "bg-[#8593A1]")} />
             Live updates
           </span>
           <button
@@ -541,7 +541,7 @@ export function AdminQueue({
               if (!sound) chimeNew();
             }}
             aria-pressed={sound}
-            className="hp-mono border border-[#5FB6FF]/20 px-3 py-1.5 text-[10.5px] uppercase tracking-[0.12em] text-[#DCE6FF]/70 hover:border-[#5FB6FF]/60"
+            className="hp-mono border border-[#9FD8D1]/20 px-3 py-1.5 text-[10.5px] uppercase tracking-[0.12em] text-[#F4F1E9]/70 hover:border-[#9FD8D1]/60"
           >
             {sound ? "Sound on" : "Sound off"}
           </button>
@@ -549,14 +549,14 @@ export function AdminQueue({
       </header>
 
       {queue.length === 0 ? (
-        <div className="vt-fade-up hp-frame border border-dashed border-[#5FB6FF]/20 px-6 py-14 text-center">
+        <div className="vt-fade-up hp-frame border border-dashed border-[#9FD8D1]/20 px-6 py-14 text-center">
           <svg viewBox="0 0 120 80" className="mx-auto h-20 w-32" aria-hidden>
-            <path d="M60 10 110 35 60 60 10 35Z" fill="#72C6BD" fillOpacity="0.08" stroke="#DCE6FF" strokeOpacity="0.6" strokeWidth="2" />
-            <path d="M10 35v10l50 25 50-25V35" fill="none" stroke="#DCE6FF" strokeOpacity="0.6" strokeWidth="2" />
+            <path d="M60 10 110 35 60 60 10 35Z" fill="#72C6BD" fillOpacity="0.08" stroke="#F4F1E9" strokeOpacity="0.6" strokeWidth="2" />
+            <path d="M10 35v10l50 25 50-25V35" fill="none" stroke="#F4F1E9" strokeOpacity="0.6" strokeWidth="2" />
             <path d="M44 34l10 8 22-16" fill="none" stroke="#72C6BD" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
           <p className="hp-mono mt-4 text-[13px] font-semibold uppercase tracking-[0.16em] text-[#72C6BD]">Queue is clear</p>
-          <p className="mx-auto mt-1 max-w-sm text-sm text-[#DCE6FF]/55">New submissions appear here instantly — keep this tab open and you&apos;ll hear a chime.</p>
+          <p className="mx-auto mt-1 max-w-sm text-sm text-[#F4F1E9]/55">New submissions appear here instantly — keep this tab open and you&apos;ll hear a chime.</p>
         </div>
       ) : (
         <>
@@ -577,7 +577,7 @@ export function AdminQueue({
                 push(
                   <span>
                     <b className="text-[#72C6BD]">{it.version.profile.name}</b> is live{slot ? ` at (${slot[0]}, ${slot[1]})` : ""}.{" "}
-                    <Link href="/" className="font-semibold text-[#5FB6FF] underline">
+                    <Link href="/" className="font-semibold text-[#9FD8D1] underline">
                       Watch it on the map
                     </Link>
                   </span>,
@@ -599,7 +599,7 @@ export function AdminQueue({
       )}
 
       <section className="mt-14" aria-labelledby="recent">
-        <p className="hp-label flex items-center gap-2 text-[#5FB6FF]"><span className="hp-sq" aria-hidden />History</p>
+        <p className="hp-label flex items-center gap-2 text-[#9FD8D1]"><span className="hp-sq" aria-hidden />History</p>
         <h2 id="recent" className="mb-4 text-xl font-semibold tracking-tight">
           Recently reviewed
         </h2>

@@ -92,7 +92,7 @@ const clampBox = (b: Mainframe): Mainframe => {
 };
 
 function CheckIcon({ ok }: { ok: boolean | null }) {
-  if (ok === null) return <span className="inline-block h-4 w-4 rounded-full border-2 border-[#DCE6FF]/25" aria-hidden />;
+  if (ok === null) return <span className="inline-block h-4 w-4 rounded-full border-2 border-[#F4F1E9]/25" aria-hidden />;
   return ok ? (
     <svg viewBox="0 0 16 16" className="h-4 w-4 text-[#72C6BD]" aria-hidden>
       <circle cx="8" cy="8" r="7" fill="currentColor" opacity=".18" />
@@ -112,10 +112,10 @@ function FloorOverlay({ show }: { show: boolean }) {
   if (!show) return null;
   return (
     <g pointerEvents="none">
-      <path d={`M${left.x} ${left.y}V0M${top.x} ${top.y}V0M${right.x} ${right.y}V0`} stroke="#DCE6FF" strokeOpacity=".25" strokeDasharray="6 6" strokeWidth="1.5" />
-      <polygon points={FLOOR_POLYGON} fill="none" stroke="#5FB6FF" strokeWidth="2.5" strokeDasharray="10 6" strokeLinejoin="round" className="vtu-march" />
+      <path d={`M${left.x} ${left.y}V0M${top.x} ${top.y}V0M${right.x} ${right.y}V0`} stroke="#F4F1E9" strokeOpacity=".25" strokeDasharray="6 6" strokeWidth="1.5" />
+      <polygon points={FLOOR_POLYGON} fill="none" stroke="#9FD8D1" strokeWidth="2.5" strokeDasharray="10 6" strokeLinejoin="round" className="vtu-march" />
       {[top, right, bottom, left].map((p) => (
-        <circle key={`${p.x},${p.y}`} cx={Math.min(Math.max(p.x, 5), 507)} cy={Math.min(p.y, 507)} r="5" fill="#5FB6FF" />
+        <circle key={`${p.x},${p.y}`} cx={Math.min(Math.max(p.x, 5), 507)} cy={Math.min(p.y, 507)} r="5" fill="#9FD8D1" />
       ))}
     </g>
   );
@@ -266,25 +266,25 @@ export function PngUploadForm({
   /* --------------------------------- render ---------------------------------- */
   if (draft) {
     return (
-      <section id="vtu-draft-done" className="vtu-pop mx-auto flex max-w-3xl flex-col items-center gap-6 rounded-[22px_18px_24px_20px] border-2 border-[#72C6BD]/60 bg-[#0A1733] p-6 text-center sm:p-10">
-        <div className="vtu-checker relative aspect-square w-full max-w-[320px] overflow-hidden rounded-[3px] border-2 border-[#DCE6FF]/15">
+      <section id="vtu-draft-done" className="vtu-pop mx-auto flex max-w-3xl flex-col items-center gap-6 rounded-[22px_18px_24px_20px] border-2 border-[#72C6BD]/60 bg-[#171D26] p-6 text-center sm:p-10">
+        <div className="vtu-checker relative aspect-square w-full max-w-[320px] overflow-hidden rounded-[3px] border-2 border-[#F4F1E9]/15">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={draft.artUrl} alt="Your uploaded room" className="absolute inset-0 h-full w-full object-contain" />
         </div>
         <div className="flex flex-col gap-2">
-          <span className="mx-auto rounded-full border border-[#5FB6FF]/60 bg-[#5FB6FF]/10 px-3 py-1 text-[12px] font-bold hp-mono uppercase tracking-[0.12em] text-[#5FB6FF]">
+          <span className="mx-auto rounded-full border border-[#9FD8D1]/60 bg-[#9FD8D1]/10 px-3 py-1 text-[12px] font-bold hp-mono uppercase tracking-[0.12em] text-[#9FD8D1]">
             Private draft · v{draft.version}
           </span>
-          <h2 className="text-2xl font-bold text-[#DCE6FF] sm:text-3xl">Your room is saved as a private draft</h2>
-          <p className="mx-auto max-w-lg text-[15px] leading-relaxed text-[#DCE6FF]/70">
+          <h2 className="text-2xl font-bold text-[#F4F1E9] sm:text-3xl">Your room is saved as a private draft</h2>
+          <p className="mx-auto max-w-lg text-[15px] leading-relaxed text-[#F4F1E9]/70">
             Only you and the admins can see it. Open your dashboard to preview it and submit it for review — an admin approves it onto the map or sends it back with a note.
           </p>
         </div>
         <div className="flex flex-wrap justify-center gap-3">
-          <a href="/dashboard" className="rounded-[3px] bg-gradient-to-b from-[#4aa0ff] to-[#1f6fe0] px-5 py-3 text-[15px] font-bold text-white shadow-[0_0_18px_-4px_rgba(47,139,255,0.7)] transition hover:-translate-y-0.5">
+          <a href="/dashboard" className="rounded-[3px] bg-gradient-to-b from-[#72c6bd] to-[#4f9e96] px-5 py-3 text-[15px] font-bold text-[#10151D] shadow-[0_0_18px_-4px_rgba(114,198,189,0.7)] transition hover:-translate-y-0.5">
             Back to dashboard
           </a>
-          <button type="button" onClick={reset} className="rounded-[3px] border-2 border-[#DCE6FF]/30 px-5 py-3 text-[15px] font-semibold text-[#DCE6FF] hover:border-[#DCE6FF]/70">
+          <button type="button" onClick={reset} className="rounded-[3px] border-2 border-[#F4F1E9]/30 px-5 py-3 text-[15px] font-semibold text-[#F4F1E9] hover:border-[#F4F1E9]/70">
             Upload another version
           </button>
         </div>
@@ -308,7 +308,7 @@ export function PngUploadForm({
             accept(e.dataTransfer.files?.[0]);
           }}
           className={`relative overflow-hidden rounded-[20px_16px_22px_18px] border-2 transition ${
-            dragOver ? "border-[#72C6BD] bg-[#72C6BD]/10" : url ? "border-[#DCE6FF]/20" : "border-dashed border-[#DCE6FF]/35 hover:border-[#5FB6FF]/70"
+            dragOver ? "border-[#72C6BD] bg-[#72C6BD]/10" : url ? "border-[#F4F1E9]/20" : "border-dashed border-[#F4F1E9]/35 hover:border-[#9FD8D1]/70"
           }`}
         >
           {url ? (
@@ -332,7 +332,7 @@ export function PngUploadForm({
                 {box && box.w > 0 && (
                   <g>
                     <rect x={box.x} y={box.y} width={box.w} height={box.h} fill="#72C6BD" fillOpacity=".14" stroke="#72C6BD" strokeWidth="3" strokeDasharray="8 5" rx="3" className="cursor-move" />
-                    <rect x={box.x} y={Math.max(0, box.y - 26)} width={Math.min(150, 512 - box.x)} height="22" rx="5" fill="#020814" fillOpacity=".85" />
+                    <rect x={box.x} y={Math.max(0, box.y - 26)} width={Math.min(150, 512 - box.x)} height="22" rx="5" fill="#10151d" fillOpacity=".85" />
                     <text x={box.x + 8} y={Math.max(0, box.y - 26) + 15.5} fontSize="13" fontWeight="700" fill="#72C6BD" fontFamily="ui-sans-serif, system-ui">
                       MAINFRAME
                     </text>
@@ -361,11 +361,11 @@ export function PngUploadForm({
               className="vtu-checker-faint flex aspect-square w-full flex-col items-center justify-center gap-4 p-6 text-center"
             >
               <svg viewBox="0 0 512 512" className="w-1/2 max-w-[220px] opacity-80" aria-hidden>
-                <polygon points={FLOOR_POLYGON} fill="#DCE6FF" fillOpacity=".05" stroke="#DCE6FF" strokeWidth="6" strokeLinejoin="round" strokeDasharray="18 12" className="vtu-march" />
-                <path d="M256 70v170M196 130l60-60 60 60" fill="none" stroke="#5FB6FF" strokeWidth="18" strokeLinecap="round" strokeLinejoin="round" className="vtu-bob" />
+                <polygon points={FLOOR_POLYGON} fill="#F4F1E9" fillOpacity=".05" stroke="#F4F1E9" strokeWidth="6" strokeLinejoin="round" strokeDasharray="18 12" className="vtu-march" />
+                <path d="M256 70v170M196 130l60-60 60 60" fill="none" stroke="#9FD8D1" strokeWidth="18" strokeLinecap="round" strokeLinejoin="round" className="vtu-bob" />
               </svg>
-              <span className="text-lg font-bold text-[#DCE6FF]">Drop your room PNG here</span>
-              <span className="text-[13px] text-[#DCE6FF]/55">or tap to choose · transparent 512 x 512 · max 4 MB</span>
+              <span className="text-lg font-bold text-[#F4F1E9]">Drop your room PNG here</span>
+              <span className="text-[13px] text-[#F4F1E9]/55">or tap to choose · transparent 512 x 512 · max 4 MB</span>
             </button>
           )}
           <input
@@ -380,63 +380,63 @@ export function PngUploadForm({
 
         {url && (
           <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
-            <div className="flex items-center gap-2 text-[#DCE6FF]/70">
+            <div className="flex items-center gap-2 text-[#F4F1E9]/70">
               {box && box.w > 0 ? (
                 <span className="font-mono text-[12px] text-[#72C6BD]">
                   mainframe {"{"} x: {Math.round(box.x)}, y: {Math.round(box.y)}, w: {Math.round(box.w)}, h: {Math.round(box.h)} {"}"}
                 </span>
               ) : (
-                <span className="font-semibold text-[#5FB6FF]">↖ Drag a box over your mainframe</span>
+                <span className="font-semibold text-[#9FD8D1]">↖ Drag a box over your mainframe</span>
               )}
             </div>
             <div className="flex gap-2">
-              <label className="flex cursor-pointer items-center gap-1.5 rounded-[2px] px-2 py-1 text-[#DCE6FF]/70 hover:bg-[#DCE6FF]/5">
-                <input type="checkbox" checked={showFloor} onChange={(e) => setShowFloor(e.target.checked)} className="accent-[#5FB6FF]" />
+              <label className="flex cursor-pointer items-center gap-1.5 rounded-[2px] px-2 py-1 text-[#F4F1E9]/70 hover:bg-[#F4F1E9]/5">
+                <input type="checkbox" checked={showFloor} onChange={(e) => setShowFloor(e.target.checked)} className="accent-[#9FD8D1]" />
                 Floor guide
               </label>
-              <button type="button" onClick={() => inputRef.current?.click()} className="rounded-[2px] border border-[#DCE6FF]/25 px-2.5 py-1 font-semibold text-[#DCE6FF]/85 hover:border-[#DCE6FF]/60">
+              <button type="button" onClick={() => inputRef.current?.click()} className="rounded-[2px] border border-[#F4F1E9]/25 px-2.5 py-1 font-semibold text-[#F4F1E9]/85 hover:border-[#F4F1E9]/60">
                 Replace
               </button>
             </div>
           </div>
         )}
 
-        <ul className="grid grid-cols-1 gap-x-4 gap-y-2 rounded-[3px] border-2 border-[#DCE6FF]/10 bg-[#0A1733] p-4 sm:grid-cols-2" aria-live="polite">
+        <ul className="grid grid-cols-1 gap-x-4 gap-y-2 rounded-[3px] border-2 border-[#F4F1E9]/10 bg-[#171D26] p-4 sm:grid-cols-2" aria-live="polite">
           {checks.map((c) => (
             <li key={c.id} className="flex items-start gap-2">
               <span className="mt-0.5">{checking && c.ok === null && file ? <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-[#72C6BD] border-t-transparent" /> : <CheckIcon ok={c.ok} />}</span>
               <span className="flex flex-col">
-                <span className={`text-[13.5px] font-semibold ${c.ok === false ? "text-[#E58A75]" : "text-[#DCE6FF]"}`}>{c.label}</span>
-                {c.detail && <span className="text-[12px] leading-snug text-[#DCE6FF]/50">{c.detail}</span>}
+                <span className={`text-[13.5px] font-semibold ${c.ok === false ? "text-[#E58A75]" : "text-[#F4F1E9]"}`}>{c.label}</span>
+                {c.detail && <span className="text-[12px] leading-snug text-[#F4F1E9]/50">{c.detail}</span>}
               </span>
             </li>
           ))}
         </ul>
         {url && showFloor && (
-          <p className="text-[12.5px] leading-relaxed text-[#DCE6FF]/50">
+          <p className="text-[12.5px] leading-relaxed text-[#F4F1E9]/50">
             The dashed diamond is the shared floor. If your floor sits exactly on it, your room will line up with its neighbours on the map.
           </p>
         )}
       </section>
 
       {/* ---------------------------- right: profile ---------------------------- */}
-      <section className="flex flex-col gap-5 rounded-[20px_18px_22px_16px] border-2 border-[#DCE6FF]/10 bg-[#0A1733] p-4 sm:p-6">
+      <section className="flex flex-col gap-5 rounded-[20px_18px_22px_16px] border-2 border-[#F4F1E9]/10 bg-[#171D26] p-4 sm:p-6">
         <div>
-          <h2 className="text-xl font-bold text-[#DCE6FF]">The profile behind your mainframe</h2>
-          <p className="mt-1 text-[13.5px] leading-relaxed text-[#DCE6FF]/55">
-            Visitors tap your mainframe to open this. Use real facts only — required fields are marked <span className="text-[#5FB6FF]">*</span>.
+          <h2 className="text-xl font-bold text-[#F4F1E9]">The profile behind your mainframe</h2>
+          <p className="mt-1 text-[13.5px] leading-relaxed text-[#F4F1E9]/55">
+            Visitors tap your mainframe to open this. Use real facts only — required fields are marked <span className="text-[#9FD8D1]">*</span>.
           </p>
         </div>
         <ProfileFields value={form} onChange={setForm} errors={errors} />
 
-        <div className="sticky bottom-0 -mx-4 -mb-4 flex flex-col gap-3 border-t-2 border-[#DCE6FF]/10 bg-[#0A1733]/95 p-4 backdrop-blur sm:-mx-6 sm:-mb-6 sm:px-6">
+        <div className="sticky bottom-0 -mx-4 -mb-4 flex flex-col gap-3 border-t-2 border-[#F4F1E9]/10 bg-[#171D26]/95 p-4 backdrop-blur sm:-mx-6 sm:-mb-6 sm:px-6">
           {serverError && (
             <p role="alert" className="rounded-[3px] border border-[#E58A75]/50 bg-[#E58A75]/10 px-3 py-2 text-[13.5px] leading-snug text-[#F6B9AA]">
               {serverError}
             </p>
           )}
           {!canBuild && (
-            <p className="rounded-[3px] border border-[#5FB6FF]/40 bg-[#5FB6FF]/10 px-3 py-2 text-[13px] leading-snug text-[#5FB6FF]">
+            <p className="rounded-[3px] border border-[#9FD8D1]/40 bg-[#9FD8D1]/10 px-3 py-2 text-[13px] leading-snug text-[#9FD8D1]">
               {!gate.paid ? "Complete the simulated $10 membership" : "Connect an agent (MCP or API key) once"} in your{" "}
               <a className="underline underline-offset-2" href="/dashboard">
                 dashboard
@@ -447,11 +447,11 @@ export function PngUploadForm({
           <button
             type="submit"
             disabled={submitting || !canBuild}
-            className="w-full rounded-[3px] bg-gradient-to-b from-[#4aa0ff] to-[#1f6fe0] px-5 py-3.5 text-[16px] font-bold text-white shadow-[0_0_18px_-4px_rgba(47,139,255,0.7)] transition enabled:hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-45"
+            className="w-full rounded-[3px] bg-gradient-to-b from-[#72c6bd] to-[#4f9e96] px-5 py-3.5 text-[16px] font-bold text-[#10151D] shadow-[0_0_18px_-4px_rgba(114,198,189,0.7)] transition enabled:hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-45"
           >
             {submitting ? "Creating your private draft…" : "Create private draft"}
           </button>
-          <p className="text-center text-[12px] text-[#DCE6FF]/40">Nothing goes public until you submit it and an admin approves it.</p>
+          <p className="text-center text-[12px] text-[#F4F1E9]/40">Nothing goes public until you submit it and an admin approves it.</p>
         </div>
       </section>
     </form>

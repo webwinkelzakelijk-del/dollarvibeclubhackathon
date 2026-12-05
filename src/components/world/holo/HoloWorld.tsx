@@ -12,7 +12,7 @@ import { ProfilePanel } from "../ProfilePanel";
 import { towerTiles } from "../iso";
 import { engineFailedThisSession, hasWebGL2, markEngineFailed } from "../engine3d/mode";
 import type { HoloCameraState, HoloMap, HostBlocks, Tier } from "./contract";
-import { loadBlocks, loadMap, STANDINS } from "./lanes";
+import { loadBlocks, loadMap, loadRoom, STANDINS } from "./lanes";
 import { CELL as CELL_M } from "@/features/holo/map/district";
 import { Boot, HowTo, Hud, holoToast } from "./lanes-ui";
 import { BlocksOverlay } from "@/features/holo/blocks/BlocksOverlay";
@@ -133,7 +133,9 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
       setShortBoot(seen && !forced);
     }
   }, [startSlug]);
+  const bootPlayed = useRef(false);
   const bootDone = useCallback(() => {
+    bootPlayed.current = true;
     let seen = false;
     try {
       seen = !!localStorage.getItem(SEEN_KEY);
@@ -148,12 +150,16 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
     holoSound.play("whoosh");
     setEntry("map");
   }, []);
-  // the tile reveal plays when the visitor actually reaches the map
+  // the tile reveal plays when the visitor actually reaches the map. After the CRT boot the intro match-cuts onto
+  // the home view (C-1), so the map is revealed from the home view at the cut and the how-to sits over the finished city;
+  // ?boot=0 and share links (no boot) keep the animated reveal.
   const revealed = useRef(false);
   useEffect(() => {
-    if (entry !== "map" || !ready || revealed.current) return;
+    if (entry === "boot" || !ready || revealed.current) return;
+    const afterBoot = bootPlayed.current;
+    if (entry !== "map" && !afterBoot) return;
     revealed.current = true;
-    void mapRef.current?.reveal();
+    void mapRef.current?.reveal(afterBoot ? { fromHome: true, ms: 500 } : undefined);
   }, [entry, ready]);
 
   /* ----------------------------------------- room view / profile ------------------------------------------ */
@@ -208,7 +214,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
         const tierIdx = (t: typeof startTier) => T.TIER_ORDER.indexOf(t) as Tier;
         setHtmlTier(tierIdx(startTier));
         setProgress(0.2);
-        const [createMap, mountBlocks] = await Promise.all([loadMap(), loadBlocks()]);
+        const [createMap, mountBlocks, withRoom] = await Promise.all([loadMap(), loadBlocks(), loadRoom()]);
         const startRoom = startSlug ? roomsRef.current.find((r) => r.slug === startSlug) : null;
         if (disposed) return;
         setProgress(0.5);
@@ -217,7 +223,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
         if (disposed) return map.dispose();
         mapRef.current = map;
         setProgress(0.75);
-        const blocks = mountBlocks(map.layer("blocks"), {
+        const rawBlocks = mountBlocks(map.layer("blocks"), {
           rooms: roomsRef.current,
           tier: tierIdx(startTier),
           camera: map.camera,
@@ -236,6 +242,13 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
           },
           onOpenProfile: (s) => openProfile(s, null, hotspotRef.current?.getBoundingClientRect() ?? null),
           onRoomView: (s) => setRoomView(s),
+        });
+        // C-3: the room view (fly -> the building opens -> dive into the room; back reverses it)
+        const blocks = withRoom(rawBlocks as HostBlocks & Parameters<typeof withRoom>[0], map, {
+          rooms: roomsRef.current,
+          reducedMotion: prefersReducedMotion(),
+          viewport: vp,
+          onOpenProfile: (s) => openProfile(s, null, hotspotRef.current?.getBoundingClientRect() ?? null),
         });
         blocksRef.current = blocks;
         // camera -> HUD (settled only, so React never renders per frame) + DOM anchors (every frame, no React)
@@ -294,7 +307,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
         setVpSize({ w: canvas.clientWidth || window.innerWidth, h: canvas.clientHeight || window.innerHeight });
         setReady(true);
         // share link: centred on the room (room view behind the open profile)
-        if (startSlug) void blocks.focus(startSlug).then(() => setRoomView(startSlug));
+        if (startSlug) void blocks.focus(startSlug, { instant: true }).then(() => setRoomView(startSlug));
       } catch (e) {
         console.warn("[holo] failed to start, falling back to 2D", e);
         if (!disposed) {
@@ -648,6 +661,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
           if (!profileRef.current) void exitRoom();
         }}
         onOpenProfile={(slug) => openProfile(slug, null, hotspotRef.current?.getBoundingClientRect() ?? null)}
+        onOpenRoom={(slug) => void enterRoom(slug)}
         mainframeButton={false}
       />
 
@@ -665,7 +679,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
         </button>
       )}
 
-      {entry === "boot" && <Boot short={shortBoot} progress={progress} onDone={bootDone} />}
+      {entry === "boot" && <Boot short={shortBoot} progress={progress} onDone={bootDone} rooms={rooms} />}
       {entry === "howto" && <HowTo onEnter={howtoDone} />}
 
       {profileRoom && (

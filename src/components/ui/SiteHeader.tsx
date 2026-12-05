@@ -15,7 +15,7 @@ import { buttonClass } from "./button-class";
 export async function SiteHeader({ user, wide }: { user?: User | null; wide?: boolean }) {
   const u = user === undefined ? await getCurrentUser() : user;
   return (
-    <header data-vt-site-header="" className="sticky top-0 z-40 border-b border-[rgba(120,170,255,0.18)] bg-[#020814]/80 backdrop-blur-[14px]">
+    <header data-vt-site-header="" className="sticky top-0 z-40 border-b border-[rgba(244,241,233,0.18)] bg-[#10151d]/80 backdrop-blur-[14px]">
       <div className={`mx-auto flex h-14 items-center gap-2 px-4 sm:px-6 ${wide ? "max-w-[1440px]" : "max-w-6xl"}`}>
         <Link href="/" className="mr-auto rounded-md focus-visible:outline-2 focus-visible:outline-[#72C6BD]" aria-label="Vibe Tribe — world map">
           <Wordmark />

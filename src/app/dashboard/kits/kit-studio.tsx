@@ -199,25 +199,25 @@ export function KitStudio(props: {
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 pb-28 pt-6 sm:px-6 sm:pt-10">
-      <Link href="/dashboard" className="text-sm text-[#DCE6FF]/55 transition hover:text-[#DCE6FF]">
+      <Link href="/dashboard" className="text-sm text-[#F4F1E9]/55 transition hover:text-[#F4F1E9]">
         ← Dashboard
       </Link>
       <header className="mt-4 max-w-3xl">
         <p className="text-xs font-semibold hp-mono uppercase tracking-[0.12em] text-[#72C6BD]">Room kits</p>
         <h1 className="mt-2 text-[28px] font-semibold leading-tight sm:text-4xl">A premium room in your colours, in a minute</h1>
-        <p className="mt-3 text-[15px] leading-relaxed text-[#DCE6FF]/65">
+        <p className="mt-3 text-[15px] leading-relaxed text-[#F4F1E9]/65">
           Pick the pavilion that fits your business, add your brand colours and logo, and save it as a private draft. Nothing goes on the map until you submit and an admin approves it.
         </p>
       </header>
 
       {!props.canBuild && (
         <div className="vt-ink mt-6 flex flex-col gap-3 rounded-[3px] p-4 text-sm sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-[#DCE6FF]/75">
+          <p className="text-[#F4F1E9]/75">
             Preview freely. Saving unlocks after{" "}
-            <span className={props.membershipPaid ? "text-[#72C6BD]" : "text-[#5FB6FF]"}>{props.membershipPaid ? "✓ " : ""}the $10 listing fee (simulated)</span> and{" "}
-            <span className={props.agentConnected ? "text-[#72C6BD]" : "text-[#5FB6FF]"}>{props.agentConnected ? "✓ " : ""}connecting an agent (MCP or API key)</span>.
+            <span className={props.membershipPaid ? "text-[#72C6BD]" : "text-[#9FD8D1]"}>{props.membershipPaid ? "✓ " : ""}the $10 listing fee (simulated)</span> and{" "}
+            <span className={props.agentConnected ? "text-[#72C6BD]" : "text-[#9FD8D1]"}>{props.agentConnected ? "✓ " : ""}connecting an agent (MCP or API key)</span>.
           </p>
-          <Link href={props.membershipPaid ? "/dashboard/build#api" : "/dashboard"} className="shrink-0 rounded-[3px] border border-[#DCE6FF]/15 px-3.5 py-2 text-center font-medium hover:border-[#DCE6FF]/35">
+          <Link href={props.membershipPaid ? "/dashboard/build#api" : "/dashboard"} className="shrink-0 rounded-[3px] border border-[#F4F1E9]/15 px-3.5 py-2 text-center font-medium hover:border-[#F4F1E9]/35">
             Finish setup
           </Link>
         </div>
@@ -226,15 +226,15 @@ export function KitStudio(props: {
       <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-10">
         {/* Live preview */}
         <section aria-label="Live preview" className="lg:sticky lg:top-20 lg:self-start">
-          <div className="vt-ink-strong relative overflow-hidden rounded-[3px]" style={{ background: "radial-gradient(120% 80% at 50% 0%, #1A2333 0%, #020814 60%)" }}>
+          <div className="vt-ink-strong relative overflow-hidden rounded-[3px]" style={{ background: "radial-gradient(120% 80% at 50% 0%, #1A2333 0%, #10151d 60%)" }}>
             <Stage art={art} brand={B} />
-            <div className="pointer-events-none absolute left-4 top-4 flex items-center gap-2 rounded-full border border-[#DCE6FF]/10 bg-[#020814]/70 px-3 py-1.5 text-xs backdrop-blur">
+            <div className="pointer-events-none absolute left-4 top-4 flex items-center gap-2 rounded-full border border-[#F4F1E9]/10 bg-[#10151d]/70 px-3 py-1.5 text-xs backdrop-blur">
               <span className="size-2.5 rounded-full" style={{ background: B }} aria-hidden />
               <span className="font-medium">{kitMeta.name} kit</span>
-              {rendering && <span className="text-[#DCE6FF]/45">· updating</span>}
+              {rendering && <span className="text-[#F4F1E9]/45">· updating</span>}
             </div>
           </div>
-          <p className="mt-3 text-center text-xs text-[#DCE6FF]/45">Live preview · the dashed ring is your mainframe: visitors tap it to meet you</p>
+          <p className="mt-3 text-center text-xs text-[#F4F1E9]/45">Live preview · the dashed ring is your mainframe: visitors tap it to meet you</p>
         </section>
 
         {/* Controls */}
@@ -255,7 +255,7 @@ export function KitStudio(props: {
                 autoCapitalize="none"
                 spellCheck={false}
                 aria-label="Your website"
-                className="h-11 min-w-0 shrink-0 rounded-[3px] sm:flex-1 sm:shrink border border-[#DCE6FF]/15 bg-[#020814] px-3.5 text-[15px] text-[#DCE6FF] outline-none transition placeholder:text-[#DCE6FF]/30 focus:border-[#72C6BD] focus:ring-2 focus:ring-[#72C6BD]/25"
+                className="h-11 min-w-0 shrink-0 rounded-[3px] sm:flex-1 sm:shrink border border-[#F4F1E9]/15 bg-[#10151d] px-3.5 text-[15px] text-[#F4F1E9] outline-none transition placeholder:text-[#F4F1E9]/30 focus:border-[#72C6BD] focus:ring-2 focus:ring-[#72C6BD]/25"
               />
               <button type="submit" disabled={importing || !importUrl.trim()} className="h-11 shrink-0 rounded-[3px] border border-[#72C6BD]/60 px-4 text-sm font-semibold text-[#72C6BD] transition hover:bg-[#72C6BD]/10 disabled:opacity-45">
                 {importing ? "Reading your site…" : "Import"}
@@ -264,24 +264,24 @@ export function KitStudio(props: {
             {importErr && <p className="mt-2 text-sm text-[#F08A7E]" role="alert">{importErr}</p>}
             {imported && (
               <div className="vt-ink mt-3 flex items-start gap-3 rounded-[3px] p-3" aria-live="polite">
-                <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-[3px] border border-[#DCE6FF]/10 bg-[#020814]">
+                <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-[3px] border border-[#F4F1E9]/10 bg-[#10151d]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {imported.brand.logo ? <img src={imported.brand.logo} alt="" className="size-12 object-contain" /> : <span className="text-[10px] text-[#DCE6FF]/40">no logo</span>}
+                  {imported.brand.logo ? <img src={imported.brand.logo} alt="" className="size-12 object-contain" /> : <span className="text-[10px] text-[#F4F1E9]/40">no logo</span>}
                 </div>
                 <div className="min-w-0 flex-1 text-sm">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold">{imported.profile.name}</span>
-                    <span className="size-3.5 rounded-full border border-[#DCE6FF]/25" style={{ background: imported.brand.primary }} title={imported.brand.primary} />
-                    <span className="size-3.5 rounded-full border border-[#DCE6FF]/25" style={{ background: imported.brand.accent }} title={imported.brand.accent} />
-                    <span className="rounded-full border border-[#DCE6FF]/10 px-2 py-0.5 text-[11px] text-[#DCE6FF]/55">{imported.confidence} confidence</span>
+                    <span className="size-3.5 rounded-full border border-[#F4F1E9]/25" style={{ background: imported.brand.primary }} title={imported.brand.primary} />
+                    <span className="size-3.5 rounded-full border border-[#F4F1E9]/25" style={{ background: imported.brand.accent }} title={imported.brand.accent} />
+                    <span className="rounded-full border border-[#F4F1E9]/10 px-2 py-0.5 text-[11px] text-[#F4F1E9]/55">{imported.confidence} confidence</span>
                   </div>
-                  <p className="mt-0.5 text-[12.5px] text-[#DCE6FF]/60">
+                  <p className="mt-0.5 text-[12.5px] text-[#F4F1E9]/60">
                     {imported.profile.category} · {kits.find((k) => k.id === imported.kit)?.name ?? imported.kit} kit · {imported.building.style.replace("-", " ")} building, {imported.building.floors} floors
                   </p>
                   {imported.warnings.map((w) => (
-                    <p key={w} className="mt-1 text-[12px] text-[#5FB6FF]/85">{w}</p>
+                    <p key={w} className="mt-1 text-[12px] text-[#9FD8D1]/85">{w}</p>
                   ))}
-                  <p className="mt-1 text-[12px] text-[#DCE6FF]/45">Applied below as a proposal. Review the fields; nothing is saved until you create a draft.</p>
+                  <p className="mt-1 text-[12px] text-[#F4F1E9]/45">Applied below as a proposal. Review the fields; nothing is saved until you create a draft.</p>
                 </div>
               </div>
             )}
@@ -297,20 +297,20 @@ export function KitStudio(props: {
                     type="button"
                     onClick={() => pickKit(k.id)}
                     aria-pressed={on}
-                    className={`group overflow-hidden rounded-[3px] border text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#72C6BD] ${on ? "bg-[#1A2230]" : "border-[#DCE6FF]/10 bg-[#0A1733] hover:border-[#DCE6FF]/30"}`}
+                    className={`group overflow-hidden rounded-[3px] border text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#72C6BD] ${on ? "bg-[#1A2230]" : "border-[#F4F1E9]/10 bg-[#171D26] hover:border-[#F4F1E9]/30"}`}
                     style={on ? { borderColor: B, boxShadow: `0 0 0 1px ${B}, 0 12px 30px -16px ${B}` } : undefined}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={thumbQuery(k.id)} alt="" width={256} height={256} loading="lazy" className="aspect-square w-full transition group-hover:scale-[1.03]" />
-                    <div className="border-t border-[#DCE6FF]/8 px-2.5 py-2">
+                    <div className="border-t border-[#F4F1E9]/8 px-2.5 py-2">
                       <div className="text-[13px] font-semibold">{k.name}</div>
-                      <div className="truncate text-[11px] text-[#DCE6FF]/50">{k.industries.slice(0, 3).join(" · ")}</div>
+                      <div className="truncate text-[11px] text-[#F4F1E9]/50">{k.industries.slice(0, 3).join(" · ")}</div>
                     </div>
                   </button>
                 );
               })}
             </div>
-            <p className="mt-2.5 text-[13px] leading-relaxed text-[#DCE6FF]/55">{kitMeta.description}</p>
+            <p className="mt-2.5 text-[13px] leading-relaxed text-[#F4F1E9]/55">{kitMeta.description}</p>
           </Step>
 
           <Step n={2} title="Your brand">
@@ -343,27 +343,27 @@ export function KitStudio(props: {
                     setBrandTouched(true);
                     setPrimary(c);
                   }}
-                  className="size-7 rounded-full border border-[#DCE6FF]/20 transition hover:scale-110 focus-visible:outline-2 focus-visible:outline-[#72C6BD]"
-                  style={{ background: c, boxShadow: c.toLowerCase() === primary.toLowerCase() ? `0 0 0 2px #020814, 0 0 0 4px ${c}` : undefined }}
+                  className="size-7 rounded-full border border-[#F4F1E9]/20 transition hover:scale-110 focus-visible:outline-2 focus-visible:outline-[#72C6BD]"
+                  style={{ background: c, boxShadow: c.toLowerCase() === primary.toLowerCase() ? `0 0 0 2px #10151d, 0 0 0 4px ${c}` : undefined }}
                   aria-label={`Use ${c}`}
                 />
               ))}
             </div>
             <div className="mt-5 flex flex-wrap items-center gap-3">
-              <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-[3px] border border-dashed border-[#DCE6FF]/20 bg-[#020814]">
+              <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-[3px] border border-dashed border-[#F4F1E9]/20 bg-[#10151d]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                {logo ? <img src={logo} alt="Your logo" className="size-11 object-contain" /> : <span className="text-[11px] text-[#DCE6FF]/35">Logo</span>}
+                {logo ? <img src={logo} alt="Your logo" className="size-11 object-contain" /> : <span className="text-[11px] text-[#F4F1E9]/35">Logo</span>}
               </div>
-              <label className="cursor-pointer rounded-[3px] border border-[#DCE6FF]/15 px-3.5 py-2 text-sm font-medium transition hover:border-[#DCE6FF]/35">
+              <label className="cursor-pointer rounded-[3px] border border-[#F4F1E9]/15 px-3.5 py-2 text-sm font-medium transition hover:border-[#F4F1E9]/35">
                 {logo ? "Replace logo" : "Upload logo"}
                 <input type="file" accept="image/svg+xml,image/png,image/webp" className="sr-only" onChange={(e) => onLogo(e.target.files?.[0])} />
               </label>
               {logo && (
-                <button type="button" onClick={() => setLogo(undefined)} className="text-sm text-[#DCE6FF]/55 hover:text-[#DCE6FF]">
+                <button type="button" onClick={() => setLogo(undefined)} className="text-sm text-[#F4F1E9]/55 hover:text-[#F4F1E9]">
                   Remove
                 </button>
               )}
-              <span className="w-full text-xs text-[#DCE6FF]/45 sm:w-auto">Square SVG, PNG or WebP, up to 140 KB. Shown on your sign.</span>
+              <span className="w-full text-xs text-[#F4F1E9]/45 sm:w-auto">Square SVG, PNG or WebP, up to 140 KB. Shown on your sign.</span>
               {logoErr && <span className="w-full text-xs text-[#F08A7E]">{logoErr}</span>}
             </div>
           </Step>
@@ -374,7 +374,7 @@ export function KitStudio(props: {
             </Step>
           </div>
 
-          <div className={`vt-ink-strong sticky bottom-3 z-10 flex flex-col gap-3 rounded-[3px] bg-[#020814]/90 p-3 backdrop-blur ${result?.ok ? "" : "sm:flex-row sm:items-center sm:justify-between"}`}>
+          <div className={`vt-ink-strong sticky bottom-3 z-10 flex flex-col gap-3 rounded-[3px] bg-[#10151d]/90 p-3 backdrop-blur ${result?.ok ? "" : "sm:flex-row sm:items-center sm:justify-between"}`}>
             <div className="min-w-0 text-sm" aria-live="polite">
               {result?.ok ? (
                 <span className="text-[#72C6BD]">
@@ -384,7 +384,7 @@ export function KitStudio(props: {
               ) : result && !result.ok ? (
                 <span className="text-[#F08A7E]">{result.error}</span>
               ) : (
-                <span className="hidden text-[#DCE6FF]/55 sm:inline">Saves a private draft. You can make as many as you like.</span>
+                <span className="hidden text-[#F4F1E9]/55 sm:inline">Saves a private draft. You can make as many as you like.</span>
               )}
             </div>
             <div className="flex shrink-0 flex-wrap gap-2">
@@ -394,7 +394,7 @@ export function KitStudio(props: {
                 </button>
               )}
               {result?.ok ? (
-                <Link href="/dashboard" className="grid h-11 flex-auto whitespace-nowrap place-items-center rounded-[3px] border border-[#DCE6FF]/15 px-4 text-sm font-semibold hover:border-[#DCE6FF]/35 sm:flex-none">
+                <Link href="/dashboard" className="grid h-11 flex-auto whitespace-nowrap place-items-center rounded-[3px] border border-[#F4F1E9]/15 px-4 text-sm font-semibold hover:border-[#F4F1E9]/35 sm:flex-none">
                   View in dashboard
                 </Link>
               ) : null}
@@ -402,7 +402,7 @@ export function KitStudio(props: {
                 type="button"
                 onClick={create}
                 disabled={pending || !props.canBuild}
-                className="h-11 flex-auto whitespace-nowrap rounded-[3px] bg-gradient-to-b from-[#8CCBFF] to-[#5FB6FF] px-5 text-sm font-semibold text-[#020814] shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_8px_24px_-10px_rgba(95,182,255,0.55)] transition hover:brightness-105 disabled:opacity-45 sm:flex-none"
+                className="h-11 flex-auto whitespace-nowrap rounded-[3px] bg-gradient-to-b from-[#9FD8D1] to-[#9FD8D1] px-5 text-sm font-semibold text-[#10151d] shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_8px_24px_-10px_rgba(114,198,189,0.55)] transition hover:brightness-105 disabled:opacity-45 sm:flex-none"
                 title={props.canBuild ? undefined : "Finish setup in your dashboard first"}
               >
                 {pending ? "Saving…" : result?.ok ? "Save another draft" : "Create draft"}
@@ -419,9 +419,9 @@ function Step({ n, title, note, children }: { n: number; title: string; note?: s
   return (
     <section>
       <div className="mb-3 flex items-baseline gap-2.5">
-        <span className="grid size-6 place-items-center rounded-full border border-[#DCE6FF]/20 font-mono text-[11px] text-[#5FB6FF]">{n}</span>
+        <span className="grid size-6 place-items-center rounded-full border border-[#F4F1E9]/20 font-mono text-[11px] text-[#9FD8D1]">{n}</span>
         <h2 className="text-lg font-semibold">{title}</h2>
-        {note && <span className="text-xs text-[#DCE6FF]/45">{note}</span>}
+        {note && <span className="text-xs text-[#F4F1E9]/45">{note}</span>}
       </div>
       {children}
     </section>
@@ -432,9 +432,9 @@ function ColorField({ label, hint, value, onChange }: { label: string; hint: str
   const valid = HEX.test(value);
   return (
     <label className="block">
-      <span className="text-sm text-[#DCE6FF]/75">{label}</span>
-      <span className="ml-2 text-xs text-[#DCE6FF]/40">{hint}</span>
-      <span className="mt-1.5 flex h-11 items-center gap-2 rounded-[3px] border border-[#DCE6FF]/15 bg-[#020814] px-2 focus-within:border-[#72C6BD]">
+      <span className="text-sm text-[#F4F1E9]/75">{label}</span>
+      <span className="ml-2 text-xs text-[#F4F1E9]/40">{hint}</span>
+      <span className="mt-1.5 flex h-11 items-center gap-2 rounded-[3px] border border-[#F4F1E9]/15 bg-[#10151d] px-2 focus-within:border-[#72C6BD]">
         <input type="color" value={valid ? value : "#000000"} onChange={(e) => onChange(e.target.value.toUpperCase())} className="size-7 shrink-0 cursor-pointer rounded-md border-0 bg-transparent p-0" aria-label={`${label} picker`} />
         <input
           value={value}
@@ -444,7 +444,7 @@ function ColorField({ label, hint, value, onChange }: { label: string; hint: str
             onChange(v.slice(0, 7).toUpperCase());
           }}
           spellCheck={false}
-          className="min-w-0 flex-1 bg-transparent font-mono text-sm uppercase text-[#DCE6FF] outline-none"
+          className="min-w-0 flex-1 bg-transparent font-mono text-sm uppercase text-[#F4F1E9] outline-none"
           aria-invalid={!valid}
         />
       </span>
@@ -464,7 +464,7 @@ function Stage({ art, brand }: { art: { href: string; mainframe: Mainframe } | n
         </linearGradient>
         <linearGradient id="st-r" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#19212B" />
-          <stop offset="1" stopColor="#030B1C" />
+          <stop offset="1" stopColor="#0C1017" />
         </linearGradient>
         <filter id="st-blur" x="-20%" y="-20%" width="140%" height="140%">
           <feGaussianBlur stdDeviation="12" />

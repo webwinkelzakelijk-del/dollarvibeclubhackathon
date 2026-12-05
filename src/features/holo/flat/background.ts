@@ -16,10 +16,10 @@ export function getDistrict(): District {
 }
 
 const ROAD = [
-  { w: 2.2, core: "rgba(110,180,255,0.75)", glow: "rgba(47,139,255,0.16)", halo: "rgba(47,139,255,0.045)" }, // arterial
-  { w: 1.3, core: "rgba(95,160,240,0.5)", glow: "rgba(47,139,255,0.1)", halo: "rgba(47,139,255,0)" }, // street
-  { w: 0.8, core: "rgba(90,150,230,0.35)", glow: "rgba(47,139,255,0.06)", halo: "rgba(47,139,255,0)" }, // lane
-  { w: 1.6, core: "rgba(130,195,255,0.7)", glow: "rgba(95,182,255,0.14)", halo: "rgba(95,182,255,0.05)" }, // coast / bank
+  { w: 2.2, core: "rgba(114,198,189,0.75)", glow: "rgba(114,198,189,0.16)", halo: "rgba(114,198,189,0.045)" }, // arterial
+  { w: 1.3, core: "rgba(114,198,189,0.5)", glow: "rgba(114,198,189,0.1)", halo: "rgba(114,198,189,0)" }, // street
+  { w: 0.8, core: "rgba(114,198,189,0.35)", glow: "rgba(114,198,189,0.06)", halo: "rgba(114,198,189,0)" }, // lane
+  { w: 1.6, core: "rgba(114,198,189,0.7)", glow: "rgba(114,198,189,0.14)", halo: "rgba(114,198,189,0.05)" }, // coast / bank
 ];
 
 export function drawBackground(cv: HTMLCanvasElement, v: View, w: number, h: number, dpr: number) {
@@ -37,9 +37,9 @@ export function drawBackground(cv: HTMLCanvasElement, v: View, w: number, h: num
   g.globalCompositeOperation = "source-over";
   // terrain: deep navy with a soft lift around the district core
   const grad = g.createRadialGradient(ox, oz, 0, ox, oz, Math.max(W, H) * 0.9 + CORE_R * k);
-  grad.addColorStop(0, "#071a3a");
-  grad.addColorStop(0.45, "#04112a");
-  grad.addColorStop(1, "#020814");
+  grad.addColorStop(0, "#10151d");
+  grad.addColorStop(0.45, "#0c1017");
+  grad.addColorStop(1, "#10151d");
   g.fillStyle = grad;
   g.fillRect(0, 0, W, H);
 
@@ -60,7 +60,7 @@ export function drawBackground(cv: HTMLCanvasElement, v: View, w: number, h: num
   if (CELL * v.s > 14) {
     const r = CORE_R;
     g.lineWidth = 1 / k;
-    g.strokeStyle = "rgba(120,170,255,0.07)";
+    g.strokeStyle = "rgba(244,241,233,0.07)";
     g.beginPath();
     for (let x = -r; x <= r; x += CELL) {
       g.moveTo(x, -r);
