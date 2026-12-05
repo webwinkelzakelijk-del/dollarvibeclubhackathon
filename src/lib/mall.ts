@@ -23,10 +23,22 @@
  *   Units FACE the atrium (toward the plaza centre); their signs also face the camera.
  *   The front (camera-side) walls and the roofs are cut away (cutaway view).
  *
+ * CENTRE = TRIBE CENTER, THE MAIN PLAZA (Kevin): the 2x2 atrium is an open premium plaza floor with
+ *   the golden arch + fountain, the event stage / LED wall, seating islands, planters and a kiosk
+ *   ring, under the skylight. Courts / gym / arcade are AMENITY units on the galleries or edges.
+ *
+ * PREMIUM SPOTS (tied to existing business data, not new rules):
+ *   plotTier = Lane D's plotTier(x, y) (ring 1 = prime, ring 2 = central). slot.premium:
+ *   - "prime": the front row facing the plaza (ring 1, ground floor), gallery corner units,
+ *     units at the top of the escalators (ESCALATORS)
+ *   - "sponsored": decided at runtime from Lane G's sponsor slots -> withSponsor(slot, true)
+ *   slot.anchor: designated double-width anchor units (ANCHOR_PAIRS; Flagship plan / plot request).
+ *
  * VOTES: every 10 net votes = +1 TIER (towerTiles): tier 2 adds a mezzanine, tier 3 a bigger
  * sign, tier ≥4 an extra storey of the unit. `unitHeight(tier)` gives the height.
  */
 import type { LiveRoom } from "./rooms";
+import { plotTier, TIERS, type PlotTier } from "./business/plans";
 import { towerTiles } from "./room-template";
 /* ------------------------------------------------------------------ camera */
 export const MALL_PITCH_DEG = 35;
@@ -123,6 +135,20 @@ export const TOWER_FROM_RING = 3;
 export type Facing = "+x" | "-x" | "+z" | "-z";
 export type Wing = "atrium" | "gallery" | "tower" | "street";
 export type UnitKind = "shop" | "office";
+export type Premium = "sponsored" | "prime" | null;
+
+/** Escalators: from a ground-floor walkway up to a gallery landing (world cell coords + floors). */
+export const ESCALATORS: { from: [number, number]; to: [number, number]; floor: number }[] = [
+  { from: [-1, 0], to: [-2, -1], floor: 1 },
+  { from: [0, -1], to: [-1, -2], floor: 1 },
+  { from: [-2, -2], to: [-3, -2], floor: 2 },
+];
+/** Double-width anchor units: [cell, neighbour it may extend into]. */
+export const ANCHOR_PAIRS: [[number, number], [number, number]][] = [
+  [[-2, 0], [-2, 1]],
+  [[0, -2], [1, -2]],
+  [[2, 3], [3, 3]],
+];
 
 export type MallSlot = {
   cell: [number, number];
@@ -134,6 +160,13 @@ export type MallSlot = {
   facing: Facing;
   /** "shop" in atrium/gallery/street, "office" in the tower */
   kind: UnitKind;
+  /** Lane D plot tier (pricing) */
+  plotTier: PlotTier;
+  /** premium spot ("sponsored" only at runtime via withSponsor) */
+  premium: Premium;
+  /** double-width anchor unit; anchorPair = the neighbour cell it extends into */
+  anchor: boolean;
+  anchorPair: [number, number] | null;
   /** world position of the unit's FLOOR centre (top of the slab it stands on) */
   position: { x: number; y: number; z: number };
 };
@@ -198,8 +231,29 @@ export function cellToSlot(x: number, y: number): MallSlot {
     index: indexOf(x, y),
     facing: facingOf(x, y),
     kind: wing === "tower" ? "office" : "shop",
+    plotTier: plotTier(x, y),
+    premium: premiumOf(x, y, ring, floor, wing),
+    anchor: !!anchorOf(x, y),
+    anchorPair: anchorOf(x, y),
     position: { x: x + 0.5, y: floorY(floor), z: y + 0.5 },
   };
+}
+
+function premiumOf(x: number, y: number, ring: number, floor: number, wing: Wing): Premium {
+  if (ring === 1 && floor === 0) return "prime"; // front row on the plaza
+  const dx = x < MALL.atrium.x0 ? MALL.atrium.x0 - x : x >= MALL.atrium.x1 ? x - MALL.atrium.x1 + 1 : 0;
+  const dz = y < MALL.atrium.z0 ? MALL.atrium.z0 - y : y >= MALL.atrium.z1 ? y - MALL.atrium.z1 + 1 : 0;
+  if (wing === "gallery" && dx === dz) return "prime"; // gallery corner
+  if (ESCALATORS.some((e) => e.to[0] === x && e.to[1] === y)) return "prime"; // top of an escalator
+  return null;
+}
+function anchorOf(x: number, y: number): [number, number] | null {
+  const hit = ANCHOR_PAIRS.find(([a]) => a[0] === x && a[1] === y);
+  return hit ? hit[1] : null;
+}
+/** Mark a slot as sponsored (Lane G sponsor slots / Flagship) — honest "SPONSORED" badge. */
+export function withSponsor(slot: MallSlot, sponsored: boolean): MallSlot {
+  return sponsored ? { ...slot, premium: "sponsored" } : slot;
 }
 
 /** Top of the floor slab of storey `floor`. */
@@ -278,14 +332,16 @@ export function rankOpenCells(open: [number, number][], category = ""): [number,
   return [...open].sort((a, b) => {
     const sa = cellToSlot(a[0], a[1]);
     const sb = cellToSlot(b[0], b[1]);
-    return pref.indexOf(sa.wing) - pref.indexOf(sb.wing) || sa.ring - sb.ring || sa.floor - sb.floor || sa.index - sb.index;
+    return pref.indexOf(sa.wing) - pref.indexOf(sb.wing) || sa.ring - sb.ring || Number(!!sb.premium) - Number(!!sa.premium) || sa.floor - sb.floor || sa.index - sb.index;
   });
 }
 
-/** Human label for admin UIs: "Gallery · floor 2 · unit 7". */
+/** Human label for admin UIs: "Atrium · ground floor · unit 3 · Prime $49 · ★ premium". */
 export function slotLabel(slot: MallSlot): string {
   const wing = { atrium: "Atrium", gallery: "Gallery", tower: "Tower", street: "Promenade" }[slot.wing];
-  return `${wing} · ${slot.floor === 0 ? "ground floor" : `floor ${slot.floor}`} · unit ${slot.index + 1}`;
+  const tier = TIERS[slot.plotTier];
+  const prem = slot.premium === "sponsored" ? " · sponsored" : slot.premium === "prime" ? " · ★ premium spot" : "";
+  return `${wing} · ${slot.floor === 0 ? "ground floor" : `floor ${slot.floor}`} · unit ${slot.index + 1} · ${tier.label} ${tier.price}${slot.anchor ? " · anchor (double width)" : ""}${prem}`;
 }
 
 /* ------------------------------------------------------------------ mall bounds */
