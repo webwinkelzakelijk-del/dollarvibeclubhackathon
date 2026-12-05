@@ -135,23 +135,24 @@ export function buildEntranceDetails(group: THREE.Group, d: DetailDims, M: Detai
   /* ------------------------------------------------ canopy over the doors (tall layer) */
   {
     const cx = legIn - 0.09;
-    const y0 = doorTop + 0.2,
-      y1 = doorTop + 0.27;
+    // shallow + high: seen from the elevated camera a deep canopy would hide the top of the doors (ENTER plaque)
+    const y0 = doorTop + 0.3,
+      y1 = doorTop + 0.36;
     const z0 = doorU + 0.12,
-      z1 = archZ1 + 0.8;
+      z1 = doorU + 0.58;
     tallAlu.push(boxGeo([-cx, y0, z0, cx, y1, z1]));
     // fascia lip + two tie rods back to the arch face
     tallAlu.push(boxGeo([-cx, y0 - 0.05, z1 - 0.03, cx, y1, z1]));
     for (const sx of [-1, 1]) {
       const a = new THREE.Vector3(sx * (cx - 0.25), y1, z1 - 0.06);
-      const b = new THREE.Vector3(sx * (cx - 0.25), y1 + 0.75, archZ1 + 0.06);
+      const b = new THREE.Vector3(sx * (cx - 0.25), y1 + 0.55, doorU + 0.13);
       const len = a.distanceTo(b);
       const g = new THREE.CylinderGeometry(0.014, 0.014, len, 8);
       g.applyMatrix4(new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()), new THREE.Vector3(1, 1, 1)));
       tallAlu.push(g);
     }
     // recessed downlights (warm discs flush with the soffit)
-    for (let x = -cx + 0.45; x <= cx - 0.44; x += (2 * cx - 0.9) / 4) for (const z of [z0 + 0.25, z1 - 0.3]) tallWarm.push(cyl(0.045, 0.006, x, y0 - 0.002, z, 14));
+    for (let x = -cx + 0.45; x <= cx - 0.44; x += (2 * cx - 0.9) / 4) for (const z of [(z0 + z1) / 2]) tallWarm.push(cyl(0.045, 0.006, x, y0 - 0.002, z, 14));
   }
 
   /* ------------------------------------------------ welcome mat (podium top, in front of the doors) */

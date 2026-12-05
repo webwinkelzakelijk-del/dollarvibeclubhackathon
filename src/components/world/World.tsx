@@ -616,7 +616,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
       const ent = engineApiRef.current?.entrance;
       if (!el || !ent) return;
       const d = ent.door();
-      const sp = worldToStagePx(d.x, d.y - 0.62, d.z);
+      const sp = worldToStagePx(d.x, d.y - 0.78, d.z);
       const s = camera.worldToScreen(sp.x, sp.y);
       const pad = 12;
       const r = el.getBoundingClientRect();
