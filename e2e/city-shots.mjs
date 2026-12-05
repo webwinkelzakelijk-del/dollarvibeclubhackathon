@@ -76,37 +76,48 @@ async function run(name, viewport, phone) {
   const zoom = async (steps) => {
     // wheel on both (the phone HUD has no zoom buttons; the map takes wheel events on touch devices too)
     await page.mouse.move(vp.width / 2, vp.height / 2);
-    for (let i = 0; i < steps; i++) {
-      await page.mouse.wheel(0, -260);
+    for (let i = 0; i < Math.abs(steps); i++) {
+      await page.mouse.wheel(0, steps > 0 ? -260 : 260);
       await page.waitForTimeout(160);
     }
     await page.waitForTimeout(1300);
   };
-  await zoom(2);
+  await zoom(1);
   await shot("3-city-mid");
   await zoom(2);
   await shot("4-city-close");
 
-  // 3. hover owner card (desktop: mouse; phone: none, skip)
-  const overlays = page.locator(".vt-tile-overlay");
-  const n = await overlays.count();
-  let target = null;
-  for (let i = 0; i < n; i++) {
-    const b = await overlays.nth(i).boundingBox();
-    if (b && b.x > 40 && b.y > 60 && b.x + b.width < vp.width - 40 && b.y + b.height < vp.height - 60) {
-      target = { b, slug: await overlays.nth(i).getAttribute("data-slug") };
-      break;
-    }
+  // 3. hover owner card: find a brand building the visitor can SEE (canvas on top, the map's own pick names a brand)
+  const findBrand = () =>
+    page.evaluate(({ w, h }) => {
+      const pick = window.__vt3d?.pick;
+      if (!pick) return null;
+      let best = null;
+      for (let j = 2; j < 18; j++)
+        for (let i = 2; i < 18; i++) {
+          const x = (i / 20) * w;
+          const y = (j / 20) * h;
+          if (!document.elementFromPoint(x, y)?.matches?.("canvas")) continue;
+          const s = pick(x, y);
+          if (!s || s === "__hub") continue;
+          const d = Math.hypot(x - w / 2, y - h / 2);
+          if (!best || d < best.d) best = { x, y, slug: s, d };
+        }
+      return best;
+    }, { w: vp.width, h: vp.height });
+  let target = await findBrand();
+  for (let i = 0; i < 4 && !target; i++) {
+    await zoom(-1);
+    target = await findBrand();
   }
-  if (!target && n) target = { b: await overlays.first().boundingBox(), slug: await overlays.first().getAttribute("data-slug") };
   summary[`${name}.room`] = target?.slug ?? null;
-  if (!target?.b) {
-    errors.push(`${name}: no room overlay on screen`);
+  if (!target) {
+    errors.push(`${name}: no brand building visible`);
     await ctx.close();
     return;
   }
-  const px = target.b.x + target.b.width / 2;
-  const py = target.b.y + target.b.height * 0.7;
+  const px = target.x;
+  const py = target.y;
   if (!phone) {
     await page.mouse.move(px - 20, py - 20);
     await page.mouse.move(px, py, { steps: 4 });
