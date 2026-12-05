@@ -61,6 +61,9 @@ else
   echo "→ staged working tree at $(git rev-parse --short HEAD) (+${dirty} uncommitted changes)"
 fi
 
+# Not needed at runtime: docs/screenshots, art sources, e2e tooling. Keeps uploads small and fast.
+rm -rf "$STAGE/docs" "$STAGE/art" "$STAGE/e2e"
+
 # Next 16 needs Node >= 20.9; pin Nixpacks to Node 22 if package.json does not say.
 node -e '
   const f=process.argv[1],fs=require("fs");const p=JSON.parse(fs.readFileSync(f,"utf8"));
