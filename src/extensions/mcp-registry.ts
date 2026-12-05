@@ -1,10 +1,11 @@
 import "server-only";
 import type { McpToolExtension } from "./types";
 import { tools as game } from "./mcp/game";
+import { tools as city } from "./mcp/city";
 import { tools as launches } from "./mcp/launches";
 import { tools as discovery } from "./mcp/discovery";
 import { tools as share } from "./mcp/share";
 import { tools as community } from "./mcp/community";
 
 /** Extra MCP tools from feature lanes. Lane A's MCP server must register all of these. */
-export const MCP_TOOL_EXTENSIONS: McpToolExtension[] = [...launches, ...discovery, ...community, ...share, ...game];
+export const MCP_TOOL_EXTENSIONS: McpToolExtension[] = [...city, ...launches, ...discovery, ...community, ...share, ...game];

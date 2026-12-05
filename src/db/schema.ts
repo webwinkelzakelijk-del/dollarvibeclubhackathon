@@ -119,11 +119,25 @@ export const roomVersions = pgTable("room_versions", {
   mainframe: jsonb("mainframe").$type<Mainframe>().notNull(),
   profile: jsonb("profile").$type<Profile>().notNull(),
   adminNote: text("admin_note"),
+  /** sha256 (16 hex) of the art bytes — cache-busting key for immutable art URLs. */
+  artHash: text("art_hash"),
   createdAt: ts("created_at").notNull().defaultNow(),
   submittedAt: ts("submitted_at"),
   reviewedAt: ts("reviewed_at"),
   reviewedBy: text("reviewed_by"),
 });
+
+export const artThumbs = pgTable(
+  "art_thumbs",
+  {
+    versionId: text("version_id").notNull(),
+    width: integer("width").notNull(),
+    artHash: text("art_hash").notNull(),
+    png: bytea("png").notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.versionId, t.width] })],
+);
 
 export const votes = pgTable(
   "votes",
@@ -147,3 +161,54 @@ export const events = pgTable("events", {
 export type User = typeof users.$inferSelect;
 export type Room = typeof rooms.$inferSelect;
 export type RoomVersion = typeof roomVersions.$inferSelect;
+
+/* ----------------------- Lane D2 — business layer (0401_d_business) ---------------------- */
+
+export type PlanId = "starter" | "pro" | "flagship";
+
+export const subscriptions = pgTable("subscriptions", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull(),
+  plan: text("plan").$type<PlanId>().notNull(),
+  status: text("status").$type<"active" | "cancelled">().notNull().default("active"),
+  startedAt: ts("started_at").notNull().defaultNow(),
+  cancelledAt: ts("cancelled_at"),
+  simulated: boolean("simulated").notNull().default(true),
+  customDomain: text("custom_domain"),
+});
+
+export const plotRequests = pgTable("plot_requests", {
+  roomId: text("room_id").primaryKey(),
+  userId: text("user_id").notNull(),
+  versionId: text("version_id"),
+  x: integer("x").notNull(),
+  y: integer("y").notNull(),
+  size: integer("size").notNull().default(1),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+export type AnalyticsKind = "map_view" | "enter" | "profile_open" | "cta_click" | "website_click" | "share";
+
+export const analyticsEvents = pgTable("analytics_events", {
+  id: serial("id").primaryKey(),
+  roomId: text("room_id").notNull(),
+  kind: text("kind").$type<AnalyticsKind>().notNull(),
+  clientHash: text("client_hash"),
+  ref: text("ref"),
+  isDemo: boolean("is_demo").notNull().default(false),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+export const leads = pgTable("leads", {
+  id: text("id").primaryKey(),
+  roomId: text("room_id").notNull(),
+  name: text("name").notNull(),
+  email: text("email").notNull(),
+  message: text("message").notNull().default(""),
+  status: text("status").$type<"new" | "contacted">().notNull().default("new"),
+  isDemo: boolean("is_demo").notNull().default(false),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
+export type Subscription = typeof subscriptions.$inferSelect;
+export type Lead = typeof leads.$inferSelect;

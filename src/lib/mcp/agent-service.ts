@@ -8,6 +8,7 @@ import { BrandSchema, MainframeSchema, ProfileSchema } from "@/lib/profile";
 import { ART_RULES, FLOOR, FLOOR_POLYGON, PALETTE, PLAZA_CELLS, ROOM_CANVAS, SLAB_HEIGHT } from "@/lib/room-template";
 import { getRoomByOwner, getVersionForViewer, listLiveRooms, listVersionsForOwner, openSlots } from "@/lib/rooms";
 import { EXAMPLE_BRAND, EXAMPLE_ROOM, ISO_HELPER } from "./example-room";
+import { listKits } from "@/lib/room-kits";
 
 /**
  * Shared "agent gateway" logic for the MCP server and the /api/v1 REST API,
@@ -97,7 +98,7 @@ export async function getStatus(userIn: User, origin: string) {
     );
   }
   if (!latest) {
-    next.push("Call get_room_brief, then interview the owner with the profile questions (one or two at a time), design the SVG room, check it with preview_room, and save it with create_room_draft.");
+    next.push("Interview the owner with the profile questions from get_room_brief (one or two at a time), including brand colours. FASTEST PATH: list_room_kits, pick the kit that fits their business, then create_room_from_kit { kit, profile } for a polished on-brand room in one call. Or design a custom SVG (preview_room, then create_room_draft).");
   } else {
     switch (latest.status) {
       case "draft":
@@ -228,7 +229,12 @@ export function roomBrief(origin: string) {
       example: EXAMPLE_PROFILE,
     },
     example: { svg: EXAMPLE_ROOM.svg, mainframe: EXAMPLE_ROOM.mainframe },
+    fastestPath: {
+      how: "Pick a ready-made kit: list_room_kits (MCP) or GET /api/v1/kits, then create_room_from_kit { kit, profile } (MCP) or POST /api/v1/drafts { kit, profile } (REST). The kit draws a premium branded glass pavilion in profile.brand colours with the name on the sign and the kiosk mainframe set. No drawing needed.",
+      kits: listKits().map((k) => ({ id: k.id, name: k.name, suits: k.industries })),
+    },
     workflow: [
+      "0. Fastest path: pick a kit (see fastestPath) after the interview. The steps below are for a custom design.",
       "1. get_status: check membership + existing drafts.",
       "2. Interview the owner with profile.questions (a couple at a time). Never invent facts, metrics or contact details.",
       "3. Design the room as SVG on the template: a branded pavilion or storefront on the floor diamond, fittings that say what the business is, the name on a sign in the brand colour, and the mainframe.",

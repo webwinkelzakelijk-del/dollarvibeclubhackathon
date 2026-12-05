@@ -1,0 +1,520 @@
+/* Lane I (share) UI. Visual language: ink #10151D, chalk #F4F1E9, signs #F2C06B, screens #72C6BD, shadow #566675. */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(6, 9, 13, 0.72); /* no backdrop-filter: it animates in, and blur is costly on phones */
+  animation: fadeIn 160ms ease-out both;
+  pointer-events: auto;
+}
+@media (min-width: 640px) {
+  .backdrop {
+    align-items: center;
+    padding: 24px;
+  }
+}
+
+.sheet {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  max-height: min(88dvh, 860px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: #f4f1e9;
+  background:
+    radial-gradient(120% 80% at 0% 0%, rgba(114, 198, 189, 0.08), transparent 60%),
+    #121922;
+  border: 1.5px solid rgba(244, 241, 233, 0.18);
+  border-bottom: 0;
+  border-radius: 22px 22px 0 0;
+  box-shadow: 0 -18px 60px rgba(0, 0, 0, 0.5);
+  padding: 18px 18px calc(18px + env(safe-area-inset-bottom));
+  animation: sheetUp 260ms cubic-bezier(0.2, 0.9, 0.25, 1.05) both;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+.sheetWide {
+  max-width: 760px;
+}
+@media (min-width: 640px) {
+  .sheet {
+    border-bottom: 1.5px solid rgba(244, 241, 233, 0.18);
+    border-radius: 22px;
+    padding: 22px;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
+    animation-name: popIn;
+  }
+}
+
+.grabber {
+  width: 42px;
+  height: 4px;
+  border-radius: 4px;
+  background: rgba(244, 241, 233, 0.25);
+  margin: -6px auto 12px;
+}
+@media (min-width: 640px) {
+  .grabber {
+    display: none;
+  }
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.kicker {
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #f2c06b;
+}
+.title {
+  font-size: 20px;
+  font-weight: 650;
+  line-height: 1.2;
+  margin-top: 2px;
+}
+.close {
+  margin-left: auto;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  color: #f4f1e9;
+  border: 1.5px solid rgba(244, 241, 233, 0.16);
+  background: transparent;
+  cursor: pointer;
+  transition: background 140ms, transform 140ms;
+}
+.close:hover {
+  background: rgba(244, 241, 233, 0.08);
+}
+.close:active {
+  transform: scale(0.94);
+}
+
+/* buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(244, 241, 233, 0.22);
+  background: rgba(244, 241, 233, 0.04);
+  color: #f4f1e9;
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 140ms, border-color 140ms, transform 120ms;
+  -webkit-tap-highlight-color: transparent;
+}
+.btn:hover {
+  background: rgba(244, 241, 233, 0.09);
+  border-color: rgba(244, 241, 233, 0.4);
+}
+.btn:active {
+  transform: scale(0.97);
+}
+.btn:focus-visible,
+.close:focus-visible,
+.target:focus-visible,
+.hudBtn:focus-visible,
+.seg button:focus-visible {
+  outline: 2px solid #72c6bd;
+  outline-offset: 2px;
+}
+.btn[disabled] {
+  opacity: 0.5;
+  cursor: default;
+}
+.primary {
+  background: #f2c06b;
+  border-color: #f2c06b;
+  color: #10151d;
+}
+.primary:hover {
+  background: #f6cf8a;
+  border-color: #f6cf8a;
+}
+.ok {
+  border-color: #72c6bd;
+  color: #72c6bd;
+}
+.ok svg {
+  animation: tick 260ms ease-out both;
+}
+
+/* share targets grid */
+.targets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.target {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 12px 4px 10px;
+  border-radius: 16px;
+  border: 1.5px solid rgba(244, 241, 233, 0.12);
+  background: rgba(244, 241, 233, 0.03);
+  color: #f4f1e9;
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 550;
+  transition: transform 140ms, background 140ms, border-color 140ms;
+  animation: rise 300ms ease-out both;
+}
+.target:hover {
+  background: rgba(244, 241, 233, 0.08);
+  border-color: rgba(242, 192, 107, 0.6);
+  transform: translateY(-2px);
+}
+.targetIcon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: #10151d;
+  border: 1.5px solid rgba(244, 241, 233, 0.3);
+}
+
+.field {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(244, 241, 233, 0.16);
+  background: #0c1117;
+  color: #f4f1e9;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 13px;
+}
+.code {
+  display: block;
+  width: 100%;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(244, 241, 233, 0.14);
+  background: #0b1016;
+  color: #cfe9e5;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-all;
+  resize: none;
+}
+.label {
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(244, 241, 233, 0.7);
+  margin: 16px 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hint {
+  font-size: 12.5px;
+  color: rgba(244, 241, 233, 0.6);
+  line-height: 1.45;
+}
+
+/* segmented control */
+.seg {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 13px;
+  background: #0c1117;
+  border: 1.5px solid rgba(244, 241, 233, 0.12);
+}
+.seg button {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 0;
+  background: transparent;
+  color: rgba(244, 241, 233, 0.7);
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+}
+.seg button[aria-pressed="true"] {
+  background: rgba(244, 241, 233, 0.12);
+  color: #f4f1e9;
+}
+
+/* QR */
+.qrWrap {
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  border-radius: 20px;
+  background: rgba(244, 241, 233, 0.04);
+  border: 1.5px dashed rgba(244, 241, 233, 0.2);
+}
+.qr {
+  width: min(64vw, 260px);
+  aspect-ratio: 1;
+  animation: popIn 320ms cubic-bezier(0.2, 0.9, 0.25, 1.1) both;
+}
+.qr svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: 14px;
+}
+
+/* snapshot */
+.shot {
+  position: relative;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1.5px solid rgba(244, 241, 233, 0.16);
+  background: #0c1117;
+  aspect-ratio: var(--ar, 16 / 10);
+  max-height: 56dvh;
+  margin: 0 auto;
+}
+.shot img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  animation: develop 520ms ease-out both;
+}
+.shimmer {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 20%, rgba(244, 241, 233, 0.07) 40%, transparent 60%) #0c1117;
+  background-size: 220% 100%;
+  animation: shimmer 1.2s linear infinite;
+}
+.flash {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: #f4f1e9;
+  pointer-events: none;
+  animation: flash 420ms ease-out both;
+}
+.shotLabel {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 13px;
+  color: rgba(244, 241, 233, 0.65);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.spin {
+  animation: spin 900ms linear infinite;
+}
+
+/* embed preview */
+.preview {
+  border-radius: 18px;
+  padding: 14px;
+  background:
+    repeating-linear-gradient(45deg, rgba(244, 241, 233, 0.025) 0 10px, transparent 10px 20px),
+    #0b1016;
+  border: 1.5px solid rgba(244, 241, 233, 0.12);
+}
+.preview iframe {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 16px;
+  transition: height 200ms ease;
+}
+
+/* HUD */
+.hud {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: auto;
+}
+.hudBtn {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  color: #f4f1e9;
+  background: rgba(16, 21, 29, 0.86);
+  backdrop-filter: blur(6px);
+  border: 1.5px solid rgba(244, 241, 233, 0.28);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  transition: transform 140ms, border-color 140ms, background 140ms;
+  -webkit-tap-highlight-color: transparent;
+}
+.hudBtn:hover {
+  border-color: #f2c06b;
+  color: #f2c06b;
+}
+.hudBtn:active {
+  transform: scale(0.94);
+}
+.hudBtn .tip {
+  position: absolute;
+  right: calc(100% + 10px);
+  top: 50%;
+  transform: translateY(-50%) translateX(4px);
+  opacity: 0;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: #10151d;
+  border: 1px solid rgba(244, 241, 233, 0.2);
+  color: #f4f1e9;
+  pointer-events: none;
+  transition: opacity 140ms, transform 140ms;
+}
+@media (hover: hover) {
+  .hudBtn:hover .tip {
+    opacity: 1;
+    transform: translateY(-50%) translateX(0);
+  }
+}
+.shutter {
+  transform-origin: 50% 55%;
+}
+.hudBtn:hover .shutter {
+  animation: shutter 500ms ease-in-out;
+}
+
+/* profile actions */
+.actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.actions .btn {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 12px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.row > * {
+  flex: 1 1 auto;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes sheetUp {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+}
+@keyframes popIn {
+  from {
+    transform: translateY(10px) scale(0.97);
+    opacity: 0;
+  }
+}
+@keyframes rise {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+}
+@keyframes tick {
+  from {
+    transform: scale(0.4) rotate(-20deg);
+    opacity: 0;
+  }
+}
+@keyframes shimmer {
+  to {
+    background-position: -120% 0;
+  }
+}
+@keyframes develop {
+  from {
+    opacity: 0;
+    transform: scale(1.03);
+  }
+}
+@keyframes flash {
+  from {
+    opacity: 0.75;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes shutter {
+  40% {
+    transform: scale(0.82);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop,
+  .sheet,
+  .target,
+  .qr,
+  .shot img,
+  .ok svg,
+  .flash {
+    animation: none !important;
+  }
+  .shimmer {
+    animation: none;
+  }
+  .spin,
+  .hudBtn:hover .shutter {
+    animation: none;
+  }
+  .target,
+  .hudBtn,
+  .btn {
+    transition: none;
+  }
+  .target:hover {
+    transform: none;
+  }
+}

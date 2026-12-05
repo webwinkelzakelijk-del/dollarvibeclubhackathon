@@ -1,0 +1,96 @@
+{
+  "note": "Sheet px = room-canvas px (draw at 0.5 at TILE_W=256, like room art). decor@2x.webp has every value x2. (ax, ay) = foot point inside the sprite.",
+  "scale": 1,
+  "width": 512,
+  "height": 356,
+  "sprites": {
+    "bench": {
+      "x": 392,
+      "y": 0,
+      "w": 115,
+      "h": 123,
+      "ax": 57,
+      "ay": 97
+    },
+    "bollard-lit": {
+      "x": 170,
+      "y": 235,
+      "w": 45,
+      "h": 75,
+      "ax": 22,
+      "ay": 68
+    },
+    "flower-bed": {
+      "x": 52,
+      "y": 235,
+      "w": 118,
+      "h": 92,
+      "ax": 59,
+      "ay": 62
+    },
+    "lamp": {
+      "x": 283,
+      "y": 0,
+      "w": 53,
+      "h": 185,
+      "ax": 14,
+      "ay": 177
+    },
+    "lamp-lit": {
+      "x": 208,
+      "y": 0,
+      "w": 75,
+      "h": 195,
+      "ax": 14,
+      "ay": 187
+    },
+    "person-1": {
+      "x": 0,
+      "y": 235,
+      "w": 26,
+      "h": 121,
+      "ax": 13,
+      "ay": 114
+    },
+    "person-2": {
+      "x": 26,
+      "y": 235,
+      "w": 26,
+      "h": 121,
+      "ax": 13,
+      "ay": 114
+    },
+    "person-walk-1": {
+      "x": 336,
+      "y": 0,
+      "w": 28,
+      "h": 136,
+      "ax": 14,
+      "ay": 124
+    },
+    "person-walk-2": {
+      "x": 364,
+      "y": 0,
+      "w": 28,
+      "h": 136,
+      "ax": 14,
+      "ay": 124
+    },
+    "tree-a": {
+      "x": 0,
+      "y": 0,
+      "w": 118,
+      "h": 235,
+      "ax": 59,
+      "ay": 205
+    },
+    "tree-b": {
+      "x": 118,
+      "y": 0,
+      "w": 90,
+      "h": 202,
+      "ax": 45,
+      "ay": 183
+    }
+  }
+}
