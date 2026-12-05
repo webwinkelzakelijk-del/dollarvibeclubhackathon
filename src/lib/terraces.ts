@@ -313,7 +313,7 @@ export function levelCount(rooms: Pick<LiveRoom, "x" | "y">[]): number {
   }
   let full = true;
   for (let i = levelStart(top); i < levelStart(top + 1); i++) if (!taken.has(i)) full = false;
-  return Math.max(top + 1 + (full ? 1 : 0), 4);
+  return Math.max(top + 1 + (full ? 1 : 0), 3);
 }
 
 /** Every storefront to draw: occupied units + available units on all built levels. */
@@ -361,12 +361,11 @@ export function terraceDome(rooms: Pick<LiveRoom, "x" | "y">[]) {
   return { x0, z0, x1, z1, cx, cz, R, scaleY, baseY };
 }
 
-/** Default camera frame: the whole dome with the mall inside it (zoom in to read the shops). */
+/** Default camera frame: the mall itself fills the screen (dome edge just off-screen; zoom out for the whole dome). */
 export function terraceFrame(rooms: Pick<LiveRoom, "x" | "y">[]): { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } } {
-  // a box whose projection hugs the dome's silhouette (its XZ corners lie on the ring)
   const d = terraceDome(rooms);
-  const h = d.R / Math.SQRT2;
-  return { min: { x: d.cx - h, y: d.baseY, z: d.cz - h }, max: { x: d.cx + h, y: d.baseY + d.R * d.scaleY * 0.82, z: d.cz + h } };
+  const top = levelCount(rooms) - 1;
+  return { min: { x: d.x0 + 0.6, y: 0, z: d.z0 + 0.6 }, max: { x: d.x1 - 0.3, y: levelY(top) + TERRACE.ceiling, z: d.z1 - 0.3 } };
 }
 
 /* ------------------------------------------------------------------ admin helpers */
