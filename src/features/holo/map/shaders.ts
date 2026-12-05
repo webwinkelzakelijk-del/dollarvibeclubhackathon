@@ -6,6 +6,7 @@
 import * as THREE from "three";
 import { CITY_HEX } from "./palette";
 import { MAP_HALF } from "./district";
+import { CLOUD_FIELD_GLSL } from "../clouds/glsl";
 
 export const TILE = 300; // divides MAP_HALF: the reveal tiles end exactly at the slab rim
 export const TILE_DROP = 70;
@@ -25,6 +26,11 @@ export type SharedUniforms = {
   uViewportH: THREE.IUniform<number>;
   /** C-2 cursor light on the ground: x, z, radius (m), strength 0..1 */
   uCursor: THREE.IUniform<THREE.Vector4>;
+  /** C-8 cloud field (clouds/glsl.ts): noise texture, params (z = ground shadow strength, 0 = off), wind, slab */
+  uCloudTex: THREE.IUniform<THREE.Texture | null>;
+  uCloud: THREE.IUniform<THREE.Vector4>;
+  uCloudWind: THREE.IUniform<THREE.Vector4>;
+  uCloudBox: THREE.IUniform<THREE.Vector4>;
 };
 
 export function createSharedUniforms(): SharedUniforms {
@@ -42,6 +48,10 @@ export function createSharedUniforms(): SharedUniforms {
     uRoadGain: { value: 1 },
     uViewportH: { value: 900 },
     uCursor: { value: new THREE.Vector4(0, 0, 100, 0) },
+    uCloudTex: { value: null },
+    uCloud: { value: new THREE.Vector4(1 / 2400, 0.5, 0, 1700) },
+    uCloudWind: { value: new THREE.Vector4() },
+    uCloudBox: { value: new THREE.Vector4(1500, 1850, MAP_HALF, 0) },
   };
 }
 
@@ -114,6 +124,7 @@ void main() {
 
 export const TERRAIN_FRAG = /* glsl */ `
 ${HOLO_COMMON}
+${CLOUD_FIELD_GLSL}
 uniform sampler2D uData;
 uniform float uMapHalf;
 uniform float uTexel;
@@ -215,6 +226,8 @@ void main() {
   // skirts (visible while tiles rise)
   if (vSkirt > 0.001) col = uDeep * 0.35 + uGlow * 0.08 * (1.0 - vSkirt) * flash;
 
+  // C-8: very soft drifting cloud shadows (off until the clouds mount; tiers 2+)
+  col *= 1.0 - holoCloudShadow(vWorld.xz) * (1.0 - water * 0.5);
   col *= smoothstep(0.0, 0.55, vProg);
   float a = holoAtmos(vWorld);
   gl_FragColor = vec4(mix(uFogColor, col, a), 1.0);
