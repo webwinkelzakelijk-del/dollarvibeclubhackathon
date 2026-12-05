@@ -982,6 +982,13 @@ function Compose({
       </>
     );
   }
+  // wait for the inbox before offering a composer: an existing conversation replaces this view (no lost text)
+  if (view.to && !data)
+    return (
+      <div className="vtm-scroll">
+        <Skeleton />
+      </div>
+    );
   const title = view.roomSlug ? `Message the owner` : `Message ${view.toName ?? `@${view.to}`}`;
   return (
     <>
