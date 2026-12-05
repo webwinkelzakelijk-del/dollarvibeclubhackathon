@@ -1,0 +1,614 @@
+"""
+Vibe Tribe shared Blender scene builder.
+
+ONE camera, ONE sun, ONE world and ONE toon/ink look for every asset.
+Every room script imports this module, calls `begin()`, builds props with the
+helpers below, then calls `finish(slug)` which renders the PNG and writes the
+anchors JSON (projected 2D positions the SVG overlays animate on top of).
+
+World units: one room tile is TILE x TILE (4 x 4) units, centred on the origin.
+  x = -2 edge -> upper-left floor edge on screen, y = +2 edge -> upper-right edge.
+  Back corner (-2, +2) is the diamond's TOP vertex, front corner (+2, -2) the BOTTOM.
+Camera: orthographic, rotation (60, 0, 45) -> true 2:1 dimetric.
+Canvas: 512 x 512 canvas units (rendered at RENDER_SCALE x for crispness).
+Floor diamond: top (256,256) right (512,384) bottom (256,512) left (0,384).
+Light: from the upper-left of the screen; shadows fall down-right (world +X).
+"""
+import bpy
+import bmesh
+import json
+import math
+import os
+import sys
+from mathutils import Vector, Matrix
+from bpy_extras.object_utils import world_to_camera_view
+
+TILE = 4.0
+CANVAS = 512            # canvas units for one room
+RENDER_SCALE = 2        # rendered pixels per canvas unit
+SQRT2 = math.sqrt(2.0)
+
+# ---------------------------------------------------------------- palette ----
+def hex_rgb(h):
+    h = h.lstrip("#")
+    srgb = [int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4)]
+    # sRGB -> linear (Blender colour sockets are scene-linear)
+    return tuple(c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in srgb)
+
+
+PAL = {
+    "canvas": "#10151D",
+    "outline": "#F4F1E9",
+    "signs": "#F2C06B",
+    "screens": "#72C6BD",
+    "shadows": "#566675",
+    "ink": "#141B26",
+    "floor": "#2A3442",
+    "floor2": "#323E4E",
+    "wall": "#3A4658",
+    "wood": "#9A6B47",
+    "wood_dark": "#6E4A33",
+    "metal": "#8A97A6",
+    "dark": "#1E2632",
+    "cream": "#E9E2D0",
+    "plant": "#5FA36A",
+    "plant_dark": "#3F7A4E",
+    "pot": "#C7744F",
+    "red": "#E2574C",
+    "pink": "#E98AA8",
+    "blue": "#4E7FD1",
+    "purple": "#8D6BD6",
+    "orange": "#F08A3C",
+}
+
+ARGS = {}
+
+
+def parse_args():
+    argv = sys.argv
+    if "--" in argv:
+        rest = argv[argv.index("--") + 1:]
+        for i in range(0, len(rest) - 1, 2):
+            ARGS[rest[i].lstrip("-")] = rest[i + 1]
+    return ARGS
+
+
+# ------------------------------------------------------------------ setup ----
+STATE = {"anchors": {}, "mainframe": [], "tiles": 1, "mats": {}, "mask": []}
+
+
+def begin(tiles=1, floor=True, floor_style="planks", floor_colors=None):
+    """Reset the scene and build the shared camera, lights, world and render settings.
+    tiles=1 -> 512 canvas room; tiles=2 -> 1024 canvas plaza (2x2 tiles)."""
+    parse_args()
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    STATE["anchors"] = {}
+    STATE["mainframe"] = []
+    STATE["mask"] = []
+    STATE["tiles"] = tiles
+    STATE["mats"] = {}
+    sc = bpy.context.scene
+    sc.unit_settings.system = "METRIC"
+
+    # --- render
+    sc.render.engine = "BLENDER_EEVEE"
+    px = CANVAS * tiles * RENDER_SCALE
+    if "res" in ARGS:
+        px = int(ARGS["res"])
+    sc.render.resolution_x = px
+    sc.render.resolution_y = px
+    sc.render.resolution_percentage = 100
+    sc.render.film_transparent = True
+    sc.render.image_settings.file_format = "PNG"
+    sc.render.image_settings.color_mode = "RGBA"
+    sc.render.image_settings.color_depth = "8"
+    sc.render.filter_size = 1.0
+    sc.view_settings.view_transform = "Standard"
+    sc.view_settings.look = "None"
+    sc.view_settings.exposure = 0.0
+    sc.view_settings.gamma = 1.0
+    ee = sc.eevee
+    ee.taa_render_samples = 32
+    for attr, val in (("use_shadows", True), ("shadow_ray_count", 2), ("shadow_step_count", 8),
+                      ("use_raytracing", False), ("shadow_resolution_scale", 1.0)):
+        if hasattr(ee, attr):
+            try:
+                setattr(ee, attr, val)
+            except Exception:
+                pass
+
+    # --- world: deep night blue ambient (kept low; toon ramp does the rest)
+    world = bpy.data.worlds.new("VT_World")
+    sc.world = world
+    world.use_nodes = True
+    bg = world.node_tree.nodes.get("Background")
+    bg.inputs[0].default_value = (*hex_rgb("#2B3A55"), 1)
+    bg.inputs[1].default_value = 0.6
+
+    # --- camera
+    cam_data = bpy.data.cameras.new("VT_Cam")
+    cam_data.type = "ORTHO"
+    cam_data.ortho_scale = TILE * tiles * SQRT2
+    cam_data.clip_start = 0.1
+    cam_data.clip_end = 200
+    cam = bpy.data.objects.new("VT_Cam", cam_data)
+    sc.collection.objects.link(cam)
+    rot = (math.radians(60), 0.0, math.radians(45))
+    cam.rotation_euler = rot
+    m = cam.rotation_euler.to_matrix()
+    up = m @ Vector((0, 1, 0))
+    fwd = m @ Vector((0, 0, -1))
+    # The floor centre sits 1/4 canvas below the image centre -> shift camera up.
+    offset = cam_data.ortho_scale * 0.25
+    cam.location = up * offset - fwd * 60.0
+    sc.camera = cam
+
+    # --- sun: from the screen's upper-left, shadows fall down-right (world +X)
+    sun_d = bpy.data.lights.new("VT_Sun", "SUN")
+    sun_d.energy = 3.2
+    sun_d.color = hex_rgb("#DCE6FF")
+    sun_d.angle = math.radians(2.0)
+    sun = bpy.data.objects.new("VT_Sun", sun_d)
+    sc.collection.objects.link(sun)
+    direction = Vector((1.0, 0.55, -1.1)).normalized()
+    sun.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
+    # shadowless fill from the front-left so left-facing sides read as a mid tone
+    fill_d = bpy.data.lights.new("VT_Fill", "SUN")
+    fill_d.energy = 0.6
+    fill_d.color = hex_rgb("#C9D6FF")
+    fill_d.use_shadow = False
+    fill = bpy.data.objects.new("VT_Fill", fill_d)
+    sc.collection.objects.link(fill)
+    fill.rotation_euler = Vector((-1.0, 0.35, -0.15)).normalized().to_track_quat("-Z", "Y").to_euler()
+
+    # --- Freestyle ink lines
+    sc.render.use_freestyle = True
+    sc.render.line_thickness_mode = "ABSOLUTE"
+    sc.render.line_thickness = 1.0
+    vl = sc.view_layers[0]
+    vl.use_freestyle = True
+    fs = vl.freestyle_settings
+    fs.crease_angle = math.radians(121)
+    fs.use_culling = False
+    for ls in list(fs.linesets):
+        fs.linesets.remove(ls)
+    # (lines are configured in _setup_lines once collections exist)
+
+    # collections: props get lines, "noline" collection does not
+    props = bpy.data.collections.new("VT_Props")
+    sc.collection.children.link(props)
+    noline = bpy.data.collections.new("VT_NoLine")
+    sc.collection.children.link(noline)
+    STATE["props"] = props
+    STATE["noline"] = noline
+    _setup_lines()
+
+    if floor:
+        make_floor(tiles, floor_style, floor_colors)
+    return sc
+
+
+def _setup_lines():
+    sc = bpy.context.scene
+    fs = sc.view_layers[0].freestyle_settings
+    S = RENDER_SCALE
+
+    def lineset(name, color, thick, **sel):
+        ls = fs.linesets.new(name)
+        ls.select_by_visibility = True
+        ls.visibility = "VISIBLE"
+        ls.select_by_edge_types = True
+        ls.select_by_collection = True
+        ls.collection = STATE["props"]
+        ls.collection_negation = "INCLUSIVE"
+        for k in ("select_silhouette", "select_border", "select_crease", "select_external_contour",
+                  "select_material_boundary", "select_contour", "select_suggestive_contour",
+                  "select_ridge_valley", "select_edge_mark"):
+            setattr(ls, k, False)
+        for k, v in sel.items():
+            setattr(ls, k, v)
+        st = ls.linestyle
+        st.color = hex_rgb(color)
+        st.thickness = thick * S
+        st.thickness_position = "CENTER"
+        st.caps = "ROUND"
+        st.chaining = "PLAIN"
+        st.use_chaining = True
+        return ls
+
+    lineset("ink", "#151B25", 1.5, select_silhouette=True, select_border=True, select_crease=True,
+            select_material_boundary=False, select_edge_mark=True)
+    lineset("rim", PAL["outline"], 2.0, select_external_contour=True)
+
+
+# --------------------------------------------------------------- materials ---
+def toon(name, color, shade=0.52, tint="#3B4A6B", spec=False):
+    """Flat 3-band toon material: lit / mid / shadow, shadow tinted night-blue."""
+    key = ("toon", name)
+    if key in STATE["mats"]:
+        return STATE["mats"][key]
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    diff = nt.nodes.new("ShaderNodeBsdfDiffuse")
+    diff.inputs["Color"].default_value = (1, 1, 1, 1)
+    s2r = nt.nodes.new("ShaderNodeShaderToRGB")
+    nt.links.new(diff.outputs[0], s2r.inputs[0])
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.interpolation = "CONSTANT"
+    els = ramp.color_ramp.elements
+    els[0].position = 0.0
+    els[0].color = (0, 0, 0, 1)
+    els[1].position = 0.12
+    els[1].color = (0.5, 0.5, 0.5, 1)
+    e = els.new(0.30)
+    e.color = (0.78, 0.78, 0.78, 1)
+    e = els.new(0.50)
+    e.color = (1, 1, 1, 1)
+    nt.links.new(s2r.outputs["Color"], ramp.inputs["Fac"])
+    base = hex_rgb(color)
+    shadow_c = tuple(b * shade * 0.75 + t * 0.25 for b, t in zip(base, hex_rgb(tint)))
+    mix = nt.nodes.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    mix.blend_type = "MIX"
+    mix.inputs[6].default_value = (*shadow_c, 1)
+    mix.inputs[7].default_value = (*base, 1)
+    nt.links.new(ramp.outputs["Color"], mix.inputs[0])
+    # warm practical light leaks in a little: add light colour * small factor
+    em = nt.nodes.new("ShaderNodeEmission")
+    em.inputs["Strength"].default_value = 1.0
+    nt.links.new(mix.outputs[2], em.inputs["Color"])
+    nt.links.new(em.outputs[0], out.inputs["Surface"])
+    STATE["mats"][key] = mat
+    return mat
+
+
+def emit(name, color, strength=1.0):
+    """Unlit emissive material (screens, bulbs, signs)."""
+    key = ("emit", name)
+    if key in STATE["mats"]:
+        return STATE["mats"][key]
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    em = nt.nodes.new("ShaderNodeEmission")
+    em.inputs["Color"].default_value = (*hex_rgb(color), 1)
+    em.inputs["Strength"].default_value = strength
+    nt.links.new(em.outputs[0], out.inputs["Surface"])
+    STATE["mats"][key] = mat
+    return mat
+
+
+def floor_mat(style, c1, c2, tiles=1):
+    """Toon floor with a procedural plank / flagstone pattern in object space."""
+    mat = toon("VT_Floor", c1, shade=0.6)
+    nt = mat.node_tree
+    mix = [n for n in nt.nodes if n.bl_idname == "ShaderNodeMix"][0]
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    base1 = hex_rgb(c1)
+    base2 = hex_rgb(c2)
+    if style == "planks":
+        mapping = nt.nodes.new("ShaderNodeMapping")
+        mapping.inputs["Scale"].default_value = (1.0, 4.0, 1.0)
+        nt.links.new(tc.outputs["Object"], mapping.inputs["Vector"])
+        tex = nt.nodes.new("ShaderNodeTexBrick")
+        tex.offset = 0.5
+        tex.squash = 1.0
+        tex.inputs["Scale"].default_value = 1.0
+        tex.inputs["Brick Width"].default_value = 1.6
+        tex.inputs["Row Height"].default_value = 1.0
+        tex.inputs["Mortar Size"].default_value = 0.035
+        tex.inputs["Mortar Smooth"].default_value = 0.0
+        nt.links.new(mapping.outputs["Vector"], tex.inputs["Vector"])
+    else:  # flagstones / plaza paving
+        mapping = nt.nodes.new("ShaderNodeMapping")
+        mapping.inputs["Scale"].default_value = (1.0, 1.0, 1.0)
+        nt.links.new(tc.outputs["Object"], mapping.inputs["Vector"])
+        tex = nt.nodes.new("ShaderNodeTexBrick")
+        tex.offset = 0.5
+        tex.inputs["Scale"].default_value = 1.4
+        tex.inputs["Brick Width"].default_value = 1.0
+        tex.inputs["Row Height"].default_value = 0.5
+        tex.inputs["Mortar Size"].default_value = 0.04
+        nt.links.new(mapping.outputs["Vector"], tex.inputs["Vector"])
+    tex.inputs["Color1"].default_value = (*base1, 1)
+    tex.inputs["Color2"].default_value = (*base2, 1)
+    tex.inputs["Mortar"].default_value = (*hex_rgb("#1A212C"), 1)
+    tex.inputs["Bias"].default_value = 0.0
+    # lit colour = brick texture; shadow colour = brick * shade tint
+    shade = nt.nodes.new("ShaderNodeMix")
+    shade.data_type = "RGBA"
+    shade.blend_type = "MULTIPLY"
+    shade.inputs[0].default_value = 1.0
+    nt.links.new(tex.outputs["Color"], shade.inputs[6])
+    shade.inputs[7].default_value = (*hex_rgb("#55628A"), 1)
+    nt.links.new(shade.outputs[2], mix.inputs[6])
+    nt.links.new(tex.outputs["Color"], mix.inputs[7])
+    return mat
+
+
+# ------------------------------------------------------------------ meshes ---
+def _link(obj, lines=True):
+    (STATE["props"] if lines else STATE["noline"]).objects.link(obj)
+    return obj
+
+
+def _mesh_obj(name, bm, mat, lines=True, smooth=False):
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    if smooth:
+        for p in me.polygons:
+            p.use_smooth = True
+    obj = bpy.data.objects.new(name, me)
+    if mat is not None:
+        if isinstance(mat, (list, tuple)):
+            for m in mat:
+                me.materials.append(m)
+        else:
+            me.materials.append(mat)
+    return _link(obj, lines)
+
+
+def make_floor(tiles=1, style="planks", colors=None):
+    c1, c2 = colors or (PAL["floor"], PAL["floor2"])
+    size = TILE * tiles
+    bm = bmesh.new()
+    bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=size / 2)
+    obj = _mesh_obj("VT_Floor", bm, floor_mat(style, c1, c2, tiles), lines=False)
+    return obj
+
+
+def box(name, size, loc=(0, 0, 0), mat=None, rot_z=0.0, lines=True):
+    """Axis box; loc = centre of the BOTTOM face; size = (sx, sy, sz)."""
+    sx, sy, sz = size
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    for v in bm.verts:
+        v.co = Vector((v.co.x * sx, v.co.y * sy, (v.co.z + 0.5) * sz))
+    obj = _mesh_obj(name, bm, mat, lines)
+    obj.location = loc
+    obj.rotation_euler = (0, 0, math.radians(rot_z))
+    return obj
+
+
+def cyl(name, r, h, loc=(0, 0, 0), mat=None, seg=16, r2=None, rot=(0, 0, 0), lines=True, smooth=True):
+    """Cylinder / cone frustum standing on loc (bottom centre). r2 = top radius."""
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=seg,
+                          radius1=r, radius2=r if r2 is None else r2, depth=h)
+    for v in bm.verts:
+        v.co.z += h / 2
+    obj = _mesh_obj(name, bm, mat, lines, smooth=False)
+    if smooth:
+        me = obj.data
+        for p in me.polygons:
+            # smooth the sides only (caps stay flat)
+            p.use_smooth = abs(p.normal.z) < 0.5
+    obj.location = loc
+    obj.rotation_euler = tuple(math.radians(a) for a in rot)
+    return obj
+
+
+def sphere(name, r, loc=(0, 0, 0), mat=None, seg=16, rings=8, scale=(1, 1, 1), lines=True):
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=seg, v_segments=rings, radius=r)
+    obj = _mesh_obj(name, bm, mat, lines, smooth=True)
+    obj.location = loc
+    obj.scale = scale
+    return obj
+
+
+def poly_prism(name, pts, h, loc=(0, 0, 0), mat=None, axis="z", rot_z=0.0, lines=True):
+    """Extrude a 2D polygon (list of (u,v)) by h. axis='z': polygon in XY, extruded up.
+    axis='y': polygon in XZ plane (u=x, v=z), extruded along +y (thickness h, centred)."""
+    bm = bmesh.new()
+    verts = []
+    for u, v in pts:
+        if axis == "z":
+            verts.append(bm.verts.new((u, v, 0)))
+        elif axis == "y":
+            verts.append(bm.verts.new((u, -h / 2, v)))
+        else:  # 'x': polygon in YZ plane (u=y, v=z), extruded along +x
+            verts.append(bm.verts.new((-h / 2, u, v)))
+    f = bm.faces.new(verts)
+    vec = {"z": (0, 0, h), "y": (0, h, 0), "x": (h, 0, 0)}[axis]
+    res = bmesh.ops.extrude_face_region(bm, geom=[f])
+    nv = [g for g in res["geom"] if isinstance(g, bmesh.types.BMVert)]
+    bmesh.ops.translate(bm, verts=nv, vec=vec)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    obj = _mesh_obj(name, bm, mat, lines)
+    obj.location = loc
+    obj.rotation_euler = (0, 0, math.radians(rot_z))
+    return obj
+
+
+def arch_pts(w, h, thick, seg=16):
+    """Outline of a rounded arch (outer minus inner) as a closed polygon in (u,v)."""
+    r_out = w / 2
+    r_in = w / 2 - thick
+    leg_h = h - r_out
+    pts = [(-r_out, 0)]
+    for i in range(seg + 1):
+        a = math.pi - math.pi * i / seg
+        pts.append((r_out * math.cos(a), leg_h + r_out * math.sin(a)))
+    pts.append((r_out, 0))
+    pts.append((r_in, 0))
+    for i in range(seg + 1):
+        a = math.pi * i / seg
+        pts.append((r_in * math.cos(a), leg_h + r_in * math.sin(a)))
+    pts.append((-r_in, 0))
+    return pts
+
+
+def plane(name, w, h, loc, mat, facing="x", lines=False):
+    """A thin vertical (or flat) quad. facing: 'x' -> plane in YZ facing +X,
+    'y' -> plane in XZ facing -Y, 'z' -> horizontal. loc = centre."""
+    bm = bmesh.new()
+    if facing == "x":
+        co = [(0, -w / 2, -h / 2), (0, w / 2, -h / 2), (0, w / 2, h / 2), (0, -w / 2, h / 2)]
+    elif facing == "y":
+        co = [(-w / 2, 0, -h / 2), (w / 2, 0, -h / 2), (w / 2, 0, h / 2), (-w / 2, 0, h / 2)]
+    else:
+        co = [(-w / 2, -h / 2, 0), (w / 2, -h / 2, 0), (w / 2, h / 2, 0), (-w / 2, h / 2, 0)]
+    vs = [bm.verts.new(c) for c in co]
+    bm.faces.new(vs)
+    obj = _mesh_obj(name, bm, mat, lines)
+    obj.location = loc
+    return obj
+
+
+def parent(child, par):
+    child.parent = par
+    return child
+
+
+def group(name, loc=(0, 0, 0), rot_z=0.0):
+    e = bpy.data.objects.new(name, None)
+    bpy.context.scene.collection.objects.link(e)
+    e.location = loc
+    e.rotation_euler = (0, 0, math.radians(rot_z))
+    return e
+
+
+def point_light(name, loc, color="#F2C06B", energy=40.0, radius=0.2):
+    d = bpy.data.lights.new(name, "POINT")
+    d.energy = energy
+    d.color = hex_rgb(color)
+    d.shadow_soft_size = radius
+    o = bpy.data.objects.new(name, d)
+    bpy.context.scene.collection.objects.link(o)
+    o.location = loc
+    return o
+
+
+# ------------------------------------------------------------- projection ----
+def canvas_size():
+    return CANVAS * STATE["tiles"]
+
+
+def project(world_co):
+    """World point -> canvas units (x right, y down), 512 (or 1024) canvas."""
+    sc = bpy.context.scene
+    bpy.context.view_layer.update()
+    v = world_to_camera_view(sc, sc.camera, Vector(world_co))
+    W = canvas_size()
+    return (round(v.x * W, 2), round((1.0 - v.y) * W, 2))
+
+
+def world_corners(obj):
+    bpy.context.view_layer.update()
+    return [obj.matrix_world @ Vector(c) for c in obj.bound_box]
+
+
+def anchor_point(name, world_co):
+    x, y = project(world_co)
+    STATE["anchors"][name] = {"type": "point", "x": x, "y": y}
+
+
+def anchor_quad(name, obj_or_corners):
+    """Record a planar rectangle as an affine frame: origin = top-left corner,
+    u = vector to top-right, v = vector to bottom-left (canvas units).
+    Overlays use matrix(ux uy vx vy ox oy) to place a unit-square drawing on it."""
+    if isinstance(obj_or_corners, bpy.types.Object):
+        obj = obj_or_corners
+        bpy.context.view_layer.update()
+        me = obj.data
+        pts = [obj.matrix_world @ v.co for v in me.vertices][:4]
+        if obj not in STATE["mask"]:
+            STATE["mask"].append(obj)
+    else:
+        pts = [Vector(p) for p in obj_or_corners]
+    pp = [project(p) for p in pts]
+    # top-left = smallest (x + y*?) heuristics: sort by screen y then x
+    # Expect pts in order bl, br, tr, tl (as created by plane()).
+    bl, br, tr, tl = pp
+    STATE["anchors"][name] = {
+        "type": "quad",
+        "o": tl,
+        "u": (round(tr[0] - tl[0], 3), round(tr[1] - tl[1], 3)),
+        "v": (round(bl[0] - tl[0], 3), round(bl[1] - tl[1], 3)),
+    }
+
+
+def mask(*objs):
+    """Objects whose VISIBLE pixels form the overlay mask (screens etc.)."""
+    STATE["mask"].extend(o for o in objs if o not in STATE["mask"])
+
+
+def _render_mask(path):
+    """Second pass: masked objects in white, everything else holdout, no lines.
+    The overlay layer uses it so drawings on screens are hidden by props in front."""
+    sc = bpy.context.scene
+    hold = bpy.data.materials.new("VT_Holdout")
+    hold.use_nodes = True
+    nt = hold.node_tree
+    nt.nodes.clear()
+    o = nt.nodes.new("ShaderNodeOutputMaterial")
+    h = nt.nodes.new("ShaderNodeHoldout")
+    nt.links.new(h.outputs[0], o.inputs["Surface"])
+    white = emit("VT_MaskWhite", "#FFFFFF", 1.0)
+    for ob in sc.objects:
+        if ob.type != "MESH":
+            continue
+        m = white if ob in STATE["mask"] else hold
+        ob.data.materials.clear()
+        ob.data.materials.append(m)
+    sc.render.use_freestyle = False
+    sc.render.resolution_x = sc.render.resolution_y = canvas_size()
+    sc.eevee.taa_render_samples = 8
+    sc.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+
+
+def mainframe(*objs):
+    STATE["mainframe"].extend(objs)
+
+
+def _mainframe_box():
+    xs, ys = [], []
+    for o in STATE["mainframe"]:
+        for c in world_corners(o):
+            x, y = project(c)
+            xs.append(x)
+            ys.append(y)
+    if not xs:
+        return None
+    pad = 4
+    x0, y0 = max(0, math.floor(min(xs) - pad)), max(0, math.floor(min(ys) - pad))
+    x1, y1 = min(canvas_size(), math.ceil(max(xs) + pad)), min(canvas_size(), math.ceil(max(ys) + pad))
+    w, h = max(24, x1 - x0), max(24, y1 - y0)
+    return {"x": x0, "y": y0, "w": min(256, w), "h": min(256, h)}
+
+
+# ------------------------------------------------------------------ output ---
+def finish(slug, out_dir=None):
+    here = os.path.dirname(os.path.abspath(__file__))
+    out_dir = out_dir or ARGS.get("out") or os.path.join(here, "..", "renders")
+    out_dir = os.path.abspath(out_dir)
+    os.makedirs(out_dir, exist_ok=True)
+    sc = bpy.context.scene
+    meta = {
+        "slug": slug,
+        "canvas": canvas_size(),
+        "render_px": sc.render.resolution_x,
+        "mainframe": _mainframe_box(),
+        "anchors": STATE["anchors"],
+    }
+    with open(os.path.join(out_dir, f"{slug}.json"), "w") as f:
+        json.dump(meta, f, indent=2)
+    if ARGS.get("blend"):
+        bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out_dir, f"{slug}.blend"))
+    sc.render.filepath = os.path.join(out_dir, f"{slug}.png")
+    if ARGS.get("norender") != "1":
+        bpy.ops.render.render(write_still=True)
+        meta_mask = os.path.join(out_dir, f"{slug}_mask.png")
+        if STATE["mask"]:
+            _render_mask(meta_mask)
+        elif os.path.exists(meta_mask):
+            os.remove(meta_mask)
+    print(f"[vt] wrote {slug}: {json.dumps(meta['mainframe'])}")
