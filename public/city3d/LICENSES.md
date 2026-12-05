@@ -113,7 +113,7 @@ No CC-BY-NC, ShareAlike, editorial-only, game-ripped or AI-generated assets are 
   - Metal009 — https://ambientcg.com/view?id=Metal009 (B channel: brushed metal)
 
 ## Mall PBR material library (T-7)
-- `textures/<material>_{albedo,normal,orm}.webp` (10 tileable sets, WebP 512-1024 px, ~1.2 MB total): derived from **CC0 1.0** ambientCG materials (https://ambientcg.com/license, author Lennart Demes), fetched by `art/textures/fetch.mjs` into gitignored `art/vendor/textures/` (licence statement checked on each asset page; record: `art/textures/sources.json`) and processed by `art/textures/process.py` (resize, tone remap, tile joints / grooves, ORM packing). Used by `src/features/terrace/materials/`.
+- `textures/<material>_{albedo,normal,orm}.webp` (11 tileable sets, WebP 512-1024 px, ~1.2 MB total): derived from **CC0 1.0** ambientCG materials (https://ambientcg.com/license, author Lennart Demes), fetched by `art/textures/fetch.mjs` into gitignored `art/vendor/textures/` (licence statement checked on each asset page; record: `art/textures/sources.json`) and processed by `art/textures/process.py` (resize, tone remap, tile joints / grooves, ORM packing). Used by `src/features/terrace/materials/`.
   - Terrazzo004 — https://ambientcg.com/view?id=Terrazzo004 (`floorStone`: polished terrazzo walkways, joints added)
   - Granite002A — https://ambientcg.com/view?id=Granite002A (`floorGranite`: darkened, plaza slabs)
   - WoodFloor051 — https://ambientcg.com/view?id=WoodFloor051 (`floorWood`; same source as T-2's detail map)
@@ -123,4 +123,5 @@ No CC-BY-NC, ShareAlike, editorial-only, game-ripped or AI-generated assets are 
   - CorrugatedSteel005 — https://ambientcg.com/view?id=CorrugatedSteel005 (`shutterRibbed`, rotated to horizontal ribs)
   - Concrete034 — https://ambientcg.com/view?id=Concrete034 (`concreteColumn`; same source as T-2)
   - Fabric030 — https://ambientcg.com/view?id=Fabric030 (`fabric`)
+  - Travertine009 — https://ambientcg.com/view?id=Travertine009 (`facadeStone`: warm travertine exterior panels, joints added)
 - The environment lighting is generated in code (three.js `RoomEnvironment`, MIT); no HDRI files are shipped.

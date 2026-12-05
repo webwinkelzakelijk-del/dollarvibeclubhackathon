@@ -110,6 +110,7 @@ function stageBoundsOf(b: { min: { x: number; y: number; z: number }; max: { x: 
   return { minX, minY, maxX, maxY, cx: (minX + maxX) / 2, cy: (minY + maxY) / 2, w: maxX - minX, h: maxY - minY };
 }
 let activeBounds: ReturnType<typeof stageBoundsOf> | null = null;
+type Arrival = "pending" | "outside" | "entering" | "exiting" | "inside";
 /** what the default camera fits (terrace mall: plaza + nearest two levels); pan limits stay activeBounds */
 let activeFrame: ReturnType<typeof stageBoundsOf> | null = null;
 
@@ -478,6 +479,123 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
     setStore(null);
     await engineApiRef.current?.storeView?.(null, 900);
   }, []);
+  /* ------------------------------ arrival: land outside the dome's entrance (first visit) ------------------------------ */
+  // pending: not decided yet (3D + the entrance still loading) · outside: in front of the gate · entering / exiting: gliding
+  // · inside: the mall. Returning visitors (vt_arrived) and every /p/<slug> link start inside; ?arrival=1|0 forces it.
+  const [arrival, setArrival] = useState<Arrival>(startSlug || initialSlug ? "inside" : "pending");
+  const arrivalRef = useRef(arrival);
+  useEffect(() => {
+    arrivalRef.current = arrival;
+  }, [arrival]);
+  useEffect(() => {
+    if (arrivalRef.current !== "pending") return;
+    let skip = false;
+    try {
+      const q = new URLSearchParams(window.location.search).get("arrival");
+      skip = q === "0" || (q !== "1" && (window.location.pathname !== "/" || localStorage.getItem("vt_arrived") === "1"));
+    } catch {}
+    if (skip) setArrival("inside");
+  }, []);
+  const outsideCam = useCallback((): CamState | null => {
+    const ent = engineApiRef.current?.entrance;
+    if (!ent) return null;
+    const pts = ent.corners().map((c) => worldToStagePx(c.x, c.y, c.z));
+    const minX = Math.min(...pts.map((p) => p.x)),
+      maxX = Math.max(...pts.map((p) => p.x)),
+      minY = Math.min(...pts.map((p) => p.y)),
+      maxY = Math.max(...pts.map((p) => p.y));
+    const small = camera.vw < 640;
+    const top = small ? 64 : 72;
+    const bottom = small ? 150 : 128; // the "Enter the mall" button
+    const portrait = camera.vh > camera.vw * 1.3;
+    // portrait phones: let the forecourt bleed past the sides so the gate itself reads big, centred toward the doors
+    const z = Math.min(((camera.vw - 24) / (maxX - minX)) * (portrait ? 1.45 : 1), (camera.vh - top - bottom) / (maxY - minY), 1.6);
+    const d = ent.door();
+    const dx = worldToStagePx(d.x, d.y, d.z).x;
+    const cx = portrait ? dx * 0.6 + ((minX + maxX) / 2) * 0.4 : (minX + maxX) / 2;
+    return { x: cx, y: (minY + maxY) / 2 - (top - bottom) / 2 / z, z };
+  }, [camera]);
+  /** fade the portal in/out (0 = inside, 1 = outside) over ms */
+  const fadeReveal = useCallback((from: number, to: number, ms: number) => {
+    const ent = engineApiRef.current?.entrance;
+    if (!ent) return Promise.resolve();
+    if (ms <= 0 || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      ent.setReveal(to);
+      return Promise.resolve();
+    }
+    return new Promise<void>((resolve) => {
+      const t0 = performance.now();
+      const step = (now: number) => {
+        const k = Math.min(1, (now - t0) / ms);
+        ent.setReveal(from + (to - from) * (k * k * (3 - 2 * k)));
+        if (k < 1) requestAnimationFrame(step);
+        else resolve();
+      };
+      requestAnimationFrame(step);
+    });
+  }, []);
+  // the entrance arrived (its chunk loads next to the massing): first visits land outside
+  useEffect(() => {
+    const ent = engineApi?.entrance;
+    if (!ent || arrival !== "pending") return;
+    const cam = outsideCam();
+    if (!cam) return;
+    ent.setReveal(1);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the entrance just loaded
+    setArrival("outside");
+    setHint(false);
+    void camera.flyTo(cam, { duration: 700 });
+  }, [engineApi, arrival, outsideCam, camera]);
+  // the viewport changed size while outside: keep the gate framed
+  useEffect(() => {
+    if (arrival !== "outside") return;
+    const onResize = () => {
+      const cam = outsideCam();
+      if (cam && arrivalRef.current === "outside") camera.set(cam);
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [arrival, outsideCam, camera]);
+  /** "Enter the mall": doors open, the camera glides through the gate into the mall, the doors close behind */
+  const enterMall = useCallback(async () => {
+    const ent = engineApiRef.current?.entrance;
+    if (arrivalRef.current !== "outside" || !ent) return;
+    arrivalRef.current = "entering";
+    setArrival("entering");
+    track("enter", "mall");
+    try {
+      localStorage.setItem("vt_arrived", "1");
+    } catch {}
+    await ent.openDoors(900);
+    const d = ent.door();
+    const dp = worldToStagePx(d.x, d.y, d.z);
+    const z0 = camera.getCamera().z;
+    // 1.5 s: into the doorway (the gate fills the screen), then the portal fades away and the mall opens up
+    await camera.flyTo({ x: dp.x, y: dp.y, z: Math.min(3.2, z0 * 2.6) }, { duration: 650 });
+    await Promise.all([fadeReveal(1, 0, 600), camera.flyTo(fitCam(), { duration: 850 })]);
+    void ent.closeDoors(400);
+    arrivalRef.current = "inside";
+    setArrival("inside");
+  }, [camera, fitCam, fadeReveal]);
+  /** tools rail: back out through the gate to the forecourt */
+  const exitToEntrance = useCallback(async () => {
+    const ent = engineApiRef.current?.entrance;
+    if (arrivalRef.current !== "inside" || !ent) return;
+    if (focusedRef.current) await exitRoom();
+    arrivalRef.current = "exiting";
+    setArrival("exiting");
+    const i = ent.inside();
+    const ip = worldToStagePx(i.x, i.y, i.z);
+    await camera.flyTo({ x: ip.x, y: ip.y, z: Math.max(camera.getCamera().z, 0.9) }, { duration: 500 });
+    const cam = outsideCam();
+    await Promise.all([fadeReveal(0, 1, 500), cam ? camera.flyTo(cam, { duration: 900 }) : Promise.resolve()]);
+    arrivalRef.current = "outside";
+    setArrival("outside");
+  }, [camera, exitRoom, outsideCam, fadeReveal]);
+  const enterMallRef = useRef(enterMall);
+  useEffect(() => {
+    enterMallRef.current = enterMall;
+  }, [enterMall]);
 
   const openProfile = useCallback(
     (slug: string, tab?: string | null, origin?: DOMRect | null) => {
@@ -940,6 +1058,12 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
         setHoverIfChanged(null);
         return;
       }
+      if (arrivalRef.current !== "inside" && arrivalRef.current !== "pending") {
+        // arrival: the doors are the only thing to tap (the mall behind the glass waits until you're in)
+        const ent = engineApiRef.current?.entrance;
+        if (arrivalRef.current === "outside" && ent?.pick((p.x / camera.vw) * 2 - 1, -((p.y / camera.vh) * 2 - 1))) void enterMallRef.current();
+        return;
+      }
       // 3D click-only actions first (mall "Advertise here" screens)
       if (engineApiRef.current?.click?.((p.x / camera.vw) * 2 - 1, -((p.y / camera.vh) * 2 - 1))) return;
       const t = hitTest(p.x, p.y);
@@ -1291,7 +1415,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
         id="vt-world"
         ref={worldRef}
         suppressHydrationWarning
-        className={`vt-world${focused ? " is-focus" : ""}${profile ? " has-profile" : ""}${highlighted ? " has-highlight" : ""}${railCollapsed ? " rail-collapsed" : ""}${is3d ? " engine-3d" : ""}${engineApi ? " engine-3d-ready" : ""}${engineApi?.anchorOf ? " layout-mall" : ""}${twoDGone ? " engine-3d-only" : ""}${storeView && !focused ? " is-store-view" : ""}`}
+        className={`vt-world${focused ? " is-focus" : ""}${profile ? " has-profile" : ""}${highlighted ? " has-highlight" : ""}${railCollapsed ? " rail-collapsed" : ""}${is3d ? " engine-3d" : ""}${engineApi ? " engine-3d-ready" : ""}${engineApi?.anchorOf ? " layout-mall" : ""}${twoDGone ? " engine-3d-only" : ""}${arrival !== "inside" && arrival !== "pending" ? ` is-arrival is-arrival-${arrival}` : ""}${storeView && !focused ? " is-store-view" : ""}`}
       >
         <div ref={viewportRef} className="vt-viewport" aria-label="World map. Drag to pan, scroll or pinch to zoom.">
           {is3d && (
@@ -1611,6 +1735,8 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
                   {focusedRoom.profile.name}
                 </h1>
               </div>
+            ) : arrival !== "inside" && arrival !== "pending" ? (
+              <h1 className="vt-title">The Terrace Mall</h1>
             ) : (
               <h1 className="vt-title">World map</h1>
             )}
@@ -1654,6 +1780,11 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
             </button>
           )}
           {hudFor("bottom-right")}
+          {engineApi?.entrance && arrival === "inside" && (
+            <button className="vt-daylight vt-exit-entrance" onClick={() => void exitToEntrance()} aria-label="Exit to entrance" title="Exit to entrance">
+              <DoorGlyph />
+            </button>
+          )}
           <button
             className="vt-daylight vt-engine-btn"
             onClick={toggleEngine}
@@ -1694,6 +1825,19 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
             </button>
           </div>
         </div>
+
+        {(arrival === "outside" || arrival === "entering") && (
+          <div className="vt-arrival" role="region" aria-label="Mall entrance">
+            <span className="vt-arrival-kicker">Welcome to the Terrace Mall</span>
+            <button className="vt-enter-mall" onClick={() => void enterMall()} disabled={arrival !== "outside"} autoFocus>
+              <DoorGlyph /> Enter the mall
+            </button>
+            <span className="vt-arrival-sub">
+              or <span className="vt-hide-sm">click</span>
+              <span className="vt-show-sm">tap</span> the golden doors
+            </span>
+          </div>
+        )}
 
         <div className="vt-dock vt-dock-bottom-center">
           {hudFor("bottom-center")}
@@ -1854,6 +1998,16 @@ function SunGlyph() {
     </svg>
   );
 }
+function DoorGlyph() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M5 21V10a7 7 0 0 1 14 0v11" />
+      <path d="M12 21V8" />
+      <path d="M3 21h18" />
+    </svg>
+  );
+}
+
 function MoonGlyph() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>

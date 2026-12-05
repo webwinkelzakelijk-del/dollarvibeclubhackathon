@@ -3,6 +3,9 @@ import type { LiveRoom } from "@/lib/rooms";
 import { levelCount, terraceDome } from "@/lib/terraces";
 import { mountAds, type AdHit, type AdsHandle } from "@/features/terrace/ads";
 import { mountEntrance, type EntranceHandle } from "@/features/terrace/dome";
+import { getMallMaterials } from "@/features/terrace/materials/library";
+import { mountPlaza, type PlazaHandle } from "@/features/terrace/plaza";
+import { PLAZA } from "@/lib/terraces";
 import { adAnchors } from "./terrace-props";
 import type { Quality } from "./life";
 
@@ -15,6 +18,8 @@ import type { Quality } from "./life";
 export type MallExtras = {
   ads: AdsHandle;
   entrance: EntranceHandle;
+  /** T-5 Tribe Center (the plaza, dais included; replaces T-1's plaza props) */
+  plaza: PlazaHandle;
   /** true while the entrance needs frames (trailer / doors) */
   readonly busy: boolean;
   /** ad under the ray: { slug } for a sponsor (the host then opens that store), slug null for "Advertise here" */
@@ -31,6 +36,16 @@ export type MallExtras = {
 };
 
 type Opts = { quality: Quality; daylight: number; camera: THREE.Camera; renderer: THREE.WebGLRenderer; requestRender: () => void; wake: () => void };
+
+/** entrance parts cast shadows only at full reveal (a fading portal must not shade the mall) */
+function shadows(e: EntranceHandle, reveal: number) {
+  e.group.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    if (m.userData.castShadow0 === undefined) m.userData.castShadow0 = m.castShadow;
+    m.castShadow = reveal >= 0.999 && (m.userData.castShadow0 as boolean);
+  });
+}
 
 async function advertise() {
   let href = "/pricing";
@@ -60,9 +75,20 @@ export function mountMallExtras(root: THREE.Object3D, rooms: LiveRoom[], o: Opts
     a.update(sponsors);
     return a;
   };
-  const makeEntrance = () => mountEntrance(root, terraceDome(list), { renderer: o.renderer, quality, daylight, reveal, requestRender: o.requestRender });
+  const makeEntrance = () => {
+    const e = mountEntrance(root, terraceDome(list), { renderer: o.renderer, quality, daylight, reveal, requestRender: o.requestRender });
+    // reveal 0 = inside view: the WHOLE entrance (portal, forecourt, bridge, trees) is hidden from the default
+    // camera and casts no shadow; the arrival flow shows it with setReveal(r > 0)
+    e.group.visible = reveal > 0.001;
+    shadows(e, reveal);
+    return e;
+  };
+  // on-demand rendering: T-7's textures stream in after the first frames; draw once more when they land
+  const redrawWhenTexturesLoad = (q: Quality) => void getMallMaterials(null, { quality: q }).ready.then(() => !disposed && o.requestRender());
+  redrawWhenTexturesLoad(quality);
   let ads = makeAds();
   let entrance = makeEntrance();
+  const plaza = mountPlaza(root, PLAZA, { renderer: o.renderer, quality, daylight, requestRender: o.requestRender });
 
   // Lane G's sponsor store: first fetch + refreshes on launch.sponsors_changed (its world plugins listen)
   let offSponsors: (() => void) | null = null;
@@ -77,7 +103,8 @@ export function mountMallExtras(root: THREE.Object3D, rooms: LiveRoom[], o: Opts
   // the entrance only animates while on screen: when the loop stopped, look again every 0.7 s
   const poll = setInterval(() => {
     if (busy || quality === "low" || (typeof document !== "undefined" && document.hidden)) return;
-    if (entrance.update(0, performance.now() / 1000, o.camera)) {
+    const now = performance.now() / 1000;
+    if (entrance.update(0, now, o.camera) || plaza.update(0, now)) {
       busy = true;
       o.wake();
     }
@@ -90,6 +117,7 @@ export function mountMallExtras(root: THREE.Object3D, rooms: LiveRoom[], o: Opts
     get entrance() {
       return entrance;
     },
+    plaza,
     get busy() {
       return busy;
     },
@@ -113,21 +141,28 @@ export function mountMallExtras(root: THREE.Object3D, rooms: LiveRoom[], o: Opts
       } else ads.setRooms(next);
     },
     tick(dt, t) {
-      busy = entrance.update(dt, t, o.camera);
+      const e = entrance.update(dt, t, o.camera);
+      busy = plaza.update(dt, t) || e;
     },
     setDaylight(d) {
       daylight = d;
       ads.setDaylight(d);
       entrance.setDaylight(d);
+      plaza.setDaylight(d);
     },
     setQuality(q) {
       quality = q;
       ads.setQuality(q);
       entrance.setQuality(q);
+      plaza.setQuality(q);
+      redrawWhenTexturesLoad(q);
     },
     setReveal(r) {
       reveal = r;
+      entrance.group.visible = r > 0.001;
+      shadows(entrance, r);
       entrance.setReveal(r);
+      o.requestRender();
     },
     dispose() {
       disposed = true;
@@ -135,6 +170,7 @@ export function mountMallExtras(root: THREE.Object3D, rooms: LiveRoom[], o: Opts
       offSponsors?.();
       ads.dispose();
       entrance.dispose();
+      plaza.dispose();
     },
   };
 }

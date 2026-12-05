@@ -203,9 +203,9 @@ export function mountEntrance(scene: THREE.Object3D, dome: DomeInfo, opts: Entra
   doorGlassMat.opacity = Math.max(doorGlassMat.opacity, 0.3);
   const goldMat = own(
     new THREE.MeshPhysicalMaterial({
-      color: "#e3ac58",
-      roughness: 0.3,
-      metalness: 1,
+      color: "#ecb862",
+      roughness: 0.32,
+      metalness: 0.85,
       clearcoat: quality === "high" ? 0.5 : 0,
       clearcoatRoughness: 0.15,
       emissive: "#5a3a0c",
@@ -215,7 +215,7 @@ export function mountEntrance(scene: THREE.Object3D, dome: DomeInfo, opts: Entra
     }),
   );
   const bronzeMat = own(goldMat.clone());
-  bronzeMat.color.set("#a8793a");
+  bronzeMat.color.set("#b88842");
   bronzeMat.roughness = 0.42;
   bronzeMat.clearcoat = 0;
   const warmMat = own(new THREE.MeshBasicMaterial({ color: WARM, toneMapped: false }));
@@ -449,7 +449,7 @@ export function mountEntrance(scene: THREE.Object3D, dome: DomeInfo, opts: Entra
       for (let y = cy - 0.5; y > Y0 + 0.5; y -= 0.5) pts.push(new THREE.Vector3(legX, y, zf));
       pts.push(new THREE.Vector3(legX, Y0 + 0.5, zf));
       const curve = new THREE.CatmullRomCurve3(pts, false, "catmullrom", 0.05);
-      tallBins.led.add(new THREE.TubeGeometry(curve, lowQ() ? 80 : 200, 0.035, 5, false), null, "#ffe7b0");
+      tallBins.led.add(new THREE.TubeGeometry(curve, lowQ() ? 80 : 200, 0.03, 5, false), null, "#f2c06b");
     };
     outline(legOut - 0.16, legOut - 0.16, Y0 + 38 * s);
     outline(legIn + 0.16, legIn + 0.16, Y0 + 36 * s);
@@ -566,7 +566,7 @@ export function mountEntrance(scene: THREE.Object3D, dome: DomeInfo, opts: Entra
       const m = new THREE.Matrix4().makeRotationZ(t).setPosition((Math.cos(t) * ix) / 2, springY + (Math.sin(t) * ix) / 2, mz);
       tallBins.alu.add(new THREE.BoxGeometry(ix, 0.035, 0.04), m, STEEL);
     }
-    tallBins.led.add(new THREE.CylinderGeometry(0.16, 0.16, 0.05, 20).rotateX(Math.PI / 2), at(0, springY, mz + 0.03), GOLD);
+    tallBins.alu.add(new THREE.CylinderGeometry(0.11, 0.11, 0.05, 20).rotateX(Math.PI / 2), at(0, springY, mz + 0.03), STEEL);
   }
   // warm atrium glow behind the curtain wall (reads as a lit hall at night)
   const glowTex = own(glowTexture());
@@ -669,13 +669,16 @@ export function mountEntrance(scene: THREE.Object3D, dome: DomeInfo, opts: Entra
   const setDaylight = (d: number) => {
     daylight = Math.max(0, Math.min(1, d));
     const night = 1 - daylight;
-    ledMat.color.setScalar(1.0 + 1.1 * night);
-    tLedMat.color.setScalar(1.0 + 1.4 * night);
-    warmMat.color.set(WARM).multiplyScalar(0.8 + 1.0 * night);
-    glowMat.color.set(WARM).multiplyScalar(0.12 + 0.75 * night);
-    crownMat.color.setScalar(1.0 + 1.3 * night);
-    goldMat.emissiveIntensity = 0.5 * night;
-    bronzeMat.emissiveIntensity = 0.25 * night;
+    // Kevin: "the glow is too bright". LEDs stay at their own colour (no HDR boost -> no white clipping,
+    // only the brightest pixels touch the bloom threshold); the arch is lit gold metal, barely emissive;
+    // the atrium glow behind the curtain wall is a faint warm tint, never a milky veil over the glass
+    ledMat.color.setScalar(0.92 + 0.12 * night);
+    tLedMat.color.setScalar(0.9 + 0.15 * night);
+    warmMat.color.set(WARM).multiplyScalar(0.75 + 0.25 * night);
+    glowMat.color.set(WARM).multiplyScalar(0.03 + 0.09 * night);
+    crownMat.color.setScalar(0.92 + 0.12 * night);
+    goldMat.emissiveIntensity = 0.12 * night;
+    bronzeMat.emissiveIntensity = 0.06 * night;
     scrMat.color.setScalar(1.0);
   };
 

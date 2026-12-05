@@ -79,5 +79,14 @@
     "page": "https://ambientcg.com/view?id=Fabric030",
     "file": "Fabric030_1K-JPG.zip",
     "checked": "2026-12-05"
+  },
+  "Travertine009": {
+    "id": "Travertine009",
+    "source": "ambientCG",
+    "author": "Lennart Demes (ambientCG)",
+    "license": "CC0 1.0 Universal",
+    "page": "https://ambientcg.com/view?id=Travertine009",
+    "file": "Travertine009_1K-JPG.zip",
+    "checked": "2026-12-05"
   }
 }

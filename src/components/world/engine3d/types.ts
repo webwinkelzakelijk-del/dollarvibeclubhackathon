@@ -74,6 +74,8 @@ export type CityHandle = {
   frame?: () => { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } } | null;
   /** "mall" = the terrace mall layout (src/lib/terraces.ts): the shell derives anchorOf / bounds from the contract */
   layout?: "grid" | "mall";
+  /** terrace mall extras (T-6): the dome entrance for the arrival flow */
+  mallExtras?: () => { entrance: import("@/features/terrace/dome").EntranceHandle; readonly busy: boolean; setReveal: (r: number) => void } | null;
   /** click-only scene actions (e.g. a mall "Advertise here" screen); true when handled (the host then skips its hit test) */
   click?: (ndcX: number, ndcY: number) => boolean;
   /** DOM stage px of a building's top (Lane K city) */
@@ -100,6 +102,25 @@ export type EngineApi = {
   /** terrace mall store view (see Engine.storeView / pushIn) */
   storeView?: (slug: string | null, ms?: number) => Promise<boolean>;
   pushIn?: (slug: string, ms?: number) => Promise<void>;
+  /** the dome's entrance (terrace mall): arrival flow */
+  entrance?: EntranceApi;
   /** bumps when buildings (heights) change, so labels can re-layout */
   version: number;
+};
+
+type P3 = { x: number; y: number; z: number };
+/** The dome entrance (src/features/terrace/dome) as the World host drives it for the arrival flow. */
+export type EntranceApi = {
+  /** 8 world corners of the entrance (gate, LED crown, trailer screen, forecourt): fit the arrival camera */
+  corners: () => P3[];
+  /** centre of the doors */
+  door: () => P3;
+  /** just inside the gate (the mall's front corner) */
+  inside: () => P3;
+  /** NDC hit test on the doors / arch opening */
+  pick: (ndcX: number, ndcY: number) => boolean;
+  openDoors: (ms?: number) => Promise<void>;
+  closeDoors: (ms?: number) => Promise<void>;
+  /** 1 = the full portal (outside), 0 = faded so it never covers the plaza (inside) */
+  setReveal: (r: number) => void;
 };

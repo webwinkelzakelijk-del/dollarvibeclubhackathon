@@ -7,7 +7,7 @@ import { kitClone } from "./kitprops";
 import { plazaProps, stairProps, type Prop } from "./terrace-props";
 import { emitOf, KIND, Parts, T, type PBR } from "./parts";
 // T-7: structure surfaces on the realistic material library (routed by palette colour, see ROUTE there)
-import { MallParts, mallGlass } from "@/features/terrace/materials/mall-structure";
+import { disposeSurfaces, MallParts, mallGlass } from "@/features/terrace/materials/mall-structure";
 
 /**
  * T-1 — the TERRACE MALL structure, matching Kevin's reference
@@ -168,14 +168,11 @@ export function buildTerraces(rooms: Pick<LiveRoom, "x" | "y">[], L: Layout, cit
     p.box(X + o, y + 0.05, Z + o, X + o + 0.012, y + 0.08, F, TEAL, SATIN, emitOf(TEAL, KIND.led, 0.8));
   }
 
-  // ---- TRIBE CENTER: the main plaza in the middle of the ground plate
-  plaza(p, glass, warm);
-  const kitPlaza = kit ? kitClone(kit, "plaza__center", TERRACE.plazaCentre.x, 0.0, TERRACE.plazaCentre.z) : null;
-  if (kitPlaza) {
-    kitPlaza.scale.setScalar(1.0);
-    kitPlaza.position.y = 0.1;
-    group.add(kitPlaza);
-  } else archFallback(p);
+  // ---- TRIBE CENTER: drawn by T-5's plaza module (src/features/terrace/plaza, mounted in mall-extras.ts),
+  // dais included; plaza() / archFallback() below are kept for reference
+  void plaza;
+  void archFallback;
+  void kitClone;
 
   // ---- maglev: elevated track + pylons over the moat
   const loop = [...L.loop, L.loop[0]];
@@ -197,7 +194,7 @@ export function buildTerraces(rooms: Pick<LiveRoom, "x" | "y">[], L: Layout, cit
   }
 
   // T-7: walkways, plaza, cladding, columns, steel, treads -> one merged mesh per library material
-  const surfaces = p.surfaces(quality);
+  const surfaces = p.surfaces(quality, uniforms);
   group.add(surfaces);
   const mesh = new THREE.Mesh(p.build(), cityMat);
   mesh.name = "terraces";
@@ -227,7 +224,7 @@ export function buildTerraces(rooms: Pick<LiveRoom, "x" | "y">[], L: Layout, cit
         void main() {
           float d = length(vUv - 0.5) * 2.0;
           float a = smoothstep(1.0, 0.0, d);
-          a = a * a * mix(0.10, 0.42, uNight);
+          a = a * a * mix(0.10, 0.62, uNight); // T-7: stronger warm pools at night
           gl_FragColor = vec4(vec3(1.0, 0.78, 0.5) * a, a);
         }
       `,
@@ -258,7 +255,9 @@ export function buildTerraces(rooms: Pick<LiveRoom, "x" | "y">[], L: Layout, cit
   group.add(wmesh);
 
   // ---- the glass dome over the whole world
-  const dome = buildDome(fp.cx, fp.cz, fp.R, fp.scaleY, uniforms ?? { uNight: { value: 0 } }, quality);
+  // T-7: the mall's box, so the dome ribs fade wherever they would sit in front of it (never cross a storefront)
+  const mallBox = new THREE.Box3(new THREE.Vector3(fp.x0 - 0.05, -0.25, fp.z0 - 0.05), new THREE.Vector3(fp.x1 + 0.05, levelY(levels - 1) + TERRACE.ceiling + 0.4, fp.z1 + 0.05));
+  const dome = buildDome(fp.cx, fp.cz, fp.R, fp.scaleY, uniforms ?? { uNight: { value: 0 } }, quality, mallBox);
   group.add(dome.group);
   disposers.push(dome.dispose);
 
@@ -268,7 +267,7 @@ export function buildTerraces(rooms: Pick<LiveRoom, "x" | "y">[], L: Layout, cit
     dispose: () => {
       mesh.geometry.dispose();
       gmesh.geometry.dispose();
-      surfaces.traverse((o) => (o as THREE.Mesh).isMesh && (o as THREE.Mesh).geometry.dispose());
+      disposeSurfaces(surfaces);
       wgeo.dispose();
       waterMat.dispose();
       disposers.forEach((d) => d());
@@ -283,7 +282,7 @@ export function buildTerraces(rooms: Pick<LiveRoom, "x" | "y">[], L: Layout, cit
  * day, glowing teal / gold by night), stars on the glass by night, and a ring base with a teal light line.
  * Rendered after the mall (renderOrder), depthWrite off: no sorting trouble with the shop glass.
  */
-function buildDome(cx: number, cz: number, R: number, scaleY: number, u: DomeUniforms, quality: "low" | "medium" | "high") {
+function buildDome(cx: number, cz: number, R: number, scaleY: number, u: DomeUniforms, quality: "low" | "medium" | "high", mallBox?: THREE.Box3) {
   const group = new THREE.Group();
   group.name = "dome";
   group.position.set(cx, -0.22, cz);
@@ -357,30 +356,47 @@ function buildDome(cx: number, cz: number, R: number, scaleY: number, u: DomeUni
   const rg = new THREE.BufferGeometry();
   rg.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
   rg.setAttribute("aKind", new THREE.Float32BufferAttribute(cols, 1));
+  // T-7: thin painted-steel ribs (grey, softly shaded) by day, teal / gold light lines by night; any rib
+  // fragment in FRONT of the mall (a ray from it along the view direction hits the mall box) fades out
+  const box = mallBox ?? new THREE.Box3(new THREE.Vector3(1e5, 1e5, 1e5), new THREE.Vector3(1e5 + 1, 1e5 + 1, 1e5 + 1));
   const ribMat = new THREE.ShaderMaterial({
-    uniforms: { uNight: u.uNight },
+    uniforms: { uNight: u.uNight, uBoxMin: { value: box.min.clone() }, uBoxMax: { value: box.max.clone() } },
     vertexShader: /* glsl */ `
       ${common}
       attribute float aKind;
       varying float vKind;
+      varying vec3 vWorld;
       void main() {
         vKind = aKind;
         vN = normalize(normalMatrix * normalize(position * vec3(1.0, ${(1 / (scaleY * scaleY)).toFixed(4)}, 1.0)));
         vH = position.y / ${(R * scaleY).toFixed(3)};
+        vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }
     `,
     fragmentShader: /* glsl */ `
       ${common}
+      uniform vec3 uBoxMin;
+      uniform vec3 uBoxMax;
       varying float vKind;
+      varying vec3 vWorld;
+      bool overMall(vec3 o, vec3 d) {
+        vec3 inv = 1.0 / (d + vec3(1e-5));
+        vec3 t0 = (uBoxMin - o) * inv, t1 = (uBoxMax - o) * inv;
+        vec3 tn = min(t0, t1), tf = max(t0, t1);
+        float a = max(max(tn.x, tn.y), tn.z), b = min(min(tf.x, tf.y), tf.z);
+        return b > max(a, 0.0);
+      }
       void main() {
         float facing = vN.z;
         float rim = 1.0 - abs(facing);
-        float near = facing > 0.0 ? mix(0.10, 0.9, pow(rim, 2.0)) : 0.75;  // near side ribs fade out over the shops
-        vec3 day = vec3(1.0);
-        vec3 night = mix(vec3(0.45, 0.78, 0.74), vec3(0.95, 0.75, 0.42), vKind);
-        vec3 col = mix(day, night * 1.4, uNight);
-        gl_FragColor = vec4(col, near * mix(0.55, 0.8, uNight));
+        float near = facing > 0.0 ? mix(0.10, 0.9, pow(rim, 2.0)) : 0.75;  // near side ribs fade out
+        vec3 dir = isOrthographic ? -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]) : normalize(vWorld - cameraPosition);
+        if (overMall(vWorld, dir)) near *= 0.06;                            // never draw across the mall / stores
+        vec3 steel = vec3(0.46, 0.5, 0.55) * (0.72 + 0.38 * clamp(vN.y * 0.5 + 0.6, 0.0, 1.0));
+        vec3 night = mix(vec3(0.45, 0.78, 0.74), vec3(0.95, 0.75, 0.42), vKind) * 1.4;
+        vec3 col = mix(steel, night, uNight);
+        gl_FragColor = vec4(col, near * mix(0.7, 0.8, uNight));
       }
     `,
     transparent: true,
