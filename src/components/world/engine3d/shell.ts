@@ -9,7 +9,7 @@
 import * as THREE from "three";
 import { orthoForDomCamera, worldToStagePx } from "@/lib/city3d";
 import type { LiveRoom } from "@/lib/rooms";
-import { cellToTerrace, storefrontTopY, terraceBounds, terraceTier } from "@/lib/terraces";
+import { cellToTerrace, storefrontTopY, terraceBounds, terraceFrame, terraceTier } from "@/lib/terraces";
 import type { CityHandle, CityModule, Quality, Scene3D } from "./types";
 
 export type EngineStats = { frames: number; lastFrameMs: number; totalMs: number; firstFrameAt: number; detailAt: number; drawCalls: number; triangles: number };
@@ -28,7 +28,10 @@ export type Engine = {
   isDetailed: () => boolean;
   anchorOf: NonNullable<CityHandle["anchorOf"]>;
   bounds: NonNullable<CityHandle["bounds"]>;
+  frame: NonNullable<CityHandle["frame"]>;
   hasAnchors: () => boolean;
+  /** subscribe to "the detailed city replaced the massing" (also for engines started before hydration) */
+  onCityChange: (cb: () => void) => () => void;
   construct: (slug: string) => Promise<number | null>;
   renderNow: () => void;
   stats: EngineStats;
@@ -261,11 +264,12 @@ export async function createEngine(
     if (typeof window === "undefined") return undefined;
     const q = new URLSearchParams(window.location.search).get("layout");
     try {
-      if (q === "mall" || q === "grid") localStorage.setItem("vt_layout", q);
+      // the terrace mall is the default layout; only an explicit ?layout=grid (remembered) brings the street grid back
+    if (q === "mall" || q === "grid") localStorage.setItem("vt_layout", q);
       const v = q ?? localStorage.getItem("vt_layout");
-      return v === "mall" || v === "grid" ? v : undefined;
+      return v === "grid" ? "grid" : "mall";
     } catch {
-      return q === "mall" || q === "grid" ? q : undefined;
+      return q === "grid" ? "grid" : "mall";
     }
   })();
   // 1) instant massing from data (instanced boxes, ~4 draw calls) -> first meaningful frame right away
@@ -277,6 +281,7 @@ export async function createEngine(
   let city: CityHandle = ph.mountCity(ctx, rooms, { layout: wantLayout });
   let detailed = false;
   let disposed = false;
+  const cityChangeCbs = new Set<() => void>();
   requestRender();
 
   const upgrade = async () => {
@@ -309,6 +314,7 @@ export async function createEngine(
       highlight(hovered);
       stats.detailAt = performance.now();
       init.onCityChange?.();
+      cityChangeCbs.forEach((cb) => cb());
       requestRender();
     } catch (e) {
       console.warn("[engine3d] detailed city failed; keeping the massing city", e);
@@ -421,7 +427,12 @@ export async function createEngine(
     pick: (x, y) => city.pick(x, y) ?? null,
     anchorOf: (slug) => (city.anchorOf ? city.anchorOf(slug) : city.layout === "mall" ? terraceAnchor(rooms, slug) : null),
     bounds: () => (city.bounds ? city.bounds() : city.layout === "mall" ? terraceBounds(rooms) : null),
+    frame: () => (city.frame ? city.frame() : city.layout === "mall" ? terraceFrame(rooms) : null),
     hasAnchors: () => typeof city.anchorOf === "function" || city.layout === "mall",
+    onCityChange(cb) {
+      cityChangeCbs.add(cb);
+      return () => cityChangeCbs.delete(cb);
+    },
     buildingTopY: (slug) => city.buildingTopY(slug) ?? 0.3,
     isDetailed: () => detailed,
     async construct(slug) {

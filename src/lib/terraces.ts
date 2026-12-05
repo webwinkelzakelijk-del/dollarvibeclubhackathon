@@ -375,6 +375,14 @@ export function terraceBounds(rooms: Pick<LiveRoom, "x" | "y">[]): { min: { x: n
   return { min: { x: levelX(L - 1), y: 0, z: levelZ(L - 1) }, max: { x: TERRACE.front, y: levelY(L - 1) + TERRACE.levelHeight, z: TERRACE.front } };
 }
 
+/** Default camera frame (reference framing): the plaza plus the nearest two levels, not the whole mall. */
+export function terraceFrame(rooms: Pick<LiveRoom, "x" | "y">[]): { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } } {
+  // from the level-1 shopfronts to the plaza front edge, up to the level-1 fascia line (sides may crop, like the reference)
+  const L = Math.min(1, levelCount(rooms) - 1);
+  const D = TERRACE.unitDepth;
+  return { min: { x: levelX(L) + D, y: 0, z: levelZ(L) + D }, max: { x: PLAZA.x1 - 1.2, y: levelY(L) + TERRACE.unitHeight + TERRACE.fasciaHeight, z: PLAZA.z1 - 1.2 } };
+}
+
 /* ------------------------------------------------------------------ admin helpers */
 /** Human label: "Level 2 · right wall · unit 5 · Prime $49 · ★ premium spot". */
 export function terraceLabel(slot: TerraceSlot): string {

@@ -67,6 +67,8 @@ export type CityHandle = {
   anchorOf?: (slug: string) => { sign: { x: number; y: number; z: number }; floor: { x: number; y: number; z: number } } | null;
   /** World-space bounds of everything drawn (fit-to-screen + pan limits); omit to use the cell bounds. */
   bounds?: () => { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } } | null;
+  /** World-space box the DEFAULT camera fits (e.g. the plaza + nearest two levels); omit to fit bounds(). */
+  frame?: () => { min: { x: number; y: number; z: number }; max: { x: number; y: number; z: number } } | null;
   /** "mall" = the terrace mall layout (src/lib/terraces.ts): the shell derives anchorOf / bounds from the contract */
   layout?: "grid" | "mall";
   /** DOM stage px of a building's top (Lane K city) */
@@ -87,6 +89,7 @@ export type EngineApi = {
   /** see CityHandle.anchorOf / bounds */
   anchorOf?: CityHandle["anchorOf"];
   bounds?: CityHandle["bounds"];
+  frame?: CityHandle["frame"];
   /** bumps when buildings (heights) change, so labels can re-layout */
   version: number;
 };

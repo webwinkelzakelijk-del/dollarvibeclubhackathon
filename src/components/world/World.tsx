@@ -110,6 +110,8 @@ function stageBoundsOf(b: { min: { x: number; y: number; z: number }; max: { x: 
   return { minX, minY, maxX, maxY, cx: (minX + maxX) / 2, cy: (minY + maxY) / 2, w: maxX - minX, h: maxY - minY };
 }
 let activeBounds: ReturnType<typeof stageBoundsOf> | null = null;
+/** what the default camera fits (terrace mall: plaza + nearest two levels); pan limits stay activeBounds */
+let activeFrame: ReturnType<typeof stageBoundsOf> | null = null;
 
 /** Geometric hit test of a room drawn as plinth + art (the interior view), in world px. */
 function hitInterior(r: LiveRoom, w0: { x: number; y: number }): boolean {
@@ -365,7 +367,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
   }, []);
 
   /* ------------------------------------------ camera ------------------------------------------ */
-  const fitCam = useCallback((): CamState => fitCamera(activeBounds ?? worldBounds(roomsRef.current), camera.vw, camera.vh), [camera]);
+  const fitCam = useCallback((): CamState => fitCamera(activeFrame ?? activeBounds ?? worldBounds(roomsRef.current), camera.vw, camera.vh), [camera]);
   const roomCam = useCallback(
     (r: LiveRoom): CamState => {
       const sh = unitShift(r);
@@ -522,6 +524,8 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
       activeAnchors = a?.anchorOf ?? null;
       const b = a?.bounds?.();
       activeBounds = b ? stageBoundsOf(b) : null;
+      const fr = a?.frame?.();
+      activeFrame = fr ? stageBoundsOf(fr) : null;
       setEngineApi(a);
       // units placed away from their cells (terrace mall): frame the whole mall / the entered unit with the real positions
       if (activeAnchors && !hadAnchors) {
@@ -535,6 +539,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
   );
   const onEngineFail = useCallback(
     (reason: string) => {
+      console.warn(`[engine3d] falling back to the 2D map: ${reason}`);
       markEngineFailed(reason);
       engineApiRef.current = null;
       setEngineApi(null);
@@ -546,14 +551,16 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
   // fps probe (default-engine devices only): one retry at the low tier, then fall back to 2D
   const probedLow = useRef(false);
   const onProbe = useCallback(
-    (fps: number) => {
+    (fps: number, final: boolean) => {
       if (fps >= MIN_FPS) return;
-      if (!probedLow.current && qualityRef.current !== "low") {
-        probedLow.current = true;
-        setQualityAuto("low");
+      if (!final) {
+        if (!probedLow.current && qualityRef.current !== "low") {
+          probedLow.current = true;
+          setQualityAuto("low");
+        }
         return;
       }
-      onEngineFail(`slow (${Math.round(fps)} fps)`);
+      onEngineFail(`slow (${Math.round(fps)} fps after two samples)`);
     },
     [onEngineFail],
   );

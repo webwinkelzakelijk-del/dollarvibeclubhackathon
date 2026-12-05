@@ -41,6 +41,8 @@ export function transformOf(c: Cam, vw: number, vh: number): string {
 
 type BootArgs = {
   bounds: Bounds;
+  /** 3D engine, terrace mall layout: the default frame (plaza + nearest two levels) in stage px */
+  bounds3d?: Bounds;
   room: { box: { left: number; top: number }; raise: number; s: number } | null;
   /** server's engine hint (cookie / default policy) */
   e3d?: boolean;
@@ -53,14 +55,14 @@ export function bootScript(args: BootArgs): string {
   return `(function(){try{
 var fit=${fitCamera.toString()};var room=${roomCamera.toString()};var dl=${daylightOf.toString()};var tf=${transformOf.toString()};
 var A=${JSON.stringify(args)};var vw=innerWidth,vh=innerHeight;
-var c=A.room?room(A.room.box,A.room.raise,A.room.s,vw,vh):fit(A.bounds,vw,vh);
-var st=document.getElementById("vt-stage");if(st){st.style.transform=tf(c,vw,vh);st.style.setProperty("--iz",(1/c.z).toFixed(5));}
 var q=new URLSearchParams(location.search),t=q.get("time"),d=null;
+var e3=!!A.e3d,qe=q.get("engine"),grid=q.get("layout")==="grid";try{var ls=localStorage.getItem("vt_engine");if(qe==="3d"||qe==="2d")e3=qe==="3d";else if(ls==="3d"||ls==="2d")e3=ls==="3d";if(e3&&sessionStorage.getItem("vt_engine_failed")&&qe!=="3d"&&ls!=="3d")e3=false;if(!q.get("layout")&&localStorage.getItem("vt_layout")==="grid")grid=true;}catch(_){}
+if(e3&&!window.WebGL2RenderingContext)e3=false;
+var c=A.room?room(A.room.box,A.room.raise,A.room.s,vw,vh):fit(e3&&A.bounds3d&&!grid?A.bounds3d:A.bounds,vw,vh);
+var st=document.getElementById("vt-stage");if(st){st.style.transform=tf(c,vw,vh);st.style.setProperty("--iz",(1/c.z).toFixed(5));}
 if(t==="day")d=1;else if(t==="night")d=0;else if(t==="dusk"||t==="dawn")d=.5;else if(q.get("daylight")!=null&&!isNaN(+q.get("daylight")))d=Math.min(1,Math.max(0,+q.get("daylight")));
 if(d==null){var n=new Date();d=dl(n.getHours()+n.getMinutes()/60);}
 var w=document.getElementById("vt-world");if(w){w.style.setProperty("--d",String(d));if(d>=.5)w.setAttribute("data-day","");w.setAttribute("data-boot-d",String(d));}
-var e3=!!A.e3d,qe=q.get("engine");try{var ls=localStorage.getItem("vt_engine");if(qe==="3d"||qe==="2d")e3=qe==="3d";else if(ls==="3d"||ls==="2d")e3=ls==="3d";if(e3&&sessionStorage.getItem("vt_engine_failed")&&qe!=="3d"&&ls!=="3d")e3=false;}catch(_){}
-if(e3&&!window.WebGL2RenderingContext)e3=false;
 window.__VT_BOOT={cam:c,d:d,e3d:e3,rooms:A.rooms||[]};if(window.__vtStartEarly)window.__vtStartEarly();
 var ps=document.querySelectorAll("img[data-plaza]");for(var i=0;i<ps.length;i++){var im=ps[i],v=im.getAttribute("data-plaza");if((v==="night"&&d<1)||(v==="day"&&d>0)||v==="single"){im.src=im.getAttribute("data-src");}}
 }catch(e){}})();`;
