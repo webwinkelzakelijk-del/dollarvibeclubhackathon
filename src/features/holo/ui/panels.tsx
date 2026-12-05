@@ -35,6 +35,11 @@ export function countFilters(f: RoomFilters) {
 
 const WEEK = 7 * 24 * 3600 * 1000;
 
+/** placed on the map in the last 7 days */
+export function isNew(r: RoomLike, now = Date.now()) {
+  return !!r.placedAt && now - Date.parse(r.placedAt) < WEEK;
+}
+
 export function applyFilters<R extends RoomLike>(rooms: R[], f: RoomFilters, now = Date.now()): R[] {
   return rooms.filter((r) => {
     if (f.categories.length && !f.categories.includes(r.profile.category ?? "Other")) return false;
@@ -42,7 +47,7 @@ export function applyFilters<R extends RoomLike>(rooms: R[], f: RoomFilters, now
     if (f.votes === "top" && v < 10) return false;
     if (f.votes === "rising" && v <= 0) return false;
     if (f.status === "founding" && !r.isSeed) return false;
-    if (f.status === "new" && !(r.placedAt && now - Date.parse(r.placedAt) < WEEK)) return false;
+    if (f.status === "new" && !isNew(r, now)) return false;
     return true;
   });
 }
@@ -212,7 +217,11 @@ export function RoomList<R extends RoomLike>({
             >
               <span className="holo-num holo-dim holo-roomrow-n">{String(i + 1).padStart(3, "0")}</span>
               <span className="holo-roomrow-main">
-                <span className="holo-roomrow-name">{r.profile.name}</span>
+                <span className="holo-roomrow-name">
+                  <span className="holo-live-dot" title="Live on the map" aria-hidden />
+                  {r.profile.name}
+                  {isNew(r) && <Tag tone="teal">New</Tag>}
+                </span>
                 {r.profile.tagline && <span className="holo-roomrow-tag">{r.profile.tagline}</span>}
               </span>
               <span className="holo-roomrow-meta">

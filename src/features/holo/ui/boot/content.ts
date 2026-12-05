@@ -59,7 +59,8 @@ export class BootContent {
   constructor(W: number, H: number) {
     this.W = W;
     this.H = H;
-    this.s = Math.min(1, W / 600);
+    // text scale: full size on wide screens, a little smaller on the 4:3 phone screen
+    this.s = W >= 600 ? 1 : Math.max(0.86, W / 560);
     this.canvas = document.createElement("canvas");
     this.canvas.width = W;
     this.canvas.height = H;
@@ -170,12 +171,16 @@ export class BootContent {
     b.fillRect(0, 0, W, H);
 
     // ---- logo row: striped arch mark + italic serif wordmark
-    const markH = Math.round(58 * s);
+    // fit the logo row into 86% of the width
+    b.font = `900 64px ${this.fonts.serif}`;
+    const w64 = b.measureText("VIBE TRIBE").width;
+    const fit = Math.min(s, (W * 0.86) / (w64 + 64 * 0.08 + 58 * 1.05 + 18));
+    const markH = Math.round(58 * fit);
     const markW = Math.round(markH * 1.05);
-    const wordSize = Math.round(64 * s);
+    const wordSize = Math.round(64 * fit);
     b.font = `900 ${wordSize}px ${this.fonts.serif}`;
     const wordW = b.measureText("VIBE TRIBE").width;
-    const gap = Math.round(18 * s);
+    const gap = Math.round(18 * fit);
     const total = markW + gap + wordW + wordSize * 0.08;
     const x0 = Math.round((W - total) / 2);
     const top = Math.round(H * 0.12);

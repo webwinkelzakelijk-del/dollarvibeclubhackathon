@@ -181,19 +181,27 @@ export function MenuOverlay({
     <div ref={ref} className="holo holo-menu holo-glass" role="dialog" aria-modal="true" aria-label="Menu">
       <div className="holo-menu-head">
         <HoloLogo title="" className="holo-menu-logo" />
-        <Button variant="primary" cut="tr" onClick={onClose} sfx="close">
-          Close
+        <Button variant="primary" cut="tr" onClick={onClose} sfx="close" className="holo-topbar-menu">
+          Close ✕
         </Button>
       </div>
       <nav className="holo-menu-links">
         {links.map((l, i) => (
-          <Link key={l.href} href={l.href} className="holo-menu-link" onClick={onClose} data-holo-in="up" {...sfxProps()}>
-            <span className="holo-num holo-dim">{String(i + 1).padStart(3, "0")}</span>
-            <span className="holo-h">{l.label}</span>
+          <Link key={l.href} href={l.href} className="holo-menu-link" onClick={onClose} {...sfxProps()}>
+            <span className="holo-num holo-dim" data-holo-in="fade">
+              {String(i + 1).padStart(3, "0")}
+            </span>
+            <span className="holo-h" data-holo-split>
+              {l.label}
+            </span>
+            <span className="holo-menu-arrow" aria-hidden>
+              <Glyph kind="play" />
+            </span>
           </Link>
         ))}
       </nav>
       <div className="holo-menu-foot" data-holo-in="fade">
+        <SoundToggle className="holo-menu-sound" />
         {user ? (
           <Link href={user.href ?? "/dashboard"} className="holo-label">
             Signed in as {user.name}
