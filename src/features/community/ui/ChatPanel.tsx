@@ -1,0 +1,268 @@
+"use client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useWorld } from "@/extensions/world-context";
+import { api, ApiError, getClientId, loginHref, timeAgo } from "../client";
+import { CHAT_MAX, PRESENCE_EVERY_MS, PRESENCE_TTL_MS, type ChatMessage } from "../shared";
+
+/** Live chat for the room the visitor is inside, + "N here" presence counter (ephemeral heartbeats). */
+export function ChatPanel({ slug }: { slug: string }) {
+  const world = useWorld();
+  const room = world.roomBySlug(slug);
+  const viewer = world.viewer;
+  const [clientId] = useState(() => getClientId());
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [canModerate, setCanModerate] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => typeof window !== "undefined" && window.innerWidth < 640);
+  const [unread, setUnread] = useState(0);
+  const [text, setText] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  const presence = useRef(new Map<string, number>());
+  const typing = useRef(new Map<string, { name: string; until: number }>());
+  const lastBeat = useRef(0);
+  const lastTyping = useRef(0);
+  const listRef = useRef<HTMLUListElement>(null);
+  const collapsedRef = useRef(collapsed);
+  collapsedRef.current = collapsed;
+
+  const beat = useCallback(
+    (leaving = false) => {
+      lastBeat.current = Date.now();
+      void api("/api/community/presence", { body: { room: slug, clientId, leaving }, keepalive: leaving }).catch(() => {});
+    },
+    [slug, clientId],
+  );
+
+  // history
+  useEffect(() => {
+    let alive = true;
+    setLoaded(false);
+    setMessages([]);
+    presence.current = new Map([[clientId, Date.now()]]);
+    typing.current.clear();
+    api<{ messages: ChatMessage[]; canModerate: boolean }>(`/api/community/chat?room=${encodeURIComponent(slug)}`)
+      .then((r) => {
+        if (!alive) return;
+        setMessages((cur) => mergeMessages(r.messages, cur));
+        setCanModerate(r.canModerate);
+      })
+      .catch(() => {})
+      .finally(() => alive && setLoaded(true));
+    return () => {
+      alive = false;
+    };
+  }, [slug, clientId, viewer?.id]);
+
+  // heartbeats
+  useEffect(() => {
+    beat();
+    const iv = window.setInterval(() => beat(), PRESENCE_EVERY_MS);
+    const tick = window.setInterval(() => setNow(Date.now()), 2000);
+    const onHide = () => {
+      if (document.visibilityState === "visible") beat();
+    };
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      window.clearInterval(iv);
+      window.clearInterval(tick);
+      document.removeEventListener("visibilitychange", onHide);
+      beat(true);
+    };
+  }, [beat]);
+
+  // live events
+  useEffect(
+    () =>
+      world.onWorldEvent((e) => {
+        const p = e.payload as Record<string, unknown>;
+        if (p.roomSlug !== slug) return;
+        if (e.type === "chat.message") {
+          const m = p as unknown as ChatMessage;
+          if (!m.id || typeof m.text !== "string") return;
+          setMessages((cur) => mergeMessages(cur, [m]));
+          if (m.clientId) typing.current.delete(m.clientId);
+          if (collapsedRef.current) setUnread((u) => u + 1);
+        } else if (e.type === "community.chat_deleted") {
+          setMessages((cur) => cur.filter((m) => m.id !== p.id));
+        } else if (e.type === "community.chat_typing") {
+          const cid = String(p.clientId ?? "");
+          if (cid && cid !== clientId) typing.current.set(cid, { name: String(p.name ?? "Someone"), until: Date.now() + 4000 });
+          setNow(Date.now());
+        } else if (e.type === "community.presence") {
+          const cid = String(p.clientId ?? "");
+          if (!cid) return;
+          if (p.leaving) presence.current.delete(cid);
+          else {
+            const isNew = !presence.current.has(cid);
+            presence.current.set(cid, Date.now());
+            // greet newcomers so their counter is right immediately (debounced)
+            if (isNew && cid !== clientId && Date.now() - lastBeat.current > 3000) window.setTimeout(() => beat(), 300 + Math.random() * 1200);
+          }
+          setNow(Date.now());
+        }
+      }),
+    [world, slug, clientId, beat],
+  );
+
+  // autoscroll
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el) return;
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < 120 || messages.length <= 50) el.scrollTop = el.scrollHeight;
+  }, [messages, collapsed]);
+
+  presence.current.set(clientId, now);
+  const here = [...presence.current.values()].filter((t) => now - t < PRESENCE_TTL_MS).length;
+  const typers = [...typing.current.values()].filter((t) => t.until > now).map((t) => t.name);
+
+  async function send(e: React.FormEvent) {
+    e.preventDefault();
+    const t = text.trim();
+    if (!t || sending) return;
+    setSending(true);
+    setErr(null);
+    try {
+      const r = await api<{ message: ChatMessage }>("/api/community/chat", { body: { room: slug, text: t, clientId } });
+      setMessages((cur) => mergeMessages(cur, [r.message]));
+      setText("");
+    } catch (e) {
+      setErr(e instanceof ApiError && e.status === 401 ? "Sign in to chat" : (e as Error).message);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  function onType(v: string) {
+    setText(v);
+    if (v && Date.now() - lastTyping.current > 2500) {
+      lastTyping.current = Date.now();
+      void api("/api/community/chat/typing", { body: { room: slug, clientId } }).catch(() => {});
+    }
+  }
+
+  async function del(id: string) {
+    try {
+      await api(`/api/community/chat?room=${encodeURIComponent(slug)}&id=${encodeURIComponent(id)}`, { method: "DELETE" });
+      setMessages((cur) => cur.filter((m) => m.id !== id));
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  }
+
+  const name = room?.profile.name ?? slug;
+  if (collapsed)
+    return (
+      <button
+        type="button"
+        className="vtc-panel vtc-pill"
+        onClick={() => {
+          setCollapsed(false);
+          setUnread(0);
+        }}
+        aria-label={`Open chat for ${name}`}
+      >
+        <ChatIcon /> Chat
+        <span className="vtc-here">
+          <span className="vtc-dot" /> {here} here
+        </span>
+        {unread > 0 && <span className="vtc-badge">{unread > 9 ? "9+" : unread}</span>}
+      </button>
+    );
+
+  return (
+    <section className="vtc-panel vtc-chat" aria-label={`Live chat: ${name}`}>
+      <header className="vtc-chat-head">
+        <ChatIcon />
+        <span className="vtc-chat-title">{name}</span>
+        <span className="vtc-here" title="Visitors in this room right now">
+          <span className="vtc-dot" /> {here} here
+        </span>
+        <button type="button" className="vtc-iconbtn" onClick={() => setCollapsed(true)} aria-label="Collapse chat">
+          ▾
+        </button>
+      </header>
+      <ul className="vtc-chat-list" ref={listRef} aria-live="polite">
+        {loaded && messages.length === 0 && <li className="vtc-muted" style={{ textAlign: "center", padding: "30px 8px", fontSize: 13 }}>No messages yet — say hi 👋</li>}
+        {messages.map((m) => (
+          <li key={m.id} className={`vtc-msg${m.clientId === clientId ? " vtc-mine" : ""}`}>
+            <span className="vtc-msg-name">{m.name}</span>
+            <span className="vtc-msg-time">{timeAgo(m.createdAt)}</span>
+            <div>{m.text}</div>
+            {canModerate && (
+              <button type="button" className="vtc-msg-del" onClick={() => del(m.id)} aria-label={`Delete message from ${m.name}`} title="Delete">
+                ✕
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+      <div className="vtc-typing" aria-live="polite">
+        {typers.length > 0 && (
+          <>
+            <span>
+              <i />
+              <i />
+              <i />
+            </span>
+            {typers.slice(0, 2).join(", ")}
+            {typers.length > 2 ? ` +${typers.length - 2}` : ""} typing…
+          </>
+        )}
+      </div>
+      {viewer ? (
+        <form className="vtc-chat-form" onSubmit={send}>
+          <input
+            className="vtc-input"
+            value={text}
+            onChange={(e) => onType(e.target.value)}
+            placeholder={`Message ${name}…`}
+            maxLength={CHAT_MAX}
+            aria-label="Chat message"
+            enterKeyHint="send"
+            onKeyDown={(e) => e.stopPropagation()}
+          />
+          <button className="vtc-btn vtc-btn--screen vtc-btn--sm" style={{ minHeight: 40 }} disabled={sending || !text.trim()} type="submit">
+            Send
+          </button>
+        </form>
+      ) : (
+        <div className="vtc-chat-form" style={{ justifyContent: "center", fontSize: 13 }}>
+          <span>
+            <a className="vtc-link" href={loginHref()}>
+              Sign in
+            </a>{" "}
+            to chat — you can read along as a guest.
+          </span>
+        </div>
+      )}
+      {err && (
+        <div className="vtc-error" style={{ padding: "0 10px 8px" }}>
+          {err === "Sign in to chat" ? (
+            <a className="vtc-link" href={loginHref()}>
+              Sign in to chat
+            </a>
+          ) : (
+            err
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function mergeMessages(a: ChatMessage[], b: ChatMessage[]): ChatMessage[] {
+  const map = new Map<string, ChatMessage>();
+  for (const m of [...a, ...b]) map.set(m.id, m);
+  return [...map.values()].sort((x, y) => Date.parse(x.createdAt) - Date.parse(y.createdAt)).slice(-50);
+}
+
+function ChatIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 5.5Q4 4 5.6 4h12.8Q20 4 20 5.6v8.8q0 1.6-1.6 1.6H10l-4.5 3.6.5-3.6H5.6Q4 16 4 14.4Z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+      <path d="M8 9h8M8 12h5" stroke="#72C6BD" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}
