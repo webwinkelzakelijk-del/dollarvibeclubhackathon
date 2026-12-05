@@ -1,0 +1,239 @@
+# tools/list -> showcase tools registered: add_project, reorder_projects, add_milestone, add_testimonial, set_availability, list_showcase | missing: none
+
+## add_project {"title":"Studio site generator","summary":"Turns a Notion page into a fast portfolio site.","url":"https://example.org","repo_url":"https://github.com/withastro/astro","stack":["Astro","Notion API","Cloudflare"]}
+{
+  "ok": true,
+  "project": {
+    "id": "prj_l1am8igjok9izril",
+    "title": "Studio site generator",
+    "summary": "Turns a Notion page into a fast portfolio site.",
+    "url": "https://example.org",
+    "repoUrl": "https://github.com/withastro/astro",
+    "stack": [
+      "Astro",
+      "Notion API",
+      "Cloudflare"
+    ],
+    "position": 3,
+    "coverUrl": null,
+    "embed": {
+      "status": "unknown",
+      "reason": null
+    },
+    "isDemo": false
+  },
+  "order": [
+    {
+      "id": "prj_fdyqaea04w7frdnu",
+      "title": "Booking-first portfolio"
+    },
+    {
+      "id": "prj_pf8zh0hyreig1771",
+      "title": "Invoice copilot"
+    },
+    {
+      "id": "prj_t7a0w54kdb4j1bd5",
+      "title": "Example landing page"
+    },
+    {
+      "id": "prj_l1am8igjok9izril",
+      "title": "Studio site generator"
+    }
+  ],
+  "profile": "http://localhost:3112/p/ortega-studio?tab=work",
+  "message": "Added \"Studio site generator\" to Ortega Studio's featured work (position 4). Use reorder_projects to change the order."
+}
+
+## list_showcase {}
+{
+  "room": {
+    "slug": "ortega-studio",
+    "name": "Ortega Studio",
+    "live": true,
+    "profile": "http://localhost:3112/p/ortega-studio"
+  },
+  "projects": [
+    {
+      "id": "prj_fdyqaea04w7frdnu",
+      "title": "Booking-first portfolio",
+      "url": "https://novafront.cc",
+      "repoUrl": "https://github.com/vercel/next.js",
+      "stack": [
+        "Next.js",
+        "Tailwind",
+        "Postgres"
+      ],
+      "embeddable": "yes"
+    },
+    {
+      "id": "prj_pf8zh0hyreig1771",
+      "title": "Invoice copilot",
+      "url": "https://colateralai.com",
+      "repoUrl": null,
+      "stack": [
+        "TypeScript",
+        "Claude"
+      ],
+      "embeddable": "no"
+    },
+    {
+      "id": "prj_t7a0w54kdb4j1bd5",
+      "title": "Example landing page",
+      "url": "https://example.com",
+      "repoUrl": "https://github.com/tailwindlabs/tailwindcss",
+      "stack": [
+        "HTML"
+      ],
+      "embeddable": "yes"
+    },
+    {
+      "id": "prj_l1am8igjok9izril",
+      "title": "Studio site generator",
+      "url": "https://example.org",
+      "repoUrl": "https://github.com/withastro/astro",
+      "stack": [
+        "Astro",
+        "Notion API",
+        "Cloudflare"
+      ],
+      "embeddable": "unknown"
+    }
+  ],
+  "milestones": [
+    {
+      "id": "mst_xwgqog8xckc7gnp7",
+      "title": "Opened a studio on Vibe Tribe",
+      "body": "",
+      "date": "2026-12-05",
+      "url": "https://example.com",
+      "shared": true,
+      "isDemo": false
+    },
+    {
+      "id": "mst_jo4bjfhaem6n3p4x",
+      "title": "First paying client",
+      "body": "",
+      "date": "2026-10-02",
+      "url": null,
+      "shared": false,
+      "isDemo": false
+    },
+    {
+      "id": "mst_zaq0v7mmtyg70eii",
+      "title": "Shipped v1 of the booking portfolio",
+      "body": "First public release.\nFive templates, one calendar.",
+      "date": "2026-09-14",
+      "url": null,
+      "shared": false,
+      "isDemo": false
+    }
+  ],
+  "testimonials": [
+    {
+      "id": "tst_gf3acrhqu3q23p26",
+      "name": "Ana <b>Ruiz</b>",
+      "quote": "Maya rebuilt our site in a week.? <script>alert(1)</script> Bookings doubled.",
+      "source": "visitor"
+    },
+    {
+      "id": "tst_h7n8yisyyaguh21m",
+      "name": "Jonas Weber",
+      "quote": "Clear scope, fast iterations and a handover doc our team actually reads.",
+      "source": "owner"
+    }
+  ],
+  "pendingVisitorTestimonials": 1,
+  "availability": {
+    "status": "available",
+    "bookedUntil": null,
+    "services": [
+      "Portfolio sites",
+      "Booking flows",
+      "Next.js MVPs"
+    ],
+    "rate": "�70�110/h",
+    "bookingUrl": "https://cal.com/example/intro",
+    "responseTime": "within 24h",
+    "updatedAt": "2026-12-05T14:09:55.204Z"
+  },
+  "audioIntro": {
+    "seconds": 6
+  },
+  "dashboard": "http://localhost:3112/dashboard/showcase"
+}
+
+## reorder_projects {"ids":["prj_l1am8igjok9izril","prj_fdyqaea04w7frdnu","prj_pf8zh0hyreig1771","prj_t7a0w54kdb4j1bd5"]}
+{
+  "ok": true,
+  "order": [
+    "1. Studio site generator (prj_l1am8igjok9izril)",
+    "2. Booking-first portfolio (prj_fdyqaea04w7frdnu)",
+    "3. Invoice copilot (prj_pf8zh0hyreig1771)",
+    "4. Example landing page (prj_t7a0w54kdb4j1bd5)"
+  ]
+}
+
+## add_milestone {"title":"10 portfolio sites delivered","date":"2026-11-20","body":"Across five countries."}
+{
+  "ok": true,
+  "milestone": {
+    "id": "mst_kb0uo70xlf9so1pm",
+    "title": "10 portfolio sites delivered",
+    "body": "Across five countries.",
+    "date": "2026-11-20",
+    "url": null,
+    "shared": false,
+    "isDemo": false
+  },
+  "message": "Added milestone \"10 portfolio sites delivered\" (2026-11-20)."
+}
+
+## add_testimonial {"name":"Lea Martin","role":"Illustrator","company":"Fictional Atelier","quote":"The booking form alone paid for the project in the first month.","rating":5}
+{
+  "ok": true,
+  "testimonial": {
+    "id": "tst_70cufmqzahix2lm0",
+    "name": "Lea Martin",
+    "role": "Illustrator",
+    "company": "Fictional Atelier",
+    "quote": "The booking form alone paid for the project in the first month.",
+    "rating": 5,
+    "status": "approved",
+    "source": "owner",
+    "createdAt": "2026-12-05T14:10:22.219Z",
+    "isDemo": false
+  }
+}
+
+## set_availability {"status":"available","services":["Portfolio sites","Booking flows","Next.js MVPs"],"rate":"€70-110/h","booking_url":"https://cal.com/example/intro","response_time":"within 24h"}
+{
+  "ok": true,
+  "availability": {
+    "status": "available",
+    "bookedUntil": null,
+    "services": [
+      "Portfolio sites",
+      "Booking flows",
+      "Next.js MVPs"
+    ],
+    "rate": "€70-110/h",
+    "bookingUrl": "https://cal.com/example/intro",
+    "responseTime": "within 24h",
+    "updatedAt": "2026-12-05T14:10:22.246Z"
+  },
+  "search": "http://localhost:3112/api/showcase/availability"
+}
+
+## set_availability {"status":"available","booking_url":"javascript:alert(1)"}
+ERROR: Some fields are invalid:
+- bookingUrl: Use a public http(s) link, e.g. https://example.com
+Next step: fix these fields (ask the owner if you are missing facts) and call the tool again. get_room_brief -> profile.schema has the full contract.
+
+## add_project {"title":"Bad","url":"http://169.254.169.254/latest/meta-data"}
+ERROR: Some fields are invalid:
+- url: Use a public http(s) link, e.g. https://example.com
+Next step: fix these fields (ask the owner if you are missing facts) and call the tool again. get_room_brief -> profile.schema has the full contract.
+
+## add_project {"title":"Someone else's room","url":"https://example.com","room_slug":"tommyyipxyz"}
+ERROR: You can only manage the showcase of your own room
+Next step: this account has no registered agent connection yet. Reconnect the MCP server (OAuth) or use an API key from http://localhost:3112/dashboard, then retry.

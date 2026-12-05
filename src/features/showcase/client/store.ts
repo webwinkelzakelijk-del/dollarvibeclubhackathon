@@ -125,45 +125,62 @@ export function useRoomShowcase(slug: string): Snap & { reload: () => void } {
 
 /* --------------------------------------------------------- world bridge */
 
-let bridged: WorldApi | null = null;
+let bridged: WorldApi["onWorldEvent"] | null = null;
+let bridgeRefs = 0;
 let offWorld: (() => void) | null = null;
 
-/** Subscribe once (for all slots) to live showcase changes + camera distance + tab visibility. */
+/**
+ * Subscribe once (for all slots) to live showcase changes + camera distance + tab visibility.
+ * Ref-counted: the last slot to unmount tears it down, so a remounted world host re-subscribes.
+ */
 export function useShowcaseBridge(world: WorldApi): void {
+  const { onWorldEvent, camera } = world;
   useEffect(() => {
-    if (bridged) return;
-    bridged = world;
-    const root = document.documentElement;
-    const offEvt = world.onWorldEvent((e) => {
-      if (e.type !== "showcase.changed") return;
-      const slug = String(e.payload.slug ?? "");
-      const part = String(e.payload.part ?? "");
-      const r = rooms.get(slug);
-      if (r && (r.data || r.listeners.size)) {
-        if (r.listeners.size) loadRoom(slug, true);
-        else r.data = null;
+    bridgeRefs++;
+    if (bridged !== onWorldEvent) {
+      offWorld?.();
+      bridged = onWorldEvent;
+      const root = document.documentElement;
+      const offEvt = onWorldEvent((e) => {
+        if (e.type !== "showcase.changed") return;
+        const slug = String(e.payload.slug ?? "");
+        const part = String(e.payload.part ?? "");
+        const r = rooms.get(slug);
+        if (r) {
+          if (r.listeners.size) loadRoom(slug, true);
+          else r.data = null;
+        }
+        if (part === "availability" || part === "audio") loadMap();
+      });
+      let far = false;
+      const applyZoom = (z: number) => {
+        const f = z < 0.32;
+        if (f === far) return;
+        far = f;
+        if (f) root.setAttribute("data-vts-far", "");
+        else root.removeAttribute("data-vts-far");
+      };
+      applyZoom(camera.get().zoom);
+      const offCam = camera.onChange((c) => applyZoom(c.zoom));
+      const vis = () => (document.hidden ? root.setAttribute("data-vts-paused", "") : root.removeAttribute("data-vts-paused"));
+      document.addEventListener("visibilitychange", vis);
+      offWorld = () => {
+        offEvt();
+        offCam();
+        document.removeEventListener("visibilitychange", vis);
+        root.removeAttribute("data-vts-far");
+        root.removeAttribute("data-vts-paused");
+      };
+    }
+    return () => {
+      bridgeRefs--;
+      if (bridgeRefs <= 0) {
+        offWorld?.();
+        offWorld = null;
+        bridged = null;
       }
-      if (part === "availability" || part === "audio") loadMap();
-    });
-    let far = false;
-    const applyZoom = (z: number) => {
-      const f = z < 0.32;
-      if (f === far) return;
-      far = f;
-      if (f) root.setAttribute("data-vts-far", "");
-      else root.removeAttribute("data-vts-far");
     };
-    applyZoom(world.camera.get().zoom);
-    const offCam = world.camera.onChange((c) => applyZoom(c.zoom));
-    const vis = () => (document.hidden ? root.setAttribute("data-vts-paused", "") : root.removeAttribute("data-vts-paused"));
-    document.addEventListener("visibilitychange", vis);
-    offWorld = () => {
-      offEvt();
-      offCam();
-      document.removeEventListener("visibilitychange", vis);
-    };
-    return undefined;
-  }, [world]);
+  }, [onWorldEvent, camera]);
 }
 
 /** Ask the Work tab to start the owner's audio intro once it mounts (from the map speaker). */
@@ -175,11 +192,4 @@ export function takeAutoplay(slug: string): boolean {
   if (autoplaySlug !== slug) return false;
   autoplaySlug = null;
   return true;
-}
-
-/** For tests / HMR. */
-export function _resetBridge() {
-  offWorld?.();
-  offWorld = null;
-  bridged = null;
 }
