@@ -62,6 +62,12 @@ export function DiscoveryHud() {
     };
   }, [camera]);
 
+  // Quality tier (host-owned): CSS reads html[data-vtd-q] to drop sweeps/pulses/filters on slow devices.
+  const quality = world.quality ?? "high";
+  useEffect(() => {
+    document.documentElement.dataset.vtdQ = quality;
+  }, [quality]);
+
   // ?highlight=slug1,slug2 (from a shared collection's "Open on the map")
   const roomsReady = world.rooms.length > 0;
   useEffect(() => {
@@ -182,7 +188,7 @@ export function DiscoveryHud() {
           ) : touring ? (
             <>
               <span className="vtd-hide-sm">Tour in progress</span>
-              <span className="vtd-show-sm">On tour</span>
+              <span className="vtd-show-sm">Tour</span>
             </>
           ) : (
             <>

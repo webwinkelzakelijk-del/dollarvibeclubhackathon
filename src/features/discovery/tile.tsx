@@ -55,7 +55,7 @@ export function DiscoveryTile({ room }: RoomProps) {
             <stop offset="1" stopColor="#FFF4D6" stopOpacity="0" />
           </linearGradient>
         </defs>
-        {isMatch && <polygon className="vtd-ring" points={floorPts(5)} fill="none" stroke={brandOf(room)} strokeWidth={3} strokeLinejoin="round" style={{ filter: `drop-shadow(0 0 6px ${brandOf(room)})` }} />}
+        {isMatch && <polygon className="vtd-ring vtd-ringglow" points={floorPts(5)} fill="none" stroke={brandOf(room)} strokeWidth={3} strokeLinejoin="round" style={{ filter: `drop-shadow(0 0 6px ${brandOf(room)})` }} />}
         {isNew && (
           <>
             <g clipPath={`url(#vtd-floor-${room.slug})`}>

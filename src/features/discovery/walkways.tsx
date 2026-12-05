@@ -168,8 +168,10 @@ export default function WalkwaysSky() {
   usePointerHover();
   const paused = useStore(pausedStore);
   const { slug, why } = useActiveSlug();
-  const { rooms, camera, daylight } = useWorld();
-  const reduced = useReducedMotion() || paused;
+  const { rooms, camera, daylight, quality = "high" } = useWorld();
+  const reduced = useReducedMotion() || paused || quality === "low";
+  // SMIL light pulses are the one non-CSS effect: high tier only
+  const pulses = !reduced && quality === "high";
   const [zoom, setZoom] = useState(() => camera.get().zoom || 1);
   useEffect(() => camera.onChange((c) => setZoom(c.zoom || 1)), [camera]);
   const data = useStore(matchesStore);
@@ -218,12 +220,12 @@ export default function WalkwaysSky() {
           const p1 = w.route.points[w.route.points.length - 1];
           return (
             <g key={`a-${w.a}|${w.b}`} fill="none" strokeLinecap="round" strokeLinejoin="round">
-              <path d={w.route.d} stroke={`url(#${gid(w, "s")})`} strokeOpacity={0.2} strokeWidth={8} vectorEffect="non-scaling-stroke" />
+              {quality !== "low" && <path d={w.route.d} stroke={`url(#${gid(w, "s")})`} strokeOpacity={0.2} strokeWidth={8} vectorEffect="non-scaling-stroke" />}
               <path d={w.route.d} stroke={`url(#${gid(w, "s")})`} strokeOpacity={0.95} strokeWidth={2.6} vectorEffect="non-scaling-stroke" />
               {!reduced && (
                 <path d={w.route.d} stroke="#FFFFFF" strokeOpacity={0.75} strokeWidth={px(2.5)} strokeDasharray="6 34" className="vtd-flow" style={forward ? undefined : { animationDirection: "reverse" }} />
               )}
-              {!reduced &&
+              {pulses &&
                 [0, 0.5].map((off) => (
                   <circle key={off} r={px(4)} fill="#FFFFFF" opacity={0.9}>
                     <animateMotion dur={`${dur}s`} begin={`${-off * dur}s`} repeatCount="indefinite" path={w.route.d} keyPoints={forward ? "0;1" : "1;0"} keyTimes="0;1" calcMode="linear" />

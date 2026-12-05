@@ -65,6 +65,12 @@ export const coreCss = String.raw`
   .vtd-shimmer { opacity: 0; }
   .vtd-btn, .vtd-dot { transition: none; }
 }
+/* quality tiers: low = static (no sweeps, rings, pulses, filters); medium = CSS motion only */
+html[data-vtd-q="low"] .vtd-shimmer { display: none; }
+html[data-vtd-q="low"] .vtd-ring, html[data-vtd-q="low"] .vtd-flow, html[data-vtd-q="low"] .vtd-node, html[data-vtd-q="low"] .vtd-wave i, html[data-vtd-q="low"] .vtd-label-below, html[data-vtd-q="low"] .vtd-roll { animation: none !important; }
+html[data-vtd-q="low"] .vtd-ringglow { filter: none !important; }
+html[data-vtd-q="low"] .vtd-vignette { display: none; }
+html[data-vtd-q="low"] .vtd-btn, html[data-vtd-q="low"] .vtd-input, html[data-vtd-q="low"] .vtd-panel { -webkit-backdrop-filter: none; backdrop-filter: none; background-color: rgba(16,22,40,.95); }
 /* paused when the tab is hidden or the map is zoomed far out (set once on <html> by the HUD) */
 html[data-vtd-paused] .vtd-shimmer, html[data-vtd-paused] .vtd-ring, html[data-vtd-paused] .vtd-flow, html[data-vtd-paused] .vtd-node { animation-play-state: paused; }
 `;
