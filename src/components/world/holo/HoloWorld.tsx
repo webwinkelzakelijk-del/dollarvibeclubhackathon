@@ -115,7 +115,6 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
     try {
       seen = !!localStorage.getItem(SEEN_KEY);
     } catch {}
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads storage / URL once on mount
     if (startSlug && !forced) setEntry("map");
     else {
       setEntry("boot");
