@@ -19,7 +19,8 @@ import { NextResponse, type NextRequest } from "next/server";
  */
 const UNSAFE = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const SESSION_COOKIE = "vt_session"; // = SESSION_COOKIE in src/lib/auth.ts (proxy can't import server-only code)
-const ALWAYS_CHECK = /^\/(api\/auth\/|oauth\/authorize\/)/;
+const MAX_BODY_BYTES = 8 * 1024 * 1024;
+const ALWAYS_CHECK =/^\/(api\/auth\/|oauth\/authorize\/)/;
 
 function sameOrigin(req: NextRequest): boolean {
   const site = req.headers.get("sec-fetch-site");
@@ -46,6 +47,11 @@ function sameOrigin(req: NextRequest): boolean {
 
 export function proxy(req: NextRequest) {
   if (!UNSAFE.has(req.method)) return NextResponse.next();
+  // Payload cap: the largest legit body is a 4 MB PNG as base64 JSON (~5.6 MB). Route handlers
+  // read bodies fully into memory on a 512 MiB container, so refuse anything far bigger up front.
+  if (Number(req.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) {
+    return NextResponse.json({ error: "Request body too large (max 8 MB)." }, { status: 413 });
+  }
   if (/^Bearer\s/i.test(req.headers.get("authorization") ?? "")) return NextResponse.next();
   const path = req.nextUrl.pathname;
   const needs = ALWAYS_CHECK.test(path) || req.cookies.has(SESSION_COOKIE);
