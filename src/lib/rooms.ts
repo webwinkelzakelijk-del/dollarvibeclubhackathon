@@ -132,7 +132,8 @@ export async function submitDraft(user: User, versionId: string): Promise<RoomVe
     .set({ status: "submitted", submittedAt: new Date() })
     .where(eq(schema.roomVersions.id, versionId))
     .returning();
-  await emitEvent("room.submitted", row.room.id, { versionId, name: v.profile.name });
+  // SECURITY (lane S): public stream; an unapproved draft's business name stays private.
+  await emitEvent("room.submitted", row.room.id, { versionId });
   return v;
 }
 
@@ -228,7 +229,9 @@ export async function requestChanges(admin: User, versionId: string, note: strin
     .where(and(eq(schema.roomVersions.id, versionId), eq(schema.roomVersions.status, "submitted")))
     .returning();
   if (!v) throw new HttpError(404, "Submitted version not found");
-  await emitEvent("room.changes_requested", v.roomId, { versionId, note });
+  // SECURITY (lane S): /api/events is public, so the curator's private note is not broadcast;
+  // the owner reads it from their drafts (adminNote).
+  await emitEvent("room.changes_requested", v.roomId, { versionId });
   return v;
 }
 
