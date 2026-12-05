@@ -48,7 +48,7 @@ const COLORS = {
   blue: new THREE.Color("#2F8BFF"),
   blueHi: new THREE.Color("#5FB6FF"),
   ice: new THREE.Color("#DCE6FF"),
-  gold: new THREE.Color("#C98A2E"),
+  gold: new THREE.Color("#E3A447"),
   goldHi: new THREE.Color("#F2C06B"),
 };
 
@@ -266,11 +266,11 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     const s = aState.array as Float32Array;
     const m = aMeta.array as Float32Array;
     const p = aPool.array as Float32Array;
-    s[0] = hubHover; s[1] = 1; s[2] = 0; s[3] = 0;
-    m[0] = hubH / 4; m[1] = 1; m[2] = 0; m[3] = 0.37;
+    s[0] = hubHover; s[1] = 1; s[2] = 0; s[3] = focusedSlug ? 1 : 0;
+    m[0] = hubH / 2; m[1] = 1; m[2] = 0; m[3] = 0.37;
     const r = HUB_FOOT * cell * 3.4;
     writeMatrix(poolMesh, SLOT_HUB, hubBase.x, hubBase.y + 0.03 * cell, hubBase.z, r, 1, r);
-    p[0] = 1.25; p[1] = 0; p[2] = hubHover; p[3] = 0;
+    p[0] = 1.25; p[1] = 0; p[2] = hubHover; p[3] = focusedSlug ? 1 : 0;
   }
 
   function writePillar() {
@@ -571,6 +571,19 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
   function syncFocusUniform() {
     const b = focusedSlug ? bySlug.get(focusedSlug) : null;
     blockMat.uniforms.uFocus.value = b ? b.idx : -1;
+    applyDim();
+    (ringMesh.material as THREE.ShaderMaterial).uniforms.uGlow.value = focusedSlug ? 0.35 : 1;
+    if (cap) {
+      writeHub();
+      flush();
+    }
+  }
+
+  /** neighbours dim while a room view is open; otherwise the filter highlight decides */
+  function applyDim() {
+    for (const b of blocks) {
+      b.dimTo = focusedSlug ? (b.slug === focusedSlug ? 0 : 1) : highlightSet && !highlightSet.has(b.slug) ? 1 : 0;
+    }
   }
 
   function textureFor(room: LiveRoom, onReady: () => void): THREE.Texture | null {
@@ -663,7 +676,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     cam3?.setInputLocked?.(true);
     kick();
     const center = { x: b.base.x, y: b.base.y + Math.max(b.h * 0.5, cell * 0.45), z: b.base.z };
-    if (cam3) await cam3.flyTo(center, { distance: cell * 2.6, tilt: 0.62, ms: 1150 });
+    if (cam3) await cam3.flyTo(center, { distance: cell * 3.1, tilt: 0.55, ms: 1150 });
     if (focusedSlug !== slug) return; // closed or switched during the flight
     const mat = new THREE.ShaderMaterial({
       vertexShader: PANEL_VERT,
@@ -713,10 +726,18 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     return false;
   }
 
-  /** CSS-px screen point of the mainframe pillar's top (for its DOM label) */
-  function mainframeAnchor(): { x: number; y: number } | null {
+  /** CSS-px rect of the mainframe pillar (+ its glow) for the host's DOM button */
+  function mainframeAnchor(): { x: number; y: number; width: number; height: number } | null {
     if (!focusedSlug || pillar.on < 0.05) return null;
-    return project(pillar.x, pillar.y + pillar.h * 1.12, pillar.z);
+    const top = project(pillar.x, pillar.y + pillar.h * 1.15, pillar.z);
+    if (!top) return null;
+    const tx = top.x;
+    const ty = top.y;
+    const bot = project(pillar.x, pillar.y, pillar.z);
+    if (!bot) return null;
+    const height = Math.max(44, Math.abs(bot.y - ty));
+    const width = Math.max(44, height * 0.42);
+    return { x: (tx + bot.x) / 2 - width / 2, y: Math.min(ty, bot.y), width, height };
   }
 
   /* ------------------------------------------------------------------ queries */
@@ -751,7 +772,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
   /* ------------------------------------------------------------------ init */
   update(opts.rooms);
 
-  const handle: BlocksHandle & { mainframeAnchor: typeof mainframeAnchor; step: typeof step } = {
+  const handle: BlocksHandle & { step: typeof step } = {
     update,
     hover,
     pick,
@@ -784,7 +805,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     },
     highlight(slugs) {
       highlightSet = slugs ? new Set(slugs) : null;
-      for (const b of blocks) b.dimTo = highlightSet && !highlightSet.has(b.slug) ? 1 : 0;
+      applyDim();
       kick();
     },
     step,
@@ -814,6 +835,3 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
   return handle;
 }
 
-export type BlocksHandleExt = ReturnType<typeof mountBlocks> & {
-  mainframeAnchor: () => { x: number; y: number } | null;
-};

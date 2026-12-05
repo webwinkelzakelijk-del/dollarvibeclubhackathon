@@ -70,10 +70,10 @@ void main() {
   float mn = min(d.x, min(d.y, d.z));
   float mx = max(d.x, max(d.y, d.z));
   float mid = d.x + d.y + d.z - mn - mx;
-  float ew = 0.035 * min(vSize.x, vSize.z);
+  float ew = 0.02 * min(vSize.x, vSize.z);
   float aa = fwidth(mid) * 1.2 + 1e-4;
   float edge = 1.0 - smoothstep(ew - aa, ew + aa, mid);
-  float edgeGlow = exp(-mid / (ew * 3.5)) * 0.55;
+  float edgeGlow = exp(-mid / (ew * 6.0)) * 0.6;
 
   vec3 n = normalize(vNormalW);
   vec3 v = normalize(vViewDir);
@@ -94,15 +94,15 @@ void main() {
 
   vec3 base = mix(uBlue, uGold, gold);
   vec3 hi = mix(uBlueHi, uGoldHi, gold);
-  if (kind > 0.5 && kind < 1.5) { base = mix(uBlue, uIce, 0.18); hi = uIce; }      // hub: brighter, whiter
+  if (kind > 0.5 && kind < 1.5) { base = mix(uBlueHi, uIce, 0.25); hi = mix(uBlueHi, uIce, 0.7); }      // hub: brighter, whiter
   if (kind > 1.5) { base = mix(uBlueHi, uIce, 0.35); hi = uIce; }                   // mainframe pillar
 
   // inner body: deeper at the foot, lighter towards the roof (glass catching the sky)
-  float grad = 0.42 + 0.38 * clamp(y / max(h, 0.001), 0.0, 1.0);
-  vec3 col = base * grad;
-  col += hi * (fres * 0.55 + edge * 1.25 + edgeGlow * 0.35 + floorLine * 0.65 + scan);
-  col += hi * isTop * 0.28;
-  float alpha = 0.58 + fres * 0.25 + edge * 0.4 + isTop * 0.12 + floorLine * 0.2;
+  float grad = 0.62 + 0.45 * clamp(y / max(h, 0.001), 0.0, 1.0);
+  vec3 col = mix(base, hi, 0.35) * grad;
+  col += hi * (fres * 0.6 + edgeGlow * 0.45 + floorLine * 0.5 + scan) + mix(hi, uIce, 0.45) * edge * 0.75;
+  col += hi * isTop * 0.35;
+  float alpha = 0.66 + fres * 0.22 + edge * 0.3 + isTop * 0.1 + floorLine * 0.15;
 
   // vote growth flash: the newest floor lights up
   float topFloor = smoothstep(h - floorH * 1.05, h - floorH * 0.95, y);
@@ -168,7 +168,7 @@ void main() {
   if (r2 > 1.0) discard;
   float glow = exp(-r2 * 4.2) * (1.0 - smoothstep(0.7, 1.0, r2));
   float core = exp(-r2 * 18.0) * 0.6;
-  float a = (glow * 0.55 + core) * vPool.x * (1.0 + vPool.z * 0.7) * mix(1.0, 0.3, vPool.w);
+  float a = (glow * 1.1 + core * 1.4) * vPool.x * (1.0 + vPool.z * 0.7) * mix(1.0, 0.3, vPool.w);
   vec3 col = mix(uBlue, uGold, vPool.y);
   gl_FragColor = vec4(col * a, a);
 }
@@ -214,7 +214,7 @@ void main() {
     // ring: dashed segments travelling around (uv.x = angle 0..1, uv.y = radial 0..1)
     float seg = step(0.35, fract(vUv.x * (12.0 + vRing.y * 8.0) - uTime * 0.4));
     float radial = 1.0 - abs(vUv.y * 2.0 - 1.0);
-    a = radial * (0.35 + 0.65 * seg) * (0.55 - vRing.y * 0.1);
+    a = radial * (0.4 + 0.6 * seg) * (0.95 - vRing.y * 0.15);
     col = mix(uBlueHi, uIce, 0.4 + 0.3 * seg);
   } else {
     // light beam: fades with height, soft vertical shimmer

@@ -10,7 +10,7 @@ import { holoSound } from "@/features/holo/ui/sound";
 import type { BlocksHandle } from "./types";
 import { HUB_ID } from "./layout";
 
-type Ext = BlocksHandle & { mainframeAnchor?: () => { x: number; y: number } | null };
+type Ext = BlocksHandle;
 
 export type NeighborToast = { id: number; name: string; category: string; slug: string };
 
@@ -22,6 +22,8 @@ type Props = {
   onOpenProfile: (slug: string) => void;
   toasts?: NeighborToast[];
   onToastClick?: (slug: string) => void;
+  /** render the mainframe DOM button here (the world host renders its own; the dev harness sets this) */
+  mainframeButton?: boolean;
   /** H-1's Tooltip, when available: renders the chip contents (name + category) */
   Tooltip?: (p: { title: string; sub: string; gold?: boolean }) => ReactNode;
 };
@@ -36,7 +38,7 @@ const chipStyle: CSSProperties = {
   transition: "opacity .25s",
 };
 
-export function BlocksOverlay({ blocks, hovered, focused, onBack, onOpenProfile, toasts = [], onToastClick, Tooltip }: Props) {
+export function BlocksOverlay({ blocks, hovered, focused, onBack, onOpenProfile, toasts = [], onToastClick, Tooltip, mainframeButton = false }: Props) {
   const chip = useRef<HTMLDivElement>(null);
   const mf = useRef<HTMLButtonElement>(null);
   const hoverInfo = blocks && hovered ? blocks.info(hovered) : null;
@@ -54,10 +56,10 @@ export function BlocksOverlay({ blocks, hovered, focused, onBack, onOpenProfile,
         } else chip.current.style.opacity = "0";
       }
       if (focused && mf.current) {
-        const a = blocks.mainframeAnchor?.();
+        const a = blocks.mainframeAnchor();
         if (a) {
           mf.current.style.opacity = "1";
-          mf.current.style.transform = `translate3d(${Math.round(a.x)}px, ${Math.round(a.y) - 10}px, 0) translate(-50%, -100%)`;
+          mf.current.style.transform = `translate3d(${Math.round(a.x + a.width / 2)}px, ${Math.round(a.y) - 8}px, 0) translate(-50%, -100%)`;
         } else mf.current.style.opacity = "0";
       }
       raf = requestAnimationFrame(tick);
@@ -102,8 +104,9 @@ export function BlocksOverlay({ blocks, hovered, focused, onBack, onOpenProfile,
 
       {focusInfo && (
         <>
-          <button
+          {mainframeButton && <button
             ref={mf}
+            aria-label={`Meet the owner of ${focusInfo.name}`}
             type="button"
             onClick={() => {
               holoSound.play("open");
@@ -114,7 +117,7 @@ export function BlocksOverlay({ blocks, hovered, focused, onBack, onOpenProfile,
             style={{ ...chipStyle, pointerEvents: "auto", opacity: 0, ["--holo-hair-color" as string]: "var(--holo-glow-2)" }}
           >
             <span className="holo-sq" style={{ color: "var(--holo-teal)" }} /> Mainframe · open profile
-          </button>
+          </button>}
           <div
             style={{ position: "fixed", left: "50%", bottom: 92, transform: "translateX(-50%)", zIndex: 41, display: "flex", gap: 10, alignItems: "center" }}
             data-testid="holo-room-view"

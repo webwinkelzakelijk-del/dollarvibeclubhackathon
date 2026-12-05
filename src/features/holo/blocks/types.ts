@@ -92,6 +92,11 @@ export type BlocksHandle = {
   focus: (slug: string | null) => Promise<void>;
   /** the open room view's slug (or null) */
   readonly focused: string | null;
+  /**
+   * CSS px rect (viewport coords) of the mainframe pillar in the open room view, or null when no room view is
+   * open / it is off-screen. The host puts its real DOM button there (aria-label "Meet the owner of NAME").
+   */
+  mainframeAnchor: () => { x: number; y: number; width: number; height: number } | null;
   /** NDC hit test on the room view's mainframe pillar (true = handled, profile opened) */
   click: (ndcX: number, ndcY: number) => boolean;
   /** screen-space anchor of a block's top (label chip) in CSS px, or null when off-screen */
