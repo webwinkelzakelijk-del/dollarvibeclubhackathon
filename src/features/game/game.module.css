@@ -284,6 +284,12 @@
   position: absolute;
   border-radius: 50%;
   background: #f4f1e9;
+}
+/* T-8: the stars twinkle in 3 groups (3 animated layers, not 40: each running animation layer costs the
+   main thread a lifecycle update every frame) */
+.starGroup {
+  position: absolute;
+  inset: 0;
   animation: twinkle 4.2s ease-in-out infinite;
 }
 @keyframes twinkle {
@@ -346,6 +352,7 @@
   .waving .armR,
   .ring,
   .star,
+  .starGroup,
   .meDot {
     animation: none !important;
   }

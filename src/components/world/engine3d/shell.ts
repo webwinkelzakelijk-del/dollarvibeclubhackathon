@@ -12,7 +12,13 @@ import type { LiveRoom } from "@/lib/rooms";
 import { cellToTerrace, storefrontTopY, terraceBounds, terraceFrame, terraceTier } from "@/lib/terraces";
 import type { CityHandle, CityModule, EntranceApi, Quality, Scene3D } from "./types";
 
-export type EngineStats = { frames: number; lastFrameMs: number; totalMs: number; firstFrameAt: number; detailAt: number; drawCalls: number; triangles: number };
+export type EngineStats = { frames: number; lastFrameMs: number; totalMs: number; firstFrameAt: number; detailAt: number; drawCalls: number; triangles: number; ambientFps: number };
+/** T-8: frame-rate cap for ambient-only animation (?ambient=60 to compare) */
+const AMBIENT_FPS = (() => {
+  if (typeof window === "undefined") return 30;
+  const q = Number(new URLSearchParams(window.location.search).get("ambient"));
+  return Number.isFinite(q) && q >= 0 && new URLSearchParams(window.location.search).has("ambient") ? q : 30;
+})();
 
 export type Engine = {
   ctx: Scene3D;
@@ -129,7 +135,7 @@ export async function createEngine(
   let hidden = document.hidden;
   const frameCbs = new Set<(dt: number, t: number) => void>();
   const settingsCbs = new Set<(s: { quality: Quality; daylight: number }) => void>();
-  const stats: EngineStats = { frames: 0, lastFrameMs: 0, totalMs: 0, firstFrameAt: 0, detailAt: 0, drawCalls: 0, triangles: 0 };
+  const stats: EngineStats = { frames: 0, lastFrameMs: 0, totalMs: 0, firstFrameAt: 0, detailAt: 0, drawCalls: 0, triangles: 0, ambientFps: AMBIENT_FPS };
   let composer: { render: (dt?: number) => void; setSize: (w: number, h: number) => void; setPixelRatio: (r: number) => void; dispose?: () => void } | null = null;
   let bloomPass: { strength: number } | null = null;
   /** T-7: realistic light rig + post for the terrace mall (replaces the shell sun/hemi and bloom composer) */
@@ -137,9 +143,18 @@ export async function createEngine(
   let unsubTex: (() => void) | null = null;
   let shadowBake: import("@/features/terrace/perf").ShadowBaker | null = null;
 
+  /** T-8: when the only reason to draw is AMBIENT animation (life, fountain, signs: setAnimating), draw at
+   *  stats.ambientFps; camera moves / content changes (requestRender), store-view flights and door motion run at
+   *  the full display rate. 0 = uncapped (the perf harness measures capacity that way). */
+  let lastDrawn = 0;
   const frame = (t: number) => {
     raf = 0;
     if (hidden) return;
+    if (!needs && animating > 0 && stats.ambientFps > 0 && !cine && !driving && t - lastDrawn < 1000 / stats.ambientFps - 4) {
+      schedule();
+      return;
+    }
+    lastDrawn = t;
     const dt = last ? Math.min(0.1, (t - last) / 1000) : 0;
     last = t;
     for (const cb of frameCbs) cb(dt, t / 1000);
