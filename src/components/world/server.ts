@@ -4,7 +4,19 @@ import { join } from "node:path";
 import { headers } from "next/headers";
 import { listLiveRooms, type LiveRoom } from "@/lib/rooms";
 import type { DecorSheet, WorldAssets } from "./types";
-import { bootScript } from "./boot";
+import { bootScript, daylightOf } from "./boot";
+
+/** Daylight on the district clock (Europe/Brussels): the server's best guess for which plaza variant to fetch first. */
+export function likelyDaylight(): number {
+  try {
+    const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Brussels", hour: "numeric", minute: "numeric", hour12: false }).formatToParts(new Date());
+    const h = Number(parts.find((p) => p.type === "hour")?.value ?? 12) % 24;
+    const m = Number(parts.find((p) => p.type === "minute")?.value ?? 0);
+    return daylightOf(h + m / 60);
+  } catch {
+    return 1;
+  }
+}
 import { PLOT_OFFSET, PLOT_SCALE, roomArtBox, towerRaise, worldBounds } from "./iso";
 
 /** Inline boot script for the world page (camera + daylight before first paint). */

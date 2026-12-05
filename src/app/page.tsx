@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { World } from "@/components/world/World";
-import { loadWorld, siteOrigin, worldBootScript } from "@/components/world/server";
+import { likelyDaylight, loadWorld, siteOrigin, worldBootScript } from "@/components/world/server";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +24,7 @@ export default async function Home() {
   const { rooms, assets } = await loadWorld();
   return (
     <>
-      <World initialRooms={rooms} assets={assets} />
+      <World initialRooms={rooms} assets={assets} likelyDaylight={likelyDaylight()} />
       {/* places the camera + day/night before first paint (see components/world/boot.ts) */}
       <script dangerouslySetInnerHTML={{ __html: worldBootScript(rooms, null) }} />
     </>

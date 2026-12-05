@@ -9,6 +9,8 @@ import { brandOf } from "./daylight";
 
 type Tab = string;
 type TabDef = { id: string; label: string; Component?: ComponentType<RoomProps>; owner?: string };
+/** Plugin ProfileActions shown inline next to CTA / Contact / vote; all others live in the "More" menu. */
+const INLINE_ACTIONS = new Set(["launches"]);
 const HOST_TABS: TabDef[] = [
   { id: "story", label: "Story" },
   { id: "work", label: "Featured work" },
@@ -79,6 +81,7 @@ export function ProfilePanel({
   const activeTab = tabs.find((t) => t.id === tab) ?? tabs[0];
   const [vote, setVote] = useState<VoteState | null>(null);
   const [busy, setBusy] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [signInPrompt, setSignInPrompt] = useState(false);
   const [updates, setUpdates] = useState<Update[] | null>(null);
   const closing = useRef(false);
@@ -279,12 +282,32 @@ export function ProfilePanel({
                     ▼ <span>Downvote</span>
                   </button>
                 </div>
-                {EXTENSIONS.map((ext) =>
-                  ext.ProfileActions ? (
+                {/* primary plugin action (Follow) stays inline; everything else goes into one "More" menu */}
+                {EXTENSIONS.filter((ext) => ext.ProfileActions && INLINE_ACTIONS.has(ext.id)).map((ext) => {
+                  const A = ext.ProfileActions!;
+                  return (
                     <SlotBoundary key={ext.id} name={`${ext.id}.ProfileActions`}>
-                      <ext.ProfileActions room={room} />
+                      <A room={room} />
                     </SlotBoundary>
-                  ) : null,
+                  );
+                })}
+                {EXTENSIONS.some((ext) => ext.ProfileActions && !INLINE_ACTIONS.has(ext.id)) && (
+                  <div className={`vt-more${moreOpen ? " is-open" : ""}`}>
+                    <button type="button" className="vt-btn vt-btn-outline vt-more-btn" aria-expanded={moreOpen} onClick={() => setMoreOpen((o) => !o)}>
+                      More <span aria-hidden>▾</span>
+                    </button>
+                    {/* kept mounted (hidden) so plugin modals opened from the menu survive closing it */}
+                    <div className="vt-more-menu" role="menu" hidden={!moreOpen}>
+                      {EXTENSIONS.filter((ext) => ext.ProfileActions && !INLINE_ACTIONS.has(ext.id)).map((ext) => {
+                        const A = ext.ProfileActions!;
+                        return (
+                          <SlotBoundary key={ext.id} name={`${ext.id}.ProfileActions`}>
+                            <A room={room} />
+                          </SlotBoundary>
+                        );
+                      })}
+                    </div>
+                  </div>
                 )}
               </div>
               {signInPrompt && (

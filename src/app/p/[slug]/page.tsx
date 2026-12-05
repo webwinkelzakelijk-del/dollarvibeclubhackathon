@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { World } from "@/components/world/World";
-import { loadWorld, siteOrigin, worldBootScript } from "@/components/world/server";
+import { likelyDaylight, loadWorld, siteOrigin, worldBootScript } from "@/components/world/server";
 import { listLiveRooms } from "@/lib/rooms";
 
 export const dynamic = "force-dynamic";
@@ -40,7 +40,7 @@ export default async function SharedProfile({ params, searchParams }: Props) {
   const { rooms, assets } = await loadWorld();
   return (
     <>
-      <World initialRooms={rooms} initialSlug={slug} initialTab={typeof tab === "string" ? tab.slice(0, 40) : null} assets={assets} />
+      <World initialRooms={rooms} initialSlug={slug} initialTab={typeof tab === "string" ? tab.slice(0, 40) : null} assets={assets} likelyDaylight={likelyDaylight()} />
       {/* places the camera + day/night before first paint (see components/world/boot.ts) */}
       <script dangerouslySetInnerHTML={{ __html: worldBootScript(rooms, slug) }} />
     </>

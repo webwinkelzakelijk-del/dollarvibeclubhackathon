@@ -96,6 +96,8 @@ type Props = {
   initialRooms: LiveRoom[];
   /** Deep link: open the world centred on this room with its profile already open. */
   initialSlug?: string | null;
+  /** Server's guess of the viewer's daylight (district clock), so the right plaza starts downloading with the HTML. */
+  likelyDaylight?: number;
   /** Deep link `?tab=<id>`: profile tab to open (host or plugin tab id). */
   initialTab?: string | null;
   /** Lane E world art in public/world/* (feature-detected on the server); vector fallbacks otherwise. */
@@ -117,7 +119,7 @@ const NO_ASSETS: WorldAssets = {
   decor: null,
 };
 
-export function World({ initialRooms, initialSlug = null, initialTab = null, assets = NO_ASSETS, children }: Props) {
+export function World({ initialRooms, initialSlug = null, initialTab = null, assets = NO_ASSETS, likelyDaylight = 0, children }: Props) {
   const slabAssets = useMemo(
     () => ({ baseNight: assets.plinthNight, baseDay: assets.plinthDay, segNight: assets.segmentNight, segDay: assets.segmentDay }),
     [assets.plinthNight, assets.plinthDay, assets.segmentNight, assets.segmentDay],
@@ -939,9 +941,9 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
                     <>
                       {/* src is set by the boot script / daylight effect: only the visible variant is downloaded */}
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img className="vt-plaza-img vt-night-img" suppressHydrationWarning data-plaza="night" data-src={assets.plazaNight} alt="Tribe Center plaza" width={1024} height={1080} decoding="async" fetchPriority="high" draggable={false} />
+                      <img className="vt-plaza-img vt-night-img" suppressHydrationWarning data-plaza="night" data-src={assets.plazaNight} src={likelyDaylight < 1 ? assets.plazaNight : undefined} alt="Tribe Center plaza" width={1024} height={1080} decoding="async" fetchPriority="high" draggable={false} />
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img className="vt-plaza-img vt-day-img" suppressHydrationWarning data-plaza="day" data-src={assets.plazaDay} alt="" width={1024} height={1080} decoding="async" fetchPriority="high" draggable={false} />
+                      <img className="vt-plaza-img vt-day-img" suppressHydrationWarning data-plaza="day" data-src={assets.plazaDay} src={likelyDaylight > 0 ? assets.plazaDay : undefined} alt="" width={1024} height={1080} decoding="async" fetchPriority="high" draggable={false} />
                     </>
                   ) : assets.plaza ? (
                     // Lane E plaza: 1024x1080 canvas, diamond unchanged, includes its own plinth sides
@@ -999,10 +1001,10 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
                     }
                   >
                     <div className="vt-pill" style={{ left: box.width / 2, top: LABEL_TOP + LABEL_H }}>
-                      <span>
+                      <button type="button" className="vt-pill-btn" onClick={() => void enterRoom(r.slug)} aria-label={`Visit ${r.profile.name}`}>
                         <i />
                         {r.profile.name}
-                      </span>
+                      </button>
                     </div>
                     {hasTileOverlay && (
                       <div className="vt-tile-plugins">
@@ -1143,7 +1145,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
         <div className="vt-dock vt-dock-right">{hudFor("right")}</div>
 
         <div className="vt-dock vt-dock-bottom-right">
-          {EXTENSIONS.some((e) => e.Hud && (e.hudDock === "right" || e.hudDock === "bottom-right")) && (
+          {EXTENSIONS.some((e) => e.Hud) && (
             <button className="vt-rail-toggle" onClick={toggleRail} aria-expanded={!railCollapsed} aria-label={railCollapsed ? "Show tools" : "Hide tools"} title={railCollapsed ? "Show tools" : "Hide tools"}>
               <RailGlyph open={!railCollapsed} />
             </button>
