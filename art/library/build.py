@@ -264,18 +264,21 @@ def tris(ob):
 
 
 def decimate(ob, cap):
-    t = tris(ob)
-    if t <= cap:
-        return t
-    mod = ob.modifiers.new("dec", "DECIMATE")
-    mod.ratio = max(0.05, cap / t * 0.97)
-    dg = bpy.context.evaluated_depsgraph_get()
-    me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg), depsgraph=dg)
-    ob.modifiers.clear()
-    old = ob.data
-    ob.data = me
-    me.name = ob.name
-    bpy.data.meshes.remove(old)
+    """Collapse-decimate until the triangle count is under the cap (up to 6 passes)."""
+    for _ in range(6):
+        t = tris(ob)
+        if t <= cap:
+            return t
+        mod = ob.modifiers.new("dec", "DECIMATE")
+        mod.ratio = max(0.02, cap / t * 0.9)
+        mod.use_collapse_triangulate = True
+        dg = bpy.context.evaluated_depsgraph_get()
+        me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg), depsgraph=dg)
+        ob.modifiers.clear()
+        old = ob.data
+        ob.data = me
+        me.name = ob.name
+        bpy.data.meshes.remove(old)
     return tris(ob)
 
 
@@ -295,6 +298,14 @@ KCC, KCR, KCS, KCAR, KNAT, KWC, KMC, KSP = ("city-kit-commercial", "city-kit-roa
 GLB = {KCC: "GLB format", KCR: "GLB format", KCS: "GLB format", KCAR: "GLB format", KWC: "GLB format", KMC: "GLB format",
        KNAT: "GLTF format", KSP: "GLTF format"}
 SEL = []
+PH = os.path.join(ROOT, "art", "vendor", "polyhaven")
+
+
+def model_path(pack, file):
+    if pack == "polyhaven":
+        n = file.replace(".glb", "")
+        return os.path.join(PH, n, n + ".gltf")
+    return os.path.join(VENDOR, pack, "Models", GLB[pack], file)
 
 
 def add(pack, files, cat, role, size, cap, prefix, **opt):
@@ -339,6 +350,13 @@ add(KNAT, ["statue_obelisk", "statue_ring", "statue_column", "statue_block", "st
 add(KMC, ["character-female-a", "character-female-b", "character-female-c", "character-female-d", "character-female-e", "character-female-f",
           "character-male-a", "character-male-b", "character-male-c", "character-male-d", "character-male-e", "character-male-f", "character-robot"],
     "people", "people", ("ref", "people", "character-male-a", 0.1), 800, "person")
+# Poly Haven (CC0, real-world metres): street furniture at one scale (street lamp = 0.5 cell tall)
+add("polyhaven", ["street_lamp_01", "street_lamp_02", "modular_street_seating", "planter_box_01", "planter_box_02", "planter_box_03",
+                  "wooden_picnic_table", "outdoor_table_chair_set_01", "potted_plant_02"],
+    "street", "street", ("ref", "ph", "street_lamp_01", 0.5), 800, "ph")
+# Poly Haven bronze statues -> plaza sculptures (re-materialed gold/steel), ~0.45 cell long
+add("polyhaven", ["bronze_whale_statue", "bronze_ray_statue", "bronze_shark_statue"], "plaza", "street",
+    ("ref", "ph_statue", "bronze_whale_statue", 0.45), 800, "sculpture")
 # whole buildings — Kenney City Kit Commercial, re-materialed, fit to the 0.76 block
 add(KCC, ["building-a", "building-b", "building-c", "building-d", "building-e", "building-f", "building-g", "building-h", "building-i", "building-j",
           "building-k", "building-l", "building-m", "building-n", "building-skyscraper-a", "building-skyscraper-b", "building-skyscraper-c",
@@ -358,19 +376,19 @@ def main():
         kind, group, ref, target = s["size"]
         if group in scale_ref:
             continue
-        path = os.path.join(VENDOR, s["pack"], "Models", GLB[s["pack"]], ref + ".glb")
+        path = model_path(s["pack"], ref + ".glb")
         ob = bake_to_single(import_model(path), "_ref")
         lo, hi = bbox(ob)
         size = hi - lo
         horiz = max(size[0], size[1])
-        measure = size[2] if group in ("tree", "people", "road", "statue") else horiz
+        measure = size[2] if group in ("tree", "people", "road", "statue", "ph") else horiz
         scale_ref[group] = target / measure if measure > 0 else 1.0
         bpy.data.objects.remove(ob, do_unlink=True)
     paint_i = 0
     for s in SEL:
         if ONLY and s["cat"] not in ONLY:
             continue
-        path = os.path.join(VENDOR, s["pack"], "Models", GLB[s["pack"]], s["file"])
+        path = model_path(s["pack"], s["file"])
         if not os.path.exists(path):
             print("[lib] missing", path)
             continue
@@ -404,7 +422,7 @@ def main():
         cols[cat].objects.link(ob)
         # glTF axes: Blender X -> X, Blender Z -> Y, Blender -Y -> Z
         report[s["name"]] = {
-            "category": cat, "source": f"kenney/{s['pack']}", "file": s["file"], "tris": t,
+            "category": cat, "source": (f"polyhaven/{s['file'][:-4]}" if s["pack"] == "polyhaven" else f"kenney/{s['pack']}"), "file": s["file"], "tris": t,
             "size": [round(float(hi[0] - lo[0]), 4), round(float(hi[2] - lo[2]), 4), round(float(hi[1] - lo[1]), 4)],
             "origin": "centre" if s["opt"].get("centre") else "foot",
             "materials": sorted(set(mats)),

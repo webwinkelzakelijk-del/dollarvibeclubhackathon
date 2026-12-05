@@ -1167,580 +1167,6 @@
       "L_White"
     ]
   },
-  "street__light_curved": {
-    "category": "street",
-    "source": "kenney/city-kit-roads",
-    "file": "light-curved.glb",
-    "tris": 92,
-    "size": [
-      0.04,
-      0.54,
-      0.18
-    ],
-    "origin": "foot",
-    "materials": [
-      "L_Light",
-      "L_White"
-    ]
-  },
-  "street__light_curved_double": {
-    "category": "street",
-    "source": "kenney/city-kit-roads",
-    "file": "light-curved-double.glb",
-    "tris": 152,
-    "size": [
-      0.04,
-      0.54,
-      0.32
-    ],
-    "origin": "foot",
-    "materials": [
-      "L_Light",
-      "L_White"
-    ]
-  },
-  "street__light_square": {
-    "category": "street",
-    "source": "kenney/city-kit-roads",
-    "file": "light-square.glb",
-    "tris": 60,
-    "size": [
-      0.04,
-      0.48,
-      0.19
-    ],
-    "origin": "foot",
-    "materials": [
-      "L_Light",
-      "L_White"
-    ]
-  },
-  "street__light_square_double": {
-    "category": "street",
-    "source": "kenney/city-kit-roads",
-    "file": "light-square-double.glb",
-    "tris": 88,
-    "size": [
-      0.04,
-      0.48,
-      0.34
-    ],
-    "origin": "foot",
-    "materials": [
-      "L_Light",
-      "L_White"
-    ]
-  },
-  "street__light_curved_cross": {
-    "category": "street",
-    "source": "kenney/city-kit-roads",
-    "file": "light-curved-cross.glb",
-    "tris": 270,
-    "size": [
-      0.32,
-      0.54,
-      0.32
-    ],
-    "origin": "foot",
-    "materials": [
-      "L_Light",
-      "L_White"
-    ]
-  },
-  "street__traffic_light": {
-    "category": "street",
-    "source": "kenney/city-kit-roads",
-    "file": "traffic-light.glb",
-    "tris": 212,
-    "size": [
-      0.0941,
-      0.412,
-      0.072
-    ],
-    "origin": "foot",
-    "materials": [
-      "L_Concrete",
-      "L_Leaf",
-      "L_Light",
-      "L_White"
-    ]
-  },
-  "street__traffic_light_hanging": {
-    "category": "street",
-    "source": "kenney/city-kit-roads",
-    "file": "traffic-light-hanging.glb",
-    "tris": 230,
-    "size": [
-      0.0941,
-      0.4073,
-      0.236
-    ],
-    "origin": "foot",
-    "materials": [
-      "L_Concrete",
-      "L_Leaf",
-      "L_Light",
-      "L_White"
-    ]
-  },
-  "street__road_sign_empty": {
-    "category": "street",
-    "source": "kenney/city-kit-roads",
-    "file": "road-sign-empty.glb",
-    "tris": 42,
-    "size": [
-      0.04,
-      0.38,
-      0.04
-    ],
-    "origin": "foot",
-    "materials": [
-      "L_Light",
-      "L_White"
-    ]
-  },
-  "street__road_sign_empty_hanging": {
-    "category": "street",
-    "source": "kenney/city-kit-roads",
-    "file": "road-sign-empty-hanging.glb",
-    "tris": 112,
-    "size": [
-      0.072,
-      0.38,
-      0.236
-    ],
-    "origin": "foot",
-    "materials": [
-      "L_Light",
-      "L_White"
-    ]
-  },
-  "street__sign_highway": {
-    "category": "street",
-    "source": "kenney/city-kit-roads",
-    "file": "sign-highway.glb",
-    "tris": 180,
-    "size": [
-      0.1059,
-      0.5659,
-      0.8
-    ],
-    "origin": "foot",
-    "materials": [
-      "L_Leaf",
-      "L_Light",
-      "L_White"
-    ]
-  },
-  "street__sign_highway_wide": {
-    "category": "street",
-    "source": "kenney/city-kit-roads",
-    "file": "sign-highway-wide.glb",
-    "tris": 144,
-    "size": [
-      0.1059,
-      0.5659,
-      0.8
-    ],
-    "origin": "foot",
-    "materials": [
-      "L_Leaf",
-      "L_Light",
-      "L_White"
-    ]
-  },
-  "street__construction_barrier": {
-    "category": "street",
-    "source": "kenney/city-kit-roads",
-    "file": "construction-barrier.glb",
-    "tris": 60,
-    "size": [
-      0.1084,
-      0.104,
-      0.18
-    ],
-    "origin": "foot",
-    "materials": [
-      "L_Light",
-      "L_White"
-    ]
-  },
-  "street__construction_cone": {
-    "category": "street",
-    "source": "kenney/city-kit-roads",
-    "file": "construction-cone.glb",
-    "tris": 66,
-    "size": [
-      0.06,
-      0.075,
-      0.06
-    ],
-    "origin": "foot",
-    "materials": [
-      "L_Light"
-    ]
-  },
-  "street__construction_light": {
-    "category": "street",
-    "source": "kenney/city-kit-roads",
-    "file": "construction-light.glb",
-    "tris": 144,
-    "size": [
-      0.06,
-      0.187,
-      0.06
-    ],
-    "origin": "foot",
-    "materials": [
-      "L_Concrete",
-      "L_Light",
-      "L_White"
-    ]
-  },
-  "street__dumpster": {
-    "category": "street",
-    "source": "kenney/city-kit-roads",
-    "file": "dumpster.glb",
-    "tris": 234,
-    "size": [
-      0.22,
-      0.1676,
-      0.296
-    ],
-    "origin": "foot",
-    "materials": [
-      "L_Concrete",
-      "L_Leaf",
-      "L_Light"
-    ]
-  },
-  "street__planter": {
-    "category": "street",
-    "source": "kenney/city-kit-suburban",
-    "file": "planter.glb",
-    "tris": 204,
-    "size": [
-      0.2,
-      0.0886,
-      0.15
-    ],
-    "origin": "foot",
-    "materials": [
-      "L_Concrete",
-      "L_Leaf",
-      "L_White",
-      "L_Wood"
-    ]
-  },
-  "street__fence_low": {
-    "category": "street",
-    "source": "kenney/city-kit-suburban",
-    "file": "fence-low.glb",
-    "tris": 180,
-    "size": [
-      0.6375,
-      0.085,
-      0.4187
-    ],
-    "origin": "foot",
-    "materials": [
-      "L_Wood"
-    ]
-  },
-  "street__fence": {
-    "category": "street",
-    "source": "kenney/city-kit-suburban",
-    "file": "fence.glb",
-    "tris": 88,
-    "size": [
-      0.2375,
-      0.135,
-      0.0375
-    ],
-    "origin": "foot",
-    "materials": [
-      "L_Wood"
-    ]
-  },
-  "street__path_stones_short": {
-    "category": "street",
-    "source": "kenney/city-kit-suburban",
-    "file": "path-stones-short.glb",
-    "tris": 24,
-    "size": [
-      0.07,
-      0.005,
-      0.1
-    ],
-    "origin": "foot",
-    "materials": [
-      "L_White"
-    ]
-  },
-  "tech__satellitedish": {
-    "category": "street",
-    "source": "kenney/space-kit",
-    "file": "satelliteDish.glb",
-    "tris": 274,
-    "size": [
-      0.3442,
-      0.3082,
-      0.2832
-    ],
-    "origin": "foot",
-    "materials": [
-      "Brand_Accent",
-      "L_Dark",
-      "L_White"
-    ]
-  },
-  "tech__satellitedish_large": {
-    "category": "street",
-    "source": "kenney/space-kit",
-    "file": "satelliteDish_large.glb",
-    "tris": 186,
-    "size": [
-      0.4244,
-      0.4071,
-      0.3684
-    ],
-    "origin": "foot",
-    "materials": [
-      "L_Dark",
-      "L_White"
-    ]
-  },
-  "tech__machine_wireless": {
-    "category": "street",
-    "source": "kenney/space-kit",
-    "file": "machine_wireless.glb",
-    "tris": 174,
-    "size": [
-      0.375,
-      0.3,
-      0.25
-    ],
-    "origin": "foot",
-    "materials": [
-      "Brand_Accent",
-      "L_Dark",
-      "L_White"
-    ]
-  },
-  "tech__machine_generator": {
-    "category": "street",
-    "source": "kenney/space-kit",
-    "file": "machine_generator.glb",
-    "tris": 406,
-    "size": [
-      0.35,
-      0.2,
-      0.2625
-    ],
-    "origin": "foot",
-    "materials": [
-      "Brand_Accent",
-      "L_Dark",
-      "L_White"
-    ]
-  },
-  "tech__platform_small": {
-    "category": "street",
-    "source": "kenney/space-kit",
-    "file": "platform_small.glb",
-    "tris": 76,
-    "size": [
-      0.5,
-      0.05,
-      0.5
-    ],
-    "origin": "foot",
-    "materials": [
-      "Brand_Accent",
-      "L_Dark",
-      "L_White"
-    ]
-  },
-  "tech__platform_large": {
-    "category": "street",
-    "source": "kenney/space-kit",
-    "file": "platform_large.glb",
-    "tris": 76,
-    "size": [
-      1.0,
-      0.05,
-      1.0
-    ],
-    "origin": "foot",
-    "materials": [
-      "Brand_Accent",
-      "L_Dark",
-      "L_White"
-    ]
-  },
-  "tech__rocket_basea": {
-    "category": "street",
-    "source": "kenney/space-kit",
-    "file": "rocket_baseA.glb",
-    "tris": 300,
-    "size": [
-      0.9,
-      0.8,
-      0.9
-    ],
-    "origin": "foot",
-    "materials": [
-      "Brand_Accent",
-      "L_Dark",
-      "L_White"
-    ]
-  },
-  "tech__rocket_fuela": {
-    "category": "street",
-    "source": "kenney/space-kit",
-    "file": "rocket_fuelA.glb",
-    "tris": 94,
-    "size": [
-      0.5,
-      0.25,
-      0.5
-    ],
-    "origin": "foot",
-    "materials": [
-      "Brand_Accent",
-      "L_Dark"
-    ]
-  },
-  "tech__rocket_topa": {
-    "category": "street",
-    "source": "kenney/space-kit",
-    "file": "rocket_topA.glb",
-    "tris": 50,
-    "size": [
-      0.5,
-      0.4,
-      0.5
-    ],
-    "origin": "foot",
-    "materials": [
-      "Brand_Accent",
-      "L_Dark",
-      "L_White"
-    ]
-  },
-  "tech__desk_computerscreen": {
-    "category": "street",
-    "source": "kenney/space-kit",
-    "file": "desk_computerScreen.glb",
-    "tris": 108,
-    "size": [
-      0.2625,
-      0.3187,
-      0.1125
-    ],
-    "origin": "foot",
-    "materials": [
-      "L_Dark",
-      "L_White"
-    ]
-  },
-  "tech__barrels": {
-    "category": "street",
-    "source": "kenney/space-kit",
-    "file": "barrels.glb",
-    "tris": 268,
-    "size": [
-      0.275,
-      0.175,
-      0.2482
-    ],
-    "origin": "foot",
-    "materials": [
-      "Brand_Accent",
-      "L_Dark",
-      "L_White"
-    ]
-  },
-  "sculpture__statue_obelisk": {
-    "category": "plaza",
-    "source": "kenney/nature-kit",
-    "file": "statue_obelisk.glb",
-    "tris": 38,
-    "size": [
-      0.1929,
-      0.55,
-      0.1929
-    ],
-    "origin": "foot",
-    "materials": [
-      "L_Dark",
-      "L_White"
-    ]
-  },
-  "sculpture__statue_ring": {
-    "category": "plaza",
-    "source": "kenney/nature-kit",
-    "file": "statue_ring.glb",
-    "tris": 76,
-    "size": [
-      0.377,
-      0.5004,
-      0.2513
-    ],
-    "origin": "foot",
-    "materials": [
-      "L_Dark",
-      "L_White"
-    ]
-  },
-  "sculpture__statue_column": {
-    "category": "plaza",
-    "source": "kenney/nature-kit",
-    "file": "statue_column.glb",
-    "tris": 122,
-    "size": [
-      0.1885,
-      0.6283,
-      0.1885
-    ],
-    "origin": "foot",
-    "materials": [
-      "L_Dark",
-      "L_White"
-    ]
-  },
-  "sculpture__statue_block": {
-    "category": "plaza",
-    "source": "kenney/nature-kit",
-    "file": "statue_block.glb",
-    "tris": 140,
-    "size": [
-      0.2513,
-      0.2513,
-      0.2513
-    ],
-    "origin": "foot",
-    "materials": [
-      "L_Dark",
-      "L_White"
-    ]
-  },
-  "sculpture__statue_head": {
-    "category": "plaza",
-    "source": "kenney/nature-kit",
-    "file": "statue_head.glb",
-    "tris": 196,
-    "size": [
-      0.4561,
-      0.6283,
-      0.3483
-    ],
-    "origin": "foot",
-    "materials": [
-      "L_Dark",
-      "L_White"
-    ]
-  },
   "person__character_female_a": {
     "category": "people",
     "source": "kenney/mini-characters",
@@ -2364,6 +1790,2230 @@
     "materials": [
       "L_Concrete",
       "L_White"
+    ]
+  },
+  "glass-tower__ground__v2": {
+    "category": "styles",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 598,
+    "size": [
+      0.821,
+      0.2375,
+      0.821
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Primary",
+      "E_city_interior",
+      "Glass",
+      "LED_Brand",
+      "Logo_Face",
+      "M_city_steel",
+      "Sign_Face",
+      "Windows_Lit"
+    ]
+  },
+  "glass-tower__floor__v2": {
+    "category": "styles",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 658,
+    "size": [
+      0.793,
+      0.17,
+      0.793
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Primary",
+      "Glass",
+      "LED_Brand",
+      "Logo_Face",
+      "M_city_steel",
+      "Windows_Lit"
+    ]
+  },
+  "glass-tower__ground__v3": {
+    "category": "styles",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 598,
+    "size": [
+      0.821,
+      0.2375,
+      0.821
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Primary",
+      "E_city_interior",
+      "Glass",
+      "LED_Brand",
+      "Logo_Face",
+      "M_city_steel",
+      "Sign_Face",
+      "Windows_Lit"
+    ]
+  },
+  "glass-tower__floor__v3": {
+    "category": "styles",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 466,
+    "size": [
+      0.7855,
+      0.17,
+      0.776
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Primary",
+      "Glass",
+      "LED_Brand",
+      "Logo_Face",
+      "M_city_steel",
+      "Windows_Lit"
+    ]
+  },
+  "glass-tower__ground__v4": {
+    "category": "styles",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 598,
+    "size": [
+      0.821,
+      0.2375,
+      0.821
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Primary",
+      "E_city_interior",
+      "Glass",
+      "LED_Brand",
+      "Logo_Face",
+      "M_city_steel",
+      "Sign_Face",
+      "Windows_Lit"
+    ]
+  },
+  "glass-tower__floor__v4": {
+    "category": "styles",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 538,
+    "size": [
+      0.7855,
+      0.17,
+      0.776
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Primary",
+      "Glass",
+      "LED_Brand",
+      "Logo_Face",
+      "M_city_steel",
+      "Windows_Lit"
+    ]
+  },
+  "office__ground__v2": {
+    "category": "styles",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 332,
+    "size": [
+      0.783,
+      0.22,
+      0.783
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Primary",
+      "LED_Brand",
+      "Logo_Face",
+      "M_city_steel",
+      "Sign_Face",
+      "Windows_Lit"
+    ]
+  },
+  "office__floor__v2": {
+    "category": "styles",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 558,
+    "size": [
+      0.8055,
+      0.17,
+      0.8055
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Primary",
+      "LED_Brand",
+      "Logo_Face",
+      "M_city_composite",
+      "M_city_steel",
+      "Windows_Lit"
+    ]
+  },
+  "office__ground__v3": {
+    "category": "styles",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 332,
+    "size": [
+      0.783,
+      0.22,
+      0.783
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Primary",
+      "LED_Brand",
+      "Logo_Face",
+      "M_city_steel",
+      "Sign_Face",
+      "Windows_Lit"
+    ]
+  },
+  "office__floor__v3": {
+    "category": "styles",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 438,
+    "size": [
+      0.8555,
+      0.17,
+      0.8555
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Primary",
+      "Glass",
+      "LED_Brand",
+      "Logo_Face",
+      "M_city_composite",
+      "M_city_steel",
+      "Windows_Lit"
+    ]
+  },
+  "office__ground__v4": {
+    "category": "styles",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 332,
+    "size": [
+      0.783,
+      0.22,
+      0.783
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Primary",
+      "LED_Brand",
+      "Logo_Face",
+      "M_city_steel",
+      "Sign_Face",
+      "Windows_Lit"
+    ]
+  },
+  "office__floor__v4": {
+    "category": "styles",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 462,
+    "size": [
+      0.783,
+      0.17,
+      0.771
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Primary",
+      "LED_Brand",
+      "Logo_Face",
+      "M_city_steel",
+      "Windows_Lit"
+    ]
+  },
+  "brick-loft__ground__v2": {
+    "category": "styles",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 496,
+    "size": [
+      0.78,
+      0.22,
+      0.83
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Primary",
+      "Logo_Face",
+      "M_city_steel",
+      "M_city_terra",
+      "Sign_Face",
+      "Windows_Lit"
+    ]
+  },
+  "brick-loft__floor__v2": {
+    "category": "styles",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 1386,
+    "size": [
+      0.7975,
+      0.17,
+      0.7962
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Primary",
+      "Logo_Face",
+      "M_city_loft_steel",
+      "M_city_steel",
+      "M_city_terra",
+      "M_loft_leaf",
+      "Windows_Lit"
+    ]
+  },
+  "brick-loft__ground__v3": {
+    "category": "styles",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 592,
+    "size": [
+      0.78,
+      0.22,
+      0.8312
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Primary",
+      "Logo_Face",
+      "M_city_loft_steel",
+      "M_city_steel",
+      "M_city_terra",
+      "Sign_Face",
+      "Windows_Lit"
+    ]
+  },
+  "brick-loft__floor__v3": {
+    "category": "styles",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 1410,
+    "size": [
+      0.7962,
+      0.17,
+      0.795
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Primary",
+      "Logo_Face",
+      "M_city_steel",
+      "M_city_terra",
+      "M_loft_leaf",
+      "Windows_Lit"
+    ]
+  },
+  "brick-loft__ground__v4": {
+    "category": "styles",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 496,
+    "size": [
+      0.78,
+      0.22,
+      0.83
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Primary",
+      "Logo_Face",
+      "M_city_steel",
+      "M_city_terra",
+      "Sign_Face",
+      "Windows_Lit"
+    ]
+  },
+  "brick-loft__floor__v4": {
+    "category": "styles",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 1386,
+    "size": [
+      0.85,
+      0.17,
+      0.85
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Primary",
+      "Glass",
+      "Logo_Face",
+      "M_city_composite",
+      "M_city_steel",
+      "M_city_terra",
+      "M_loft_leaf",
+      "Windows_Lit"
+    ]
+  },
+  "storefront__ground__v2": {
+    "category": "styles",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 520,
+    "size": [
+      0.831,
+      0.2375,
+      0.831
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Primary",
+      "E_city_interior",
+      "LED_Brand",
+      "Logo_Face",
+      "M_city_steel",
+      "Sign_Face",
+      "Windows_Lit"
+    ]
+  },
+  "storefront__floor__v2": {
+    "category": "styles",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 438,
+    "size": [
+      0.786,
+      0.17,
+      0.777
+    ],
+    "origin": "foot",
+    "materials": [
+      "LED_Brand",
+      "Logo_Face",
+      "M_city_composite",
+      "Windows_Lit"
+    ]
+  },
+  "storefront__ground__v3": {
+    "category": "styles",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 520,
+    "size": [
+      0.831,
+      0.2375,
+      0.831
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Primary",
+      "E_city_interior",
+      "LED_Brand",
+      "Logo_Face",
+      "M_city_steel",
+      "Sign_Face",
+      "Windows_Lit"
+    ]
+  },
+  "storefront__floor__v3": {
+    "category": "styles",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 438,
+    "size": [
+      0.786,
+      0.17,
+      0.777
+    ],
+    "origin": "foot",
+    "materials": [
+      "LED_Brand",
+      "Logo_Face",
+      "M_city_composite",
+      "Windows_Lit"
+    ]
+  },
+  "storefront__ground__v4": {
+    "category": "styles",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 520,
+    "size": [
+      0.831,
+      0.2375,
+      0.831
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Primary",
+      "E_city_interior",
+      "LED_Brand",
+      "Logo_Face",
+      "M_city_steel",
+      "Sign_Face",
+      "Windows_Lit"
+    ]
+  },
+  "storefront__floor__v4": {
+    "category": "styles",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 534,
+    "size": [
+      0.8585,
+      0.17,
+      0.8585
+    ],
+    "origin": "foot",
+    "materials": [
+      "Glass",
+      "LED_Brand",
+      "Logo_Face",
+      "M_city_composite",
+      "Windows_Lit"
+    ]
+  },
+  "studio__ground__v2": {
+    "category": "styles",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 286,
+    "size": [
+      0.783,
+      0.22,
+      0.783
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Primary",
+      "LED_Brand",
+      "Logo_Face",
+      "M_city_steel",
+      "Sign_Face",
+      "Windows_Lit"
+    ]
+  },
+  "studio__floor__v2": {
+    "category": "styles",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 114,
+    "size": [
+      0.7775,
+      0.17,
+      0.761
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Primary",
+      "LED_Brand",
+      "Logo_Face",
+      "Windows_Lit"
+    ]
+  },
+  "studio__ground__v3": {
+    "category": "styles",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 430,
+    "size": [
+      0.783,
+      0.22,
+      0.783
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Primary",
+      "LED_Brand",
+      "Logo_Face",
+      "M_city_steel",
+      "Sign_Face",
+      "Windows_Lit"
+    ]
+  },
+  "studio__floor__v3": {
+    "category": "styles",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 378,
+    "size": [
+      0.7775,
+      0.17,
+      0.765
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Primary",
+      "LED_Brand",
+      "Logo_Face",
+      "M_city_graphite"
+    ]
+  },
+  "studio__ground__v4": {
+    "category": "styles",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 286,
+    "size": [
+      0.783,
+      0.22,
+      0.783
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Primary",
+      "LED_Brand",
+      "Logo_Face",
+      "M_city_steel",
+      "Sign_Face",
+      "Windows_Lit"
+    ]
+  },
+  "studio__floor__v4": {
+    "category": "styles",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 198,
+    "size": [
+      0.785,
+      0.17,
+      0.761
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Primary",
+      "LED_Brand",
+      "Logo_Face",
+      "Windows_Lit"
+    ]
+  },
+  "landmark__ground__v2": {
+    "category": "styles",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 832,
+    "size": [
+      0.7775,
+      0.235,
+      0.7775
+    ],
+    "origin": "foot",
+    "materials": [
+      "LED_Brand",
+      "Logo_Face",
+      "M_city_lm_white",
+      "M_city_steel",
+      "Sign_Face",
+      "Windows_Lit"
+    ]
+  },
+  "landmark__floor__v2": {
+    "category": "styles",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 818,
+    "size": [
+      0.7775,
+      0.17,
+      0.7655
+    ],
+    "origin": "foot",
+    "materials": [
+      "LED_Brand",
+      "Logo_Face",
+      "M_city_lm_white",
+      "Windows_Lit"
+    ]
+  },
+  "landmark__ground__v3": {
+    "category": "styles",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 952,
+    "size": [
+      0.795,
+      0.235,
+      0.795
+    ],
+    "origin": "foot",
+    "materials": [
+      "LED_Brand",
+      "Logo_Face",
+      "M_city_composite",
+      "M_city_lm_white",
+      "M_city_steel",
+      "Sign_Face",
+      "Windows_Lit"
+    ]
+  },
+  "landmark__floor__v3": {
+    "category": "styles",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 1174,
+    "size": [
+      0.795,
+      0.17,
+      0.795
+    ],
+    "origin": "foot",
+    "materials": [
+      "LED_Brand",
+      "Logo_Face",
+      "M_city_composite",
+      "M_city_lm_white",
+      "Windows_Lit"
+    ]
+  },
+  "landmark__ground__v4": {
+    "category": "styles",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 832,
+    "size": [
+      0.7775,
+      0.235,
+      0.7775
+    ],
+    "origin": "foot",
+    "materials": [
+      "LED_Brand",
+      "Logo_Face",
+      "M_city_lm_white",
+      "M_city_steel",
+      "Sign_Face",
+      "Windows_Lit"
+    ]
+  },
+  "landmark__floor__v4": {
+    "category": "styles",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 890,
+    "size": [
+      0.7775,
+      0.17,
+      0.7655
+    ],
+    "origin": "foot",
+    "materials": [
+      "LED_Brand",
+      "Logo_Face",
+      "M_city_lm_white",
+      "Windows_Lit"
+    ]
+  },
+  "roof__solar": {
+    "category": "styles",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 504,
+    "size": [
+      0.767,
+      0.0975,
+      0.767
+    ],
+    "origin": "foot",
+    "materials": [
+      "LED_Brand",
+      "M_city_roof",
+      "M_city_solar",
+      "M_city_steel"
+    ]
+  },
+  "roof__pool": {
+    "category": "styles",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 368,
+    "size": [
+      0.767,
+      0.18,
+      0.767
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Accent",
+      "E_pool_water",
+      "LED_Brand",
+      "M_city_composite",
+      "M_city_deck",
+      "M_city_lounger",
+      "M_city_roof",
+      "M_city_steel"
+    ]
+  },
+  "topper__crown": {
+    "category": "styles",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 972,
+    "size": [
+      0.767,
+      0.5875,
+      0.767
+    ],
+    "origin": "foot",
+    "materials": [
+      "E_beacon",
+      "LED_Brand",
+      "M_city_composite",
+      "M_city_roof"
+    ]
+  },
+  "topper__halo": {
+    "category": "styles",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 892,
+    "size": [
+      0.767,
+      0.2587,
+      0.767
+    ],
+    "origin": "foot",
+    "materials": [
+      "LED_Brand",
+      "M_city_composite",
+      "M_city_roof",
+      "M_city_steel"
+    ]
+  },
+  "topper__spires": {
+    "category": "styles",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 432,
+    "size": [
+      0.767,
+      0.4875,
+      0.767
+    ],
+    "origin": "foot",
+    "materials": [
+      "LED_Brand",
+      "M_city_composite",
+      "M_city_roof"
+    ]
+  },
+  "topper__wind": {
+    "category": "styles",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 408,
+    "size": [
+      0.767,
+      0.2916,
+      0.767
+    ],
+    "origin": "foot",
+    "materials": [
+      "LED_Brand",
+      "M_city_composite",
+      "M_city_roof"
+    ]
+  },
+  "skybridge__span": {
+    "category": "styles",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 72,
+    "size": [
+      0.35,
+      0.14,
+      0.1925
+    ],
+    "origin": "centre",
+    "materials": [
+      "Glass",
+      "LED_Brand",
+      "M_city_composite"
+    ]
+  },
+  "skybridge__long": {
+    "category": "styles",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 72,
+    "size": [
+      1.275,
+      0.14,
+      0.1925
+    ],
+    "origin": "centre",
+    "materials": [
+      "Glass",
+      "LED_Brand",
+      "M_city_composite"
+    ]
+  },
+  "plaza__fountain": {
+    "category": "civic",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 808,
+    "size": [
+      0.51,
+      0.2125,
+      0.51
+    ],
+    "origin": "foot",
+    "materials": [
+      "E_fountain_water",
+      "LED_Brand",
+      "M_city_composite"
+    ]
+  },
+  "plaza__stage": {
+    "category": "civic",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 230,
+    "size": [
+      0.655,
+      0.6,
+      0.4062
+    ],
+    "origin": "foot",
+    "materials": [
+      "Billboard_Face",
+      "LED_Brand",
+      "M_city_composite",
+      "M_city_graphite",
+      "M_city_stage",
+      "M_city_steel"
+    ]
+  },
+  "plaza__led_wall": {
+    "category": "civic",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 50,
+    "size": [
+      0.51,
+      0.5075,
+      0.0325
+    ],
+    "origin": "foot",
+    "materials": [
+      "Billboard_Face",
+      "LED_Brand",
+      "M_city_composite",
+      "M_city_steel"
+    ]
+  },
+  "plaza__flags": {
+    "category": "civic",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 120,
+    "size": [
+      0.3125,
+      0.45,
+      0.1337
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Primary",
+      "M_city_steel"
+    ]
+  },
+  "plaza__sculpture_ring": {
+    "category": "civic",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 420,
+    "size": [
+      0.27,
+      0.4125,
+      0.27
+    ],
+    "origin": "foot",
+    "materials": [
+      "M_city_composite",
+      "M_city_gold"
+    ]
+  },
+  "plaza__sculpture_arc": {
+    "category": "civic",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 192,
+    "size": [
+      0.244,
+      0.375,
+      0.244
+    ],
+    "origin": "foot",
+    "materials": [
+      "M_city_composite",
+      "M_city_gold"
+    ]
+  },
+  "plaza__info_kiosk": {
+    "category": "civic",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 50,
+    "size": [
+      0.105,
+      0.335,
+      0.11
+    ],
+    "origin": "foot",
+    "materials": [
+      "E_info_scr",
+      "M_kiosk_accent",
+      "M_kiosk_dark",
+      "M_kiosk_white"
+    ]
+  },
+  "street__smart_bin": {
+    "category": "civic",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 132,
+    "size": [
+      0.0825,
+      0.125,
+      0.084
+    ],
+    "origin": "foot",
+    "materials": [
+      "LED_Brand",
+      "M_city_composite",
+      "M_city_graphite"
+    ]
+  },
+  "street__bike_rack": {
+    "category": "civic",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 400,
+    "size": [
+      0.0075,
+      0.095,
+      0.3
+    ],
+    "origin": "foot",
+    "materials": [
+      "M_city_steel"
+    ]
+  },
+  "street__ev_charger": {
+    "category": "civic",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 122,
+    "size": [
+      0.0662,
+      0.1875,
+      0.06
+    ],
+    "origin": "foot",
+    "materials": [
+      "E_bb_face",
+      "LED_Brand",
+      "M_city_composite"
+    ]
+  },
+  "street__wayfinding": {
+    "category": "civic",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 26,
+    "size": [
+      0.0475,
+      0.3275,
+      0.1025
+    ],
+    "origin": "foot",
+    "materials": [
+      "LED_Brand",
+      "M_city_composite",
+      "Sign_Face"
+    ]
+  },
+  "street__bollard_light": {
+    "category": "civic",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 120,
+    "size": [
+      0.041,
+      0.125,
+      0.041
+    ],
+    "origin": "foot",
+    "materials": [
+      "E_bol_glow",
+      "M_city_composite"
+    ]
+  },
+  "street__planter_big": {
+    "category": "civic",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 480,
+    "size": [
+      0.25,
+      0.195,
+      0.25
+    ],
+    "origin": "foot",
+    "materials": [
+      "M_city_composite",
+      "M_hedge",
+      "M_leafA"
+    ]
+  },
+  "street__lamp_twin": {
+    "category": "civic",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 92,
+    "size": [
+      0.3,
+      0.51,
+      0.03
+    ],
+    "origin": "foot",
+    "materials": [
+      "E_lamp_led",
+      "M_city_composite"
+    ]
+  },
+  "street__bus_stop": {
+    "category": "civic",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 86,
+    "size": [
+      0.3,
+      0.275,
+      0.14
+    ],
+    "origin": "foot",
+    "materials": [
+      "E_bs_screen",
+      "E_car_led",
+      "Glass",
+      "M_bench_wood",
+      "M_bs_dark",
+      "M_city_composite",
+      "M_city_steel"
+    ]
+  },
+  "street__bench": {
+    "category": "civic",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 36,
+    "size": [
+      0.225,
+      0.0875,
+      0.075
+    ],
+    "origin": "foot",
+    "materials": [
+      "M_bench_wood",
+      "M_city_composite"
+    ]
+  },
+  "street__holo_billboard": {
+    "category": "civic",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 58,
+    "size": [
+      0.35,
+      0.525,
+      0.025
+    ],
+    "origin": "foot",
+    "materials": [
+      "Billboard_Face",
+      "M_city_composite",
+      "M_city_steel"
+    ]
+  },
+  "street__pad_ring": {
+    "category": "civic",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 840,
+    "size": [
+      0.5575,
+      0.0075,
+      0.5575
+    ],
+    "origin": "foot",
+    "materials": [
+      "E_pad_lamp",
+      "E_pad_ring",
+      "M_pad"
+    ]
+  },
+  "water__pier": {
+    "category": "civic",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 292,
+    "size": [
+      1.0,
+      0.185,
+      0.255
+    ],
+    "origin": "foot",
+    "materials": [
+      "E_bol_glow",
+      "M_city_deck",
+      "M_city_steel"
+    ]
+  },
+  "water__marina": {
+    "category": "civic",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 172,
+    "size": [
+      1.0,
+      0.0425,
+      0.425
+    ],
+    "origin": "foot",
+    "materials": [
+      "M_city_deck",
+      "M_city_steel"
+    ]
+  },
+  "water__boardwalk": {
+    "category": "civic",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 168,
+    "size": [
+      1.0,
+      0.215,
+      0.35
+    ],
+    "origin": "foot",
+    "materials": [
+      "Glass",
+      "M_bench_m",
+      "M_bench_w",
+      "M_city_deck"
+    ]
+  },
+  "water__hoverboat": {
+    "category": "civic",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 40,
+    "size": [
+      0.325,
+      0.1,
+      0.125
+    ],
+    "origin": "foot",
+    "materials": [
+      "E_hb_glow",
+      "Glass",
+      "M_city_composite"
+    ]
+  },
+  "water__yacht": {
+    "category": "civic",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 44,
+    "size": [
+      0.475,
+      0.105,
+      0.1525
+    ],
+    "origin": "foot",
+    "materials": [
+      "Glass",
+      "M_band",
+      "M_city_composite"
+    ]
+  },
+  "water__water_taxi": {
+    "category": "civic",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 84,
+    "size": [
+      0.3375,
+      0.115,
+      0.13
+    ],
+    "origin": "foot",
+    "materials": [
+      "M_city_composite",
+      "M_seat",
+      "M_taxi_hull"
+    ]
+  },
+  "people__silhouette_navy": {
+    "category": "civic",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 388,
+    "size": [
+      0.0629,
+      0.3786,
+      0.0629
+    ],
+    "origin": "foot",
+    "materials": [
+      "M_person_#3B4352",
+      "M_person_head"
+    ]
+  },
+  "people__silhouette_stone": {
+    "category": "civic",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 388,
+    "size": [
+      0.0629,
+      0.3786,
+      0.0629
+    ],
+    "origin": "foot",
+    "materials": [
+      "M_person_#C9C2B5",
+      "M_person_head"
+    ]
+  },
+  "people__silhouette_teal": {
+    "category": "civic",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 388,
+    "size": [
+      0.0629,
+      0.3786,
+      0.0629
+    ],
+    "origin": "foot",
+    "materials": [
+      "M_person_#5F8F8A",
+      "M_person_head"
+    ]
+  },
+  "people__silhouette_gold": {
+    "category": "civic",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 388,
+    "size": [
+      0.0629,
+      0.3786,
+      0.0629
+    ],
+    "origin": "foot",
+    "materials": [
+      "M_person_#F2C06B",
+      "M_person_head"
+    ]
+  },
+  "flyer__pod_white": {
+    "category": "civic",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 520,
+    "size": [
+      0.2152,
+      0.059,
+      0.17
+    ],
+    "origin": "centre",
+    "materials": [
+      "E_car_led",
+      "E_headlight",
+      "E_taillight",
+      "E_thr_glow",
+      "Glass",
+      "M_car_#F1F2F4",
+      "M_thr"
+    ]
+  },
+  "flyer__pod_graphite": {
+    "category": "civic",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 520,
+    "size": [
+      0.2152,
+      0.059,
+      0.17
+    ],
+    "origin": "centre",
+    "materials": [
+      "E_car_led",
+      "E_headlight",
+      "E_taillight",
+      "E_thr_glow",
+      "Glass",
+      "M_car_#3A3F48",
+      "M_thr"
+    ]
+  },
+  "flyer__pod_silver_l": {
+    "category": "civic",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 520,
+    "size": [
+      0.2896,
+      0.0796,
+      0.2295
+    ],
+    "origin": "centre",
+    "materials": [
+      "E_car_led",
+      "E_headlight",
+      "E_taillight",
+      "E_thr_glow",
+      "Glass",
+      "M_car_#B9C0C8",
+      "M_thr"
+    ]
+  },
+  "flyer__pod_navy_l": {
+    "category": "civic",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 520,
+    "size": [
+      0.2896,
+      0.0796,
+      0.2295
+    ],
+    "origin": "centre",
+    "materials": [
+      "E_car_led",
+      "E_headlight",
+      "E_taillight",
+      "E_thr_glow",
+      "Glass",
+      "M_car_#2E4466",
+      "M_thr"
+    ]
+  },
+  "flyer__drone": {
+    "category": "civic",
+    "source": "procedural/vibe-tribe",
+    "file": "art/library/procedural.py",
+    "tris": 376,
+    "size": [
+      0.1092,
+      0.0412,
+      0.1092
+    ],
+    "origin": "centre",
+    "materials": [
+      "E_drone_led",
+      "M_city_composite",
+      "M_parcel",
+      "M_rotor"
+    ]
+  },
+  "street__light_curved": {
+    "category": "street",
+    "source": "kenney/city-kit-roads",
+    "file": "light-curved.glb",
+    "tris": 92,
+    "size": [
+      0.04,
+      0.54,
+      0.18
+    ],
+    "origin": "foot",
+    "materials": [
+      "L_Light",
+      "L_White"
+    ]
+  },
+  "street__light_curved_double": {
+    "category": "street",
+    "source": "kenney/city-kit-roads",
+    "file": "light-curved-double.glb",
+    "tris": 152,
+    "size": [
+      0.04,
+      0.54,
+      0.32
+    ],
+    "origin": "foot",
+    "materials": [
+      "L_Light",
+      "L_White"
+    ]
+  },
+  "street__light_square": {
+    "category": "street",
+    "source": "kenney/city-kit-roads",
+    "file": "light-square.glb",
+    "tris": 60,
+    "size": [
+      0.04,
+      0.48,
+      0.19
+    ],
+    "origin": "foot",
+    "materials": [
+      "L_Light",
+      "L_White"
+    ]
+  },
+  "street__light_square_double": {
+    "category": "street",
+    "source": "kenney/city-kit-roads",
+    "file": "light-square-double.glb",
+    "tris": 88,
+    "size": [
+      0.04,
+      0.48,
+      0.34
+    ],
+    "origin": "foot",
+    "materials": [
+      "L_Light",
+      "L_White"
+    ]
+  },
+  "street__light_curved_cross": {
+    "category": "street",
+    "source": "kenney/city-kit-roads",
+    "file": "light-curved-cross.glb",
+    "tris": 270,
+    "size": [
+      0.32,
+      0.54,
+      0.32
+    ],
+    "origin": "foot",
+    "materials": [
+      "L_Light",
+      "L_White"
+    ]
+  },
+  "street__traffic_light": {
+    "category": "street",
+    "source": "kenney/city-kit-roads",
+    "file": "traffic-light.glb",
+    "tris": 212,
+    "size": [
+      0.0941,
+      0.412,
+      0.072
+    ],
+    "origin": "foot",
+    "materials": [
+      "L_Concrete",
+      "L_Leaf",
+      "L_Light",
+      "L_White"
+    ]
+  },
+  "street__traffic_light_hanging": {
+    "category": "street",
+    "source": "kenney/city-kit-roads",
+    "file": "traffic-light-hanging.glb",
+    "tris": 230,
+    "size": [
+      0.0941,
+      0.4073,
+      0.236
+    ],
+    "origin": "foot",
+    "materials": [
+      "L_Concrete",
+      "L_Leaf",
+      "L_Light",
+      "L_White"
+    ]
+  },
+  "street__road_sign_empty": {
+    "category": "street",
+    "source": "kenney/city-kit-roads",
+    "file": "road-sign-empty.glb",
+    "tris": 42,
+    "size": [
+      0.04,
+      0.38,
+      0.04
+    ],
+    "origin": "foot",
+    "materials": [
+      "L_Light",
+      "L_White"
+    ]
+  },
+  "street__road_sign_empty_hanging": {
+    "category": "street",
+    "source": "kenney/city-kit-roads",
+    "file": "road-sign-empty-hanging.glb",
+    "tris": 112,
+    "size": [
+      0.072,
+      0.38,
+      0.236
+    ],
+    "origin": "foot",
+    "materials": [
+      "L_Light",
+      "L_White"
+    ]
+  },
+  "street__sign_highway": {
+    "category": "street",
+    "source": "kenney/city-kit-roads",
+    "file": "sign-highway.glb",
+    "tris": 180,
+    "size": [
+      0.1059,
+      0.5659,
+      0.8
+    ],
+    "origin": "foot",
+    "materials": [
+      "L_Leaf",
+      "L_Light",
+      "L_White"
+    ]
+  },
+  "street__sign_highway_wide": {
+    "category": "street",
+    "source": "kenney/city-kit-roads",
+    "file": "sign-highway-wide.glb",
+    "tris": 144,
+    "size": [
+      0.1059,
+      0.5659,
+      0.8
+    ],
+    "origin": "foot",
+    "materials": [
+      "L_Leaf",
+      "L_Light",
+      "L_White"
+    ]
+  },
+  "street__construction_barrier": {
+    "category": "street",
+    "source": "kenney/city-kit-roads",
+    "file": "construction-barrier.glb",
+    "tris": 60,
+    "size": [
+      0.1084,
+      0.104,
+      0.18
+    ],
+    "origin": "foot",
+    "materials": [
+      "L_Light",
+      "L_White"
+    ]
+  },
+  "street__construction_cone": {
+    "category": "street",
+    "source": "kenney/city-kit-roads",
+    "file": "construction-cone.glb",
+    "tris": 66,
+    "size": [
+      0.06,
+      0.075,
+      0.06
+    ],
+    "origin": "foot",
+    "materials": [
+      "L_Light"
+    ]
+  },
+  "street__construction_light": {
+    "category": "street",
+    "source": "kenney/city-kit-roads",
+    "file": "construction-light.glb",
+    "tris": 144,
+    "size": [
+      0.06,
+      0.187,
+      0.06
+    ],
+    "origin": "foot",
+    "materials": [
+      "L_Concrete",
+      "L_Light",
+      "L_White"
+    ]
+  },
+  "street__dumpster": {
+    "category": "street",
+    "source": "kenney/city-kit-roads",
+    "file": "dumpster.glb",
+    "tris": 234,
+    "size": [
+      0.22,
+      0.1676,
+      0.296
+    ],
+    "origin": "foot",
+    "materials": [
+      "L_Concrete",
+      "L_Leaf",
+      "L_Light"
+    ]
+  },
+  "street__planter": {
+    "category": "street",
+    "source": "kenney/city-kit-suburban",
+    "file": "planter.glb",
+    "tris": 204,
+    "size": [
+      0.2,
+      0.0886,
+      0.15
+    ],
+    "origin": "foot",
+    "materials": [
+      "L_Concrete",
+      "L_Leaf",
+      "L_White",
+      "L_Wood"
+    ]
+  },
+  "street__fence_low": {
+    "category": "street",
+    "source": "kenney/city-kit-suburban",
+    "file": "fence-low.glb",
+    "tris": 180,
+    "size": [
+      0.6375,
+      0.085,
+      0.4187
+    ],
+    "origin": "foot",
+    "materials": [
+      "L_Wood"
+    ]
+  },
+  "street__fence": {
+    "category": "street",
+    "source": "kenney/city-kit-suburban",
+    "file": "fence.glb",
+    "tris": 88,
+    "size": [
+      0.2375,
+      0.135,
+      0.0375
+    ],
+    "origin": "foot",
+    "materials": [
+      "L_Wood"
+    ]
+  },
+  "street__path_stones_short": {
+    "category": "street",
+    "source": "kenney/city-kit-suburban",
+    "file": "path-stones-short.glb",
+    "tris": 24,
+    "size": [
+      0.07,
+      0.005,
+      0.1
+    ],
+    "origin": "foot",
+    "materials": [
+      "L_White"
+    ]
+  },
+  "tech__satellitedish": {
+    "category": "street",
+    "source": "kenney/space-kit",
+    "file": "satelliteDish.glb",
+    "tris": 274,
+    "size": [
+      0.3442,
+      0.3082,
+      0.2832
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Accent",
+      "L_Dark",
+      "L_White"
+    ]
+  },
+  "tech__satellitedish_large": {
+    "category": "street",
+    "source": "kenney/space-kit",
+    "file": "satelliteDish_large.glb",
+    "tris": 186,
+    "size": [
+      0.4244,
+      0.4071,
+      0.3684
+    ],
+    "origin": "foot",
+    "materials": [
+      "L_Dark",
+      "L_White"
+    ]
+  },
+  "tech__machine_wireless": {
+    "category": "street",
+    "source": "kenney/space-kit",
+    "file": "machine_wireless.glb",
+    "tris": 174,
+    "size": [
+      0.375,
+      0.3,
+      0.25
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Accent",
+      "L_Dark",
+      "L_White"
+    ]
+  },
+  "tech__machine_generator": {
+    "category": "street",
+    "source": "kenney/space-kit",
+    "file": "machine_generator.glb",
+    "tris": 406,
+    "size": [
+      0.35,
+      0.2,
+      0.2625
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Accent",
+      "L_Dark",
+      "L_White"
+    ]
+  },
+  "tech__platform_small": {
+    "category": "street",
+    "source": "kenney/space-kit",
+    "file": "platform_small.glb",
+    "tris": 76,
+    "size": [
+      0.5,
+      0.05,
+      0.5
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Accent",
+      "L_Dark",
+      "L_White"
+    ]
+  },
+  "tech__platform_large": {
+    "category": "street",
+    "source": "kenney/space-kit",
+    "file": "platform_large.glb",
+    "tris": 76,
+    "size": [
+      1.0,
+      0.05,
+      1.0
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Accent",
+      "L_Dark",
+      "L_White"
+    ]
+  },
+  "tech__rocket_basea": {
+    "category": "street",
+    "source": "kenney/space-kit",
+    "file": "rocket_baseA.glb",
+    "tris": 300,
+    "size": [
+      0.9,
+      0.8,
+      0.9
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Accent",
+      "L_Dark",
+      "L_White"
+    ]
+  },
+  "tech__rocket_fuela": {
+    "category": "street",
+    "source": "kenney/space-kit",
+    "file": "rocket_fuelA.glb",
+    "tris": 94,
+    "size": [
+      0.5,
+      0.25,
+      0.5
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Accent",
+      "L_Dark"
+    ]
+  },
+  "tech__rocket_topa": {
+    "category": "street",
+    "source": "kenney/space-kit",
+    "file": "rocket_topA.glb",
+    "tris": 50,
+    "size": [
+      0.5,
+      0.4,
+      0.5
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Accent",
+      "L_Dark",
+      "L_White"
+    ]
+  },
+  "tech__desk_computerscreen": {
+    "category": "street",
+    "source": "kenney/space-kit",
+    "file": "desk_computerScreen.glb",
+    "tris": 108,
+    "size": [
+      0.2625,
+      0.3187,
+      0.1125
+    ],
+    "origin": "foot",
+    "materials": [
+      "L_Dark",
+      "L_White"
+    ]
+  },
+  "tech__barrels": {
+    "category": "street",
+    "source": "kenney/space-kit",
+    "file": "barrels.glb",
+    "tris": 268,
+    "size": [
+      0.275,
+      0.175,
+      0.2482
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Accent",
+      "L_Dark",
+      "L_White"
+    ]
+  },
+  "sculpture__statue_obelisk": {
+    "category": "plaza",
+    "source": "kenney/nature-kit",
+    "file": "statue_obelisk.glb",
+    "tris": 38,
+    "size": [
+      0.1929,
+      0.55,
+      0.1929
+    ],
+    "origin": "foot",
+    "materials": [
+      "L_Dark",
+      "L_White"
+    ]
+  },
+  "sculpture__statue_ring": {
+    "category": "plaza",
+    "source": "kenney/nature-kit",
+    "file": "statue_ring.glb",
+    "tris": 76,
+    "size": [
+      0.377,
+      0.5004,
+      0.2513
+    ],
+    "origin": "foot",
+    "materials": [
+      "L_Dark",
+      "L_White"
+    ]
+  },
+  "sculpture__statue_column": {
+    "category": "plaza",
+    "source": "kenney/nature-kit",
+    "file": "statue_column.glb",
+    "tris": 122,
+    "size": [
+      0.1885,
+      0.6283,
+      0.1885
+    ],
+    "origin": "foot",
+    "materials": [
+      "L_Dark",
+      "L_White"
+    ]
+  },
+  "sculpture__statue_block": {
+    "category": "plaza",
+    "source": "kenney/nature-kit",
+    "file": "statue_block.glb",
+    "tris": 140,
+    "size": [
+      0.2513,
+      0.2513,
+      0.2513
+    ],
+    "origin": "foot",
+    "materials": [
+      "L_Dark",
+      "L_White"
+    ]
+  },
+  "sculpture__statue_head": {
+    "category": "plaza",
+    "source": "kenney/nature-kit",
+    "file": "statue_head.glb",
+    "tris": 196,
+    "size": [
+      0.4561,
+      0.6283,
+      0.3483
+    ],
+    "origin": "foot",
+    "materials": [
+      "L_Dark",
+      "L_White"
+    ]
+  },
+  "ph__street_lamp_01": {
+    "category": "street",
+    "source": "polyhaven/street_lamp_01",
+    "file": "street_lamp_01.glb",
+    "tris": 719,
+    "size": [
+      0.0911,
+      0.5,
+      0.0492
+    ],
+    "origin": "foot",
+    "materials": [
+      "Glass",
+      "L_Light"
+    ]
+  },
+  "ph__street_lamp_02": {
+    "category": "street",
+    "source": "polyhaven/street_lamp_02",
+    "file": "street_lamp_02.glb",
+    "tris": 719,
+    "size": [
+      0.0494,
+      0.2166,
+      0.1043
+    ],
+    "origin": "foot",
+    "materials": [
+      "Glass",
+      "L_Light"
+    ]
+  },
+  "ph__modular_street_seating": {
+    "category": "street",
+    "source": "polyhaven/modular_street_seating",
+    "file": "modular_street_seating.glb",
+    "tris": 720,
+    "size": [
+      0.5608,
+      0.1276,
+      0.0996
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Accent",
+      "L_Concrete",
+      "L_Dark",
+      "L_Steel",
+      "L_Trunk",
+      "L_White",
+      "L_Wood"
+    ]
+  },
+  "ph__planter_box_01": {
+    "category": "street",
+    "source": "polyhaven/planter_box_01",
+    "file": "planter_box_01.glb",
+    "tris": 720,
+    "size": [
+      0.1191,
+      0.0558,
+      0.0548
+    ],
+    "origin": "foot",
+    "materials": [
+      "L_Leaf",
+      "L_LeafDark"
+    ]
+  },
+  "ph__planter_box_02": {
+    "category": "street",
+    "source": "polyhaven/planter_box_02",
+    "file": "planter_box_02.glb",
+    "tris": 720,
+    "size": [
+      0.1641,
+      0.0588,
+      0.0623
+    ],
+    "origin": "foot",
+    "materials": [
+      "L_Leaf",
+      "L_LeafDark"
+    ]
+  },
+  "ph__planter_box_03": {
+    "category": "street",
+    "source": "polyhaven/planter_box_03",
+    "file": "planter_box_03.glb",
+    "tris": 720,
+    "size": [
+      0.1197,
+      0.111,
+      0.0868
+    ],
+    "origin": "foot",
+    "materials": [
+      "L_Leaf",
+      "L_LeafDark"
+    ]
+  },
+  "ph__wooden_picnic_table": {
+    "category": "street",
+    "source": "polyhaven/wooden_picnic_table",
+    "file": "wooden_picnic_table.glb",
+    "tris": 720,
+    "size": [
+      0.2892,
+      0.0963,
+      0.3904
+    ],
+    "origin": "foot",
+    "materials": [
+      "L_Wood"
+    ]
+  },
+  "ph__outdoor_table_chair_set_01": {
+    "category": "street",
+    "source": "polyhaven/outdoor_table_chair_set_01",
+    "file": "outdoor_table_chair_set_01.glb",
+    "tris": 720,
+    "size": [
+      0.0958,
+      0.1105,
+      0.2221
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Accent",
+      "Glass",
+      "L_Concrete",
+      "L_Steel",
+      "L_White",
+      "L_Wood"
+    ]
+  },
+  "ph__potted_plant_02": {
+    "category": "street",
+    "source": "polyhaven/potted_plant_02",
+    "file": "potted_plant_02.glb",
+    "tris": 719,
+    "size": [
+      0.0901,
+      0.1101,
+      0.0851
+    ],
+    "origin": "foot",
+    "materials": [
+      "L_Leaf",
+      "L_LeafDark"
+    ]
+  },
+  "sculpture__bronze_whale_statue": {
+    "category": "plaza",
+    "source": "polyhaven/bronze_whale_statue",
+    "file": "bronze_whale_statue.glb",
+    "tris": 719,
+    "size": [
+      0.3073,
+      0.3545,
+      0.4491
+    ],
+    "origin": "foot",
+    "materials": [
+      "L_Concrete",
+      "L_Steel",
+      "L_Trunk",
+      "L_White",
+      "L_Wood"
+    ]
+  },
+  "sculpture__bronze_ray_statue": {
+    "category": "plaza",
+    "source": "polyhaven/bronze_ray_statue",
+    "file": "bronze_ray_statue.glb",
+    "tris": 720,
+    "size": [
+      0.2333,
+      0.1947,
+      0.1773
+    ],
+    "origin": "foot",
+    "materials": [
+      "Glass",
+      "L_Concrete",
+      "L_Dark",
+      "L_Steel",
+      "L_Trunk",
+      "L_White",
+      "L_Wood"
+    ]
+  },
+  "sculpture__bronze_shark_statue": {
+    "category": "plaza",
+    "source": "polyhaven/bronze_shark_statue",
+    "file": "bronze_shark_statue.glb",
+    "tris": 720,
+    "size": [
+      0.1164,
+      0.1422,
+      0.2505
+    ],
+    "origin": "foot",
+    "materials": [
+      "Glass",
+      "L_Concrete",
+      "L_Dark",
+      "L_Steel",
+      "L_Trunk",
+      "L_White",
+      "L_Wood"
     ]
   }
 }
