@@ -238,10 +238,28 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
   // ---------- C-2: floating slab, filler city, traffic ----------
   const slab = createSlab(shared as unknown as Record<string, THREE.IUniform>);
   scene.add(slab.mesh);
-  const city = createCity(district, shared as unknown as Record<string, THREE.IUniform>, tier);
-  scene.add(city.mesh);
-  const traffic = createTraffic(district, shared as unknown as Record<string, THREE.IUniform>, tier);
-  scene.add(traffic.mesh);
+  // the filler city + traffic are generated just after the first frame (two short tasks, never on the critical path)
+  let city: ReturnType<typeof createCity> | null = null;
+  let traffic: ReturnType<typeof createTraffic> | null = null;
+  let disposed = false;
+  const idle = (cb: () => void) => {
+    const ric = (window as unknown as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+    if (ric) ric(cb, { timeout: 250 });
+    else setTimeout(cb, 30);
+  };
+  idle(() => {
+    if (disposed) return;
+    city = createCity(district, shared as unknown as Record<string, THREE.IUniform>, tier);
+    city.setRooms(rooms);
+    scene.add(city.mesh);
+    requestRender();
+    idle(() => {
+      if (disposed) return;
+      traffic = createTraffic(district, shared as unknown as Record<string, THREE.IUniform>, tier);
+      scene.add(traffic.mesh);
+      requestRender();
+    });
+  });
 
   // ---------- lane layers ----------
   const layers = new Map<string, THREE.Group>();
@@ -308,7 +326,6 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
 
   // ---------- rooms / minimap ----------
   let rooms: LiveRoom[] = opts.rooms ?? [];
-  city.setRooms(rooms);
   let filter: Set<string> | null = null;
   let miniBase: HTMLCanvasElement | null = null;
   let mini: HTMLCanvasElement | null = null;
@@ -588,7 +605,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     }
     roadMat.uniforms.uWidthScale.value = 0.38 + 0.62 * sstep(Math.log(200), Math.log(1400), Math.log(cam.cur.dist));
     terrainMat.uniforms.uDetail.value = 1 - sstep(Math.log(450), Math.log(1500), Math.log(cam.cur.dist));
-    city.setDetail(1 - sstep(Math.log(900), Math.log(2600), Math.log(cam.cur.dist)));
+    city?.setDetail(1 - sstep(Math.log(900), Math.log(2600), Math.log(cam.cur.dist)));
     shared.uFogNear.value = cam.cur.dist * 1.1;
     shared.uFogFar.value = cam.cur.dist * 3.2 + 800;
     renderer.info.reset();
@@ -848,8 +865,8 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     tier = t;
     cfg = TIER_CFG[t];
     roadMat.uniforms.uSweep.value = cfg.sweep;
-    city.setTier(t);
-    traffic.setTier(t);
+    city?.setTier(t);
+    traffic?.setTier(t);
     setupPost();
     setSize(W, H);
   };
@@ -932,8 +949,9 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
       roadMat.dispose();
       dataTex.dispose();
       slab.dispose();
-      city.dispose();
-      traffic.dispose();
+      disposed = true;
+      city?.dispose();
+      traffic?.dispose();
       composer?.dispose();
       renderer.dispose();
     },
@@ -954,7 +972,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     },
     setRooms: (r) => {
       rooms = r;
-      city.setRooms(r);
+      city?.setRooms(r);
       requestRender();
       frameHome();
       drawMinimap();
