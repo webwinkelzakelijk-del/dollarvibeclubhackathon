@@ -34,7 +34,7 @@ export function Building3DPreview({ profile, votes, night, fallback }: { profile
       handle.current.setDaylight(night ? 0 : 1);
       handle.current.update(JSON.parse(key), votes);
     } catch {
-      setFailed(true);
+      queueMicrotask(() => setFailed(true));
     }
   }, [ready, key, votes, night]);
 

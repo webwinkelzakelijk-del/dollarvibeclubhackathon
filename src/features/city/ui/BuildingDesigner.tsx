@@ -50,7 +50,8 @@ export function BuildingDesigner({ profile, live, canBuild }: Props) {
     ...(signText.trim() && signText.trim().toUpperCase() !== profile.name.toUpperCase().slice(0, 24) ? { signText: signText.trim().slice(0, 24) } : {}),
   };
   const previewProfile = { name: profile.name, category: profile.category, brand: { primary: profile.brand?.primary ?? "#F2C06B", accent: profile.brand?.accent, logo: logo ?? undefined }, building };
-  const resolved = useMemo(() => resolveBuilding(previewProfile, votes), [JSON.stringify(previewProfile), votes]); // eslint-disable-line react-hooks/exhaustive-deps
+  const specKey = JSON.stringify(previewProfile);
+  const resolved = useMemo(() => resolveBuilding(JSON.parse(specKey), votes), [specKey, votes]);
   const html = useMemo(() => buildingSvg(resolved, { id: "designer", detail: true }), [resolved]);
   // fit tall buildings into the preview (stage ~400px; building needs (height + 165) * 1.5 px)
   const fit = Math.min(1, 400 / ((buildingHeight(resolved) + 165) * 1.5));
