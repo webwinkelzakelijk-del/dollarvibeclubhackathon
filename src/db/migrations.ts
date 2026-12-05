@@ -7,7 +7,15 @@
  *  - Each entry needs a unique id. Prefix it with your lane, e.g. "0101_mcp_xyz".
  *  - Keep src/db/schema.ts (Drizzle typings) in sync with what you add here.
  */
-export const MIGRATIONS: { id: string; sql: string }[] = [
+import { migrations as game } from "./lane-migrations/game";
+import { migrations as launches } from "./lane-migrations/launches";
+import { migrations as discovery } from "./lane-migrations/discovery";
+import { migrations as share } from "./lane-migrations/share";
+import { migrations as community } from "./lane-migrations/community";
+
+export type Migration = { id: string; sql: string };
+
+const CORE: Migration[] = [
   {
     id: "0001_core",
     sql: `
@@ -132,3 +140,6 @@ CREATE TABLE IF NOT EXISTS events (
 `,
   },
 ];
+
+/** Lanes A–E append to CORE above; lanes F–J use their own file in ./lane-migrations/. */
+export const MIGRATIONS: Migration[] = [...CORE, ...launches, ...discovery, ...community, ...share, ...game];
