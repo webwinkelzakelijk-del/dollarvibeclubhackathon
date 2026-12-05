@@ -70,20 +70,23 @@ for gx in range(-1, N):
             else:
                 place("water__open", gx + 0.5, gz + 0.5)
             continue
+        if gx in (3, 4) and gz in (3, 4):
+            continue  # the 2x2 plaza goes here
         if gx % 2 == 0 and gz % 2 == 0:
             place("road__cross", gx + 0.5, gz + 0.5)
         elif gx % 2 == 0:
             place("road__straight", gx + 0.5, gz + 0.5, rot=90)
         elif gz % 2 == 0:
             place("road__straight" if (gx + gz) % 4 else "road__crosswalk", gx + 0.5, gz + 0.5)
-        elif (gx, gz) == (3, 3):
-            place("plaza__center", 3.5, 3.5) if False else place("park__tile", gx + 0.5, gz + 0.5)
+        elif (gx, gz) == (1, 5):
+            place("park__tile", gx + 0.5, gz + 0.5)
         elif (gx, gz) == (5, 5):
             place("lot__for_lease", gx + 0.5, gz + 0.5)
         else:
             s = specs[k % len(specs)]
             building(s[0], s[1], s[2], gx, gz, s[3])
             k += 1
+place("plaza__center", 4.0, 4.0)
 # props
 for i, (x, z, y) in enumerate(((1.5, 2.0, 1.25), (4.0, 1.5, 1.6), (2.0, 4.0, 1.4), (5.2, 3.0, 1.1))):
     place(f"prop__flyer_{i + 1}", x, z, y, rot=0 if i % 2 else 90)
