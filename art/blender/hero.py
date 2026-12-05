@@ -61,6 +61,25 @@ def run_room(script, offset, lift=0.0):
     return new
 
 
+def light_screens(objs):
+    """Dark screens get their animated content from SVG on the live site; in the hero
+    shot give them a soft lit screen colour instead of black."""
+    for o in objs:
+        if o.type != "MESH":
+            continue
+        for m in o.data.materials:
+            if not m or not m.use_nodes or m.get("vt_lit"):
+                continue
+            em = next((n for n in m.node_tree.nodes if n.bl_idname == "ShaderNodeEmission"), None)
+            if em is None:
+                continue
+            c = em.inputs["Color"].default_value
+            if 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] < 0.03:
+                em.inputs["Color"].default_value = (*hex_rgb("#3B6FB0"), 1)
+                em.inputs["Strength"].default_value = 1.6
+            m["vt_lit"] = True
+
+
 def sign_text(objs, text):
     """Real 3D text on the room's lightbox sign (the live site draws it as SVG)."""
     face = next((o for o in objs if o.name.startswith("sign_face")), None)
@@ -190,6 +209,7 @@ def build(variant):
         lift = n * W.H_SEG
         objs = run_room(os.path.join(HERE, "rooms", f"{slug}.py"), c, lift)
         sign_text(objs, NAMES[slug])
+        light_screens(objs)
         plinth(c + Vector((0, 0, lift)), 2 + n, pm, edge, hold)
     # --- plaza (2x2)
     pc = cell_center(0, 0, 2)
