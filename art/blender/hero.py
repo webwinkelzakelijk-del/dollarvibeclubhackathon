@@ -1,5 +1,5 @@
 """Hero shots of the whole seeded district (marketing / OG image / trailer frames).
-  blender -b --factory-startup -P art/blender/hero.py -- [--variant night|dusk|both] [--samples 160] [--res 2560x1440]
+  blender -b --factory-startup -P art/blender/hero.py -- [--variant night|dusk|both] [--samples 160] [--size 2560x1440]
 Builds every room script INTO one scene (room scripts run in 'hero mode': no reset,
 no per-room render), puts each room on its plinth at its p.10 cell, adds the plaza,
 a few vote towers and dashed open lots, then renders with the octane look plus a
@@ -20,7 +20,7 @@ ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 args = vt.parse_args()
 VARIANTS = ["night", "dusk"] if args.get("variant", "both") == "both" else [args["variant"]]
 SAMPLES = int(args.get("samples", 160))
-RES = [int(v) for v in args.get("res", "2560x1440").split("x")]
+RES = [int(v) for v in args.get("size", "2560x1440").split("x")]
 
 # p.10 layout from src/db/seed-data.ts
 src = open(os.path.join(ROOT, "src", "db", "seed-data.ts"), encoding="utf-8").read()
