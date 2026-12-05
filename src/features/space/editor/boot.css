@@ -1,0 +1,55 @@
+/* Lane N — tiny first-paint CSS for /dashboard/space (the editor's own CSS ships with its lazy chunk). */
+.vts-boot {
+  display: grid;
+  place-items: center;
+  gap: 14px;
+  min-height: calc(100dvh - 3.5rem);
+  color: rgba(244, 241, 233, 0.6);
+  font-size: 14px;
+}
+.vts-boot-orb {
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 30%, #f2c06b, #72c6bd 60%, transparent 70%);
+  filter: blur(0.5px);
+  animation: vts-boot 1.4s ease-in-out infinite alternate;
+}
+@keyframes vts-boot {
+  to {
+    transform: scale(0.85);
+    opacity: 0.6;
+  }
+}
+.vts-empty {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 64px 20px;
+  color: #f4f1e9;
+}
+.vts-empty h1 {
+  margin: 6px 0 10px;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.vts-empty p {
+  color: rgba(244, 241, 233, 0.7);
+  line-height: 1.6;
+}
+.vts-boot-eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #f2c06b;
+}
+.vts-empty-cta {
+  display: inline-block;
+  margin-top: 18px;
+  padding: 11px 20px;
+  border-radius: 999px;
+  background: #f2c06b;
+  color: #10151d;
+  font-weight: 700;
+}

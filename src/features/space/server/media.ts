@@ -150,7 +150,7 @@ export async function uploadModel(user: User, buf: Buffer) {
   precheckGlb(buf);
   await quota(user);
 
-  const { io, enc } = await gltfIO();
+  const { io } = await gltfIO();
   let doc: import("@gltf-transform/core").Document;
   try {
     doc = await io.readBinary(new Uint8Array(buf));
@@ -189,17 +189,31 @@ export async function uploadModel(user: User, buf: Buffer) {
   for (const c of root.listCameras()) c.dispose();
 
   // bounds (for auto-fit in the scene)
-  const { getBounds, dedup, prune, meshopt, textureCompress } = await import("@gltf-transform/functions");
   const scene = root.getDefaultScene() ?? root.listScenes()[0];
   if (!scene) throw new HttpError(400, "Model has no scene.");
-  const bb = getBounds(scene);
+  const bb = sceneBounds(scene);
   const size = [bb.max[0] - bb.min[0], bb.max[1] - bb.min[1], bb.max[2] - bb.min[2]].map((v) => Math.round(v * 1000) / 1000);
   if (!size.every((v) => Number.isFinite(v)) || Math.max(...size) <= 0) throw new HttpError(400, "Model has no visible geometry.");
 
-  // re-compress: dedup + prune, WebP textures (≤ 1024 px), meshopt geometry. No flatten/join: names stay.
-  const sharp = (await import("sharp")).default;
+  // re-compress: textures -> WebP (<= 1024 px) with our sharp, geometry -> EXT_meshopt_compression.
+  // (Deliberately not @gltf-transform/functions: it loads a second sharp build that clashes with ours.)
+  // Node names and hierarchy are untouched (no flatten / join).
   try {
-    await doc.transform(dedup(), prune(), textureCompress({ encoder: sharp, targetFormat: "webp", resize: [1024, 1024], quality: 82 }), meshopt({ encoder: enc, level: "medium" }));
+    const { EXTMeshoptCompression, EXTTextureWebP } = await import("@gltf-transform/extensions");
+    const sharp = (await import("sharp")).default;
+    const textures = root.listTextures();
+    for (const t of textures) {
+      const img = t.getImage();
+      if (!img) continue;
+      const webp = await sharp(Buffer.from(img), { limitInputPixels: 2048 * 2048 * 2, failOn: "error" })
+        .resize({ width: 1024, height: 1024, fit: "inside", withoutEnlargement: true })
+        .webp({ quality: 82, effort: 4 })
+        .toBuffer();
+      t.setImage(new Uint8Array(webp)).setMimeType("image/webp");
+      if (t.getURI()) t.setURI(t.getURI().replace(/\.(png|jpe?g)$/i, ".webp"));
+    }
+    if (textures.length) doc.createExtension(EXTTextureWebP).setRequired(true);
+    doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
   } catch (e) {
     throw new HttpError(400, `Model could not be optimised: ${(e as Error).message?.slice(0, 160)}`);
   }
@@ -214,6 +228,34 @@ export async function uploadModel(user: User, buf: Buffer) {
     max: bb.max.map((v) => Math.round(v * 1000) / 1000),
     originalBytes: buf.length,
   });
+}
+
+/** World-space AABB of a scene from POSITION accessor bounds (no pixel / functions dependency). */
+function sceneBounds(scene: import("@gltf-transform/core").Scene): { min: number[]; max: number[] } {
+  const min = [Infinity, Infinity, Infinity];
+  const max = [-Infinity, -Infinity, -Infinity];
+  scene.traverse((node) => {
+    const mesh = node.getMesh();
+    if (!mesh) return;
+    const m = node.getWorldMatrix();
+    for (const prim of mesh.listPrimitives()) {
+      const pos = prim.getAttribute("POSITION");
+      if (!pos) continue;
+      const lo = pos.getMinNormalized([]);
+      const hi = pos.getMaxNormalized([]);
+      for (let i = 0; i < 8; i++) {
+        const x = i & 1 ? hi[0] : lo[0];
+        const y = i & 2 ? hi[1] : lo[1];
+        const z = i & 4 ? hi[2] : lo[2];
+        const p = [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]];
+        for (let k = 0; k < 3; k++) {
+          min[k] = Math.min(min[k], p[k]);
+          max[k] = Math.max(max[k], p[k]);
+        }
+      }
+    }
+  });
+  return { min, max };
 }
 
 export async function uploadMedia(user: User, buf: Buffer) {
