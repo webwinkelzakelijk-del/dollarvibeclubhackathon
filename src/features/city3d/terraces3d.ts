@@ -246,8 +246,8 @@ export function buildTerraces(rooms: Pick<LiveRoom, "x" | "y">[], L: Layout, cit
         varying vec2 vUv;
         void main() {
           float d = length(vUv - 0.5) * 2.0;
-          float a = smoothstep(1.0, 0.0, d);
-          a = a * a * mix(0.10, 0.62, uNight); // T-7: stronger warm pools at night
+          float a = smoothstep(0.85, 0.0, d);
+          a = a * a * mix(0.06, 0.26, uNight); // soft warm pools: the terrazzo reads through them
           gl_FragColor = vec4(vec3(1.0, 0.78, 0.5) * a, a);
         }
       `,
