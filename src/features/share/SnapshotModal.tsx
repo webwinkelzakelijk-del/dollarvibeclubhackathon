@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Icon, Modal, cx, downloadBlob, styles as s, useCanShare } from "./ui";
 
 export type SnapshotView = { cx: number; cy: number; zoom: number; w: number; h: number };
@@ -34,6 +34,7 @@ export function SnapshotModal({
   const [res, setRes] = useState<Result | null>(null);
   const [copied, setCopied] = useState(false);
   const canShare = useCanShare();
+  const lastUrl = useRef<string | null>(null);
   const src = snapshotUrl(mode === "world" ? null : view);
   const current = res?.src === src ? res : null;
   const shot = current?.shot ?? null;
@@ -53,7 +54,11 @@ export function SnapshotModal({
           canShareFiles = typeof navigator.canShare === "function" && navigator.canShare({ files: [f] });
         } catch {}
         if (ctl.signal.aborted) return;
-        setRes({ src, shot: { blob, url: URL.createObjectURL(blob), w: bmp?.width ?? 16, h: bmp?.height ?? 10, canShareFiles } });
+        // Revoke only the URL this one replaces (an unmount cleanup would also fire on StrictMode's dev remount).
+        if (lastUrl.current) URL.revokeObjectURL(lastUrl.current);
+        const url = URL.createObjectURL(blob);
+        lastUrl.current = url;
+        setRes({ src, shot: { blob, url, w: bmp?.width ?? 16, h: bmp?.height ?? 10, canShareFiles } });
         bmp?.close();
       })
       .catch((e: Error) => {
@@ -61,8 +66,6 @@ export function SnapshotModal({
       });
     return () => ctl.abort();
   }, [open, src]);
-
-  useEffect(() => () => void (shot && URL.revokeObjectURL(shot.url)), [shot]);
 
   const copyImage = async () => {
     if (!shot) return;
