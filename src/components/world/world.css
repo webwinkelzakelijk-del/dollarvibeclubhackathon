@@ -3099,3 +3099,21 @@ html:has(.vt-world) body {
     max-width: 100%;
   }
 }
+
+/* ---- early 3D start: canvas created before hydration, outside React's tree, behind a transparent world ---- */
+.vt-canvas3d-early {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  z-index: -1; /* below the (transparent) world, above the page background */
+  pointer-events: none;
+  opacity: 1;
+}
+html.vt-early3d .vt-world {
+  background: transparent;
+}
+html.vt-early3d .vt-canvas3d:not(.vt-canvas3d-early) {
+  display: none;
+}

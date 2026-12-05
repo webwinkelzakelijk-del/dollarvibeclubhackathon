@@ -37,9 +37,12 @@ import type { LiveRoom, Toast, ToastTone, Viewer, WorldAssets } from "./types";
 import { fitCamera, roomCamera } from "./boot";
 import { chooseEngine, hasWebGL2, markEngineFailed, MIN_FPS, setExplicitEngine, type EngineMode } from "./engine3d/mode";
 import type { EngineApi } from "./engine3d/types";
+import { getEarly, startEarly3d } from "./engine3d/early";
 import { worldToStagePx } from "@/lib/city3d";
 
 /** engine=3d: three.js + the shell load only when the 3D engine is switched on. */
+// engine=3d: create the canvas and draw the massing city BEFORE hydration (see engine3d/early.ts)
+startEarly3d();
 const loadEngineHost = () => import("./engine3d/Engine3DHost");
 const Engine3DHost = lazy(loadEngineHost);
 let preloaded3d = false;
@@ -514,8 +517,14 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
     }
     setEngineMode(next);
   }, [engineMode, toast]);
+  useEffect(() => {
+    if (engineMode === "2d") getEarly()?.dispose();
+  }, [engineMode]);
   // the 2D map stays mounted as a crossfading placeholder until 0.6 s after the first 3D frame
-  const [twoDGone, setTwoDGone] = useState(false);
+  const [twoDGoneRaw, setTwoDGone] = useState(false);
+  // 3D first visits never render (= never download) 2D art: the placeholder is a CSS gradient + 3D massing.
+  // 2D art appears only if the engine policy actually falls back to 2D.
+  const twoDGone = twoDGoneRaw || (engine3dHint && engineMode === "3d");
   useEffect(() => {
     if (!engineApi) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- follows the engine
@@ -931,7 +940,17 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
       setBuilding((b) => ({ ...b, ...Object.fromEntries(added.map((r) => [r.slug, true as const])) }));
       roomsRef.current = fresh;
       setRooms(fresh);
-      window.setTimeout(() => {
+      // 3D: the scene plays its own construction; the ticker lands when the building does
+      const eng = engineApiRef.current;
+      const buildMs = eng?.construct ? await eng.construct(nr.slug) : null;
+      const tickerDelay = eng ? Math.max(0, (buildMs ?? 0) - 400) : 0;
+      if (eng) {
+        window.setTimeout(
+          () => toast(`New neighbour moved in: ${nr.profile.name}`, { tone: "teal", action: { label: "Visit", slug: nr.slug }, durationMs: 9000 }),
+          tickerDelay,
+        );
+      }
+      if (!eng) window.setTimeout(() => {
         const vp = viewportRef.current;
         if (!vp || camera.reducedMotion) return;
         vp.classList.remove("is-shake");
@@ -939,7 +958,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
         vp.classList.add("is-shake");
         window.setTimeout(() => vp.classList.remove("is-shake"), 500);
       }, 2000);
-      toast(`New neighbour moved in: ${nr.profile.name}`, { tone: "teal", action: { label: "Visit", slug: nr.slug }, durationMs: 9000 });
+      if (!eng) toast(`New neighbour moved in: ${nr.profile.name}`, { tone: "teal", action: { label: "Visit", slug: nr.slug }, durationMs: 9000 });
       window.setTimeout(
         () =>
           setBuilding((b) => {
@@ -1153,6 +1172,7 @@ export function World({ initialRooms, initialSlug = null, initialTab = null, ass
                   onApi={onEngineApi}
                   onFail={onEngineFail}
                   probe={!engineExplicit}
+                  early={getEarly()}
                   onProbe={onProbe}
                 />
               </Suspense>
