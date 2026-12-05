@@ -61,18 +61,18 @@ export function LoginForm({ next, showDemo, demoPassword }: { next: string; show
           Sign in
         </Button>
       </form>
-      <p className="text-center text-sm text-[#DCE6FF]/60">
+      <p className="text-center text-sm text-[#F4F1E9]/60">
         New here?{" "}
-        <Link href={`/signup${next !== "/dashboard" ? `?next=${encodeURIComponent(next)}` : ""}`} className="font-semibold text-[#5FB6FF] hover:underline">
+        <Link href={`/signup${next !== "/dashboard" ? `?next=${encodeURIComponent(next)}` : ""}`} className="font-semibold text-[#9FD8D1] hover:underline">
           Create an account
         </Link>
       </p>
       {showDemo && (
         <div className="rounded-[3px] border border-dashed border-[#72C6BD]/50 bg-[#72C6BD]/[0.06] p-4">
           <p className="text-xs font-semibold hp-mono uppercase tracking-[0.12em] text-[#72C6BD]">Judges &amp; demo logins</p>
-          <p className="mt-1 text-[13px] text-[#DCE6FF]/70">
-            <code className="font-mono text-[#DCE6FF]">judge1</code>…<code className="font-mono text-[#DCE6FF]">judge5</code>,{" "}
-            <code className="font-mono text-[#DCE6FF]">admin</code> · password <code className="font-mono text-[#DCE6FF]">{demoPassword}</code>. Each is a member <em>and</em> an admin.
+          <p className="mt-1 text-[13px] text-[#F4F1E9]/70">
+            <code className="font-mono text-[#F4F1E9]">judge1</code>…<code className="font-mono text-[#F4F1E9]">judge5</code>,{" "}
+            <code className="font-mono text-[#F4F1E9]">admin</code> · password <code className="font-mono text-[#F4F1E9]">{demoPassword}</code>. Each is a member <em>and</em> an admin.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             {DEMO_USERS.map((u) => (
@@ -142,9 +142,9 @@ export function SignupForm({ next }: { next: string }) {
           Create account
         </Button>
       </form>
-      <p className="text-center text-sm text-[#DCE6FF]/60">
+      <p className="text-center text-sm text-[#F4F1E9]/60">
         Already a member?{" "}
-        <Link href={`/login${next !== "/dashboard" ? `?next=${encodeURIComponent(next)}` : ""}`} className="font-semibold text-[#5FB6FF] hover:underline">
+        <Link href={`/login${next !== "/dashboard" ? `?next=${encodeURIComponent(next)}` : ""}`} className="font-semibold text-[#9FD8D1] hover:underline">
           Sign in
         </Link>
       </p>
