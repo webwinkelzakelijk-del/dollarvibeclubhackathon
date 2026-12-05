@@ -9,9 +9,12 @@ export function wantedEngine(): EngineMode {
     const q = new URLSearchParams(window.location.search).get("engine");
     if (q === "3d" || q === "2d") {
       localStorage.setItem("vt_engine", q);
+      setEngineCookie(q);
       return q;
     }
-    return localStorage.getItem("vt_engine") === "3d" ? "3d" : "2d";
+    const m = localStorage.getItem("vt_engine") === "3d" ? "3d" : "2d";
+    setEngineCookie(m);
+    return m;
   } catch {
     return "2d";
   }
@@ -29,10 +32,18 @@ export function hasWebGL2(): boolean {
   }
 }
 
+/** The server reads this cookie to skip 2D art downloads when the 3D engine will draw the city. */
+export function setEngineCookie(m: EngineMode) {
+  try {
+    if (!document.cookie.includes(`vt_engine=${m}`)) document.cookie = `vt_engine=${m}; path=/; max-age=31536000; samesite=lax`;
+  } catch {}
+}
+
 /** Remember a 3D failure for this session so we don't retry a broken GPU on every page view. */
 export function markEngineFailed(reason: string) {
   try {
     sessionStorage.setItem("vt_engine_failed", reason.slice(0, 200));
+    setEngineCookie("2d");
   } catch {}
 }
 export function engineFailedThisSession(): boolean {
