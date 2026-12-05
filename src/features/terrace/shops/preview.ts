@@ -219,6 +219,11 @@ export function mountTerracePreview(host: HTMLElement, rooms: LiveRoom[]) {
       out.push(`unit x${b.min.x.toFixed(2)}..${b.max.x.toFixed(2)} z${b.min.z.toFixed(2)}..${b.max.z.toFixed(2)}`);
       return out;
     },
+    /** preview the door hover state on every store */
+    hoverDoors(on: boolean) {
+      for (const o of outs.values()) ((o as { door?: { setHover: (b: boolean) => void } }).door)?.setHover(on);
+      dirty = true;
+    },
     stats() {
       return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, units: outs.size };
     },
