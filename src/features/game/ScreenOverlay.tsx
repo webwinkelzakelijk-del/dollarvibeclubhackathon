@@ -28,8 +28,12 @@ export function ScreenOverlay() {
   return (
     <div className={s.sky} aria-hidden data-game-layer="night-sky" style={{ opacity: stars, transition: "opacity 1.2s ease" }}>
       <div style={{ position: "absolute", inset: 0 }}>
-        {STARS.map((st, i) => (
-          <span key={i} className={s.star} style={{ left: `${st.x}%`, top: `${st.y}%`, width: st.size, height: st.size, animationDelay: `${-st.d}s`, animationDuration: `${st.dur}s` }} />
+        {[0, 1, 2].map((g) => (
+          <div key={g} className={s.starGroup} style={{ animationDelay: `${-g * 1.7}s`, animationDuration: `${3.4 + g * 1.3}s` }}>
+            {STARS.map((st, i) =>
+              i % 3 === g ? <span key={i} className={s.star} style={{ left: `${st.x}%`, top: `${st.y}%`, width: st.size, height: st.size, opacity: 0.55 + (st.d / 5) * 0.45 }} /> : null,
+            )}
+          </div>
         ))}
       </div>
       <div className={s.moon} style={{ left: `${mx}vw`, top: `${my}vh` }}>
