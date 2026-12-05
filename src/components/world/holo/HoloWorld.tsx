@@ -23,7 +23,19 @@ import "./holo-world.css";
 /** deep link start point: the room's cell centre (same mapping as the map's cellToWorld, before the map exists) */
 const startAtOf = (r: LiveRoom) => ({ x: (r.x - 0.5) * CELL_M, y: 0, z: (r.y - 0.5) * CELL_M });
 
-const World2D = lazy(() => import("../World").then((m) => ({ default: m.World })));
+/** 2D fallback in HOLO style (H-3, no three.js): no WebGL2, software GPU, a failed start, or the 2D engine chosen */
+const HoloFlat = lazy(() => import("@/features/holo/flat").then((m) => ({ default: m.HoloFlatWorld })));
+
+/** the visitor (or e2e) chose the 2D engine: ?engine=2d, or the persisted vt_engine choice */
+function chose2d(): boolean {
+  try {
+    const q = new URLSearchParams(window.location.search).get("engine");
+    if (q) return q === "2d";
+    return localStorage.getItem("vt_engine") === "2d";
+  } catch {
+    return false;
+  }
+}
 
 type Entry = "boot" | "howto" | "map";
 type Props = { initialRooms: LiveRoom[]; initialSlug?: string | null; initialTab?: string | null };
@@ -162,6 +174,11 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
     const offs: Array<() => void> = [];
     const t0 = performance.now();
     const size = (v: { width: number; height: number }) => ({ width: Math.max(1, v.width), height: Math.max(1, v.height) });
+    if (chose2d()) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the persisted engine choice once on mount
+      setFailed("2D engine chosen");
+      return;
+    }
     (async () => {
       try {
         if (!hasWebGL2()) throw new Error("no WebGL2");
@@ -539,7 +556,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
   if (failed)
     return (
       <Suspense fallback={<div className="hw-root" />}>
-        <World2D initialRooms={initialRooms} initialSlug={initialSlug} initialTab={initialTab} engine3dHint={false} />
+        <HoloFlat initialRooms={initialRooms} initialSlug={startSlug} initialTab={initialTab} />
       </Suspense>
     );
 
