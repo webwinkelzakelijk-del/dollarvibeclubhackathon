@@ -94,10 +94,21 @@
 }
 .hw-hotspot {
   position: absolute;
-  z-index: 7;
+  z-index: 42; /* above H-3's room art layer (30, no pointer events) */
+  /* the classic .vt-hotspot entry animation keyframes `transform` (fill: both), which would override the per-frame
+     anchor transform and pin the button at 0,0: fade only */
+  animation: hw-hotspot-in 0.45s ease 0.55s both;
   left: 50%;
   bottom: max(28px, var(--holo-safe-b));
   translate: -50% 0;
+}
+@keyframes hw-hotspot-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 .hw-hotspot.is-anchored {
   left: 0;
@@ -121,12 +132,17 @@
   bottom: calc(100% + 8px);
   translate: -50% 0;
   white-space: nowrap;
+  padding: 7px 10px;
   color: var(--holo-ice);
-  font: 600 10px/1 var(--holo-font-mono);
+  background: rgba(4, 12, 32, 0.82);
+  border: 1px solid var(--holo-glow-2);
+  font: 600 11px/1 var(--holo-font-mono);
   letter-spacing: var(--holo-tracking);
   text-transform: uppercase;
-  text-shadow: 0 0 8px var(--holo-glow);
   pointer-events: none;
+}
+.hw-hotspot.is-anchored:hover span {
+  background: rgba(12, 34, 80, 0.92);
 }
 .hw-hotspot.is-anchored:focus-visible {
   outline: 1px solid var(--holo-glow-2);

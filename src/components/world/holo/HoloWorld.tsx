@@ -624,7 +624,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
           aria-label={`Meet the owner of ${roomViewRoom.profile.name}`}
           onClick={(e) => openProfile(roomViewRoom.slug, null, e.currentTarget.getBoundingClientRect())}
         >
-          <span>Mainframe · meet the owner</span>
+          <span>Meet the owner of {roomViewRoom.profile.name} ›</span>
         </button>
       )}
 
