@@ -12,6 +12,21 @@ export const FeaturedWorkSchema = z.object({
   url: z.string().url().optional(),
 });
 
+const HEX = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Use a #RRGGBB hex colour");
+
+/** Brand kit. Vibe Tribe is a brand-neutral business district: the brand supplies the colour. */
+export const BrandSchema = z.object({
+  primary: HEX.describe("Main brand colour, e.g. #E5322D"),
+  accent: HEX.optional().describe("Secondary brand colour"),
+  logo: z
+    .string()
+    .max(200_000)
+    .regex(/^data:image\/(svg\+xml|png|webp);base64,/, "Logo must be a data:image/svg+xml|png|webp;base64 URI")
+    .optional()
+    .describe("Square logo as a base64 data URI (SVG preferred), shown on the room sign and profile"),
+});
+export type Brand = z.infer<typeof BrandSchema>;
+
 export const ProfileSchema = z.object({
   name: z.string().min(1).max(60).describe("Business or project name, e.g. 'CoLateral'"),
   tagline: z.string().min(1).max(120).describe("One sentence: what it is"),
@@ -45,6 +60,7 @@ export const ProfileSchema = z.object({
     .default({}),
   featuredWork: z.array(FeaturedWorkSchema).max(6).default([]),
   website: z.string().url().optional(),
+  brand: BrandSchema.optional().describe("Brand kit: the world stays neutral; these colours + logo style the room's sign, glow, plinth edge and profile card"),
 });
 export type Profile = z.infer<typeof ProfileSchema>;
 
