@@ -10,20 +10,7 @@ import { renderStorefront } from "./storefront";
  * T-2 dev preview (/dev/terrace-shops): storefronts in their terrace slots on stand-in slabs (T-1 builds
  * the real terraces), with the 3D city's renderer + light rig, so units can be judged in context.
  */
-const DEMO_RETAIL: [string, string, string][] = [
-  ["Northwind Apparel", "#1F3A93", "#F2C06B"],
-  ["Atelier Lumen", "#F6F6F3", "#141A24"],
-  ["Bloom & Co", "#D94F70", "#FFFFFF"],
-  ["Kinetic Sport", "#E23B4A", "#FFFFFF"],
-  ["Studio Vela", "#141A24", "#72C6BD"],
-  ["Harbor Goods", "#2F7D5A", "#F4F1E9"],
-  ["Pixel Arcade", "#7C5CFF", "#F2C06B"],
-  ["Copper Kettle", "#B66A2E", "#FFFFFF"],
-];
-
-/** opts.demoRetail: fill vacant slots with obviously fake demo retail shops (harness preview only). */
-export function mountTerracePreview(host: HTMLElement, rooms0: LiveRoom[], opts: { demoRetail?: boolean } = {}) {
-  let rooms = rooms0;
+export function mountTerracePreview(host: HTMLElement, rooms: LiveRoom[]) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -53,21 +40,8 @@ export function mountTerracePreview(host: HTMLElement, rooms0: LiveRoom[], opts:
   const slabMat = new THREE.MeshStandardMaterial({ color: "#eceeed", roughness: 0.8 });
   const edgeMat = new THREE.MeshStandardMaterial({ color: "#d4d8dc", roughness: 0.6 });
   const ledMat = new THREE.MeshBasicMaterial({ color: new THREE.Color("#72C6BD").multiplyScalar(1.4), toneMapped: false });
-  let slots = terraceSlots(rooms);
-  if (opts.demoRetail) {
-    // turn vacant slots on the two front levels into demo retail shops (art borrowed from live rooms)
-    const extra: LiveRoom[] = [];
-    let k = 0;
-    slots = slots.map((s) => {
-      if (s.slug || s.slot.level > 1 || k >= DEMO_RETAIL.length * 2) return s;
-      const [name, primary, accent] = DEMO_RETAIL[k % DEMO_RETAIL.length];
-      const src = rooms0[k % rooms0.length];
-      const slug = `demo-retail-${k++}`;
-      extra.push({ ...src, id: slug, slug, netVotes: 0, profile: { ...src.profile, name: k > DEMO_RETAIL.length ? `${name} II` : name, category: "Retail", brand: { primary, accent }, space: undefined } });
-      return { ...s, slug };
-    });
-    rooms = [...rooms0, ...extra];
-  }
+  const slots = terraceSlots(rooms);
+
   const levels = Math.max(...slots.map((s) => s.slot.level)) + 1;
   for (let L = 0; L < levels; L++) {
     const span = levelSpan(L);

@@ -6,7 +6,8 @@ import type { Rect, SignStyle } from "./atlases";
 import type { StorefrontKit } from "./kit";
 import { addProp } from "./props";
 import { themeFor } from "./theme";
-import { cloneNode, loadedPacks, loadPacks, moduleFor, type Packs } from "./glb";
+import { cloneNode, flatMaterials, flatten, loadedPacks, loadPacks, moduleFor, type Packs } from "./glb";
+import { LAYOUTS } from "./layouts";
 
 /**
  * T-2 — one storefront per brand, copied from Kevin's reference (21-kevin-terrace-mall.jpg):
@@ -64,6 +65,17 @@ function face(x0: number, y0: number, x1: number, y1: number, z: number, r: Rect
 }
 function merged(geos: THREE.BufferGeometry[]): THREE.BufferGeometry | null {
   if (!geos.length) return null;
+  // keep only the attributes every geometry has (kit glass has no uv; code quads do)
+  const common = Object.keys(geos[0].attributes).filter((a) => geos.every((g) => g.getAttribute(a)));
+  for (const g of geos) {
+    for (const a of Object.keys(g.attributes)) if (!common.includes(a)) g.deleteAttribute(a);
+    if (g.index) {
+      const ni = g.toNonIndexed();
+      g.copy(ni);
+      g.setIndex(null);
+      ni.dispose();
+    }
+  }
   const m = mergeGeometries(geos, false);
   geos.forEach((g) => g.dispose());
   return m;
@@ -167,32 +179,31 @@ function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null):
     p.box(pil, Hg - 0.012, zF - rec - 0.004, W - pil, Hg, zF, "#3a3f48", MATTE, emitOf(WARM, KIND.led, 0.55)); // warm soffit light line
   }
 
-  /* ---- interior shell: floor, side walls, ceiling, bright warm light ---- */
-  // per-shop interior floor (reference: blue, wood, white, grey, red); seed brands keep their tone
-  const FLOORS = ["#2f5fb3", "#b68d4d", "#eeeeea", "#8d949c", "#9b2f38", "#3c7d5a"];
-  const floorCol = theme ? (theme.floor === "#e9e4da" || theme.floor === "#d9dee4" ? FLOORS[h % FLOORS.length] : theme.floor) : "#5b626c";
-  p.box(pil * 0.5, 0, 0, W - pil * 0.5, 0.012, zF - rec, room ? floorCol : "#3a3f48", MATTE);
-  // dark charcoal structure (back wall + dividers) like the reference; lit shops get a light lining inside
+  /* ---- interior shell: floor, lining walls (warm, darker like the reference), wall caps, warm light ---- */
+  const layout = room ? LAYOUTS[room.slug] : undefined;
+  const FLOORS = ["#8a6440", "#2c3038", "#7d766d", "#3a4658"];
+  const floorCol = room ? (layout?.floor ?? (theme && theme.floor !== "#e9e4da" && theme.floor !== "#d9dee4" ? theme.floor : FLOORS[h % FLOORS.length])) : "#d6d6d1";
+  const lining = room ? (layout?.wall ?? "#5a544e") : "#ece8e0";
+  p.box(pil * 0.5, 0, 0, W - pil * 0.5, 0.012, zF - rec, floorCol, MATTE);
   p.box(0, 0, -0.03, W, Ht, 0, CHARCOAL, MATTE);
   p.box(-0.01, 0, -0.03, pil * 0.5, Ht, zF - rec, CHARCOAL, MATTE);
   p.box(W - pil * 0.5, 0, -0.03, W + 0.01, Ht, zF - rec, CHARCOAL, MATTE);
-  if (room) {
-    p.box(pil * 0.5, 0, 0, pil * 0.5 + 0.002, Ht - 0.016, zF - rec, "#f6f3ee", MATTE);
-    p.box(W - pil * 0.5 - 0.002, 0, 0, W - pil * 0.5, Ht - 0.016, zF - rec, "#ebe6de", MATTE);
-    p.box(pil * 0.5, 0, 0, W - pil * 0.5, Ht - 0.016, 0.002, "#f3efe8", MATTE);
-  }
-  // cutaway: no ceiling; dark caps on the wall tops (like the reference) + warm light lines inside
+  p.box(pil * 0.5, 0, 0, pil * 0.5 + 0.002, Ht - 0.016, zF - rec, lining, MATTE);
+  p.box(W - pil * 0.5 - 0.002, 0, 0, W - pil * 0.5, Ht - 0.016, zF - rec, mixHex(lining, "#000000", 0.08), MATTE);
+  p.box(pil * 0.5, 0, 0, W - pil * 0.5, Ht - 0.016, 0.002, mixHex(lining, "#ffffff", 0.04), MATTE);
+  // skirting
+  p.box(pil * 0.5, 0, 0.002, W - pil * 0.5, 0.025, 0.008, CHARCOAL_2, MATTE);
+  // cutaway: no ceiling; dark caps on the wall tops + warm light lines inside
   p.box(-0.012, Ht, -0.035, W + 0.012, Ht + 0.015, 0.004, CHARCOAL_2, MATTE);
   p.box(-0.012, Ht, -0.035, pil * 0.5 + 0.004, Ht + 0.015, zF - rec, CHARCOAL_2, MATTE);
   p.box(W - pil * 0.5 - 0.004, Ht, -0.035, W + 0.012, Ht + 0.015, zF - rec, CHARCOAL_2, MATTE);
-  if (room) {
-    p.box(0.01, Ht - 0.03, 0.004, W - 0.01, Ht - 0.018, 0.012, "#fff6e4", MATTE, emitOf(WARM, KIND.led, 1.2));
-    p.box(pil * 0.5, Ht - 0.03, 0.01, pil * 0.5 + 0.008, Ht - 0.018, zF - rec, "#fff6e4", MATTE, emitOf(WARM, KIND.led, 1.2));
-  }
+  p.box(0.01, Ht - 0.03, 0.004, W - 0.01, Ht - 0.018, 0.012, "#fff6e4", MATTE, emitOf(WARM, KIND.led, 1.2));
+  p.box(pil * 0.5, Ht - 0.03, 0.01, pil * 0.5 + 0.008, Ht - 0.018, zF - rec, "#fff6e4", MATTE, emitOf(WARM, KIND.led, 1.2));
+  p.box(W - pil * 0.5 - 0.008, Ht - 0.03, 0.01, W - pil * 0.5, Ht - 0.018, zF - rec, "#fff6e4", MATTE, emitOf(WARM, KIND.led, 1.2));
 
   /* ---- shopfront ---- */
   const zG = zF - rec;
-  const frontKit = clone(room ? `storefront__glass_${mod.key}` : `storefront__shutter_${mod.key}`);
+  const frontKit = clone(`storefront__glass_${mod.key}`);
   if (frontKit) {
     frontKit.position.set(W / 2, 0, zF);
     frontKit.scale.x = W / mod.w;
@@ -219,63 +230,83 @@ function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null):
     for (let y = 0.04; y < Hg - 0.02; y += 0.045) p.box(pil, y, zG, W - pil, y + 0.012, zG + 0.006, "#3a4049", METAL);
   }
 
-  /* ---- interior: room art (world axes) + props ---- */
+  /* ---- interior: the room art as a framed back-wall display + the store's props ---- */
+  const zi = zF - rec;
+  const IW = W - pil; // usable interior width (pil/2 lining each side)
+  const ix = (fx: number) => pil * 0.5 + 0.03 + (IW - 0.06) * fx;
+  const iz = (fz: number) => 0.03 + (zi - 0.06) * fz;
+  const spill: THREE.BufferGeometry[] = [];
+  const pool = (x: number, z: number, r: number, c: string, k = 0.7) => {
+    const col = new THREE.Color(c);
+    const g = quad([x - r, 0.016, z - r], [x + r, 0.016, z - r], [x + r, 0.016, z + r], [x - r, 0.016, z + r], UV4);
+    const cc = new Float32Array(12);
+    for (let i = 0; i < 4; i++) cc.set([col.r * k, col.g * k, col.b * k], i * 3);
+    g.setAttribute("color", new THREE.BufferAttribute(cc, 3));
+    spill.push(g);
+  };
   if (room) {
     const cell = kit.arts.cell(room.thumbUrl2x || room.artUrl);
     if (cell) {
-      const T = (u: number, v: number, yn: number) => sub(cell, ...tmpl(u, v, yn));
-      const BW = x1 - x0;
-      const BD = z1 - z0;
-      const wh = Math.min(Hg, ART_H);
-      const yn = wh / ART_H;
-      // floor (behind the glass line), back wall at world z0 (normal +Z), side wall at world x0 (normal +X)
-      const zg = alongX ? BD - rec - 0.01 : BD;
-      const xg = alongX ? BW : BW - rec - 0.01;
-      // far planes: world x0 and world z0; offset past the divider / back wall boxes (depends on facing)
-      const ox = alongX ? pil * 0.5 + 0.003 : 0.004;
-      const oz = alongX ? 0.004 : pil * 0.5 + 0.003;
-      art.push(quad([ox, 0.014, oz], [ox, 0.014, zg], [xg, 0.014, zg], [xg, 0.014, oz], [T(0, 0, 0), T(0, zg / BD, 0), T(xg / BW, zg / BD, 0), T(xg / BW, 0, 0)]));
-      art.push(quad([ox, 0.012, oz], [xg, 0.012, oz], [xg, wh, oz], [ox, wh, oz], [T(0, 0, 0), T(xg / BW, 0, 0), T(xg / BW, 0, yn), T(0, 0, yn)]));
-      art.push(quad([ox, 0.012, zg], [ox, 0.012, oz], [ox, wh, oz], [ox, wh, zg], [T(0, zg / BD, 0), T(0, 0, 0), T(0, 0, yn), T(0, zg / BD, yn)]));
+      const A = Math.min(Hg * 0.78, IW * 0.42);
+      const ax = W / 2;
+      const ay = Math.max(0.05, (Hg - A) / 2);
+      p.box(ax - A / 2 - 0.018, ay - 0.018, 0.002, ax + A / 2 + 0.018, ay + A + 0.018, 0.014, CHARCOAL_2, SATIN); // frame
+      p.box(ax - A / 2 - 0.006, ay - 0.006, 0.014, ax + A / 2 + 0.006, ay + A + 0.006, 0.016, "#1a1d22", MATTE); // backing
+      p.box(ax - A / 2 - 0.018, ay + A + 0.018, 0.006, ax + A / 2 + 0.018, ay + A + 0.026, 0.03, "#fff6e4", MATTE, emitOf(WARM, KIND.led, 1.4)); // picture light
+      art.push(quad([ax - A / 2, ay, 0.018], [ax + A / 2, ay, 0.018], [ax + A / 2, ay + A, 0.018], [ax - A / 2, ay + A, 0.018], [sub(cell, 0, 0), sub(cell, 1, 0), sub(cell, 1, 1), sub(cell, 0, 1)]));
     }
-    if (theme && quality !== "low" && packs && theme.kind === "shop") {
-      // retail, arranged like the reference: shelving along one side wall, clothing racks along the
-      // other, a display table in the middle, mannequins by the glass, a counter at the back, a plant
-      const K = Math.min(1.25, Math.max(0.8, W * 0.7)); // props scale with the unit (anchors are wider)
-      const put = (name: string, x: number, z: number, rot: number) => {
-        const o = clone(name);
-        if (!o) return;
-        o.position.set(x, 0.014, z);
-        o.rotation.y = rot;
-        o.scale.setScalar(K);
-        kitFrame.add(o);
-      };
-      const zi = zF - rec;
-      const wide = W > 1.3;
-      for (const f of wide ? [0.3, 0.68] : [0.45]) put("interior__wall_shelf", pil * 0.5 + 0.04, zi * f, Math.PI / 2);
-      for (const f of wide ? [0.3, 0.68] : [0.4]) put("interior__clothes_rack", W - pil * 0.5 - 0.09, zi * f, -Math.PI / 2);
-      for (const f of wide ? [0.38, 0.64] : [0.5]) put("interior__display_table", W * f, zi * 0.52, 0);
-      if (wide) put("interior__clothes_rack", W * 0.5, zi * 0.28, 0);
-      put("interior__mannequin", pil + 0.12, zi * 0.88, 0.3);
-      put("interior__mannequin", W - pil - 0.18, zi * 0.9, -0.3);
-      if (wide) put("interior__mannequin", W * 0.5, zi * 0.86, 0);
-      put("interior__counter", W * 0.7, zi * 0.12, 0);
-      put("interior__plant", pil * 0.5 + 0.1, zi * 0.1, 0);
-      if (wide) put("interior__plant", W - pil * 0.5 - 0.1, zi * 0.92, 0);
-    } else if (theme && quality !== "low") {
-      // fill the shop like the reference: two rows of category props (4-6), plus generic fillers
-      const pool = [...theme.props, "plant", "wallShelf", "displayTable", "plant"];
-      const cols = Math.max(2, Math.min(3, Math.floor((W - 2 * pil) / 0.26)));
-      const rows = quality === "high" ? 2 : 1;
-      let k = 0;
-      for (let r = 0; r < rows; r++)
-        for (let c = 0; c < cols; c++) {
-          const x = pil + ((W - 2 * pil) * (c + 0.5)) / cols + (r ? 0.05 : 0);
-          const z = zF * (r ? 0.42 : 0.72);
-          addProp(p, pool[k % pool.length], x, 0.014, z, 0, primary, accent);
-          k++;
+    if (quality !== "low") {
+      if (packs && layout) {
+        for (const it of layout.items) {
+          const o = clone(it.n);
+          if (!o) continue;
+          o.position.set(ix(it.fx), 0.014 + (it.y ?? 0), iz(it.fz));
+          o.rotation.y = ((it.rot ?? 0) * Math.PI) / 180;
+          o.scale.setScalar(it.s ?? 1);
+          kitFrame.add(o);
         }
+        for (const c of layout.code ?? []) addProp(p, c.id, ix(c.fx), 0.014, iz(c.fz), ((c.rot ?? 0) * Math.PI) / 180, primary, accent);
+        // brand screens (generic visuals) on the walls
+        for (const sc of layout.screens ?? []) {
+          const r = kit.signs.screen(`${room.slug}:${sc.kind}`, sc.kind, primary);
+          if (sc.wall === "back") {
+            const x0s = ix(sc.at) - sc.w / 2;
+            p.box(x0s - 0.012, sc.y - 0.012, 0.004, x0s + sc.w + 0.012, sc.y + sc.h + 0.012, 0.016, CHARCOAL_2, SATIN);
+            sign.push(face(x0s, sc.y, x0s + sc.w, sc.y + sc.h, 0.018, r));
+          } else {
+            const xw = sc.wall === "left" ? pil * 0.5 + 0.004 : W - pil * 0.5 - 0.004;
+            const zc = iz(sc.at);
+            const d = sc.wall === "left" ? 1 : -1;
+            p.box(xw - (d < 0 ? 0.012 : 0), sc.y - 0.012, zc - sc.w / 2 - 0.012, xw + (d > 0 ? 0.012 : 0), sc.y + sc.h + 0.012, zc + sc.w / 2 + 0.012, CHARCOAL_2, SATIN);
+            const xs = xw + d * 0.014;
+            const z0s = zc + (d > 0 ? sc.w / 2 : -sc.w / 2);
+            const z1s = zc - (d > 0 ? sc.w / 2 : -sc.w / 2);
+            sign.push(quad([xs, sc.y, z0s], [xs, sc.y, z1s], [xs, sc.y + sc.h, z1s], [xs, sc.y + sc.h, z0s], [sub(r, 0, 0), sub(r, 1, 0), sub(r, 1, 1), sub(r, 0, 1)]));
+          }
+        }
+      } else if (theme) {
+        // code-built props until the kit loads (or for rooms without a dressed layout)
+        const pool2 = [...theme.props, "plant", "wallShelf", "displayTable", "plant"];
+        const cols = Math.max(2, Math.min(3, Math.floor((W - 2 * pil) / 0.26)));
+        let k = 0;
+        for (let r = 0; r < 2; r++)
+          for (let c = 0; c < cols; c++) {
+            addProp(p, pool2[k % pool2.length], pil + ((W - 2 * pil) * (c + 0.5)) / cols + (r ? 0.05 : 0), 0.014, zF * (r ? 0.42 : 0.72), 0, primary, accent);
+            k++;
+          }
+      }
+      // warm light pools on the floor
+      for (const fx of IW > 1.2 ? [0.25, 0.5, 0.75] : [0.3, 0.7]) pool(ix(fx), iz(0.55), Math.min(0.28, IW * 0.18), "#ffcf8a", 0.32);
     }
+  } else {
+    // EMPTY store, ready to rent: bare clean floor, light walls, spotlights on a track, warm pools
+    const t = clone("interior__track_lights");
+    if (t) {
+      t.position.set(W / 2, Ht - 0.04, 0.03);
+      t.scale.x = (IW - 0.1) / 0.4;
+      kitFrame.add(t);
+    } else p.box(pil, Ht - 0.05, 0.01, W - pil, Ht - 0.04, 0.03, "#1d2026", METAL);
+    if (quality !== "low") for (const fx of IW > 1.2 ? [0.2, 0.5, 0.8] : [0.3, 0.7]) pool(ix(fx), iz(0.35), Math.min(0.26, IW * 0.17), "#fff0d8", 0.38);
   }
 
   /* ---- growth: mezzanine (tier ≥ 3) ---- */
@@ -337,14 +368,17 @@ function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null):
       topY = slot.position.y + Ht + 0.06 + ch;
     }
   } else {
-    const b = kit.signs.badge(premium ? "PREMIUM SPOT AVAILABLE" : "AVAILABLE", premium ? GOLD : "#3a4049", premium ? "#10151D" : "#cfd5db");
-    const bw = Math.min(premium ? 0.5 : 0.3, sw);
-    const bh = bw * (48 / 256);
-    sign.push(face(W / 2 - bw / 2, Hg + (Ht - Hg - bh) / 2, W / 2 + bw / 2, Hg + (Ht - Hg + bh) / 2, zS, b()));
+    // sign panel reading AVAILABLE (premium: gold frame + PREMIUM SPOT AVAILABLE), same size as a brand sign
+    const b = kit.signs.badge(premium ? "PREMIUM SPOT AVAILABLE" : "AVAILABLE", premium ? "#141a24" : "#141a24", premium ? GOLD : "#F4F1E9");
+    const bw = Math.min(sw, sh * (256 / 48));
+    p.box(W / 2 - bw / 2 - 0.006, sy0 - 0.006, zF + 0.004, W / 2 + bw / 2 + 0.006, sy0 + sh + 0.006, zS - 0.001, CHARCOAL_2, SATIN);
+    sign.push(face(W / 2 - bw / 2, sy0, W / 2 + bw / 2, sy0 + sh, zS, b()));
     if (premium) {
-      const ge = emitOf(GOLD, KIND.led, 0.8);
-      p.box(W / 2 - bw / 2 - 0.012, Hg + (Ht - Hg - bh) / 2 - 0.012, zF + 0.004, W / 2 + bw / 2 + 0.012, Hg + (Ht - Hg - bh) / 2 - 0.004, zS + 0.002, GOLD, METAL, ge);
-      p.box(W / 2 - bw / 2 - 0.012, Hg + (Ht - Hg + bh) / 2 + 0.004, zF + 0.004, W / 2 + bw / 2 + 0.012, Hg + (Ht - Hg + bh) / 2 + 0.012, zS + 0.002, GOLD, METAL, ge);
+      const ge = emitOf(GOLD, KIND.led, 1.0);
+      p.box(W / 2 - bw / 2 - 0.016, sy0 - 0.016, zF + 0.004, W / 2 + bw / 2 + 0.016, sy0 - 0.006, zS + 0.002, GOLD, METAL, ge);
+      p.box(W / 2 - bw / 2 - 0.016, sy0 + sh + 0.006, zF + 0.004, W / 2 + bw / 2 + 0.016, sy0 + sh + 0.016, zS + 0.002, GOLD, METAL, ge);
+      p.box(W / 2 - bw / 2 - 0.016, sy0 - 0.016, zF + 0.004, W / 2 - bw / 2 - 0.006, sy0 + sh + 0.016, zS + 0.002, GOLD, METAL, ge);
+      p.box(W / 2 + bw / 2 + 0.006, sy0 - 0.016, zF + 0.004, W / 2 + bw / 2 + 0.016, sy0 + sh + 0.016, zS + 0.002, GOLD, METAL, ge);
     }
   }
 
@@ -362,19 +396,20 @@ function build(kit: StorefrontKit, input: StorefrontInput, packs: Packs | null):
     return m;
   };
   add(p.build(), kit.city, "shell", local);
-  if (kitFrame.children.length) {
+  if (kitFrame.children.length && packs) {
+    // flatten every kit clone into 3 shared-material meshes (solid with baked AO, glow, glass)
     local.add(kitFrame);
-    kitFrame.traverse((o) => {
-      const m = o as THREE.Mesh;
-      if (m.isMesh) {
-        m.castShadow = quality !== "low";
-        m.userData.slug = room?.slug ?? null;
-        meshes.push(m);
-      }
-    });
+    const f = flatten(kitFrame, local, { primary, accent });
+    local.remove(kitFrame);
+    const fm = flatMaterials(packs);
+    add(merged(f.solid), fm.solid, "kit-solid", local);
+    add(merged(f.glow), fm.glow, "kit-glow", local, false);
+    glass.push(...f.glass);
   }
+  const spillMesh = add(merged(spill), kit.spill, "light-pools", local, false);
+  if (spillMesh) spillMesh.renderOrder = 3;
   const growMesh = grow.empty ? null : add(grow.build(), kit.city, "growth", local);
-  add(merged(art), kit.art, "interior", root, false);
+  add(merged(art), kit.art, "interior", local, false);
   add(merged(glass), kit.glass, "glass", local, false);
   add(merged(sign), kit.sign, "signs", local, false);
 

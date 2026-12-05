@@ -334,5 +334,768 @@
       "LED_Brand",
       "M_fixture_dark"
     ]
+  },
+  "interior__cafe_counter": {
+    "category": "interiors",
+    "source": "procedural/vibe-tribe",
+    "file": "art/blender/storefronts/storefronts.py",
+    "tris": 96,
+    "size": [
+      0.425,
+      0.4875,
+      0.1887
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Primary",
+      "E_mall_screen",
+      "Glass",
+      "M_fixture_dark",
+      "M_fixture_white",
+      "M_steel",
+      "M_wood_warm"
+    ]
+  },
+  "interior__cafe_set": {
+    "category": "interiors",
+    "source": "procedural/vibe-tribe",
+    "file": "art/blender/storefronts/storefronts.py",
+    "tris": 196,
+    "size": [
+      0.335,
+      0.205,
+      0.16
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Accent",
+      "M_fixture_dark",
+      "M_fixture_white",
+      "M_steel"
+    ]
+  },
+  "interior__vending": {
+    "category": "interiors",
+    "source": "procedural/vibe-tribe",
+    "file": "art/blender/storefronts/storefronts.py",
+    "tris": 84,
+    "size": [
+      0.175,
+      0.425,
+      0.16
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Primary",
+      "E_mall_screen",
+      "M_fixture_dark",
+      "M_fixture_white"
+    ]
+  },
+  "interior__desk_monitors": {
+    "category": "interiors",
+    "source": "procedural/vibe-tribe",
+    "file": "art/blender/storefronts/storefronts.py",
+    "tris": 208,
+    "size": [
+      0.35,
+      0.3,
+      0.285
+    ],
+    "origin": "foot",
+    "materials": [
+      "E_mall_screen",
+      "LED_Brand",
+      "M_chair_dark",
+      "M_fixture_dark",
+      "M_fixture_white",
+      "M_steel"
+    ]
+  },
+  "interior__meeting_table": {
+    "category": "interiors",
+    "source": "procedural/vibe-tribe",
+    "file": "art/blender/storefronts/storefronts.py",
+    "tris": 300,
+    "size": [
+      0.45,
+      0.205,
+      0.46
+    ],
+    "origin": "foot",
+    "materials": [
+      "E_mall_screen",
+      "M_chair_dark",
+      "M_fixture_dark",
+      "M_steel",
+      "M_wood_warm"
+    ]
+  },
+  "interior__display_wall": {
+    "category": "interiors",
+    "source": "procedural/vibe-tribe",
+    "file": "art/blender/storefronts/storefronts.py",
+    "tris": 144,
+    "size": [
+      0.45,
+      0.425,
+      0.1538
+    ],
+    "origin": "foot",
+    "materials": [
+      "E_mall_screen",
+      "LED_Brand",
+      "M_fixture_dark",
+      "M_fixture_white"
+    ]
+  },
+  "interior__server_rack": {
+    "category": "interiors",
+    "source": "procedural/vibe-tribe",
+    "file": "art/blender/storefronts/storefronts.py",
+    "tris": 108,
+    "size": [
+      0.15,
+      0.425,
+      0.18
+    ],
+    "origin": "foot",
+    "materials": [
+      "E_mall_screen",
+      "LED_Brand",
+      "M_fixture_dark"
+    ]
+  },
+  "interior__gaming_chair": {
+    "category": "interiors",
+    "source": "procedural/vibe-tribe",
+    "file": "art/blender/storefronts/storefronts.py",
+    "tris": 72,
+    "size": [
+      0.1427,
+      0.33,
+      0.1375
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Primary",
+      "M_rubber",
+      "M_steel"
+    ]
+  },
+  "interior__camera_rig": {
+    "category": "interiors",
+    "source": "procedural/vibe-tribe",
+    "file": "art/blender/storefronts/storefronts.py",
+    "tris": 96,
+    "size": [
+      0.0875,
+      0.405,
+      0.16
+    ],
+    "origin": "foot",
+    "materials": [
+      "LED_Brand",
+      "M_fixture_dark"
+    ]
+  },
+  "interior__softbox": {
+    "category": "interiors",
+    "source": "procedural/vibe-tribe",
+    "file": "art/blender/storefronts/storefronts.py",
+    "tris": 80,
+    "size": [
+      0.175,
+      0.475,
+      0.1236
+    ],
+    "origin": "foot",
+    "materials": [
+      "E_mall_warm",
+      "M_fixture_dark"
+    ]
+  },
+  "interior__weight_rack": {
+    "category": "interiors",
+    "source": "procedural/vibe-tribe",
+    "file": "art/blender/storefronts/storefronts.py",
+    "tris": 324,
+    "size": [
+      0.425,
+      0.465,
+      0.2025
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Primary",
+      "M_rubber",
+      "M_steel"
+    ]
+  },
+  "interior__treadmill": {
+    "category": "interiors",
+    "source": "procedural/vibe-tribe",
+    "file": "art/blender/storefronts/storefronts.py",
+    "tris": 84,
+    "size": [
+      0.175,
+      0.375,
+      0.415
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Primary",
+      "E_mall_screen",
+      "M_fixture_dark",
+      "M_rubber",
+      "M_steel"
+    ]
+  },
+  "interior__gym_bench": {
+    "category": "interiors",
+    "source": "procedural/vibe-tribe",
+    "file": "art/blender/storefronts/storefronts.py",
+    "tris": 36,
+    "size": [
+      0.09,
+      0.135,
+      0.325
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Primary",
+      "M_steel"
+    ]
+  },
+  "interior__rower": {
+    "category": "interiors",
+    "source": "procedural/vibe-tribe",
+    "file": "art/blender/storefronts/storefronts.py",
+    "tris": 88,
+    "size": [
+      0.0875,
+      0.2931,
+      0.55
+    ],
+    "origin": "foot",
+    "materials": [
+      "E_mall_screen",
+      "M_fixture_dark",
+      "M_rubber",
+      "M_steel"
+    ]
+  },
+  "interior__bookshelf": {
+    "category": "interiors",
+    "source": "procedural/vibe-tribe",
+    "file": "art/blender/storefronts/storefronts.py",
+    "tris": 612,
+    "size": [
+      0.35,
+      0.475,
+      0.1075
+    ],
+    "origin": "foot",
+    "materials": [
+      "M_book_0",
+      "M_book_1",
+      "M_book_2",
+      "M_book_3",
+      "M_book_4",
+      "M_book_5",
+      "M_wood_dark",
+      "M_wood_warm"
+    ]
+  },
+  "interior__reading_table": {
+    "category": "interiors",
+    "source": "procedural/vibe-tribe",
+    "file": "art/blender/storefronts/storefronts.py",
+    "tris": 196,
+    "size": [
+      0.325,
+      0.2775,
+      0.385
+    ],
+    "origin": "foot",
+    "materials": [
+      "E_mall_warm",
+      "M_fixture_dark",
+      "M_fixture_white",
+      "M_steel",
+      "M_wood_dark",
+      "M_wood_warm"
+    ]
+  },
+  "interior__sofa": {
+    "category": "interiors",
+    "source": "procedural/vibe-tribe",
+    "file": "art/blender/storefronts/storefronts.py",
+    "tris": 72,
+    "size": [
+      0.45,
+      0.2125,
+      0.2
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Accent",
+      "Brand_Primary"
+    ]
+  },
+  "interior__armchair": {
+    "category": "interiors",
+    "source": "procedural/vibe-tribe",
+    "file": "art/blender/storefronts/storefronts.py",
+    "tris": 48,
+    "size": [
+      0.2,
+      0.2125,
+      0.2
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Accent"
+    ]
+  },
+  "interior__coffee_table": {
+    "category": "interiors",
+    "source": "procedural/vibe-tribe",
+    "file": "art/blender/storefronts/storefronts.py",
+    "tris": 36,
+    "size": [
+      0.25,
+      0.12,
+      0.15
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Primary",
+      "M_fixture_dark",
+      "M_wood_warm"
+    ]
+  },
+  "interior__arcade_cabinet": {
+    "category": "interiors",
+    "source": "procedural/vibe-tribe",
+    "file": "art/blender/storefronts/storefronts.py",
+    "tris": 72,
+    "size": [
+      0.19,
+      0.445,
+      0.235
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Accent",
+      "Brand_Primary",
+      "E_mall_screen",
+      "LED_Brand",
+      "M_fixture_dark"
+    ]
+  },
+  "interior__prize_machine": {
+    "category": "interiors",
+    "source": "procedural/vibe-tribe",
+    "file": "art/blender/storefronts/storefronts.py",
+    "tris": 432,
+    "size": [
+      0.21,
+      0.455,
+      0.2175
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Accent",
+      "Brand_Primary",
+      "Glass",
+      "LED_Brand",
+      "M_fixture_dark",
+      "M_fixture_white"
+    ]
+  },
+  "interior__clinic_counter": {
+    "category": "interiors",
+    "source": "procedural/vibe-tribe",
+    "file": "art/blender/storefronts/storefronts.py",
+    "tris": 72,
+    "size": [
+      0.475,
+      0.32,
+      0.1675
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Primary",
+      "E_mall_screen",
+      "LED_Brand",
+      "M_clinic_top",
+      "M_fixture_white"
+    ]
+  },
+  "interior__waiting_chairs": {
+    "category": "interiors",
+    "source": "procedural/vibe-tribe",
+    "file": "art/blender/storefronts/storefronts.py",
+    "tris": 132,
+    "size": [
+      0.45,
+      0.22,
+      0.1025
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Accent",
+      "M_steel"
+    ]
+  },
+  "interior__car_plinth": {
+    "category": "interiors",
+    "source": "procedural/vibe-tribe",
+    "file": "art/blender/storefronts/storefronts.py",
+    "tris": 364,
+    "size": [
+      0.56,
+      0.24,
+      0.56
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Primary",
+      "E_mall_warm",
+      "Glass",
+      "LED_Brand",
+      "M_fixture_white",
+      "M_rubber"
+    ]
+  },
+  "interior__ring_light": {
+    "category": "interiors",
+    "source": "procedural/vibe-tribe",
+    "file": "art/blender/storefronts/storefronts.py",
+    "tris": 296,
+    "size": [
+      0.18,
+      0.49,
+      0.11
+    ],
+    "origin": "foot",
+    "materials": [
+      "E_mall_warm",
+      "M_fixture_dark"
+    ]
+  },
+  "interior__onair_box": {
+    "category": "interiors",
+    "source": "procedural/vibe-tribe",
+    "file": "art/blender/storefronts/storefronts.py",
+    "tris": 24,
+    "size": [
+      0.2,
+      0.075,
+      0.0388
+    ],
+    "origin": "foot",
+    "materials": [
+      "E_onair",
+      "M_fixture_dark"
+    ]
+  },
+  "interior__rocket_model": {
+    "category": "interiors",
+    "source": "procedural/vibe-tribe",
+    "file": "art/blender/storefronts/storefronts.py",
+    "tris": 174,
+    "size": [
+      0.15,
+      0.375,
+      0.15
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Primary",
+      "E_mall_warm",
+      "M_fixture_white"
+    ]
+  },
+  "interior__supplement_shelf": {
+    "category": "interiors",
+    "source": "procedural/vibe-tribe",
+    "file": "art/blender/storefronts/storefronts.py",
+    "tris": 844,
+    "size": [
+      0.35,
+      0.43,
+      0.0975
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Accent",
+      "Brand_Primary",
+      "E_mall_screen",
+      "M_fixture_white",
+      "M_garment_0",
+      "M_garment_3"
+    ]
+  },
+  "interior__workbench": {
+    "category": "interiors",
+    "source": "procedural/vibe-tribe",
+    "file": "art/blender/storefronts/storefronts.py",
+    "tris": 168,
+    "size": [
+      0.4,
+      0.425,
+      0.1763
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Accent",
+      "Brand_Primary",
+      "E_mall_screen",
+      "M_cork",
+      "M_fixture_dark",
+      "M_steel",
+      "M_wood_warm"
+    ]
+  },
+  "interior__card_board": {
+    "category": "interiors",
+    "source": "procedural/vibe-tribe",
+    "file": "art/blender/storefronts/storefronts.py",
+    "tris": 216,
+    "size": [
+      0.35,
+      0.4,
+      0.02
+    ],
+    "origin": "foot",
+    "materials": [
+      "M_card_0",
+      "M_card_1",
+      "M_card_2",
+      "M_card_3",
+      "M_card_4",
+      "M_cork",
+      "M_fixture_dark"
+    ]
+  },
+  "interior__portfolio_wall": {
+    "category": "interiors",
+    "source": "procedural/vibe-tribe",
+    "file": "art/blender/storefronts/storefronts.py",
+    "tris": 156,
+    "size": [
+      0.4,
+      0.35,
+      0.025
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Accent",
+      "Brand_Primary",
+      "M_fixture_dark",
+      "M_fixture_white",
+      "M_paint_0",
+      "M_paint_1",
+      "M_paint_2"
+    ]
+  },
+  "interior__retro_phone": {
+    "category": "interiors",
+    "source": "procedural/vibe-tribe",
+    "file": "art/blender/storefronts/storefronts.py",
+    "tris": 72,
+    "size": [
+      0.125,
+      0.0575,
+      0.1
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Primary",
+      "M_fixture_dark",
+      "M_fixture_white",
+      "M_wood_warm"
+    ]
+  },
+  "interior__small_stage": {
+    "category": "interiors",
+    "source": "procedural/vibe-tribe",
+    "file": "art/blender/storefronts/storefronts.py",
+    "tris": 132,
+    "size": [
+      0.45,
+      0.255,
+      0.2537
+    ],
+    "origin": "foot",
+    "materials": [
+      "LED_Brand",
+      "M_fixture_dark",
+      "M_rubber",
+      "M_steel"
+    ]
+  },
+  "interior__string_lights": {
+    "category": "interiors",
+    "source": "procedural/vibe-tribe",
+    "file": "art/blender/storefronts/storefronts.py",
+    "tris": 436,
+    "size": [
+      0.4652,
+      0.4,
+      0.0175
+    ],
+    "origin": "foot",
+    "materials": [
+      "E_mall_warm",
+      "M_fixture_dark"
+    ]
+  },
+  "interior__community_board": {
+    "category": "interiors",
+    "source": "procedural/vibe-tribe",
+    "file": "art/blender/storefronts/storefronts.py",
+    "tris": 132,
+    "size": [
+      0.3,
+      0.4,
+      0.02
+    ],
+    "origin": "foot",
+    "materials": [
+      "M_card_0",
+      "M_card_1",
+      "M_card_2",
+      "M_card_3",
+      "M_card_4",
+      "M_cork",
+      "M_wood_warm"
+    ]
+  },
+  "interior__landscape_poster": {
+    "category": "interiors",
+    "source": "procedural/vibe-tribe",
+    "file": "art/blender/storefronts/storefronts.py",
+    "tris": 60,
+    "size": [
+      0.225,
+      0.15,
+      0.0187
+    ],
+    "origin": "foot",
+    "materials": [
+      "M_paint_0",
+      "M_paint_2",
+      "M_paint_3",
+      "M_paint_4",
+      "M_wood_warm"
+    ]
+  },
+  "interior__laptop_desk": {
+    "category": "interiors",
+    "source": "procedural/vibe-tribe",
+    "file": "art/blender/storefronts/storefronts.py",
+    "tris": 196,
+    "size": [
+      0.35,
+      0.2575,
+      0.285
+    ],
+    "origin": "foot",
+    "materials": [
+      "E_mall_screen",
+      "M_chair_dark",
+      "M_fixture_dark",
+      "M_fixture_white",
+      "M_steel"
+    ]
+  },
+  "interior__wireframe_board": {
+    "category": "interiors",
+    "source": "procedural/vibe-tribe",
+    "file": "art/blender/storefronts/storefronts.py",
+    "tris": 96,
+    "size": [
+      0.35,
+      0.375,
+      0.0175
+    ],
+    "origin": "foot",
+    "materials": [
+      "M_steel",
+      "M_whiteboard",
+      "M_wire_ink"
+    ]
+  },
+  "interior__display_case": {
+    "category": "interiors",
+    "source": "procedural/vibe-tribe",
+    "file": "art/blender/storefronts/storefronts.py",
+    "tris": 72,
+    "size": [
+      0.25,
+      0.3325,
+      0.15
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Accent",
+      "Brand_Primary",
+      "E_mall_warm",
+      "Glass",
+      "M_stone_pale",
+      "M_wood_warm"
+    ]
+  },
+  "interior__pillar": {
+    "category": "interiors",
+    "source": "procedural/vibe-tribe",
+    "file": "art/blender/storefronts/storefronts.py",
+    "tris": 68,
+    "size": [
+      0.15,
+      0.54,
+      0.15
+    ],
+    "origin": "foot",
+    "materials": [
+      "M_stone_pale"
+    ]
+  },
+  "interior__audio_guide": {
+    "category": "interiors",
+    "source": "procedural/vibe-tribe",
+    "file": "art/blender/storefronts/storefronts.py",
+    "tris": 84,
+    "size": [
+      0.11,
+      0.26,
+      0.09
+    ],
+    "origin": "foot",
+    "materials": [
+      "Brand_Primary",
+      "E_mall_screen",
+      "M_fixture_dark",
+      "M_fixture_white"
+    ]
+  },
+  "interior__track_lights": {
+    "category": "interiors",
+    "source": "procedural/vibe-tribe",
+    "file": "art/blender/storefronts/storefronts.py",
+    "tris": 292,
+    "size": [
+      0.4,
+      0.0575,
+      0.0425
+    ],
+    "origin": "foot",
+    "materials": [
+      "E_mall_warm",
+      "M_fixture_dark"
+    ]
   }
 }

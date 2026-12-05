@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { drawScreen, type ScreenKind } from "./layouts";
 
 /**
  * T-2 — two shared canvas atlases so every storefront in the mall uses the SAME sign material and
@@ -107,6 +108,20 @@ export class SignAtlas {
     const slot = s;
     // rects are functions: the canvas may grow (rows re-normalise) after more brands are added
     return { fascia: () => this.rect(slot.fascia), blade: () => this.rect(slot.blade), corner: () => this.rect(slot.corner) };
+  }
+
+  private screens = new Map<string, Alloc>();
+  /** A wall screen (generic visuals: play button, dashboard bars, calendar grid, waveform, 25:00 timer). */
+  screen(key: string, kind: ScreenKind, brand: string): Rect {
+    let a = this.screens.get(key);
+    if (!a) {
+      a = this.shelf.alloc(256, 160);
+      this.ensureHeight(this.shelf.height);
+      this.screens.set(key, a);
+      drawScreen(this.ctx, kind, a.x, a.y, a.w, a.h, brand);
+      this.texture.needsUpdate = true;
+    }
+    return this.rect(a);
   }
 
   /** Small badge ("SPONSORED", "PREMIUM SPOT · AVAILABLE"). */

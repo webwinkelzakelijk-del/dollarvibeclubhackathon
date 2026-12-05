@@ -112,3 +112,66 @@ export function moduleFor(width: number): { key: string; w: number } {
   for (const m of MODULES) if (Math.abs(m[1] - width) < Math.abs(best[1] - width)) best = m;
   return { key: best[0], w: best[1] };
 }
+
+/* ------------------------------------------------------------ flatten: few shared materials per store */
+let solidMat: THREE.MeshStandardMaterial | null = null;
+let glowMat: THREE.MeshBasicMaterial | null = null;
+/** Shared materials for flattened kit geometry: vertex colours + the kit's baked AO atlas (uv1). */
+export function flatMaterials(packs: Packs): { solid: THREE.MeshStandardMaterial; glow: THREE.MeshBasicMaterial } {
+  if (!solidMat) {
+    let ao: THREE.Texture | null = null;
+    packs.interiors.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+      if (!ao && m && !Array.isArray(m) && m.aoMap) ao = m.aoMap;
+    });
+    solidMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.08, aoMap: ao, aoMapIntensity: 1 });
+    solidMat.name = "storefront-kit-solid";
+    glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+    glowMat.name = "storefront-kit-glow";
+  }
+  return { solid: solidMat, glow: glowMat! };
+}
+
+const tmpC = new THREE.Color();
+/**
+ * Bake every kit clone under `frame` (transforms relative to `space`) into three geometries:
+ * solid (vertex colour = material / brand colour, keeps uv1 for the AO atlas), glow (emissive / LED /
+ * brand LED) and glass. Sign_Face primitives are dropped (the storefront draws the brand sign).
+ */
+export function flatten(frame: THREE.Object3D, space: THREE.Object3D, brand: { primary: string; accent: string }) {
+  const out = { solid: [] as THREE.BufferGeometry[], glow: [] as THREE.BufferGeometry[], glass: [] as THREE.BufferGeometry[] };
+  space.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(space.matrixWorld).invert();
+  frame.updateMatrixWorld(true);
+  frame.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh || !mesh.visible) return;
+    const m = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as THREE.MeshStandardMaterial;
+    const name = m.name;
+    if (name === "Sign_Face") return;
+    const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+    g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, mesh.matrixWorld));
+    for (const a of Object.keys(g.attributes)) if (a !== "position" && a !== "normal" && a !== "uv1") g.deleteAttribute(a);
+    const n = g.getAttribute("position").count;
+    if (!g.getAttribute("normal")) g.computeVertexNormals();
+    if (!g.getAttribute("uv1")) g.setAttribute("uv1", new THREE.BufferAttribute(new Float32Array(n * 2).fill(0.999), 2));
+    let bucket: keyof typeof out = "solid";
+    if (name === "Glass") bucket = "glass";
+    else if (name === "LED_Brand") {
+      bucket = "glow";
+      tmpC.set(brand.primary).multiplyScalar(1.5);
+    } else if (name === "Brand_Primary") tmpC.set(brand.primary);
+    else if (name === "Brand_Accent") tmpC.set(brand.accent);
+    else if (m.emissive && m.emissiveIntensity > 0 && m.emissive.getHex() !== 0) {
+      bucket = "glow";
+      tmpC.copy(m.emissive).multiplyScalar(Math.max(1, m.emissiveIntensity));
+    } else tmpC.copy(m.color ?? tmpC.set("#ffffff"));
+    if (bucket !== "glass") {
+      const col = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) col.set([tmpC.r, tmpC.g, tmpC.b], i * 3);
+      g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    } else g.deleteAttribute("uv1");
+    out[bucket].push(g);
+  });
+  return out;
+}

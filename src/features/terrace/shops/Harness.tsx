@@ -19,7 +19,7 @@ export function TerraceShopsHarness() {
       const list: LiveRoom[] = Array.isArray(w) ? w : (w.rooms ?? []);
       setRooms(list);
       setSlug(list[0]?.slug ?? "");
-      handle = m.mountTerracePreview(host.current, list, { demoRetail: new URLSearchParams(location.search).has("demo") });
+      handle = m.mountTerracePreview(host.current, list);
       h.current = handle;
       (window as unknown as { __terraceShops?: Handle }).__terraceShops = handle;
     });
