@@ -47,3 +47,4 @@ next-env.d.ts
 
 # Raw Blender renders (regenerate with art/blender/build_all.py)
 art/renders/
+/public/city3d/kit.raw.glb
