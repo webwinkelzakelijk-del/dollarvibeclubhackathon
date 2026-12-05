@@ -1,24 +1,24 @@
+/* eslint-disable @next/next/no-img-element -- static brand SVG from /public/brand */
 import { cx } from "./cx";
 
-/** Line-art isometric tile mark: the Tribe Center plaza seen from above. */
+/**
+ * The Vibe Tribe logo (code-drawn SVG in public/brand/): isometric plaza tile + golden arch + signal.
+ * The wordmark is set in HTML with the page's Geist font so it matches public/brand/vibe-tribe-logo.svg exactly.
+ */
 export function LogoMark({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 32 32" className={cx("h-7 w-7", className)} aria-hidden>
-      <path d="M16 5 29 11.5 16 18 3 11.5Z" fill="#F2C06B" fillOpacity="0.16" stroke="#F4F1E9" strokeWidth="1.6" strokeLinejoin="round" />
-      <path d="M3 11.5V19L16 25.5 29 19V11.5" fill="none" stroke="#F4F1E9" strokeWidth="1.6" strokeLinejoin="round" />
-      <path d="M16 18v7.5" stroke="#566675" strokeWidth="1.6" />
-      <path d="M9.5 8.25 22.5 14.75M22.5 8.25 9.5 14.75" stroke="#F2C06B" strokeWidth="1.2" strokeLinecap="round" />
-      <circle cx="16" cy="11.5" r="1.6" fill="#72C6BD" />
-    </svg>
-  );
+  return <img src="/brand/vibe-tribe-mark.svg" alt="" width={32} height={32} className={cx("h-8 w-8 shrink-0", className)} aria-hidden />;
 }
 
-export function Wordmark({ className }: { className?: string }) {
+export function Wordmark({ className, tagline = true }: { className?: string; tagline?: boolean }) {
   return (
-    <span className={cx("inline-flex items-center gap-2 font-semibold tracking-tight text-[#F4F1E9]", className)}>
+    <span className={cx("inline-flex items-center gap-2 text-[#F4F1E9]", className)}>
       <LogoMark />
-      <span className="text-[17px] max-[359px]:hidden">
-        Vibe <span className="text-[#F2C06B]">Tribe</span>
+      <span className="flex flex-col leading-none max-[359px]:hidden">
+        <span className="text-[17px] font-bold tracking-tight">
+          Vibe{" "}
+          <span className="bg-gradient-to-br from-[#FFE3A3] via-[#F2C06B] to-[#D89A3A] bg-clip-text text-transparent">Tribe</span>
+        </span>
+        {tagline && <span className="mt-[3px] hidden text-[7.5px] font-semibold uppercase tracking-[0.32em] text-[#72C6BD] sm:block">The business district</span>}
       </span>
     </span>
   );

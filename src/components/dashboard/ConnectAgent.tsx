@@ -89,7 +89,7 @@ export function ConnectAgent({
 
       <div className="grid gap-5 lg:grid-cols-2">
         {/* MCP */}
-        <section className="min-w-0 rounded-xl border border-[#F4F1E9]/12 bg-[#0B0F15]/50 p-4 sm:p-5">
+        <section id="mcp" className="min-w-0 scroll-mt-32 rounded-xl border border-[#F4F1E9]/12 bg-[#0B0F15]/50 p-4 sm:p-5">
           <div className="flex items-center justify-between gap-3">
             <h4 className="font-semibold">
               Option A · <span className="text-[#72C6BD]">Remote MCP server</span>
@@ -127,7 +127,7 @@ export function ConnectAgent({
         </section>
 
         {/* API keys */}
-        <section className="min-w-0 rounded-xl border border-[#F4F1E9]/12 bg-[#0B0F15]/50 p-4 sm:p-5">
+        <section id="api" className="min-w-0 scroll-mt-32 rounded-xl border border-[#F4F1E9]/12 bg-[#0B0F15]/50 p-4 sm:p-5">
           <h4 className="font-semibold">
             Option B · <span className="text-[#F2C06B]">API key</span>
           </h4>
