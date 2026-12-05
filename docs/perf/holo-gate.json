@@ -1,0 +1,188 @@
+{
+  "label": "",
+  "base": "http://localhost:3245",
+  "view": "inside",
+  "at": "2026-12-05T21:31:40.420Z",
+  "results": [
+    {
+      "scenario": "desktop-high",
+      "fcp": 292,
+      "first3d": 1161,
+      "detail": 1167,
+      "domContentLoaded": 88,
+      "load": 197,
+      "calls": 19,
+      "tris": 61932,
+      "fps": 143.6,
+      "p95": 9,
+      "cpuFrame": 0.87,
+      "idleFps": 29,
+      "longTaskMs": 675,
+      "gpuMB": 14,
+      "geoMB": 3.1,
+      "texMB": 1,
+      "textures": 14,
+      "geometries": 6,
+      "programs": 14,
+      "meshes": 5,
+      "visibleMeshes": 5,
+      "batches": 0,
+      "dpr": 1,
+      "heapMB": 19,
+      "topGroups": [
+        [
+          "layer:blocks/holo-blocks",
+          3
+        ],
+        [
+          "/Mesh",
+          2
+        ]
+      ],
+      "jsInitialKB": 186,
+      "jsLazyKB": 236,
+      "jsTotalKB": 422,
+      "texKB": 0,
+      "glbKB": 0,
+      "jsonKB": 0,
+      "wireKB": 591,
+      "wallS": 14.7,
+      "errors": []
+    },
+    {
+      "scenario": "desktop-low-4x",
+      "fcp": 520,
+      "first3d": 2060,
+      "detail": 2066,
+      "domContentLoaded": 230,
+      "load": 537,
+      "calls": 5,
+      "tris": 28566,
+      "fps": 142.6,
+      "p95": 10,
+      "cpuFrame": 0.87,
+      "idleFps": 0,
+      "longTaskMs": 1145,
+      "gpuMB": 11.8,
+      "geoMB": 1.3,
+      "texMB": 0.6,
+      "textures": 1,
+      "geometries": 5,
+      "programs": 5,
+      "meshes": 5,
+      "visibleMeshes": 5,
+      "batches": 0,
+      "dpr": 1,
+      "heapMB": 14,
+      "topGroups": [
+        [
+          "layer:blocks/holo-blocks",
+          3
+        ],
+        [
+          "/Mesh",
+          2
+        ]
+      ],
+      "jsInitialKB": 186,
+      "jsLazyKB": 236,
+      "jsTotalKB": 422,
+      "texKB": 0,
+      "glbKB": 0,
+      "jsonKB": 0,
+      "wireKB": 591,
+      "wallS": 19.4,
+      "errors": []
+    },
+    {
+      "scenario": "phone-high",
+      "fcp": 168,
+      "first3d": 713,
+      "detail": 718,
+      "domContentLoaded": 66,
+      "load": 133,
+      "calls": 19,
+      "tris": 61932,
+      "fps": 144.1,
+      "p95": 7.6,
+      "cpuFrame": 0.46,
+      "idleFps": 28.5,
+      "longTaskMs": 363,
+      "gpuMB": 9.7,
+      "geoMB": 3.1,
+      "texMB": 1,
+      "textures": 14,
+      "geometries": 6,
+      "programs": 14,
+      "meshes": 5,
+      "visibleMeshes": 5,
+      "batches": 0,
+      "dpr": 1.5,
+      "heapMB": 19,
+      "topGroups": [
+        [
+          "layer:blocks/holo-blocks",
+          3
+        ],
+        [
+          "/Mesh",
+          2
+        ]
+      ],
+      "jsInitialKB": 186,
+      "jsLazyKB": 236,
+      "jsTotalKB": 422,
+      "texKB": 0,
+      "glbKB": 0,
+      "jsonKB": 0,
+      "wireKB": 591,
+      "wallS": 14,
+      "errors": []
+    },
+    {
+      "scenario": "phone-low-4x",
+      "fcp": 456,
+      "first3d": 1844,
+      "detail": 1856,
+      "domContentLoaded": 88,
+      "load": 465,
+      "calls": 5,
+      "tris": 28566,
+      "fps": 136.8,
+      "p95": 13.6,
+      "cpuFrame": 1,
+      "idleFps": 0,
+      "longTaskMs": 1182,
+      "gpuMB": 4.4,
+      "geoMB": 1.3,
+      "texMB": 0.6,
+      "textures": 1,
+      "geometries": 5,
+      "programs": 5,
+      "meshes": 5,
+      "visibleMeshes": 5,
+      "batches": 0,
+      "dpr": 1,
+      "heapMB": 14,
+      "topGroups": [
+        [
+          "layer:blocks/holo-blocks",
+          3
+        ],
+        [
+          "/Mesh",
+          2
+        ]
+      ],
+      "jsInitialKB": 186,
+      "jsLazyKB": 236,
+      "jsTotalKB": 422,
+      "texKB": 0,
+      "glbKB": 0,
+      "jsonKB": 0,
+      "wireKB": 591,
+      "wallS": 19.2,
+      "errors": []
+    }
+  ]
+}

@@ -97,6 +97,20 @@ export type BlocksHandle = {
    * open / it is off-screen. The host puts its real DOM button there (aria-label "Meet the owner of NAME").
    */
   mainframeAnchor: () => { x: number; y: number; width: number; height: number } | null;
+  /**
+   * The open hologram as CSS px (viewport) rect + reveal 0..1 + the art to show in it. The ROOM ART is a DOM
+   * <img> laid exactly over the 3D frame (natural colours, never bloomed): BlocksOverlay renders it.
+   * mainframe = the art's mainframe box on the 512 canvas (for the highlight).
+   */
+  roomPanel: () => {
+    rect: { x: number; y: number; width: number; height: number };
+    reveal: number;
+    closing: boolean;
+    artUrl: string;
+    name: string;
+    mainframe: { x: number; y: number; w: number; h: number };
+    mainframeHover: boolean;
+  } | null;
   /** NDC hit test on the room view's mainframe pillar (true = handled, profile opened) */
   click: (ndcX: number, ndcY: number) => boolean;
   /** screen-space anchor of a block's top (label chip) in CSS px, or null when off-screen */

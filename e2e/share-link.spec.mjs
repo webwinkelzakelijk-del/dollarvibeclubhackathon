@@ -19,7 +19,7 @@ async function settle(page) {
 /** Leave a focused room / store view (if any) and return to the whole world map. */
 async function backToMap(page) {
   for (let i = 0; i < 4; i++) {
-    const back = page.getByRole("button", { name: /world map|store front|back to mall/i }).first();
+    const back = page.getByRole("button", { name: /world map|back to map|store front|back to mall/i }).first();
     if (!(await back.isVisible().catch(() => false))) break;
     await back.click().catch(() => {});
     await page.waitForTimeout(900);
