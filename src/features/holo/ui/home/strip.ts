@@ -20,6 +20,8 @@
  * building; after the handover the host opens its room (blocks.focus).
  */
 import * as THREE from "three";
+import type { LiveRoom } from "@/lib/rooms";
+import { buildRoom, specFor, type BuiltRoom } from "../../room/kit/build";
 
 /** the subset of the map engine the strip needs (src/features/holo/map/engine.ts) */
 export type StripMap = {
@@ -33,7 +35,7 @@ export type StripMap = {
 
 export type StripItem =
   | { kind: "district"; key: string }
-  | { kind: "room"; key: string; slug: string; name: string; category: string; demo: boolean; thumb: string; x: number; y: number };
+  | { kind: "room"; key: string; slug: string; name: string; category: string; demo: boolean; thumb: string; x: number; y: number; room?: LiveRoom };
 
 export type HomeStrip = {
   /** viewport in CSS px; phone = the narrow swipe layout */
@@ -333,6 +335,10 @@ function drawCell(g: CanvasRenderingContext2D, x0: number, y0: number, it: Extra
     const h = img.naturalHeight * s;
     g.drawImage(img, x0 + (CELL_W - w) / 2, y0 + (CELL_H - h) / 2 + 8, w, h);
   }
+  drawCaption(g, x0, y0, it, idx);
+}
+
+function drawCaption(g: CanvasRenderingContext2D, x0: number, y0: number, it: Extract<StripItem, { kind: "room" }>, idx: number) {
   g.font = "600 15px ui-monospace, 'JetBrains Mono', Menlo, Consolas, monospace";
   g.textBaseline = "alphabetic";
   g.fillStyle = "rgba(244,241,233,0.62)";
@@ -446,6 +452,139 @@ export function createHomeStrip(map: StripMap, items: StripItem[], opts: { reduc
   });
   atlas.needsUpdate = true;
   let disposed = false;
+
+  // ---------------- 3D room thumbnails: each brand's toon room (the kit the room view builds), rendered ONCE into a
+  // small target from the room's iso angle and copied into its atlas cell. Lazy (front frames first, one room at a
+  // time), the temporary room is disposed right after; the room art stays if anything throws.
+  const thumbDone: boolean[] = items.map(() => false);
+  const thumbTried: boolean[] = items.map((it) => it.kind !== "room" || !it.room);
+  let thumbFails = 0;
+  let thumbRT: THREE.WebGLRenderTarget | null = null;
+  let thumbPx: Uint8Array | null = null;
+  let thumbCur: { i: number; built: BuiltRoom; scene: THREE.Scene; at: number; ready: boolean } | null = null;
+  let thumbsLeft = thumbTried.filter((t) => !t).length;
+  const thumbCam = new THREE.PerspectiveCamera(7, CELL_W / CELL_H, 10, 400);
+  {
+    // the room view's iso pose in the room's own frame: 60 deg from vertical, looking at the back corner from +x +z
+    const phi = THREE.MathUtils.degToRad(60);
+    const hd = Math.PI / 4;
+    const S = 7.9; // half the visible height (room units)
+    const D = S / Math.tan(THREE.MathUtils.degToRad(7) / 2);
+    const T = new THREE.Vector3(-0.8, 1.95, -0.8);
+    thumbCam.position.set(T.x + Math.sin(hd) * Math.sin(phi) * D, T.y + Math.cos(phi) * D, T.z + Math.cos(hd) * Math.sin(phi) * D);
+    thumbCam.lookAt(T);
+    thumbCam.near = D - 40;
+    thumbCam.far = D + 40;
+    thumbCam.updateProjectionMatrix();
+    thumbCam.updateMatrixWorld(true);
+  }
+  const thumbClear = new THREE.Color();
+  const dropThumb = () => {
+    if (!thumbCur) return;
+    try {
+      thumbCur.built.dispose();
+    } catch {}
+    thumbCur = null;
+  };
+  const stepThumbs = (r: THREE.WebGLRenderer) => {
+    if (disposed || thumbFails >= 3 || (!thumbCur && thumbsLeft <= 0)) return;
+    let i = -1;
+    try {
+      if (!thumbCur) {
+        // the nearest frame to the front that has no 3D thumbnail yet
+        let bestD = Infinity;
+        for (let k = 0; k < n; k++) {
+          if (thumbTried[k]) continue;
+          let c = k - state.offset;
+          c -= n * Math.floor(c / n + 0.5);
+          if (Math.abs(c) < bestD) {
+            bestD = Math.abs(c);
+            i = k;
+          }
+        }
+        if (i < 0) {
+          thumbsLeft = 0;
+          return;
+        }
+        thumbTried[i] = true;
+        thumbsLeft--;
+        const it = items[i] as Extract<StripItem, { kind: "room" }>;
+        const spec = specFor(it.room ?? null, it.slug);
+        const built = buildRoom(spec, 2);
+        built.toon.uniforms.uGain.value = 1;
+        built.glow.uniforms.uGain.value = 1;
+        // the room view's key light, in this camera's frame
+        const e = thumbCam.matrixWorld.elements;
+        built.toon.uniforms.uL.value
+          .set(0, 0.6, 0)
+          .addScaledVector(new THREE.Vector3(e[0], e[1], e[2]), -0.55)
+          .addScaledVector(new THREE.Vector3(e[4], e[5], e[6]), 0.45)
+          .addScaledVector(new THREE.Vector3(e[8], e[9], e[10]), 0.35)
+          .normalize();
+        const sc = new THREE.Scene();
+        sc.add(built.group);
+        built.group.updateMatrixWorld(true);
+        const cur = { i, built, scene: sc, at: performance.now(), ready: !spec.artUrl };
+        thumbCur = cur;
+        if (spec.artUrl) {
+          // the room loads its wall art itself; this second request (cached) tells us when it is in
+          const img = new Image();
+          img.onload = img.onerror = () => {
+            cur.ready = true;
+            cur.at = performance.now();
+            map.requestRender();
+          };
+          img.src = spec.artUrl;
+        }
+        return;
+      }
+      i = thumbCur.i;
+      const age = performance.now() - thumbCur.at;
+      if (!(thumbCur.ready ? age > 60 : age > 2500)) return;
+      if (!thumbRT) {
+        thumbRT = new THREE.WebGLRenderTarget(CELL_W, CELL_H, { depthBuffer: true });
+        thumbRT.texture.colorSpace = THREE.SRGBColorSpace;
+        thumbPx = new Uint8Array(CELL_W * CELL_H * 4);
+      }
+      const prevRT = r.getRenderTarget();
+      const prevA = r.getClearAlpha();
+      r.getClearColor(thumbClear);
+      r.setRenderTarget(thumbRT);
+      r.setClearColor(0x10151d, 1);
+      r.clear(true, true, true);
+      r.render(thumbCur.scene, thumbCam);
+      r.readRenderTargetPixels(thumbRT, 0, 0, CELL_W, CELL_H, thumbPx!);
+      r.setClearColor(thumbClear, prevA);
+      r.setRenderTarget(prevRT);
+      const id = ag.createImageData(CELL_W, CELL_H);
+      const row = CELL_W * 4;
+      for (let y = 0; y < CELL_H; y++) id.data.set(thumbPx!.subarray((CELL_H - 1 - y) * row, (CELL_H - y) * row), y * row);
+      for (let k = 3; k < id.data.length; k += 4) id.data[k] = 255;
+      const [x0, y0] = cellXY(i);
+      ag.putImageData(id, x0, y0);
+      drawCaption(ag, x0, y0, items[i] as Extract<StripItem, { kind: "room" }>, i);
+      thumbDone[i] = true;
+      atlas.needsUpdate = true;
+      dropThumb();
+      if (thumbsLeft <= 0) {
+        thumbRT.dispose();
+        thumbRT = null;
+        thumbPx = null;
+      }
+    } catch (err) {
+      thumbFails++;
+      dropThumb();
+      r.setRenderTarget(null);
+      console.warn("[home strip] 3D room thumbnail failed, keeping the room art", i, err);
+    }
+  };
+  disposables.push({
+    dispose: () => {
+      dropThumb();
+      thumbRT?.dispose();
+      thumbRT = null;
+    },
+  });
   {
     // the room art, once (all images, then one upload)
     const loads = items.map(
@@ -462,7 +601,7 @@ export function createHomeStrip(map: StripMap, items: StripItem[], opts: { reduc
     void Promise.all(loads).then((imgs) => {
       if (disposed) return;
       items.forEach((it, i) => {
-        if (it.kind !== "room" || !imgs[i]) return;
+        if (it.kind !== "room" || !imgs[i] || thumbDone[i]) return;
         const [x, y] = cellXY(i);
         drawCell(ag, x, y, it, i, imgs[i]);
       });
@@ -613,6 +752,7 @@ export function createHomeStrip(map: StripMap, items: StripItem[], opts: { reduc
 
   const present = (r: THREE.WebGLRenderer, tex: THREE.Texture, dt: number, t: number) => {
     time.value = t;
+    if (pT < 0.02) stepThumbs(r);
     if (!committed) {
       const k = 1 - Math.exp(-(reduce ? 60 : 5.2) * dt);
       pE += (pT - pE) * k;
