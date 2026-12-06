@@ -19,7 +19,7 @@ async function run(name, viewport, phone) {
   const page = await ctx.newPage();
   page.on("pageerror", (e) => errors.push(`${name}: ${e.message}`));
   page.on("console", (m) => m.type() === "error" && errors.push(`${name}: ${m.text()}`));
-  const q = [`world=holo`, `boot=0`, QUALITY && `quality=${QUALITY}`, SIZE && `spacesize=${SIZE}`].filter(Boolean).join("&");
+  const q = [`world=holo`, `boot=0`, `live=0`, process.env.QS, QUALITY && `quality=${QUALITY}`, SIZE && `spacesize=${SIZE}`].filter(Boolean).join("&");
   await page.goto(`${BASE}/?${q}`, { waitUntil: "domcontentloaded" });
   await page.waitForSelector(".hw-root.is-ready", { timeout: 120000 });
   await page.waitForTimeout(5200);
@@ -80,7 +80,9 @@ async function run(name, viewport, phone) {
   // remote avatars (R-3 hook) + a shared screen on the meeting screen (canvas test pattern = a video texture slot)
   await page.evaluate(() => {
     const h = window.__vtSpace;
-    const seats = h.seats().filter((s) => s.zone.startsWith("meeting"));
+    const all = h.seats();
+    const meetZ = h.zones().find((z) => z.kind === "meeting")?.id;
+    const seats = (meetZ ? all.filter((s) => s.zone === meetZ) : []).concat(all);
     const names = ["Ava Jansen", "Noah de Vries", "Mila Bakker", "Liam Visser"];
     const cols = ["#F2C06B", "#72C6BD", "#566675", "#F4F1E9"];
     h.setAvatars(names.map((n, i) => ({ id: `r${i}`, name: n, color: cols[i], x: seats[i]?.x ?? 0, z: seats[i]?.z ?? 0, heading: seats[i]?.heading ?? 0, seat: i < 3 ? seats[i]?.id : null, role: i === 0 ? "owner" : "guest", speaking: i === 1 })));
@@ -95,9 +97,10 @@ async function run(name, viewport, phone) {
     c.fillStyle = "#F4F1E9";
     c.font = "600 34px monospace";
     c.fillText("Q4 ROADMAP · shared screen", 40, 70);
-    const slot = h.screenSlots().find((s) => s.kind === "meeting");
+    const slot = h.screenSlots().find((s) => s.kind === "meeting") ?? h.screenSlots()[0];
     if (slot) h.setScreenSource(slot.id, cv);
-    h.useSpot(h.spots().find((s) => s.id.startsWith("table:")).id);
+    const seat = h.spots().find((s) => s.kind === "seat" && /meeting/i.test(s.label)) ?? h.spots().find((s) => s.kind === "seat");
+    if (seat) h.useSpot(seat.id);
   });
   await page.waitForFunction(() => !!window.__vtSpace.self()?.seat, null, { timeout: 15000 }).catch(() => {});
   await page.waitForTimeout(900);
@@ -110,7 +113,9 @@ async function run(name, viewport, phone) {
   });
   await page.evaluate(() => {
     const h = window.__vtSpace;
-    h.useSpot(h.spots().find((s) => s.kind === "screen" && s.slot?.startsWith("meeting")).id);
+    const meet = h.screenSlots().find((s) => s.kind === "meeting") ?? h.screenSlots()[0];
+    const sp = h.spots().find((s) => s.kind === "screen" && meet && s.slot === meet.id) ?? h.spots().find((s) => s.kind === "screen");
+    if (sp) h.useSpot(sp.id);
   });
   await page.waitForTimeout(3500);
   await grab("screen-view");

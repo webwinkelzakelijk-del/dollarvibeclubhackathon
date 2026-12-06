@@ -188,7 +188,7 @@ export function buildFromCustom(room: LiveRoom, u: SpaceUniforms, tier: number, 
   const door = cs.door;
   spots.push({ id: "exit", kind: "exit", label: "Back to the room", zone: zoneAt(door.x, door.z - 1), at: { x: door.x, y: door.h + 0.3, z: door.z }, stand: { x: door.x, z: door.z - 0.9 } });
   // the doorway itself is walkable (the wall block above closed it)
-  nav.open(door.x - door.w / 2 + 0.3, door.z - 1, door.x + door.w / 2 - 0.3, door.z - 0.2);
+  nav.open(door.x - door.w / 2 + 0.4, door.z - 1, door.x + door.w / 2 - 0.4, door.z - 0.1);
   for (const sp of spots) if (!nav.ok(sp.stand.x, sp.stand.z)) nav.nearest(sp.stand.x, sp.stand.z, sp.stand);
 
   const screens = createScreens(group, slots, u, () => null);

@@ -788,6 +788,8 @@ export function buildSpace(spec: BrandSpaceSpec, size: SpaceSize, u: SpaceUnifor
   };
   setTier(tier);
 
+  // the doorway is walkable (walking out of it leaves the space)
+  nav.open(doorX - 0.8, Z0 + D - 1.2, doorX + 0.8, Z0 + D - 0.1);
   // keep doorways around spots walkable (stand points)
   for (const sp of spots) if (!nav.ok(sp.stand.x, sp.stand.z)) nav.nearest(sp.stand.x, sp.stand.z, sp.stand);
   const spawn = { x: doorX, z: Z0 + D - 1.4, heading: Math.PI };

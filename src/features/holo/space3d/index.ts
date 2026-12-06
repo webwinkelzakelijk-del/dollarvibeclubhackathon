@@ -123,7 +123,8 @@ export function withSpace<B extends SpaceBlocks>(blocks: B, map: SpaceMap, opts:
     return sl.find((x) => x.kind === "meeting") ?? sl.find((x) => /meet/i.test(x.label)) ?? sl.find((x) => x.kind === "stage") ?? sl[0] ?? null;
   }
   function attachLive() {
-    if (live || typeof window === "undefined") return;
+    // ?live=0: no realtime layer (reviews / frame strips with scripted avatars)
+    if (live || typeof window === "undefined" || /[?&]live=0/.test(window.location.search)) return;
     void import("@/features/live")
       .then((m) => {
         if (phase === "off" || live) return;
@@ -585,6 +586,11 @@ export function withSpace<B extends SpaceBlocks>(blocks: B, map: SpaceMap, opts:
       else if (built.nav.ok(self.x, nz)) self.z = nz;
       self.th = Math.atan2(mx, mz);
     }
+    // walking out through the doorway leaves the space (back to the first room view)
+    if (sp > 0 && mz > 0.3 && phase === "inside" && Math.abs(self.x - built.door.x) < 1.1 && self.z > built.door.z - 0.75) {
+      path = [];
+      void exitSpace();
+    }
     self.tx = self.x;
     self.tz = self.z;
     self.speed += (Math.min(1, sp) - self.speed) * (1 - Math.exp(-14 * dt));
@@ -693,7 +699,8 @@ export function withSpace<B extends SpaceBlocks>(blocks: B, map: SpaceMap, opts:
       f.label = sp.label;
       const d = Math.hypot(sp.stand.x - self.x, sp.stand.z - self.z);
       const reach = sp.kind === "screen" ? 5.5 : sp.kind === "exit" ? 3 : sp.kind === "seat" ? 4.5 : 3.6;
-      const near = d < reach && !self.seat && !viewing;
+      // the exit has no chip (it sat right above the spawn): walk out through the doorway, Back or Escape
+      const near = sp.kind !== "exit" && d < reach && !self.seat && !viewing;
       if (near !== f.near) changed = true;
       f.near = near;
       f.ok = project(sp.at.x, sp.at.y + SPACE_Y, sp.at.z, f);
