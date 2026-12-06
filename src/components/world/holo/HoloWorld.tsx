@@ -12,7 +12,7 @@ import { ProfilePanel } from "../ProfilePanel";
 import { towerTiles } from "../iso";
 import { engineFailedThisSession, hasWebGL2, markEngineFailed } from "../engine3d/mode";
 import type { HoloCameraState, HoloMap, HostBlocks, Tier } from "./contract";
-import { loadBlocks, loadClouds, loadMap, loadRoom, STANDINS } from "./lanes";
+import { loadBlocks, loadClouds, loadMap, loadRoom, loadSpace, STANDINS } from "./lanes";
 import { CELL as CELL_M, MAP_HALF } from "@/features/holo/map/district";
 import { brandPosition } from "@/features/holo/blocks/layout";
 import { Boot, HowTo, Hud, holoToast } from "./lanes-ui";
@@ -20,6 +20,8 @@ import { BlocksOverlay } from "@/features/holo/blocks/BlocksOverlay";
 import { attachSeason, seasonGreeting, type SeasonAttach } from "@/features/holo/season/host";
 import { applySeason } from "@/features/holo/season/state";
 import { SEASON_EVENT } from "@/features/holo/season/types";
+import { SpaceOverlay } from "@/features/holo/space3d/SpaceOverlay";
+import type { SpaceApi } from "@/features/holo/space3d/types";
 import type { BlocksHandle } from "@/features/holo/blocks/types";
 import type { BillboardsBlocks, BillboardsHandle, BillboardsMap } from "@/features/holo/billboards";
 import type { DayNightHandle, DayNightMap } from "@/features/holo/daynight";
@@ -316,7 +318,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
         const tierIdx = (t: typeof startTier) => T.TIER_ORDER.indexOf(t) as Tier;
         setHtmlTier(tierIdx(startTier));
         setProgress(0.2);
-        const [createMap, mountBlocks, withRoom, mountClouds] = await Promise.all([loadMap(), loadBlocks(), loadRoom(), loadClouds()]);
+        const [createMap, mountBlocks, withRoom, mountClouds, withSpace] = await Promise.all([loadMap(), loadBlocks(), loadRoom(), loadClouds(), loadSpace()]);
         const startRoom = startSlug ? roomsRef.current.find((r) => r.slug === startSlug) : null;
         if (disposed) return;
         setProgress(0.5);
@@ -348,13 +350,22 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
           onRoomView: (s) => setRoomView(s),
         });
         // C-3: the room view (fly -> the building opens -> dive into the room; back reverses it)
-        const blocks = withRoom(rawBlocks as HostBlocks & Parameters<typeof withRoom>[0], map, {
+        const roomed = withRoom(rawBlocks as HostBlocks & Parameters<typeof withRoom>[0], map, {
           rooms: roomsRef.current,
           reducedMotion: prefersReducedMotion(),
           viewport: vp,
           tier: tierIdx(startTier),
           canvas,
           onOpenProfile: (s) => openProfile(s, null, hotspotRef.current?.getBoundingClientRect() ?? null),
+        });
+        // R-1: the walk-in brand space (STEP INSIDE from the first room view; Back / Escape -> room -> city)
+        const blocks = withSpace(roomed as typeof roomed & Parameters<typeof withSpace>[0], map, {
+          rooms: roomsRef.current,
+          reducedMotion: prefersReducedMotion(),
+          viewport: vp,
+          tier: tierIdx(startTier),
+          canvas,
+          onOpenProfile: (s) => openProfile(s, null, null),
         });
         blocksRef.current = blocks;
         // C-8: clouds between the far view and the home view (hidden in room views)
@@ -957,6 +968,9 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
         mainframeButton={false}
       />
 
+      {/* R-1: STEP INSIDE + the walk-in brand space DOM (name tags, chips, Back) */}
+      <SpaceOverlay space={(engine?.blocks ?? null) as unknown as (SpaceApi & { readonly inSpace: string | null }) | null} focused={roomView} profileOpen={!!profile} />
+
       {roomViewRoom && (
         // the MAINFRAME hotspot: a real DOM button over H-3's mainframe pillar (anchored every frame), or a visible
         // button at the bottom of the screen when the blocks layer has no anchor
@@ -973,7 +987,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
 
       {roomViewRoom && entry === "map" && !profileRoom && (
         <Suspense fallback={null}>
-          <RoomDoor slug={roomViewRoom.slug} />
+          <RoomDoor slug={roomViewRoom.slug} onEnter={(s) => void (engine?.blocks as unknown as SpaceApi | undefined)?.enterSpace(s)} />
         </Suspense>
       )}
 

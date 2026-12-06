@@ -1,0 +1,342 @@
+/* R-1 brand space (brief palette only: Canvas #10151D, Outline #F4F1E9, Signs #F2C06B, Active #72C6BD, Shadows #566675) */
+
+/* while inside (or entering / leaving) the first room view's DOM steps aside */
+html[data-holo-space] .hr-bar,
+html[data-holo-space] .hr-sign,
+html[data-holo-space] .hr-art,
+html[data-holo-space] .hr-blur,
+html[data-holo-space] .hw-hotspot,
+html[data-holo-space] [data-testid="holo-room-spots"],
+html[data-holo-space] .lv-roomdoor {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition: opacity 0.25s;
+}
+html[data-holo-space="inside"] .hr-bar,
+html[data-holo-space="inside"] .hw-hotspot {
+  visibility: hidden !important;
+}
+
+html[data-holo-space] .lv-roomdoor {
+  display: none !important;
+}
+/* R-3's live layer keeps its own positions; it only needs pointer events back inside our layer */
+.sp-live {
+  pointer-events: auto;
+}
+.sp-step[disabled] {
+  cursor: not-allowed;
+  background: #566675;
+  color: #f4f1e9;
+}
+
+/* ---------------------------------------------------------------- STEP INSIDE */
+.sp-step {
+  position: fixed;
+  left: 50%;
+  bottom: max(176px, calc(env(safe-area-inset-bottom) + 156px));
+  translate: -50% 0;
+  z-index: 44;
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+  padding: 10px 26px 11px;
+  border: 0;
+  cursor: pointer;
+  color: #10151d;
+  background: #f2c06b;
+  font-family: var(--holo-font-mono, ui-monospace, monospace);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  box-shadow: 0 0 0 1px rgba(242, 192, 107, 0.4), 0 6px 22px rgba(0, 0, 0, 0.45);
+  animation: sp-in 0.45s ease 0.3s both;
+  transition: filter 0.2s, translate 0.2s;
+}
+.sp-step:hover,
+.sp-step:focus-visible {
+  filter: brightness(1.06);
+  translate: -50% -2px;
+  outline: none;
+}
+.sp-step-k {
+  font-size: 10px;
+  opacity: 0.7;
+}
+.sp-step-l {
+  font-size: 15px;
+  font-weight: 700;
+}
+@keyframes sp-in {
+  from {
+    opacity: 0;
+    translate: -50% 8px;
+  }
+  to {
+    opacity: 1;
+    translate: -50% 0;
+  }
+}
+.sp-door {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 43;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  transition: opacity 0.25s;
+}
+.sp-door-ring {
+  position: absolute;
+  inset: 10px;
+  border: 1.5px solid #f2c06b;
+  clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+  animation: sp-ring 1.8s ease-in-out infinite;
+}
+.sp-door-ring::after {
+  content: "";
+  position: absolute;
+  inset: 9px;
+  background: #f2c06b;
+}
+@keyframes sp-ring {
+  50% {
+    inset: 4px;
+    opacity: 0.55;
+  }
+}
+
+/* ---------------------------------------------------------------- portal flash (door iris) */
+.sp-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 46;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 55%, rgba(16, 21, 29, 0.55), #10151d 75%);
+}
+.sp-iris {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  width: calc(14vmin + var(--sp-iris, 0) * 120vmax);
+  aspect-ratio: 0.62;
+  translate: -50% -50%;
+  border: 2px solid #72c6bd;
+  box-shadow: 0 0 0 1px rgba(242, 192, 107, 0.5) inset, 0 0 18px rgba(114, 198, 189, 0.35);
+  clip-path: polygon(12% 0, 100% 0, 100% 92%, 88% 100%, 0 100%, 0 8%);
+}
+
+/* ---------------------------------------------------------------- inside */
+.sp-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  font-family: var(--holo-font-mono, ui-monospace, monospace);
+  color: #f4f1e9;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.sp-layer.is-in {
+  opacity: 1;
+}
+.sp-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(7, 9, 13, 0.6) 100%);
+}
+.sp-head {
+  position: absolute;
+  left: max(16px, var(--holo-safe-l, 0px));
+  top: max(96px, calc(env(safe-area-inset-top) + 84px));
+  display: grid;
+  gap: 3px;
+  padding: 9px 14px 10px;
+  background: rgba(16, 21, 29, 0.82);
+  box-shadow: 0 0 0 1px rgba(86, 102, 117, 0.6) inset;
+}
+.sp-k {
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #566675;
+}
+.sp-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: #f2c06b;
+  letter-spacing: 0.04em;
+}
+.sp-zone {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: #72c6bd;
+}
+.sp-help {
+  position: absolute;
+  left: 50%;
+  bottom: max(92px, calc(env(safe-area-inset-bottom) + 84px));
+  translate: -50% 0;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(244, 241, 233, 0.55);
+  white-space: nowrap;
+}
+.sp-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px 3px 3px;
+  background: rgba(16, 21, 29, 0.86);
+  box-shadow: 0 0 0 1px rgba(244, 241, 233, 0.28) inset;
+  font-size: 11px;
+  white-space: nowrap;
+  will-change: transform;
+  transition: opacity 0.2s;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%);
+}
+.sp-tag.is-self {
+  box-shadow: 0 0 0 1px rgba(114, 198, 189, 0.7) inset;
+}
+.sp-tag[data-speaking="1"] {
+  box-shadow: 0 0 0 1.5px #72c6bd inset;
+}
+.sp-ini {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  font-size: 9px;
+  font-weight: 700;
+  color: #10151d;
+  background: var(--sp-c, #72c6bd);
+}
+.sp-role {
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #f2c06b;
+}
+.sp-chip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px 7px;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #f4f1e9;
+  background: rgba(16, 21, 29, 0.9);
+  box-shadow: 0 0 0 1px rgba(114, 198, 189, 0.75) inset;
+  clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+  white-space: nowrap;
+  transition: opacity 0.2s;
+  will-change: transform;
+}
+.sp-chip:hover,
+.sp-chip:focus-visible {
+  background: rgba(114, 198, 189, 0.18);
+  outline: none;
+}
+.sp-chip.is-doorbell,
+.sp-chip.is-mainframe,
+.sp-chip.is-plinth {
+  box-shadow: 0 0 0 1px rgba(242, 192, 107, 0.8) inset;
+}
+.sp-chip-i {
+  color: #72c6bd;
+}
+.sp-chip.is-doorbell .sp-chip-i,
+.sp-chip.is-mainframe .sp-chip-i,
+.sp-chip.is-plinth .sp-chip-i {
+  color: #f2c06b;
+}
+.sp-card {
+  position: absolute;
+  right: max(16px, var(--holo-safe-r, 0px));
+  top: max(76px, calc(env(safe-area-inset-top) + 64px));
+  width: min(300px, calc(100vw - 32px));
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px 14px;
+  pointer-events: auto;
+  background: rgba(16, 21, 29, 0.92);
+  box-shadow: 0 0 0 1px rgba(242, 192, 107, 0.55) inset;
+  animation: sp-card-in 0.25s ease both;
+}
+@keyframes sp-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+.sp-card-t {
+  font-size: 15px;
+  font-weight: 600;
+  color: #f4f1e9;
+}
+.sp-card-p {
+  font-size: 13px;
+  color: #f2c06b;
+}
+.sp-card-b {
+  font-size: 12px;
+  line-height: 1.45;
+  color: rgba(244, 241, 233, 0.75);
+}
+.sp-card .holo-btn {
+  justify-self: start;
+  margin-top: 4px;
+}
+.sp-bar {
+  position: absolute;
+  left: max(16px, var(--holo-safe-l, 0px));
+  bottom: max(84px, calc(env(safe-area-inset-bottom) + 76px));
+  display: flex;
+  gap: 10px;
+  pointer-events: auto;
+}
+@media (max-width: 640px) {
+  .sp-step {
+    bottom: max(150px, calc(env(safe-area-inset-bottom) + 136px));
+  }
+  .sp-help {
+    bottom: max(132px, calc(env(safe-area-inset-bottom) + 124px));
+    font-size: 9.5px;
+  }
+  .sp-bar {
+    bottom: max(80px, calc(env(safe-area-inset-bottom) + 72px));
+  }
+  .sp-head {
+    top: max(64px, calc(env(safe-area-inset-top) + 56px));
+  }
+  .sp-card {
+    top: auto;
+    right: 16px;
+    bottom: max(124px, calc(env(safe-area-inset-bottom) + 116px));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sp-step,
+  .sp-door-ring,
+  .sp-card {
+    animation: none;
+  }
+}
