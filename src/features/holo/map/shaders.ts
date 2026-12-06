@@ -25,6 +25,19 @@ export type SharedUniforms = {
   uViewportH: THREE.IUniform<number>;
   /** C-2 cursor light on the ground: x, z, radius (m), strength 0..1 */
   uCursor: THREE.IUniform<THREE.Vector4>;
+  /**
+   * C-10 day/night (src/features/holo/daynight): x = day (0 night .. 1 noon: how much the sunlit model replaces the
+   * night glow), y = dusk warmth 0..1, z = window lights 0..1 (staggered on at dusk), w = glow gain (roads, traffic,
+   * screens; 1 at night). Defaults = night = the original look, so a map without the day/night layer is unchanged.
+   */
+  uDayLight: THREE.IUniform<THREE.Vector4>;
+  /** C-10: direction TO the sun (upper left of the default view), sun + ambient light colours (linear) */
+  uSunDir: THREE.IUniform<THREE.Vector3>;
+  uSunCol: THREE.IUniform<THREE.Color>;
+  uAmbCol: THREE.IUniform<THREE.Color>;
+  /** C-10: albedos of the lit (day) model: slab ground, ordinary buildings */
+  uDayGround: THREE.IUniform<THREE.Color>;
+  uDayBody: THREE.IUniform<THREE.Color>;
 };
 
 export function createSharedUniforms(): SharedUniforms {
@@ -42,6 +55,12 @@ export function createSharedUniforms(): SharedUniforms {
     uRoadGain: { value: 1 },
     uViewportH: { value: 900 },
     uCursor: { value: new THREE.Vector4(0, 0, 100, 0) },
+    uDayLight: { value: new THREE.Vector4(0, 0, 1, 1) },
+    uSunDir: { value: new THREE.Vector3(-0.55, 0.7, -0.45).normalize() },
+    uSunCol: { value: new THREE.Color(CITY_HEX.outline) },
+    uAmbCol: { value: new THREE.Color(CITY_HEX.shadows) },
+    uDayGround: { value: new THREE.Color(CITY_HEX.shadows) },
+    uDayBody: { value: new THREE.Color(CITY_HEX.shadows) },
   };
 }
 
@@ -60,6 +79,20 @@ uniform float uDrop;
 uniform float uRoadGain;
 uniform float uViewportH;
 uniform vec4 uCursor;
+// C-10 day/night (see SharedUniforms)
+uniform vec4 uDayLight;
+uniform vec3 uSunDir;
+uniform vec3 uSunCol;
+uniform vec3 uAmbCol;
+uniform vec3 uDayGround;
+uniform vec3 uDayBody;
+
+/** C-10: an albedo under the day light: sky ambient (more on up-facing faces) + wrapped sun lambert */
+vec3 holoSunlit(vec3 albedo, vec3 n) {
+  float l = clamp(dot(n, uSunDir) * 0.85 + 0.15, 0.0, 1.0);
+  float sky = 0.62 + 0.38 * n.y;
+  return albedo * (uAmbCol * sky + uSunCol * l);
+}
 
 /** 0..1 soft falloff around the cursor's ground point (C-2 hover light) */
 float holoCursor(vec2 xz) {
@@ -226,6 +259,16 @@ void main() {
   float flash = sin(vProg * 3.14159);
   col += uGlow * (seam * 0.6 + 0.04) * flash * flash;
 
+  // C-10 day: the slab top as a lit surface (grid + contours as darker lines, water a shade deeper, road light faint)
+  if (uDayLight.x > 0.001) {
+    float landM = 1.0 - water;
+    vec3 alb = uDayGround * (1.0 - (grid * 0.16 + sub * 0.06 + line * 0.06 + seam * 0.25) * landM);
+    alb = mix(alb, uDayGround * vec3(0.5, 0.56, 0.62), water);
+    alb *= 0.96 + vTileHash * 0.06;
+    vec3 dayc = holoSunlit(alb, n) + uGlow * (d.b * d.b * 0.03 * uRoadGain + cur * 0.03 + sh * 0.02 * water + (seam * 0.6 + 0.04) * flash * flash);
+    col = mix(col, dayc, uDayLight.x);
+  }
+
   // skirts (visible while tiles rise)
   if (vSkirt > 0.001) col = uDeep * 0.35 + uGlow * 0.08 * (1.0 - vSkirt) * flash;
 
@@ -300,6 +343,7 @@ void main() {
   float prog = holoTileProgress(vWorld.xz);
   float a = holoAtmos(vWorld);
   float k = I * gain * mix(0.35, 1.0, vEnergy) * vEnergy * uRoadGain * smoothstep(0.35, 1.0, prog) * a;
+  k *= uDayLight.w; // C-10: quieter road light by day
   gl_FragColor = vec4(col * k, 1.0);
 }
 `;

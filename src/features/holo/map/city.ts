@@ -282,6 +282,9 @@ void main() {
   vec2 cid = floor(g);
   float hsh = holoHash(cid + vec2(vSeed * 113.0, vSeed * 71.0));
   float win = step(0.955, hsh) * (1.0 - isTop) * step(0.8, y) * gridFade;
+  // C-10: windows switch on at dusk, staggered (whole buildings tend to go together, then window by window)
+  float wDelay = mix(holoHash(cid * 1.37 + vec2(vSeed * 31.0, 5.0)), vSeed, 0.55);
+  win *= step(wDelay, uDayLight.z * 1.02 - 0.01);
   vec2 wf = abs(fract(g) - 0.5);
   win *= step(wf.x, 0.33) * step(wf.y, 0.28);
   vec3 winCol = mix(uActive, uOutline, step(0.992, hsh));
@@ -297,9 +300,17 @@ void main() {
   // rising buildings: a teal crest on the roof line while they grow
   float crest = vGrow * (1.0 - vGrow) * 4.0;
   col += uActive * crest * (rim * 0.9 + 0.12);
+  // C-10 day: Shadows buildings under the sun (lit / shade faces, roofs lighter, facade grid as darker lines)
+  if (uDayLight.x > 0.001) {
+    vec3 alb = uDayBody * (0.88 + 0.24 * vSeed) * (1.0 + isTop * 0.3) * (1.0 - line * 0.28 - vEdge * 0.2);
+    vec3 dayc = holoSunlit(alb, n) * (0.9 + 0.1 * g01);
+    dayc += uOutline * rim * (0.03 + 0.06 * uDetail) + winCol * win * 0.38 * uGain + uActive * crest * (rim * 0.9 + 0.12);
+    col = mix(col, dayc, uDayLight.x);
+  }
   float a = holoAtmos(vWorld) * smoothstep(0.0, 0.25, vGrow) * smoothstep(0.2, 0.7, vProg);
   col = mix(uFogColor, col, a);
   float alpha = (0.8 + fres * 0.12 + rim * 0.1) * mix(0.4, 1.0, a);
+  alpha = mix(alpha, 0.96 * mix(0.4, 1.0, a), uDayLight.x); // C-10: solid by day (no washed-out glass)
   gl_FragColor = vec4(col, alpha);
 }
 `;

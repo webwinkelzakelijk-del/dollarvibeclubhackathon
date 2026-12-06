@@ -105,6 +105,8 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
   /** the map's entry reveal (shared uniform on the layer root); 1 = everything built when there is none */
   const reveal: { value: number } = (layerRoot.userData?.holoShared as { uReveal?: { value: number } } | undefined)?.uReveal ?? { value: 1 };
   const requestRender = () => opts.requestRender?.();
+  /** C-10 day/night light uniforms from the map's shared block (absent in harnesses) */
+  const dn = ((layerRoot.userData?.holoShared ?? {}) as Partial<Record<"uDayLight" | "uSunDir" | "uSunCol" | "uAmbCol" | "uDayBody", THREE.IUniform>>);
 
   const root = new THREE.Group();
   root.name = "holo-blocks";
@@ -131,6 +133,12 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       uCutIdx: { value: -1 },
       uCutY: { value: 1e6 },
       uReveal: reveal,
+      // C-10 day/night: the map's shared light uniforms (night defaults when mounted without the map)
+      uDayLight: dn.uDayLight ?? { value: new THREE.Vector4(0, 0, 1, 1) },
+      uSunDir: dn.uSunDir ?? { value: new THREE.Vector3(-0.55, 0.7, -0.45).normalize() },
+      uSunCol: dn.uSunCol ?? { value: new THREE.Color(1, 1, 1) },
+      uAmbCol: dn.uAmbCol ?? { value: new THREE.Color(0.3, 0.3, 0.3) },
+      uDayBody: dn.uDayBody ?? { value: COLORS.shadow },
     },
   });
   const poolMat = new THREE.ShaderMaterial({

@@ -64,6 +64,16 @@ uniform vec3 uActive;      // Active teal (hover, cut line)
 uniform float uDetail;     // 0 low tier (no scan bands), 1 full
 uniform float uGain;
 uniform float uCutY;       // C-3 room cut: world y above which the cut building is gone
+// C-10 day/night (the map's shared uniforms; night defaults = the original look)
+uniform vec4 uDayLight;
+uniform vec3 uSunDir;
+uniform vec3 uSunCol;
+uniform vec3 uAmbCol;
+uniform vec3 uDayBody;
+vec3 dnSunlit(vec3 albedo, vec3 n) {
+  float l = clamp(dot(n, uSunDir) * 0.85 + 0.15, 0.0, 1.0);
+  return albedo * (uAmbCol * (0.62 + 0.38 * n.y) + uSunCol * l);
+}
 varying vec3 vLocal;
 varying vec3 vSize;
 varying vec3 vNormalW;
@@ -147,6 +157,15 @@ void main() {
   vec3 col = body + lines * uGain;
   col = mix(col, vBrand * (0.75 + 0.25 * uGain), stripe * 0.95);
   float alpha = 0.62 + fres * 0.18 + edge * 0.38 + isTop * 0.06 + floorLine * 0.12 + hover * 0.06 + stripe * 0.3;
+
+  // C-10 day: brand towers read as darker lit glass in the pale city; edges, gold and the brand stripe keep their light
+  if (uDayLight.x > 0.001 && kind < 1.5) {
+    vec3 alb = uDayBody * (kind > 0.5 ? 0.8 : 0.55) * (1.0 + isTop * 0.25) * (1.0 - grid * 0.25);
+    vec3 dayc = dnSunlit(alb, n) + lines * uGain * 0.9 + uGold * gold * 0.03 + uActive * hover * 0.06;
+    dayc = mix(dayc, vBrand * (0.75 + 0.25 * uGain), stripe * 0.95);
+    col = mix(col, dayc, uDayLight.x);
+    alpha = mix(alpha, max(alpha, 0.93), uDayLight.x);
+  }
 
   // mainframe pillar / antenna: small, pulsing
   if (kind > 1.5) {
