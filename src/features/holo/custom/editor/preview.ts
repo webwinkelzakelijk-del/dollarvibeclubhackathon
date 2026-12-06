@@ -20,6 +20,8 @@ export type PreviewOpts = {
   onDrag: (id: string, x: number, z: number) => void;
   /** drag finished (commit to history) */
   onDragEnd: (id: string, moved: boolean) => void;
+  /** F-4: the room's files for Downloads shelves ([{ title, url }]) */
+  downloads?: { title: string; url?: string }[];
 };
 
 export type Preview = {
@@ -44,7 +46,7 @@ export function createPreview(canvas: HTMLCanvasElement, o: PreviewOpts): Previe
   let dirty = true;
   const req = () => (dirty = true);
 
-  const space: BrandSpace = buildBrandSpace(o.spec, { name: o.name, brand: o.brand, brandAccent: o.brandAccent, logo: o.logo, tier: lowEnd ? 2 : 3, onDirty: req, ceiling: false, zones: true });
+  const space: BrandSpace = buildBrandSpace(o.spec, { name: o.name, brand: o.brand, brandAccent: o.brandAccent, logo: o.logo, tier: lowEnd ? 2 : 3, onDirty: req, ceiling: false, zones: true, downloads: o.downloads });
   scene.add(space.group);
 
   // ground slab around the room (one draw call)

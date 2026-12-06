@@ -94,6 +94,14 @@ export type HoloMap = {
   setGrain?: (on: boolean) => void;
   /** H-TV: aim the camera without a flight (eased, or instant) */
   aimCamera?: (x: number, z: number, dist: number, heading: number, instant?: boolean) => void;
+  /**
+   * Descent mode (after the home's district dive): while the camera is above `above` m (the cloud layer), wheel-DOWN /
+   * swipe-UP descend toward the home view. Ends by itself below that altitude (glides on to home zoom) or on any
+   * drag / pinch / + - / double-click / flight; then the normal wheel mapping returns. No-op if already below.
+   */
+  setDescent?: (on: boolean, above?: number) => void;
+  /** descent mode on / off (for the host's 'SCROLL TO DESCEND' hint) */
+  onDescent?: (cb: (on: boolean) => void) => () => void;
   /** minimap (round 2): a canvas the HUD can draw, plus world->minimap uv */
   minimap?: () => HTMLCanvasElement | null;
   setSize: (w: number, h: number) => void;

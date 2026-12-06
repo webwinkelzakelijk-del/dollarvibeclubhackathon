@@ -1,21 +1,19 @@
-# C-10 Day & night + sun flares
+# D-1 Day & night: maquette by day, neon by night
 
 `mountDayNight(map, { tier, reducedMotion })` (host: `HoloWorld.tsx`, after the clouds) + `<DayNightToggle dn={dn} />`.
 
-- **One clock** (hour 0..24) blends three looks in the brief palette (`looks.ts`): NIGHT (today's look, unchanged),
-  DUSK/DAWN (gold low sun, windows switching on), DAY (pale Outline haze, Shadows buildings under a cream sun).
-- **Uniforms only** (`map/shaders.ts` shared block): `uDayLight` (day, dusk, window lights, glow gain), `uSunDir`,
-  `uSunCol`, `uAmbCol`, `uDayGround`, `uDayBody`, `uFogColor`, `uRoomTint`. Hooks: terrain, roads, filler city
-  (lit model + staggered windows), traffic, brand blocks + labels + district names (dark ink by day), billboard
-  screens, C-8 cloud colours (set from here), C-3 room toon tint, bloom calm-down by day (engine).
-- **Draw calls**: sky (`sky.ts`, 1, all tiers; static gradient on tiers 0-1; stars + moon inside it) and the flare
-  pass (`flare.ts`, 1 fullscreen post pass, tiers 2+): sun disc + halo + anamorphic streak + chamfered-octagon ghosts,
-  depth-based warm sun haze, god rays (tiers 3-4), dusk grade, moon at night. Occlusion is read in the vertex shader
-  from the scene depth (things rising above the filler roofs: brand towers, hub, screens) + the C-8 cloud field.
-  Every flare pixel is capped at 0.9 (no white blow-out).
-- **Modes** (default NIGHT, the signature look): DAY / DUSK / NIGHT / AUTO (visitor's clock, one gentle step a minute) + CYCLE (24 h in 90 s). GSAP
-  tweens of the hour; stored in `localStorage["vt-daynight"]`; `?time=day|dusk|night|auto|cycle|<hour>` overrides.
-- **CSS hook**: `html[data-holo-time="day|dusk|night"]` (denser HUD scrims by day).
-- **Shots**: `BASE_URL=http://localhost:3310 OUT=dir node e2e/daynight-shots.mjs` (docs/holo/daynight); picking after every mode switch: `node e2e/daynight-pick.mjs`.
-- No new dependencies (three's Sky.js / Lensflare, @takram/three-atmosphere and pmndrs GodRays were evaluated and
-  not used: off-palette physical skies, draw-call cost, or a composer swap).
+- **NIGHT** (default): today's neon city, unchanged (`uTerm.z = SWEEP_NIGHT`: every day branch is skipped).
+- **DAY**: a white architect's maquette on a cream base (Outline), fine Canvas ink edges, baked ground AO (`ao.ts`,
+  all tiers) and one soft sun shadow map (`shadow.ts`, tiers 2+, rendered only when the sun turns > 2 deg or the
+  casters change). Only brand buildings carry colour (brand stripe, gold signs, warm windows); labels invert to ink
+  on a cream tag; billboards read as printed paper; C-8 clouds turn white.
+- **Time of day** = shadow direction / length + light colour only (`looks.ts`). No sun disc, no flare, no god rays.
+- **Sweep**: one world-space terminator (`uTerm`, `glsl.ts`) crosses the band of the slab the camera sees; behind it
+  buildings flip one by one (per-building jitter), windows switch on, traffic + billboards power up, labels invert.
+  DAY / NIGHT taps play it in ~3.2 s; dusk 18:45-19:45 and dawn 06:00-07:00 in AUTO / the scrubber.
+- **Controls**: DAY / NIGHT / AUTO (visitor's clock) on the right edge; a 24 h scrubber under the minimap.
+  Stored in `localStorage["vt-daynight2"]`; `?time=day|night|auto|cycle|<hour>` overrides.
+- **CSS hook**: `html[data-holo-time="day|night"]`.
+- **Draw calls**: sky 1 (all tiers); the shadow pass only on frames it re-renders.
+- **Shots**: `BASE_URL=http://localhost:3501 OUT=docs/holo/daynight2 node e2e/daynight2-shots.mjs`; picking per mode:
+  `BASE_URL=... node e2e/daynight-pick.mjs`.

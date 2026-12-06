@@ -78,9 +78,12 @@ function screenRect(vw: number, vh: number, aspect: number): Rect {
   return { x: (vw - w) / 2, y: (vh - h) / 2, w, h };
 }
 
-type Props = BootProps & { rooms?: LiveRoom[] };
+/** toHome: the home stage follows (not the map), so the exit is a clean dissolve instead of the zoom into the plotted city */
+type Props = BootProps & { rooms?: LiveRoom[]; toHome?: boolean };
 
-export function HoloBoot({ short, progress, onDone, rooms }: Props) {
+export function HoloBoot({ short, progress, onDone, rooms, toHome }: Props) {
+  const toHomeRef = useRef(!!toHome);
+  toHomeRef.current = !!toHome;
   const rootRef = useRef<HTMLDivElement>(null);
   const glRef = useRef<HTMLCanvasElement>(null);
   const fallbackRef = useRef<HTMLDivElement>(null);
@@ -246,6 +249,13 @@ export function HoloBoot({ short, progress, onDone, rooms }: Props) {
       };
       if (reduce) {
         g.to(root, { autoAlpha: 0, duration: 0.25, ease: "power1.out", onComplete: done });
+        return;
+      }
+      if (toHomeRef.current) {
+        // the home stage is next: no dive into the drawing (that move match-cuts into the 3D map); the tube simply
+        // dims out and the home fades up from the same dark screen
+        const k0 = shortRef.current || fast ? 0.7 : 1;
+        g.to(root, { autoAlpha: 0, duration: 0.5 * k0, ease: "power2.inOut", onComplete: done });
         return;
       }
       const z = { zoom: 1, flat: 0, txt: 1 };

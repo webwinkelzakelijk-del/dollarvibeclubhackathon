@@ -14,6 +14,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ s
     brand: r.profile.brand?.primary ?? null,
     brandAccent: r.profile.brand?.accent ?? null,
     logo: r.profile.brand?.logo ?? null,
+    downloads: (r.profile.downloads ?? []).map((d) => ({ title: d.title, url: `/api/downloads/${d.id}` })),
     spec: sp.preset ? buildPreset(sp.preset, brandCtxOf(r.slug, r.profile)) : effectiveSpec(r.slug, r.profile),
   }));
   return <BrandSpaceViewer rooms={rooms} initialSlug={sp.slug ?? rooms[0]?.slug ?? ""} initialView={(sp.view as "overview" | "inside" | "top") ?? "overview"} />;

@@ -20,9 +20,11 @@ type Props = {
   /** compact = one row (phones / tight HUDs) */
   compact?: boolean;
   className?: string;
+  /** the host shows its own STEP INSIDE (R-1's gold button): leave ours out so there is only one */
+  hideStep?: boolean;
 };
 
-export function LiveDoor({ slug, onEnter, compact = false, className = "" }: Props) {
+export function LiveDoor({ slug, onEnter, compact = false, className = "", hideStep = false }: Props) {
   const [door, setDoor] = useState<DoorState | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [name, setName] = useState("");
@@ -141,11 +143,13 @@ export function LiveDoor({ slug, onEnter, compact = false, className = "" }: Pro
 
       {door.canManage ? (
         <>
-          <div className="lv-door-row">
-            <button type="button" className="holo-btn holo-btn-primary holo-cut holo-cut-br lv-grow" onClick={() => onEnter(slug)} data-testid="live-step-inside">
-              Step inside
-            </button>
-          </div>
+          {!hideStep && (
+            <div className="lv-door-row">
+              <button type="button" className="holo-btn holo-btn-primary holo-cut holo-cut-br lv-grow" onClick={() => onEnter(slug)} data-testid="live-step-inside">
+                Step inside
+              </button>
+            </div>
+          )}
           <div className="lv-seg" role="radiogroup" aria-label="Who can enter">
             {(["open", "ring", "locked"] as const).map((a) => (
               <button key={a} type="button" role="radio" aria-checked={door.access === a} className={door.access === a ? "is-on" : ""} onClick={() => void setAccess(a)} data-testid={`live-set-${a}`}>
@@ -205,9 +209,11 @@ export function LiveDoor({ slug, onEnter, compact = false, className = "" }: Pro
             </p>
           ) : open ? (
             <div className="lv-door-row">
-              <button type="button" className="holo-btn holo-btn-primary holo-cut holo-cut-br lv-grow" onClick={enter} data-testid="live-step-inside">
-                Step inside
-              </button>
+              {!hideStep && (
+                <button type="button" className="holo-btn holo-btn-primary holo-cut holo-cut-br lv-grow" onClick={enter} data-testid="live-step-inside">
+                  Step inside
+                </button>
+              )}
               <button type="button" className="holo-btn holo-btn-sm lv-icon-btn" onClick={() => void doRing()} disabled={busy} title="Ring the bell: tell the host you are here" aria-label="Ring the bell">
                 <BellIcon />
               </button>

@@ -7,6 +7,8 @@
  * the plaza cells -1..2, and the category district plates (340 m): pole screens stand from 420 m outwards. Brand screens hang on their own building; everything else stands on
  * a pole outside that zone, its screen above the filler city (fillers stay under 21 m).
  */
+import { shopBand } from "@/features/holo/blocks/storefront/kit";
+
 export type SlotKind = "brand" | "landmark" | "arterial" | "banner";
 export type Slot = {
   kind: SlotKind;
@@ -49,7 +51,12 @@ const yawTo = (fx: number, fz: number, tx: number, tz: number) => Math.atan2(tx 
 /** blend a yaw towards "face south" (the default view) so screens stay readable from the home camera */
 const southish = (yaw: number, k: number) => Math.atan2(Math.sin(yaw) * (1 - k), Math.cos(yaw) * (1 - k) + k);
 
-export function planSlots(rooms: RoomLike[], boxOf: BoxOf, district: DistrictLike | null, opts: { maxBrand?: number; arterials?: number } = {}): Slot[] {
+export function planSlots(
+  rooms: RoomLike[],
+  boxOf: BoxOf,
+  district: DistrictLike | null,
+  opts: { maxBrand?: number; arterials?: number; brandScreen?: (slug: string) => boolean } = {},
+): Slot[] {
   const out: Slot[] = [];
   // ---------- clear zone (grid cells) ----------
   const taken = new Set<string>();
@@ -79,15 +86,21 @@ export function planSlots(rooms: RoomLike[], boxOf: BoxOf, district: DistrictLik
   // ---------- brand screens: the upper south facade of each brand building ----------
   const brands = [...rooms].sort((a, b) => Math.hypot(a.x - 0.5, a.y - 0.5) - Math.hypot(b.x - 0.5, b.y - 0.5)).slice(0, opts.maxBrand ?? 24);
   for (const r of brands) {
+    // storefronts: only the archetypes with an LED facade (creator studio, arcade) carry a brand screen, and it hangs
+    // above the shopfront band (fascia sign + its small neon sign) so the storefront stays readable
+    if (opts.brandScreen && !opts.brandScreen(r.slug)) continue;
     const b = boxOf(r.slug);
     if (!b) continue;
     const w = b.w * 0.82;
-    const h = Math.min(w * 0.5, b.h * 0.42);
+    const top = b.h - Math.min(2.2, b.h * 0.06);
+    const bottom = shopBand(b.w, 1).U + 3.2;
+    const h = Math.min(w * 0.5, b.h * 0.42, top - bottom);
+    if (h < 4) continue;
     const ww = h * 2;
     out.push({
       kind: "brand",
       x: b.x,
-      y: b.h - h / 2 - Math.min(2.2, b.h * 0.06),
+      y: top - h / 2,
       z: b.z + b.d / 2 + 0.7,
       yaw: 0,
       w: ww,

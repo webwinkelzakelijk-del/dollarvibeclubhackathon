@@ -1,0 +1,37 @@
+{
+  "output": "public\\city3d\\tex\\holo-storefront-detail.webp",
+  "sources": [
+    {
+      "id": "ambientcg/Bricks085",
+      "use": "R: brick walls (cafes, lofts, bookstores, workshops)",
+      "url": "https://ambientcg.com/view?id=Bricks085",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://ambientcg.com/license",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "id": "ambientcg/Concrete034",
+      "use": "G: concrete / plaster walls, trims, roofs",
+      "url": "https://ambientcg.com/view?id=Concrete034",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://ambientcg.com/license",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "id": "ambientcg/MetalPlates006",
+      "use": "B: metal cladding, rooftop plant, canopies",
+      "url": "https://ambientcg.com/view?id=MetalPlates006",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://ambientcg.com/license",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "id": "ambientcg/WoodSiding008",
+      "use": "A: timber shopfronts, decks, water towers",
+      "url": "https://ambientcg.com/view?id=WoodSiding008",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://ambientcg.com/license",
+      "retrieved": "2026-12-06"
+    }
+  ]
+}

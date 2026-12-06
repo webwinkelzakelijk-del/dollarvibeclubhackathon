@@ -6,6 +6,7 @@
  */
 import * as THREE from "three";
 import { sectorBounds, type Sector } from "./layout";
+import { DN_GLSL, DN_LIGHT_DECL, dnUniformsFrom } from "../daynight/glsl";
 
 export type DistrictInfo = { category: string; x: number; z: number; count: number; slugs: string[] };
 
@@ -18,9 +19,13 @@ const VERT = /* glsl */ `
 attribute vec4 aD; // slot, visible, 0, 0
 uniform float uRows;
 uniform float uFocusDist;
+${DN_LIGHT_DECL}
+${DN_GLSL}
 varying vec2 vUv;
 varying float vA;
+varying float vNt;
 void main() {
+  vNt = uDayLight.x > 0.001 ? dnNight((modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xz) : 1.0;
   float row = aD.x;
   vUv = vec2(uv.x, 1.0 - (row + 1.0 - uv.y) / uRows);
   // mid zoom outwards (metres per px x 1000): fades in after the rooftop signs, stays on at far zoom
@@ -30,15 +35,15 @@ void main() {
 `;
 const FRAG = /* glsl */ `
 uniform sampler2D uMap;
-uniform vec4 uDayLight; // C-10: x = day -> dark ink on the pale city
 varying vec2 vUv;
 varying float vA;
+varying float vNt; // D-1: dark ink on the cream model by day, light by night (flips with the sweep)
 void main() {
   if (vA < 0.01) discard;
   vec4 t = texture2D(uMap, vUv);
   float a = t.a * vA;
   if (a < 0.01) discard;
-  gl_FragColor = vec4(mix(t.rgb, t.rgb * 0.06, uDayLight.x), mix(a, min(1.0, a * 1.25), uDayLight.x));
+  gl_FragColor = vec4(mix(t.rgb * 0.06, t.rgb, vNt), mix(min(1.0, a * 1.25), a, vNt));
 }
 `;
 
@@ -52,7 +57,7 @@ export function districtsOf(sectors: readonly Sector[], rings: number, cell: num
   });
 }
 
-export function createDistricts(focusDist: THREE.IUniform<number>, dayLight?: THREE.IUniform) {
+export function createDistricts(focusDist: THREE.IUniform<number>, dn?: Record<string, THREE.IUniform>) {
   const canvas = typeof document !== "undefined" ? document.createElement("canvas") : null;
   const tex = canvas ? new THREE.CanvasTexture(canvas) : null;
   if (tex) {
@@ -68,7 +73,7 @@ export function createDistricts(focusDist: THREE.IUniform<number>, dayLight?: TH
     fragmentShader: FRAG,
     transparent: true,
     depthWrite: false,
-    uniforms: { uMap: { value: tex }, uRows: { value: 1 }, uFocusDist: focusDist, uDayLight: dayLight ?? { value: new THREE.Vector4(0, 0, 1, 1) } },
+    uniforms: { uMap: { value: tex }, uRows: { value: 1 }, uFocusDist: focusDist, ...(dn ?? dnUniformsFrom(null)) },
   });
   const mesh = new THREE.InstancedMesh(geo, mat, MAX);
   mesh.name = "holo-blocks:districts";

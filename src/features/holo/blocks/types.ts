@@ -89,7 +89,7 @@ export type BlocksHandle = {
   /** same as pick but returns the hit distance too (so the engine can merge with its own picks) */
   raycast: (ray: THREE.Ray) => { slug: string; distance: number } | null;
   /** scan-line build from the ground up (room.placed). Resolves to the duration in ms. */
-  construct: (slugOrRoom: string | LiveRoom) => number;
+  construct: (slugOrRoom: string | LiveRoom, opts?: { ms?: number; steps?: number }) => number;
   /** animate the block to `floors` (vote growth). */
   grow: (slug: string, floors: number) => void;
   /** fly in and open the holographic room view (null closes it and restores the camera) */
@@ -134,6 +134,12 @@ export type BlocksHandle = {
   setRoomCut: (slug: string | null, cut: number) => void;
   /** C-2 data streams: light beams with packets rising from these brands (launch = gold, online = teal) */
   setStreams: (list: { slug: string; kind: "online" | "launch" }[]) => void;
+  /**
+   * After the declutter: is this brand's floating name label / rooftop sign / storefront fascia (not hidden behind
+   * another building) on screen right now? (Reused object:
+   * read it immediately.) Other layers (flags) avoid only what is actually shown.
+   */
+  labelShown: (slug: string) => { label: boolean; sign: boolean; fascia: boolean };
   /** fly the camera to a brand's building (search) without entering it */
   flyToBrand: (slug: string) => Promise<void>;
   dispose: () => void;

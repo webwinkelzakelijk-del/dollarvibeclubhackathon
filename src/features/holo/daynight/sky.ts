@@ -1,11 +1,11 @@
 /**
- * C-10 — the sky behind the floating slab: ONE fullscreen triangle drawn first (opaque list, renderOrder -1e6, no
+ * C-10 / D-1 — the sky behind the floating slab: ONE fullscreen triangle drawn first (opaque list, renderOrder -1e6, no
  * depth), so it costs exactly one draw call on every tier.
  *
  * The camera never looks above the horizon (max 54 deg polar, FOV 34), so "the sky" is the void around and under the
  * slab: a gradient from the haze (= the fog colour, seamless with the faded city edge) down to a deeper tint, a glow
- * toward the sun's place on screen, the sun / moon disc and, at night, a starfield anchored to world directions.
- * Tiers 0-1 compile SKY_LOW: the same gradient + discs, no twinkle (a static sky).
+ * toward ... nothing: D-1 has NO sun object (no disc, no flare, no moon); a paper haze by day, the void + a faint
+ * starfield anchored to world directions at night. Tiers 0-1 compile SKY_LOW: the gradient only (a static sky).
  */
 import * as THREE from "three";
 
@@ -42,16 +42,6 @@ void main() {
   vec3 d = normalize(vDir);
   float down = clamp(-d.y, 0.0, 1.0);
   vec3 col = mix(uHaze, uDeep, smoothstep(0.12, 0.92, down));
-  vec2 asp = vec2(uAmt.w, 1.0);
-  // warm glow toward the sun (screen space: the sun lives in the upper left of the view)
-  float r = length((vNdc - uSun) * asp);
-  col += uGlowCol * (exp(-r * 2.4) * 0.22 + exp(-r * 9.0) * 0.3) * uAmt.x;
-  col = mix(col, uGlowCol * 0.95 + uCream * 0.05, (1.0 - smoothstep(0.026, 0.034, r)) * uAmt.x);
-  // moon: a cream disc with a soft crescent shade + faint halo
-  float mr = length((vNdc - uMoon) * asp);
-  float disc = 1.0 - smoothstep(0.022, 0.026, mr);
-  float shade = smoothstep(0.022, 0.034, length((vNdc - uMoon) * asp - vec2(0.013, 0.007)));
-  col += uCream * (disc * (0.05 + 0.32 * shade) + exp(-mr * 7.0) * 0.035) * uAmt.y;
 #ifndef SKY_LOW
   // stars: one candidate per direction cell (~12 px), jittered, sub-pixel round, slow twinkle; Outline + rare gold
   if (uAmt.z > 0.01) {

@@ -57,6 +57,9 @@ export type HoloMapExtra = Omit<HoloMap, "reveal"> & {
   setGrain: (on: boolean) => void;
   /** H-TV: aim the camera (no flight, no allocation): eases there, or jumps with instant */
   aimCamera: (x: number, z: number, dist: number, heading: number, instant?: boolean) => void;
+  /** descent mode (see contract.ts HoloMap.setDescent) */
+  setDescent: (on: boolean, above?: number) => void;
+  onDescent: (cb: (on: boolean) => void) => () => void;
   /** shared map uniforms + GLSL (reveal, vignette, fog) for lane shaders */
   shared: SharedUniforms;
   holoCommonGlsl: string;
@@ -243,6 +246,12 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     },
     vertexShader: TERRAIN_VERT,
     fragmentShader: TERRAIN_FRAG.replace(/}\s*$/, "  #include <colorspace_fragment>\n}\n"),
+    // the district edge fades by alpha into the sky; blended inside the opaque list (same draw order, after the sky)
+    blending: THREE.CustomBlending,
+    blendSrc: THREE.SrcAlphaFactor,
+    blendDst: THREE.OneMinusSrcAlphaFactor,
+    blendSrcAlpha: THREE.OneFactor,
+    blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
   });
   const terrain = new THREE.Mesh(buildTiles(), terrainMat);
   terrain.frustumCulled = false;
@@ -265,7 +274,11 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     },
     vertexShader: ROAD_VERT,
     fragmentShader: ROAD_FRAG.replace(/}\s*$/, "  #include <colorspace_fragment>\n}\n"),
-    blending: THREE.AdditiveBlending,
+    // D-1: premultiplied (src + dst * (1 - a)): alpha 0 = the additive night light, alpha > 0 = day ink lines
+    blending: THREE.CustomBlending,
+    blendEquation: THREE.AddEquation,
+    blendSrc: THREE.OneFactor,
+    blendDst: THREE.OneMinusSrcAlphaFactor,
     depthWrite: false,
     transparent: true,
     side: THREE.DoubleSide,
@@ -277,7 +290,8 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
 
   // ---------- C-2: floating slab, filler city, traffic ----------
   const slab = createSlab(shared as unknown as Record<string, THREE.IUniform>);
-  scene.add(slab.mesh);
+  // the slab's side walls stay hidden: the district fades softly into the dark at every edge (holoEdge)
+  slab.mesh.visible = false;
   // the filler city + traffic are generated just after the first frame (two short tasks, never on the critical path)
   let city: ReturnType<typeof createCity> | null = null;
   let traffic: ReturnType<typeof createTraffic> | null = null;
@@ -638,6 +652,8 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     hoverCur.on = curMoving ? hoverCur.on + (curTo - hoverCur.on) * (1 - Math.exp(-6 * dt)) : curTo;
     shared.uCursor.value.set(hoverCur.x, hoverCur.z, Math.max(30, cam.cur.dist * 0.16), hoverCur.on);
     const moving = cam.update(dt) || keyMove || curMoving;
+    // descent mode: through the cloud base -> the normal mapping returns (the glide carries on to home zoom)
+    if (descent && cam.cam.position.y < descentAbove) endDescent(true);
     const t = (now - t0) / 1000;
     for (let i = 0; i < frameCbs.length; i++) frameCbs[i](dt, t);
     // ---- kinetic: screen-space camera velocity -> strength + direction (smoothed, clamped dt) ----
@@ -706,11 +722,11 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
       bloom.strength = (0.22 + 0.48 * far) * (1 - 0.7 * flyW);
       bloom.radius = 0.3 + 0.2 * far;
       bloom.threshold = 0.32 - 0.14 * far;
-      // C-10: by day the lit city is bright on its own: only real emissives may bloom (no white blow-out)
+      // D-1: by day the white maquette must never bloom (no white blow-out): threshold above the cream, less glow
       const day = shared.uDayLight.value.x;
       if (day > 0) {
-        bloom.strength *= 1 - 0.6 * day;
-        bloom.threshold += 0.5 * day;
+        bloom.strength *= 1 - 0.75 * day;
+        bloom.threshold += 0.72 * day;
       }
     }
     roadMat.uniforms.uWidthScale.value = 0.38 + 0.62 * sstep(Math.log(200), Math.log(1400), Math.log(cam.cur.dist));
@@ -797,9 +813,64 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     const [a, b] = [...pointers.values()];
     return Math.hypot(a.x - b.x, a.y - b.y);
   };
+  // ---------- descent mode (after the home's district dive: the map starts above the clouds) ----------
+  // wheel-DOWN / swipe-UP carry the camera down through the cloud layer toward the home view (centred, like scrolling
+  // a page); below `descentAbove` (or on drag / pinch / + - / double-click / a flight) the normal mapping returns.
+  let descent = false;
+  let descentAbove = 1500;
+  const descentCbs: ((on: boolean) => void)[] = [];
+  /** wheel momentum right after an automatic end is swallowed (so it does not zoom straight back out) */
+  let swallow = false;
+  let swallowEnd = 0;
+  let lastWheel = 0;
+  /** touch: the last y of the one-finger swipe while descending (NaN = not swiping) */
+  const swipe = { id: -1, x0: 0, y: 0 };
+  const setDescentOn = (on: boolean) => {
+    if (descent === on) return;
+    descent = on;
+    if (!on) swipe.id = -1;
+    for (const cb of descentCbs.slice()) cb(on);
+  };
+  const endDescent = (auto: boolean) => {
+    if (!descent) return;
+    setDescentOn(false);
+    if (auto) {
+      // finish the glide to the home view; swallow the wheel's momentum tail
+      cam.goal.x = home.x;
+      cam.goal.z = home.z;
+      cam.goal.dist = home.dist;
+      swallow = true;
+      swallowEnd = performance.now() + 1500;
+      requestRender();
+    }
+  };
+  /** dy > 0 descends (wheel units: ~100 per notch), dy < 0 climbs back up */
+  const descendBy = (dy: number) => {
+    cam.cancelFlight();
+    cam.vx = cam.vz = 0;
+    const from = cam.goal.dist;
+    const f = Math.exp(-Math.max(-0.35, Math.min(0.35, dy * 0.0009)));
+    const to = Math.min(MAX_DIST, Math.max(home.dist, from * f));
+    const lf = Math.log(from);
+    const lh = Math.log(home.dist);
+    const k = lf - lh > 1e-3 ? Math.min(1, Math.max(0, (lf - Math.log(to)) / (lf - lh))) : 1;
+    cam.goal.x += (home.x - cam.goal.x) * k;
+    cam.goal.z += (home.z - cam.goal.z) * k;
+    cam.goal.dist = to;
+    requestRender();
+  };
   const onDown = (e: PointerEvent) => {
     if (cam.locked || e.button > 0) return;
     const p = rel(e);
+    if (descent) {
+      // a mouse / pen drag (onMove, past a few px: a click stays a click) or a second finger (pinch) ends descent
+      // mode; one finger swipes the descent
+      if (pointers.size === 0) {
+        swipe.id = e.pointerId;
+        swipe.x0 = p.x;
+        swipe.y = p.y;
+      } else endDescent(false);
+    }
     pointers.set(e.pointerId, p);
     try {
       canvas.setPointerCapture(e.pointerId);
@@ -840,6 +911,27 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     if (!pointers.has(e.pointerId)) return;
     const p = rel(e);
     pointers.set(e.pointerId, p);
+    if (descent && pointers.size === 1 && swipe.id === e.pointerId) {
+      if (e.pointerType !== "touch") {
+        if (Math.hypot(p.x - swipe.x0, p.y - swipe.y) > 6) {
+          endDescent(false);
+          cam.dragStart(p.x, p.y, performance.now());
+        }
+        return;
+      }
+      // touch: mostly sideways = a pan (descent ends); up / down = descend / climb (finger up = down through the clouds)
+      const dx = p.x - swipe.x0;
+      const dy = swipe.y - p.y;
+      if (Math.abs(dx) > 24 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+        endDescent(false);
+        cam.dragStart(p.x, p.y, performance.now());
+        return;
+      }
+      swipe.x0 += (p.x - swipe.x0) * 0.2; // slow drift so a long vertical swipe does not read as sideways
+      swipe.y = p.y;
+      descendBy(dy * 2.4);
+      return;
+    }
     if (pointers.size === 1) cam.dragMove(p.x, p.y, performance.now());
     else if (pointers.size === 2) {
       const len = spread();
@@ -876,6 +968,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     const now = performance.now();
     if (cam.locked || now - lastStep < 450) return;
     lastStep = now;
+    endDescent(false);
     cam.zoomAt(x, y, ZOOM_STEP);
     requestRender();
   };
@@ -908,6 +1001,19 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     e.preventDefault();
     if (cam.locked) return;
     let dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
+    const now = performance.now();
+    if (swallow) {
+      if (now - lastWheel < 260 && now < swallowEnd) {
+        lastWheel = now;
+        return;
+      }
+      swallow = false;
+    }
+    lastWheel = now;
+    if (descent) {
+      if (!e.ctrlKey) return descendBy(dy);
+      endDescent(false); // trackpad pinch = a pinch
+    }
     if (e.ctrlKey) dy *= 4; // trackpad pinch
     const f = Math.exp(Math.max(-0.7, Math.min(0.7, dy * 0.0016)));
     const p = rel(e);
@@ -924,6 +1030,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     if (!KEYS.has(k) || isTyping() || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.type === "keydown") {
       if (cam.locked) return;
+      if (k === "+" || k === "=" || k === "-" || k === "_") endDescent(false);
       keys.add(k);
       if (k.startsWith("Arrow")) e.preventDefault();
       requestRender();
@@ -978,6 +1085,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
       .to(kin, { pulse: 0, prad: 0, duration: duration * 0.72, ease: "power3.out" }, duration * 0.28);
   };
   const flyTo = (target: P3, o: { distance?: number; tilt?: number; ms?: number } = {}) => {
+    endDescent(false);
     const fms = reduced ? 0 : o.ms ?? 1400;
     if (fms >= 500) {
       const inward = (o.distance ?? cam.cur.dist) < cam.cur.dist * 0.8;
@@ -1105,6 +1213,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     onCamera: (cb) => sub(camCbs, cb),
     reveal,
     zoomBy: (steps) => {
+      endDescent(false);
       cam.zoomAt(W / 2, H / 2, Math.pow(0.62, steps));
       requestRender();
     },
@@ -1147,6 +1256,15 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
       }
       requestRender();
     },
+    setDescent: (on, above) => {
+      if (above !== undefined) descentAbove = above;
+      if (!on) return endDescent(false);
+      if (cam.locked) return;
+      cam.apply(cam.cam, cam.cur);
+      if (cam.cam.position.y > descentAbove) setDescentOn(true);
+      requestRender();
+    },
+    onDescent: (cb) => sub(descentCbs, cb),
     home: () => void flyTo({ x: home.x, y: 0, z: home.z }, { distance: home.dist, ms: 1200 }),
     minimap,
     setSize,

@@ -1,0 +1,172 @@
+/* F-1 LIVING CITY: city feed ticker (bottom gutter of the HUD frame) + headcount chips over busy buildings.
+   Brief palette only: Canvas #10151D, Outline #F4F1E9, Signs #F2C06B, Active #72C6BD, Shadows #566675. */
+
+.life-ticker {
+  position: fixed;
+  z-index: 6;
+  left: calc(var(--holo-frame-inset, 30px) + var(--holo-safe-l, 0px));
+  right: calc(var(--holo-frame-inset, 30px) + var(--holo-safe-r, 0px));
+  bottom: calc(var(--holo-safe-b, 0px) + 3px);
+  height: calc(var(--holo-frame-inset, 30px) - 6px);
+  display: flex;
+  align-items: stretch;
+  font-family: var(--holo-font-mono, ui-monospace, monospace);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #f4f1e9;
+  pointer-events: none;
+  transition: opacity 0.45s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.45s;
+}
+.life-ticker.is-hidden { opacity: 0; visibility: hidden; }
+.life-tk-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 12px 0 10px;
+  color: #72c6bd;
+  background: rgba(16, 21, 29, 0.86);
+  border: 1px solid rgba(114, 198, 189, 0.38);
+  /* HOLO chamfer on the left */
+  clip-path: polygon(7px 0, 100% 0, 100% 100%, 0 100%, 0 7px);
+  font-weight: 600;
+}
+.life-tk-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #72c6bd;
+  box-shadow: 0 0 6px rgba(114, 198, 189, 0.7);
+  animation: life-dot 1.7s ease-in-out infinite;
+}
+@keyframes life-dot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+.life-tk-view {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  background: rgba(16, 21, 29, 0.72);
+  border: 1px solid rgba(244, 241, 233, 0.16);
+  border-left: 0;
+  pointer-events: auto;
+  /* soft fade at both ends */
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 22px, #000 calc(100% - 28px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 22px, #000 calc(100% - 28px), transparent 100%);
+}
+.life-tk-empty { margin: 0; height: 100%; display: flex; align-items: center; padding: 0 22px; color: #8593a1; }
+.life-tk-track {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 18px;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  width: max-content;
+  will-change: transform;
+}
+.life-tk-track.is-run { animation: life-marquee var(--life-dur, 40s) linear infinite; }
+.life-ticker:hover .life-tk-track,
+.life-ticker:focus-within .life-tk-track { animation-play-state: paused; }
+@keyframes life-marquee {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-50%, 0, 0); }
+}
+.life-tk-item { flex: none; display: flex; align-items: center; }
+.life-tk-item::after {
+  content: "//";
+  color: #566675;
+  padding: 0 14px;
+}
+.life-tk-btn {
+  appearance: none;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 2px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.life-tk-btn:disabled { cursor: default; }
+.life-tk-btn:not(:disabled):hover .life-tk-text,
+.life-tk-btn:focus-visible .life-tk-text { color: #72c6bd; text-decoration: underline; text-underline-offset: 3px; }
+.life-tk-btn:focus-visible { outline: 1px solid #72c6bd; outline-offset: 1px; }
+.life-tk-kind {
+  font-size: 9px;
+  padding: 1px 5px;
+  border: 1px solid currentColor;
+  color: #566675;
+}
+.life-tk-item.is-teal .life-tk-kind { color: #72c6bd; }
+.life-tk-item.is-gold .life-tk-kind { color: #f2c06b; }
+.life-tk-text { color: #f4f1e9; }
+.life-tk-item.is-gold .life-tk-text { color: #f2c06b; }
+.life-tk-when { color: #8593a1; font-size: 9.5px; }
+.life-tk-item.is-fresh .life-tk-kind { background: rgba(242, 192, 107, 0.16); animation: life-fresh 1.1s ease-in-out 3; }
+@keyframes life-fresh {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+/* reduced motion: a static list, newest first, scrollable */
+.life-ticker.is-static .life-tk-view { overflow-x: auto; scrollbar-width: none; }
+.life-ticker.is-static .life-tk-view::-webkit-scrollbar { display: none; }
+
+/* phone: the frame gutter is 12 px; the ticker sits on top of the bottom bar instead */
+@media (max-width: 760px) {
+  .life-ticker {
+    left: 12px;
+    right: 12px;
+    height: 24px;
+    bottom: calc(var(--holo-safe-b, 0px) + 12px + 42px + 6px);
+    font-size: 10px;
+  }
+  .life-tk-head span { display: none; }
+  .life-tk-head { padding: 0 8px; }
+  /* lift the scale bar + compass above the ticker */
+  .hw-root.has-life-ticker .holo-hud-bl { bottom: calc(var(--hud-bar-h) + 40px); }
+  .hw-root.has-life-ticker .holo-hud-br { bottom: calc(var(--hud-bar-h) + 34px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .life-tk-dot,
+  .life-tk-item.is-fresh .life-tk-kind { animation: none; }
+}
+
+/* headcount chip over a building with people inside (mid zoom; placed per frame by the scene, no React) */
+.life-chips { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 3; }
+.life-chip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px 2px 6px;
+  font-family: var(--holo-font-mono, ui-monospace, monospace);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: #72c6bd;
+  background: rgba(16, 21, 29, 0.82);
+  border: 1px solid rgba(114, 198, 189, 0.55);
+  clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+  opacity: 0;
+  transition: opacity 0.3s;
+  will-change: transform;
+}
+.life-chip i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  border-bottom-color: transparent;
+}
+.life-chip b { font-weight: 600; color: #f4f1e9; }

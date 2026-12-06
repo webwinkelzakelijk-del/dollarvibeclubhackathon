@@ -10,6 +10,7 @@
  * Instances i, i + uCap and i + 2 * uCap are one building's body, setback crown and antenna.
  * uGain scales the emissive output (the map's bloom on medium+ tiers needs ~half).
  */
+import { DN_GLSL, DN_LIGHT_DECL } from "../daynight/glsl";
 
 import { SEASON_GLSL } from "../season/uniforms";
 
@@ -24,6 +25,8 @@ uniform float uReveal;     // map entry reveal 0..1: brands build last (0.6 .. 0
 uniform float uLift;
 uniform float uFocus;      // instance index of the room in room view (-1 = none)
 uniform float uCap;
+${DN_LIGHT_DECL}
+${DN_GLSL}
 varying vec3 vLocal;
 varying vec3 vSize;
 varying vec3 vNormalW;
@@ -35,6 +38,8 @@ varying float vCut;
 varying float vWorldY;
 varying vec3 vBrand;
 varying float vGhost;
+varying vec2 vDn;   // D-1: x night (the whole building flips), y metres since the terminator passed it
+varying vec3 vWp;
 void main() {
   vGhost = aGhost;
   vec3 size = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
@@ -55,6 +60,10 @@ void main() {
   vFocus = float(abs(mod(float(gl_InstanceID), uCap) - uFocus) < 0.5);
   vCut = float(abs(mod(float(gl_InstanceID), uCap) - uCutIdx) < 0.5);
   vWorldY = wp.y;
+  vWp = wp.xyz;
+  vec2 ctr = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xz;
+  float since = dnSinceB(ctr, aMeta.w);
+  vDn = vec2(uDayLight.x > 0.001 ? step(0.0, since) : 1.0, since);
   vBrand = aBrand;
   gl_Position = projectionMatrix * viewMatrix * wp;
 }
@@ -70,16 +79,11 @@ uniform vec3 uActive;      // Active teal (hover, cut line)
 uniform float uDetail;     // 0 low tier (no scan bands), 1 full
 uniform float uGain;
 uniform float uCutY;       // C-3 room cut: world y above which the cut building is gone
-// C-10 day/night (the map's shared uniforms; night defaults = the original look)
-uniform vec4 uDayLight;
-uniform vec3 uSunDir;
-uniform vec3 uSunCol;
-uniform vec3 uAmbCol;
-uniform vec3 uDayBody;
-vec3 dnSunlit(vec3 albedo, vec3 n) {
-  float l = clamp(dot(n, uSunDir) * 0.85 + 0.15, 0.0, 1.0);
-  return albedo * (uAmbCol * (0.62 + 0.38 * n.y) + uSunCol * l);
-}
+// D-1 day/night (the map's shared uniforms; night defaults = the original look)
+${DN_LIGHT_DECL}
+${DN_GLSL}
+varying vec2 vDn;
+varying vec3 vWp;
 varying vec3 vLocal;
 varying vec3 vSize;
 varying vec3 vNormalW;
@@ -165,19 +169,28 @@ void main() {
   col = mix(col, vBrand * (0.75 + 0.25 * uGain), stripe * 0.95);
   float alpha = 0.62 + fres * 0.18 + edge * 0.38 + isTop * 0.06 + floorLine * 0.12 + hover * 0.06 + stripe * 0.3;
 
-  // C-10 day: brand towers read as darker lit glass in the pale city; edges, gold and the brand stripe keep their light
-  if (uDayLight.x > 0.001 && kind < 1.5) {
-    // a touch warmer + brighter than the fillers, inked edges with the cream / gold line on top (model-like)
-    vec3 alb = (kind > 0.5 ? uDayBody * 1.2 : uDayBody * 1.45 + uGold * (0.06 + gold * 0.05)) * (1.0 + isTop * 0.1) * (1.0 - grid * 0.14 - floorLine * 0.2);
-    vec3 dayc = dnSunlit(alb, n) * (0.78 + 0.22 * smoothstep(0.0, 8.0, y));
-    dayc += uAmbCol * fres * 0.1 * isSide; // sky sheen on the glass
-    dayc *= 1.0 - min(1.0, edgeGlow * 1.5) * 0.75;
-    dayc = mix(dayc, edgeCol * (0.9 + 0.1 * uGain), edge);
-    dayc += edgeCol * flash * (0.5 * topFloor * isSide + 0.1) + uActive * hover * (0.08 + edge * 0.5);
-    dayc = mix(dayc, vBrand * (0.75 + 0.25 * uGain), stripe * 0.95);
-    col = mix(col, dayc, uDayLight.x);
-    alpha = mix(alpha, max(alpha, 0.93), uDayLight.x);
+  // D-1 day: in the white maquette ONLY the brands carry colour: a dark Shadows glass tower (lit + shadowed like the
+  // model), warm gold-lit windows, strong cream edges (gold on premium), the brand stripe, its gold sign on the roof
+  if (vDn.x < 0.5 && kind < 1.5) {
+    float sh = dnShadow(vWp, n);
+    vec3 dayc = dnLit(uBody * (0.62 + 0.22 * g01 + isTop * 0.25), n, sh) * 1.25;
+    dayc += uAmbCol * fres * 0.12 * isSide;                       // the pale sky in the glass at grazing angles
+    // warm windows: a share of the facade cells lit in Signs gold (fewer on the hub)
+    vec2 wc = floor(g);
+    float wh = fract(sin(dot(wc + vMeta.w * 17.0, vec2(127.1, 311.7))) * 43758.5453);
+    vec2 wf = abs(fract(g) - 0.5);
+    float win = isSide * step(wh, kind > 0.5 ? 0.18 : 0.42) * step(wf.x, 0.3) * step(wf.y, 0.24) * step(0.6, y) * (1.0 - smoothstep(0.25, 0.6, max(gfw.x, gfw.y)));
+    dayc = mix(dayc, uGold * (0.62 + 0.2 * wh), win * 0.9);
+    dayc += edgeCol * grid * 0.05;
+    float ed = max(edge, (1.0 - smoothstep(ew * 1.6 - aa, ew * 1.6 + aa, mid)) * 0.85);
+    dayc = mix(dayc, edgeCol * 0.95, ed);
+    dayc += edgeCol * floorLine * 0.22 + edgeCol * flash * (0.5 * topFloor * isSide + 0.1) + uActive * hover * (0.1 + edge * 0.6);
+    dayc = mix(dayc, vBrand * 0.95, stripe * 0.95);
+    col = dayc;
+    alpha = max(alpha, 0.96);
   }
+  // the flip flash as the terminator passes
+  col += uActive * dnFlash(vDn.y) * step(abs(vDn.y), 1e5) * (edge * 0.9 + 0.06) * uGain;
 
   // mainframe pillar / antenna: small, pulsing
   if (kind > 1.5) {
@@ -228,11 +241,15 @@ void main() {
 /* Light pool: a soft additive glow on the ground under each block (instanced flat quad). */
 export const POOL_VERT = /* glsl */ `
 attribute vec4 aPool;      // x intensity · y gold · z hover · w dim
+${DN_LIGHT_DECL}
+${DN_GLSL}
 varying vec2 vUv;
 varying vec4 vPool;
 void main() {
   vUv = uv;
   vPool = aPool;
+  // D-1: no light pools on the daylit maquette (they return behind the terminator)
+  vPool.x *= uDayLight.x > 0.001 ? dnNight((modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xz) : 1.0;
   gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4(position, 1.0);
 }
 `;
@@ -364,9 +381,19 @@ uniform float uMidFar;
 uniform float uFocusDist;
 uniform float uTime;
 uniform float uReveal;
+${DN_LIGHT_DECL}
+${DN_GLSL}
 varying vec2 vUv;
+varying vec2 vLoc;
 varying float vA;
+varying float vHov;
+varying float vPh;
+varying float vNt;
 void main() {
+  vLoc = uv;
+  vHov = aLab.y;
+  vPh = fract(aLab.x * 0.6180339) * 6.2831853;
+  vNt = uDayLight.x > 0.001 ? dnNightB((modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xz, 0.5) : 1.0; // D-1: ink by day, light by night
   vec4 c = viewMatrix * modelMatrix * vec4(instanceMatrix[3].xyz + vec3(0.0, aLab.w + aLab.y * uLift, 0.0), 1.0);
   float built = smoothstep(0.85, 1.0, clamp((uReveal - (0.6 + 0.2 * fract(aLab.x * 0.618))) / 0.13, 0.0, 1.0));
   float wpp = -c.z * 2.0 / (projectionMatrix[1][1] * uViewportH);
@@ -390,16 +417,31 @@ export const LABEL_FRAG = /* glsl */ `
 uniform sampler2D uMap;
 uniform float uGain;
 uniform float uTime;
-uniform vec4 uDayLight; // C-10: x = day -> the cream / gold names turn into dark ink on the pale city
+uniform float uRows;
+uniform float uWave;       // 0 = off (reduced motion)
 varying vec2 vUv;
+varying vec2 vLoc;
 varying float vA;
+varying float vHov;
+varying float vPh;
+varying float vNt;   // D-1: 1 night (cream / gold light), 0 day (dark ink on the cream model); flips with the sweep
 void main() {
   if (vA < 0.01) discard;
-  vec4 t = texture2D(uMap, vUv);
+  // a slow wave travelling through the letters (~0.3 Hz, ~1.5 px; stronger on hover): each column of the name
+  // samples a little higher / lower, so the glyphs ride the wave with a slight tilt
+  float amp = uWave * (0.055 + 0.08 * vHov);
+  float w = sin(vLoc.x * 9.0 - uTime * 1.9 + vPh);
+  vec2 uv = vUv + vec2(0.0, amp * w / uRows);
+  vec4 t = texture2D(uMap, uv);
   float a = t.a * vA;
   if (a < 0.01) discard;
   vec3 c = t.rgb * (0.8 + 0.2 * uGain);
-  gl_FragColor = vec4(mix(c, t.rgb * 0.05, uDayLight.x), a);
+  // by day the label inverts: the letters become ink (gold names a dark gold), the atlas' dark halo a cream paper
+  // tag behind them (a dark smear would muddy the white model)
+  float k = smoothstep(0.12, 0.45, dot(t.rgb, vec3(0.3, 0.59, 0.11)));
+  vec3 dayC = mix(vec3(0.905, 0.879, 0.815), t.rgb * 0.07, k);
+  float dayA = mix(a * 0.8, min(1.0, a * 1.15), k);
+  gl_FragColor = vec4(mix(dayC, c, vNt), mix(dayA, a, vNt));
 }
 `;
 
@@ -416,8 +458,12 @@ uniform float uLift;
 uniform float uReveal;
 uniform float uTime;
 varying vec2 vUv;
+varying vec2 vLoc;
 varying float vA;
+varying float vPh;
 void main() {
+  vLoc = uv;
+  vPh = fract(aSign.x * 0.6180339) * 6.2831853;
   vec3 base = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz + vec3(0.0, aSign.z, 0.0);
   // entry: the gold sign flickers on (neon start) just after its building completes
   float done = (uReveal - (0.6 + 0.2 * fract(aSign.x * 0.618))) / 0.13;
@@ -434,6 +480,9 @@ void main() {
   float row = floor(aSign.x / uCols);
   vUv = vec2((col + uv.x) / uCols, 1.0 - (row + 1.0 - uv.y) / uRows);
   vA = aSign.w * (1.0 - smoothstep(uSignNear * 0.95, uSignNear * 1.08, uFocusDist)) * lit;
+  // storefronts: the brand's FASCIA carries its name towards the front (south); the floating roof sign only shows
+  // when the camera looks at the building from behind / the side, where the fascia cannot be read
+  vA *= 1.0 - smoothstep(-0.3, 0.05, f.y);
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }
 `;
@@ -441,11 +490,20 @@ void main() {
 export const SIGN_FRAG = /* glsl */ `
 uniform sampler2D uMap;
 uniform float uGain;
+uniform float uTime;
+uniform float uRows;
+uniform float uWave;
 varying vec2 vUv;
+varying vec2 vLoc;
 varying float vA;
+varying float vPh;
 void main() {
   if (vA < 0.01) discard;
-  vec4 t = texture2D(uMap, vUv);
+  // the name on the plate waves gently (the plate frame stays put: only the text band, away from the border)
+  float band = smoothstep(0.12, 0.2, vLoc.y) * (1.0 - smoothstep(0.8, 0.88, vLoc.y)) * smoothstep(0.04, 0.1, vLoc.x) * (1.0 - smoothstep(0.9, 0.96, vLoc.x));
+  float w = sin(vLoc.x * 7.0 - uTime * 1.9 + vPh);
+  vec2 uv = vUv + vec2(0.0, uWave * 0.02 * w * band / uRows);
+  vec4 t = texture2D(uMap, uv);
   float a = t.a * vA;
   if (a < 0.02) discard;
   gl_FragColor = vec4(t.rgb * (0.78 + 0.22 * uGain), a);

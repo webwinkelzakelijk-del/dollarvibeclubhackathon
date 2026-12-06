@@ -113,6 +113,12 @@ No CC-BY-NC, ShareAlike, editorial-only, game-ripped or AI-generated assets are 
   - Metal009 — https://ambientcg.com/view?id=Metal009 (B channel: brushed metal)
 
 ## Mall PBR material library (T-7)
+- `tex/holo-storefront-detail.webp` (256 px RGBA WebP, 46 KB): greyscale detail for the HOLO city's brand storefronts (`src/features/holo/blocks/storefront/`), derived from four **CC0 1.0** ambientCG materials (https://ambientcg.com/license, author Lennart Demes; licence statement checked on each asset page), fetched + packed by `art/holo-stores/textures.mjs` (record: `art/holo-stores/sources.json`):
+  - Bricks085 — https://ambientcg.com/view?id=Bricks085 (R channel: brick walls)
+  - Concrete034 — https://ambientcg.com/view?id=Concrete034 (G channel: concrete / plaster, trims, roofs; same source as T-2)
+  - MetalPlates006 — https://ambientcg.com/view?id=MetalPlates006 (B channel: metal cladding, rooftop plant)
+  - WoodSiding008 — https://ambientcg.com/view?id=WoodSiding008 (A channel: timber shopfronts, decks, water towers)
+  The storefront geometry (archetypes, kit), shaders (window grids, lit windows, box-UV detail, fresnel) and the sign / extras / room-art atlases are procedural code written for this project.
 - `textures/<material>_{albedo,normal,orm}.webp` (11 tileable sets, WebP 512-1024 px, ~1.2 MB total): derived from **CC0 1.0** ambientCG materials (https://ambientcg.com/license, author Lennart Demes), fetched by `art/textures/fetch.mjs` into gitignored `art/vendor/textures/` (licence statement checked on each asset page; record: `art/textures/sources.json`) and processed by `art/textures/process.py` (resize, tone remap, tile joints / grooves, ORM packing). Used by `src/features/terrace/materials/`.
   - Terrazzo004 — https://ambientcg.com/view?id=Terrazzo004 (`floorStone`: polished terrazzo walkways, joints added)
   - Granite002A — https://ambientcg.com/view?id=Granite002A (`floorGranite`: darkened, plaza slabs)

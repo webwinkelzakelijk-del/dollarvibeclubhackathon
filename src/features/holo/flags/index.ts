@@ -21,6 +21,7 @@ import { Cloth, NP, NX, NY } from "./cloth";
 import { ATLAS_COLS, HEM_U, atlasRows, drawFlagAtlas, logoLuminance, type FaceItem } from "./atlas";
 import { resolveFlag, type ResolvedFlag } from "./palette";
 import { CROWN_H, buildingStyle } from "../blocks/layout";
+import { shopBand } from "../blocks/storefront/kit";
 import { behindSign, decide, emptyRect, grow, overlapArea, type Obstacle, type Rect } from "./declutter";
 
 export type Tier = 0 | 1 | 2 | 3 | 4;
@@ -41,6 +42,8 @@ export type FlagsBlocks = {
   info: (slug: string) => { slug: string; base: P3; top: P3; w: number; d: number; h: number; gold: boolean } | null;
   labelAnchor: (slug: string) => { x: number; y: number } | null;
   readonly focused: string | null;
+  /** blocks declutter: which name label / rooftop sign is really on screen (absent = assume all are) */
+  labelShown?: (slug: string) => { label: boolean; sign: boolean; fascia: boolean };
 };
 /** C-5 billboards (optional): the slots, for "never cover a screen" */
 export type FlagsBillboards = { slots: () => readonly { x: number; y: number; z: number; yaw: number; w: number; h: number }[] };
@@ -297,9 +300,13 @@ export function mountFlags(layerRoot: THREE.Object3D, opts: FlagsOptions): Flags
   const logos = new Map<string, { img: HTMLImageElement | null; lum: number | null }>();
   let disposed = false;
 
-  const flagH = () => cell * 0.15;
-  const poleHFor = (short: boolean) => cell * (short ? 0.3 : 0.4);
-  const POLE_R = 0.16;
+  // Kevin: readable at the home zoom -> 1.5x linear (2.25x cloth area) over FLAGS 1-6 (cloth 9 x 14.4 m, pole 24 m)
+  const flagH = () => cell * 0.225;
+  // pole heights by preference: tall (close / far views), short, low (cloth just under a mid-zoom name label), stub
+  // (the cloth just above the roof: under the shown name labels of the brands behind, above its own fascia)
+  const POLE_LEVELS = [0.6, 0.45, 0.34, 0.25];
+  const poleHFor = (level: number) => cell * POLE_LEVELS[level];
+  const POLE_R = 0.24;
 
   function build(rooms: LiveRoom[]) {
     const old = bySlug;
@@ -316,7 +323,7 @@ export function mountFlags(layerRoot: THREE.Object3D, opts: FlagsOptions): Flags
         flag,
         key,
         foot: prev?.foot ?? new THREE.Vector3(),
-        poleH: prev?.poleH ?? poleHFor(false),
+        poleH: prev?.poleH ?? poleHFor(0),
         H: flagH(),
         corner: prev?.corner ?? 0,
         short: prev?.short ?? false,
@@ -443,7 +450,11 @@ export function mountFlags(layerRoot: THREE.Object3D, opts: FlagsOptions): Flags
       if (!i) continue;
       const signW = Math.max(i.w, i.d) * 1.1; // C-2 draws 1.0x; a little margin
       const signH = signW * 0.25 + cell * 0.03;
-      if (signOn > 0.02) {
+      // only what the blocks declutter actually shows is an obstacle (a hidden label must not push flags away)
+      const shown = blocks.labelShown?.(f.slug);
+      const showSign = shown ? shown.sign : true;
+      const showLabel = shown ? shown.label : true;
+      if (signOn > 0.02 && showSign) {
         // the sign faces the camera (yaw only): its 4 corners
         const dx = cam.position.x - i.base.x, dz = cam.position.z - i.base.z;
         const l = Math.hypot(dx, dz) || 1;
@@ -454,8 +465,18 @@ export function mountFlags(layerRoot: THREE.Object3D, opts: FlagsOptions): Flags
         for (const s of [-0.5, 0.5]) for (const yy of [y0, y1]) ok = project(i.base.x + rx * s * signW, yy, i.base.z + rz * s * signW, r) && ok;
         if (ok) out.push({ kind: "sign", slug: f.slug, r: grow(r, 2), depth: depthOf(i.base.x, y0, i.base.z) });
       }
+      // the storefront's FASCIA sign (front = south face, towards the home camera): a flag never covers it
+      if (cam.position.z > i.base.z + i.d / 2 && (shown ? shown.fascia : true)) {
+        const k = cell / 40;
+        const sb = shopBand(i.w, k);
+        const zf = i.base.z + i.d / 2 + 1.1 * k;
+        const r = emptyRect();
+        let ok = true;
+        for (const s of [-0.5, 0.5]) for (const yy of [i.base.y + sb.G, i.base.y + sb.G + sb.F + 0.7 * k]) ok = project(i.base.x + s * sb.FW, yy, zf, r) && ok;
+        if (ok) out.push({ kind: "sign", slug: f.slug, r: grow(r, 2), depth: depthOf(i.base.x, i.base.y + sb.G, zf) });
+      }
       const prem = i.gold ? 1 : 0;
-      if (Math.max(mid, far * prem) > 0.02) {
+      if (Math.max(mid, far * prem) > 0.02 && showLabel) {
         const a = emptyRect();
         if (project(i.base.x, i.top.y + signH + cell * 0.08, i.base.z, a)) {
           const w = px * (far > 0.5 ? 0.92 : 1);
@@ -562,17 +583,19 @@ export function mountFlags(layerRoot: THREE.Object3D, opts: FlagsOptions): Flags
       // the building is being lifted on hover right now: measure without it
       const roofY = info.base.y + info.h;
       f.roofY = roofY;
-      // candidates: corners by preference (back + downwind), then the same corners with a shorter pole
+      // candidates: corners by preference (back + downwind), then the same corners with a shorter / low pole (at the
+      // home zoom a front corner keeps the bigger cloth under its own name label)
       const ranked = corners
         .map((c, k) => ({ k, s: (c[0] * fx + c[1] * fz) * 1 + (c[0] * windTo.x + c[1] * windTo.y) * 0.8 }))
         .sort((a, b) => b.s - a.s);
       const cands: Cand[] = [];
-      for (const short of [false, true])
-        for (const { k } of ranked.slice(0, short ? 2 : 4)) {
+      for (const level of [0, 1, 2, 3])
+        for (const { k } of ranked) {
+          const short = level > 0;
           const c = corners[k];
           const inset = cell * 0.035;
           const foot = new THREE.Vector3(info.base.x + c[0] * (info.w / 2 - inset), roofY, info.base.z + c[1] * (info.d / 2 - inset));
-          const poleH = poleHFor(short);
+          const poleH = poleHFor(level);
           const rect = candRect(foot, poleH, H, windTo.x, windTo.y);
           cands.push({ corner: k, short, foot, poleH, rect, depth: candDepth });
         }

@@ -1,0 +1,153 @@
+{
+  "stats": [
+    {
+      "file": "desk-night-home.jpg",
+      "calls": 36,
+      "mpp": 477,
+      "view": "home"
+    },
+    {
+      "file": "desk-night-mid.jpg",
+      "calls": 36,
+      "mpp": 183,
+      "view": "mid"
+    },
+    {
+      "file": "desk-night-close-hushpaper.jpg",
+      "calls": 36,
+      "mpp": 102,
+      "view": "close",
+      "slug": "hushpaper"
+    },
+    {
+      "file": "desk-night-close-tommyyipxyz.jpg",
+      "calls": 36,
+      "mpp": 139,
+      "view": "close",
+      "slug": "tommyyipxyz"
+    },
+    {
+      "file": "desk-night-close-vestige.jpg",
+      "calls": 36,
+      "mpp": 102,
+      "view": "close",
+      "slug": "vestige"
+    },
+    {
+      "file": "desk-night-close-cindercat-arcade.jpg",
+      "calls": 36,
+      "mpp": 102,
+      "view": "close",
+      "slug": "cindercat-arcade"
+    },
+    {
+      "file": "desk-night-close-colateral.jpg",
+      "calls": 36,
+      "mpp": 109,
+      "view": "close",
+      "slug": "colateral"
+    },
+    {
+      "file": "desk-night-close-orbitcrumb-bakery.jpg",
+      "calls": 36,
+      "mpp": 102,
+      "view": "close",
+      "slug": "orbitcrumb-bakery"
+    },
+    {
+      "file": "desk-night-close-novafront.jpg",
+      "calls": 36,
+      "mpp": 107,
+      "view": "close",
+      "slug": "novafront"
+    },
+    {
+      "file": "desk-night-close-ledgerlark.jpg",
+      "calls": 36,
+      "mpp": 102,
+      "view": "close",
+      "slug": "ledgerlark"
+    },
+    {
+      "file": "desk-day-home.jpg",
+      "calls": 36,
+      "mpp": 477,
+      "view": "home"
+    },
+    {
+      "file": "desk-day-mid.jpg",
+      "calls": 36,
+      "mpp": 183,
+      "view": "mid"
+    },
+    {
+      "file": "desk-day-close-hushpaper.jpg",
+      "calls": 36,
+      "mpp": 102,
+      "view": "close",
+      "slug": "hushpaper"
+    },
+    {
+      "file": "desk-day-close-tommyyipxyz.jpg",
+      "calls": 36,
+      "mpp": 139,
+      "view": "close",
+      "slug": "tommyyipxyz"
+    },
+    {
+      "file": "desk-day-close-vestige.jpg",
+      "calls": 36,
+      "mpp": 102,
+      "view": "close",
+      "slug": "vestige"
+    },
+    {
+      "file": "desk-day-close-cindercat-arcade.jpg",
+      "calls": 36,
+      "mpp": 102,
+      "view": "close",
+      "slug": "cindercat-arcade"
+    },
+    {
+      "file": "desk-day-close-colateral.jpg",
+      "calls": 36,
+      "mpp": 109,
+      "view": "close",
+      "slug": "colateral"
+    },
+    {
+      "file": "desk-day-close-orbitcrumb-bakery.jpg",
+      "calls": 36,
+      "mpp": 102,
+      "view": "close",
+      "slug": "orbitcrumb-bakery"
+    },
+    {
+      "file": "desk-day-close-novafront.jpg",
+      "calls": 36,
+      "mpp": 107,
+      "view": "close",
+      "slug": "novafront"
+    },
+    {
+      "file": "desk-day-close-ledgerlark.jpg",
+      "calls": 36,
+      "mpp": 102,
+      "view": "close",
+      "slug": "ledgerlark"
+    },
+    {
+      "file": "phone-night-home.jpg",
+      "calls": 36,
+      "mpp": 1058,
+      "view": "home"
+    },
+    {
+      "file": "phone-day-home.jpg",
+      "calls": 36,
+      "mpp": 1058,
+      "view": "home"
+    }
+  ],
+  "errors": []
+}
