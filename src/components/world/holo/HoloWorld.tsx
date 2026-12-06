@@ -192,7 +192,18 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
   const homeEnter = useCallback(() => {
     setShowMap(true);
   }, []);
+  /** F-3: the home's "Take the tour" -> after the dive, straight to the map and the guided tour (no how-to) */
+  const tourAfterHome = useRef(false);
   const homeGone = useCallback((slug: string | null) => {
+    if (tourAfterHome.current && !slug) {
+      tourAfterHome.current = false;
+      try {
+        localStorage.setItem(SEEN_KEY, "1");
+      } catch {}
+      setEntry("map");
+      setTourNonce((n) => n + 1);
+      return;
+    }
     let seen = false;
     try {
       seen = !!localStorage.getItem(SEEN_KEY);
@@ -945,7 +956,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
         </div>
       )}
       {entry === "boot" && <Boot short={shortBoot} progress={homeNext ? 1 : progress} onDone={bootDone} rooms={rooms} />}
-      {entry === "home" && <HoloHome rooms={rooms} online={online} onEnter={homeEnter} onGone={homeGone} />}
+      {entry === "home" && <HoloHome rooms={rooms} online={online} onEnter={homeEnter} onGone={homeGone} onTour={() => (tourAfterHome.current = true)} />}
       {entry === "howto" && (
         <HowTo
           onEnter={howtoDone}

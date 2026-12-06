@@ -125,6 +125,13 @@
   justify-content: flex-start;
   min-width: 232px;
 }
+.vt-home-row1 {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.vt-home-actions .vt-home-tour { height: 54px; min-width: 0; }
 .vt-home-enter {
   grid-column: 1 / -1;
   justify-self: start;

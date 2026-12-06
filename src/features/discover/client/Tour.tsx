@@ -132,7 +132,9 @@ export function Tour({ host, nonce, onEnd }: { host: DiscoverHost; nonce: number
             const h = Math.max(0, inf.top.y - inf.base.y);
             const phone = window.innerWidth <= 760;
             // phone (portrait): further out so the building and its street read above the caption sheet
-            const dist = Math.max(m.cellSize * 5.6, h * 2.6 + m.cellSize * 3.2) * (phone ? 1.45 : 1);
+            const dist = Math.max(m.cellSize * 7, h * 2.8 + m.cellSize * 4) * (phone ? 1.35 : 1);
+            // light the stop, dim the rest (blocks' filter dim; its own framing flight is replaced by ours below)
+            b.highlight([s.room.slug]);
             // frame the building beside the caption card, not under it: shift the ground target by the card's size
             // (desktop: card on the right -> building left of centre; phone: card at the bottom -> building higher up).
             // heading stays the visitor's (flights keep it); eye = target + (sin hd, cos hd) * dist on the ground plane.
@@ -141,13 +143,16 @@ export function Tour({ host, nonce, onEnd }: { host: DiscoverHost; nonce: number
             const cam = m.camera() as { fov?: number };
             const vh = window.innerHeight;
             const wpp = (2 * dist * Math.tan((((cam.fov ?? 40) * Math.PI) / 180) / 2)) / Math.max(1, vh);
-            const sx = phone ? 0 : Math.min(230, (cardRef.current?.offsetWidth ?? 380) / 2 + 20) * wpp;
+            // desktop: centre the building in the free area left of the card
+            const cardLeft = cardRef.current?.getBoundingClientRect().left ?? window.innerWidth - 510;
+            const sx = phone ? 0 : Math.max(0, Math.min(300, window.innerWidth / 2 - cardLeft / 2)) * wpp;
             const sy = phone ? Math.min(vh * 0.14, 130) * wpp * 1.3 : 0;
             const x = inf.base.x + Math.cos(hd) * sx + Math.sin(hd) * sy;
             const z = inf.base.z - Math.sin(hd) * sx + Math.cos(hd) * sy;
-            await m.camera3.setState({ x, z, dist, tilt: 0.62 }, { ms: 1700 });
+            await m.camera3.setState({ x, z, dist, tilt: 0.58 }, { ms: 1700 });
           }
         } else if (m.home) {
+          b.highlight(null);
           // Tribe Center intro / outro: the measured home framing (brand ring around the plaza)
           m.home();
           await new Promise((r) => setTimeout(r, prefersReducedMotion() ? 0 : 1250));
@@ -178,6 +183,7 @@ export function Tour({ host, nonce, onEnd }: { host: DiscoverHost; nonce: number
       hush();
       flightRef.current++;
       map?.camera3.setInputLocked?.(false);
+      blocks?.highlight(null);
       // back to the measured home framing (the whole brand ring): the natural place to "explore freely" from
       if (restoreHome && !hostRef.current.roomView) {
         if (map?.home) map.home();
@@ -189,7 +195,7 @@ export function Tour({ host, nonce, onEnd }: { host: DiscoverHost; nonce: number
       } catch {}
       onEnd();
     },
-    [map, onEnd],
+    [map, blocks, onEnd],
   );
 
   /* start on every new nonce */
@@ -355,6 +361,7 @@ export function Tour({ host, nonce, onEnd }: { host: DiscoverHost; nonce: number
                 hush();
                 flightRef.current++;
                 map?.camera3.setInputLocked?.(false);
+                blocks?.highlight(null);
                 hostRef.current.enterRoom(brandRoom.slug);
               }}
             >
