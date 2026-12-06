@@ -89,7 +89,7 @@ export type BlocksHandle = {
   /** same as pick but returns the hit distance too (so the engine can merge with its own picks) */
   raycast: (ray: THREE.Ray) => { slug: string; distance: number } | null;
   /** scan-line build from the ground up (room.placed). Resolves to the duration in ms. */
-  construct: (slugOrRoom: string | LiveRoom) => number;
+  construct: (slugOrRoom: string | LiveRoom, opts?: { ms?: number; steps?: number }) => number;
   /** animate the block to `floors` (vote growth). */
   grow: (slug: string, floors: number) => void;
   /** fly in and open the holographic room view (null closes it and restores the camera) */

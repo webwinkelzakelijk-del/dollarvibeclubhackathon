@@ -16,11 +16,14 @@ import { loadBlocks, loadMap, loadRoom, STANDINS } from "./lanes";
 import { CELL as CELL_M } from "@/features/holo/map/district";
 import { brandPosition } from "@/features/holo/blocks/layout";
 import { Boot, HowTo, Hud, holoToast } from "./lanes-ui";
+import { dismissToast } from "@/features/holo/ui/panels";
 import { BlocksOverlay } from "@/features/holo/blocks/BlocksOverlay";
 import type { BlocksHandle } from "@/features/holo/blocks/types";
 import type { BillboardsBlocks, BillboardsHandle, BillboardsMap } from "@/features/holo/billboards";
 import { prefersReducedMotion } from "@/features/holo/tokens";
 import { holoSound, useHoloSound } from "@/features/holo/ui/sound";
+import type { LifeHandle } from "@/features/holo/life";
+import { CityTicker } from "@/features/holo/life/Ticker";
 import "../world.css";
 import "./holo-world.css";
 
@@ -50,8 +53,6 @@ type Props = { initialRooms: LiveRoom[]; initialSlug?: string | null; initialTab
 
 const SEEN_KEY = "vt_holo_seen";
 const DRAG_PX = 6;
-/** close-up fly distance (m) for a new neighbour (the map resolves it against its near limit / block collision) */
-const FLY_DIST = 220;
 /** device tier on <html> so the CSS kit can drop blur etc. on weak devices (src/styles/holo.css) */
 const setHtmlTier = (t: number) => document.documentElement.setAttribute("data-holo-tier", String(t));
 const TONES: Record<string, ToastTone> = { celebrate: "gold", success: "teal", info: "plain" };
@@ -97,6 +98,10 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
   const blocksRef = useRef<HostBlocks | null>(null);
   /** C-5 billboards + reflective streets */
   const bbRef = useRef<BillboardsHandle | null>(null);
+  /** F-1 living city (presence pulses + trails, construction spectacle, city feed) */
+  const lifeRef = useRef<LifeHandle | null>(null);
+  const chipsRef = useRef<HTMLDivElement>(null);
+  const [lifeFeed, setLifeFeed] = useState<LifeHandle["feed"] | null>(null);
 
   /* ------------------------------------------------ toasts ------------------------------------------------ */
   const enterRoomRef = useRef<(slug: string) => void>(() => {});
@@ -112,6 +117,41 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
     );
   }, []);
 
+  // F-1: construction as spectacle (crane + scaffold, floor by floor, sparks, confetti, every city screen announces the
+  // new neighbour); the camera is never forced: "Watch NAME move in" flies there for whoever wants to see it
+  const spectacle = useCallback(
+    (nr: LiveRoom) => {
+      const b = blocksRef.current;
+      const life = lifeRef.current;
+      const ms = life ? life.construct(nr.slug) : b ? b.construct(nr.slug) : 0;
+      bbRef.current?.takeover?.(nr.slug, Math.max(20_000, (ms || 0) + 14_000));
+      if (b && !roomViewRef.current && !profileRef.current) {
+        // gone once the building stands (or as soon as Watch is pressed) so the confetti moment stays clear
+        const id = holoToast(
+          {
+            title: `Watch ${nr.profile.name} move in`,
+            tone: "gold",
+            action: {
+              label: "Watch",
+              onClick: () => {
+                dismissToast(id);
+                void (b as unknown as BlocksHandle).flyToBrand?.(nr.slug);
+              },
+            },
+          },
+          Math.max(5000, (ms || 0) - 300),
+        );
+      }
+      // the welcome lands after the confetti burst
+      window.setTimeout(() => toast(`New neighbour moved in: ${nr.profile.name}`, { tone: "teal", action: { label: "Visit", slug: nr.slug }, durationMs: 9000 }), Math.max(0, (ms || 0) + (lifeRef.current ? 2400 : -400)));
+      return ms;
+    },
+    [toast],
+  );
+  const spectacleRef = useRef(spectacle);
+  useEffect(() => {
+    spectacleRef.current = spectacle;
+  }, [spectacle]);
   /* ------------------------------------------------- URL -------------------------------------------------- */
   const syncUrl = (slug: string | null) => {
     try {
@@ -276,6 +316,37 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
         } catch (e) {
           console.warn("[holo] billboards failed", e);
         }
+        // F-1: living city (own layer; presence beats + /api/feed backfill; SSE events are forwarded below)
+        try {
+          const { mountLife } = await import("@/features/holo/life");
+          if (disposed) return;
+          const life = mountLife(map, blocks as unknown as Parameters<typeof mountLife>[1], {
+            rooms: roomsRef.current,
+            tier: tierIdx(startTier),
+            reducedMotion: prefersReducedMotion(),
+            viewport: vp,
+            chipRoot: chipsRef.current,
+            layer: map.layer("life"),
+          });
+          lifeRef.current = life;
+          setLifeFeed(life.feed);
+          (window as unknown as { __vtLife?: unknown }).__vtLife = {
+            presence: () => life.presence(),
+            stats: () => life.scene.stats(),
+            feed: () => life.feed.getSnapshot(),
+            /** dev / screenshots: a visitor trail, the construction spectacle, a fake event through the feed */
+            visitor: (slug: string) => life.scene.visitor(slug),
+            construct: (slug: string) => life.construct(slug),
+            /** the whole room.placed spectacle on a live building (construction + screen takeover + toasts) */
+            spectacle: (slug: string) => {
+              const r = roomsRef.current.find((x) => x.slug === slug);
+              return r ? spectacleRef.current(r) : 0;
+            },
+            event: (evt: WorldEvent) => life.onEvent(evt),
+          };
+        } catch (e) {
+          console.warn("[holo] living city failed", e);
+        }
         // camera -> HUD (settled only, so React never renders per frame) + DOM anchors (every frame, no React)
         offs.push(
           map.onCamera((s) => {
@@ -325,6 +396,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
               setHtmlTier(tierIdx(t));
               blocks.setTier?.(tierIdx(t));
               bbRef.current?.setTier(tierIdx(t));
+              lifeRef.current?.setTier(tierIdx(t));
             },
           });
           offs.push(map.onDrawn((t, full) => gov.frame(t, full)), () => gov.dispose());
@@ -359,6 +431,8 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
       for (const off of offs) off();
       bbRef.current?.dispose();
       bbRef.current = null;
+      lifeRef.current?.dispose();
+      lifeRef.current = null;
       blocksRef.current?.dispose();
       blocksRef.current = null;
       mapRef.current?.dispose();
@@ -413,6 +487,10 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
     placeAnchors();
   }, [hover, placeAnchors]);
   useEffect(() => placeAnchors(), [roomView, placeAnchors]);
+  // F-1: an anonymous presence beat while a room view is open (pulses + headcount on that building for everyone)
+  useEffect(() => {
+    lifeRef.current?.setInside(roomView);
+  }, [roomView, lifeFeed]);
 
   /* ------------------------------------------- pointer: hover / click ------------------------------------- */
   useEffect(() => {
@@ -521,6 +599,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
     setRooms(next);
     blocksRef.current?.update(next);
     bbRef.current?.update(next);
+    lifeRef.current?.update(next);
     (mapRef.current as (HoloMap & { setRooms?: (r: LiveRoom[]) => void }) | null)?.setRooms?.(next);
   }, []);
   const applyNet = useCallback(
@@ -534,6 +613,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
       setRooms(next);
       blocksRef.current?.update(next); // animates the vote floors
       bbRef.current?.update(next);
+      lifeRef.current?.update(next);
       if (after > before) toast(`${net} net votes · ${after} floors high — ${r.profile.name} just grew.`, { tone: "gold", action: { label: "Visit", slug: r.slug } });
     },
     [toast],
@@ -547,16 +627,9 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
       setAll(fresh);
       if (!added.length) return;
       const nr = added.find((r) => r.slug === slug) ?? added[0];
-      const b = blocksRef.current;
-      const m = mapRef.current;
-      if (b && m && !roomViewRef.current && !profileRef.current) {
-        // cellToWorld is already the cell centre
-        void m.camera3.flyTo(m.cellToWorld(nr.x, nr.y), { distance: FLY_DIST, ms: 1000 });
-      }
-      const ms = b ? b.construct(nr.slug) : 0;
-      window.setTimeout(() => toast(`New neighbour moved in: ${nr.profile.name}`, { tone: "teal", action: { label: "Visit", slug: nr.slug }, durationMs: 9000 }), Math.max(0, (ms || 0) - 400));
+      spectacleRef.current(nr);
     },
-    [fetchWorld, setAll, toast],
+    [fetchWorld, setAll],
   );
   // ONE EventSource for the world
   useEffect(() => {
@@ -573,6 +646,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
       } catch {
         return;
       }
+      lifeRef.current?.onEvent(evt); // F-1 city feed + presence
       if (evt.type === "room.placed") void onPlaced(typeof evt.payload.slug === "string" ? evt.payload.slug : undefined);
       else if (evt.type === "room.approved")
         void fetchWorld().then((fresh) => {
@@ -658,11 +732,13 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
   return (
     <div
       ref={rootRef}
-      className={`hw-root holo${ready ? " is-ready" : ""}${roomView ? " is-room" : ""}${profile ? " has-profile" : ""}${entry !== "map" ? " is-entry" : ""}`}
+      className={`hw-root holo${lifeFeed ? " has-life-ticker" : ""}${ready ? " is-ready" : ""}${roomView ? " is-room" : ""}${profile ? " has-profile" : ""}${entry !== "map" ? " is-entry" : ""}`}
       role="application"
       aria-label="World map"
     >
       <canvas ref={canvasRef} className="hw-canvas" aria-hidden />
+      {/* F-1 headcount chips over buildings with people inside (placed per frame by the life layer) */}
+      <div ref={chipsRef} className="life-chips" aria-hidden />
 
       {/* per-room boxes in screen space: e2e + screen readers; never take pointer events */}
       <div className="hw-overlays" aria-hidden>
@@ -717,6 +793,16 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
           <span>Meet the owner of {roomViewRoom.profile.name} ›</span>
         </button>
       )}
+
+      {/* F-1 city feed ticker (bottom gutter); click an item -> fly to that building */}
+      <CityTicker
+        feed={lifeFeed}
+        hidden={entry !== "map" || !!roomView || !!profile}
+        onPick={(slug) => {
+          holoSound.play("whoosh");
+          void (engine?.blocks as unknown as BlocksHandle | undefined)?.flyToBrand?.(slug);
+        }}
+      />
 
       {entry === "boot" && <Boot short={shortBoot} progress={progress} onDone={bootDone} rooms={rooms} />}
       {entry === "howto" && <HowTo onEnter={howtoDone} />}
