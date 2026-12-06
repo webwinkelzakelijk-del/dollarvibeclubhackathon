@@ -297,9 +297,10 @@ export function mountFlags(layerRoot: THREE.Object3D, opts: FlagsOptions): Flags
   const logos = new Map<string, { img: HTMLImageElement | null; lum: number | null }>();
   let disposed = false;
 
-  const flagH = () => cell * 0.15;
-  const poleHFor = (short: boolean) => cell * (short ? 0.3 : 0.4);
-  const POLE_R = 0.16;
+  // Kevin: readable at the home zoom -> 1.5x linear (2.25x cloth area) over FLAGS 1-6 (cloth 9 x 14.4 m, pole 24 m)
+  const flagH = () => cell * 0.225;
+  const poleHFor = (short: boolean) => cell * (short ? 0.45 : 0.6);
+  const POLE_R = 0.24;
 
   function build(rooms: LiveRoom[]) {
     const old = bySlug;
