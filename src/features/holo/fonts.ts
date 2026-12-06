@@ -34,7 +34,7 @@ export const holoDos = VT323({
 
 export const holoSerif = Playfair_Display({
   subsets: ["latin"],
-  weight: "900",
+  weight: ["600", "900"],
   style: "normal",
   variable: "--font-holo-serif",
   display: "block",
