@@ -113,6 +113,7 @@ function buildItems(rooms: LiveRoom[]): StripItem[] {
         thumb: r.thumbUrl2x || r.thumbUrl,
         x: r.x,
         y: r.y,
+        room: r,
       }),
     ),
   ];
