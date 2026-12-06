@@ -70,6 +70,8 @@ type Entry = "boot" | "home" | "howto" | "map";
 type Props = { initialRooms: LiveRoom[]; initialSlug?: string | null; initialTab?: string | null };
 
 const SEEN_KEY = "vt_holo_seen";
+/** descent mode ends below this camera altitude (m): C-8's CLOUD_BASE (kept here so the host does not import the clouds) */
+const DESCENT_ABOVE = 1500;
 const DRAG_PX = 6;
 /** close-up fly distance (m) for a new neighbour (the map resolves it against its near limit / block collision) */
 const FLY_DIST = 220;
@@ -93,6 +95,8 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
   const [homeNext, setHomeNext] = useState(false);
   /** H-TV: the home TV is drawing on the map canvas (the canvas shows while the map is otherwise held) */
   const [tvLive, setTvLive] = useState(false);
+  /** descent mode after the home's district dive (map above the clouds): shows the 'SCROLL TO DESCEND' hint */
+  const [descending, setDescending] = useState(false);
   const tvUsed = useRef(false);
   const [shortBoot, setShortBoot] = useState(false);
   const [progress, setProgress] = useState(0.05);
@@ -267,6 +271,8 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
       window.setTimeout(() => enterRoomRef.current(slug), 350);
       return;
     }
+    // the district dive lands above the clouds: descent mode (wheel-down / swipe-up carries on down to home zoom)
+    mapRef.current?.setDescent?.(true, DESCENT_ABOVE);
     setEntry(seen && !forced ? "map" : "howto");
   }, []);
   const howtoDone = useCallback(() => {
@@ -589,6 +595,8 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
         stats.detailAt = performance.now();
         setProgress(1);
         setEngine({ map, blocks });
+        const offDescent = (map as HoloMap).onDescent?.(setDescending);
+        if (offDescent) offs.push(offDescent);
         setVpSize({ w: canvas.clientWidth || window.innerWidth, h: canvas.clientHeight || window.innerHeight });
         setReady(true);
         // share link: centred on the room (room view behind the open profile)
@@ -1032,6 +1040,17 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
       {entry === "map" && ready && !roomView && !profile && <NextLaunchChip onOpen={(slug, tab) => openProfile(slug, tab, null)} subscribe={worldHub.subscribe} />}
       {/* C-10: DAY / DUSK / NIGHT / AUTO (+ cycle) */}
       {entry === "map" && <DayNightToggle dn={dn} />}
+
+      {/* descent mode: the map starts above the clouds after the home's district dive */}
+      {descending && entry === "map" && !roomView && (
+        <div className="hw-descend" role="status" data-testid="holo-descend-hint">
+          <span className="hw-descend-l">
+            <span className="hw-descend-m">Scroll</span>
+            <span className="hw-descend-t">Swipe up</span> to descend
+          </span>
+          <i className="hw-descend-a" aria-hidden />
+        </div>
+      )}
 
       {/* H-3's DOM layer: hover chip, room-view HUD (Back to map), the room art in the hologram panel */}
       <BlocksOverlay

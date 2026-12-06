@@ -425,3 +425,41 @@
 .hw-root.is-entry [data-testid="holo-hub-label"] {
   visibility: hidden;
 }
+
+/* descent mode (after the home's district dive, map above the clouds): a small 'SCROLL TO DESCEND' hint */
+.hw-descend {
+  position: fixed;
+  left: 50%;
+  bottom: max(96px, calc(env(safe-area-inset-bottom, 0px) + 84px));
+  translate: -50% 0;
+  z-index: 30;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  pointer-events: none;
+  color: #f4f1e9;
+  font-family: var(--holo-font-mono, ui-monospace, monospace);
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 8px rgba(16, 21, 29, 0.9);
+  animation: hw-descend-in 0.6s ease 0.4s both;
+}
+.hw-descend-t { display: none; }
+@media (hover: none) and (pointer: coarse) {
+  .hw-descend-m { display: none; }
+  .hw-descend-t { display: inline; }
+}
+.hw-descend-a {
+  width: 10px;
+  height: 10px;
+  border-right: 1.5px solid #f2c06b;
+  border-bottom: 1.5px solid #f2c06b;
+  rotate: 45deg;
+  animation: hw-descend-bob 1.6s ease-in-out infinite;
+}
+@keyframes hw-descend-in { from { opacity: 0; translate: -50% 8px; } }
+@keyframes hw-descend-bob { 50% { transform: translateY(5px); } }
+@media (prefers-reduced-motion: reduce) {
+  .hw-descend, .hw-descend-a { animation: none; }
+}
