@@ -216,6 +216,7 @@ varying vec3 vWorld;
 varying float vSeed;
 varying float vProg;
 varying float vGrow;
+varying vec2 vDn; // D-1: x night (whole building flips), y metres since the terminator passed it
 void main() {
   float prog = holoTileProgress(aA.xy);
   // entry reveal: a wave from the Tribe Center outwards, every building rising from the ground (small jitter)
@@ -238,6 +239,8 @@ void main() {
   vWorld = w;
   vSeed = aB.z;
   vProg = prog;
+  float since = dnSinceB(aA.xy, aB.z);
+  vDn = vec2(uDayLight.x > 0.001 ? step(0.0, since) : 1.0, since);
   gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
 }
 `;
@@ -258,6 +261,7 @@ varying vec3 vWorld;
 varying float vSeed;
 varying float vProg;
 varying float vGrow;
+varying vec2 vDn;
 void main() {
   vec3 n = normalize(vN);
   float isTop = step(0.5, n.y);
@@ -285,8 +289,9 @@ void main() {
   float hsh = holoHash(cid + vec2(vSeed * 113.0, vSeed * 71.0));
   float win = step(0.955, hsh) * (1.0 - isTop) * step(0.8, y) * gridFade;
   // C-10: windows switch on at dusk, staggered (whole buildings tend to go together, then window by window)
+  // D-1: behind the terminator the windows switch on with a stagger (whole buildings first, then window by window)
   float wDelay = mix(holoHash(cid * 1.37 + vec2(vSeed * 31.0, 5.0)), vSeed, 0.55);
-  win *= step(wDelay, uDayLight.z * 1.02 - 0.01);
+  win *= step(wDelay, clamp((vDn.y - 6.0) / 220.0, 0.0, 1.0) * 1.02 - 0.01);
   vec2 wf = abs(fract(g) - 0.5);
   win *= step(wf.x, 0.33) * step(wf.y, 0.28);
   vec3 winCol = mix(uActive, uOutline, step(0.992, hsh));
@@ -302,18 +307,30 @@ void main() {
   // rising buildings: a teal crest on the roof line while they grow
   float crest = vGrow * (1.0 - vGrow) * 4.0;
   col += uActive * crest * (rim * 0.9 + 0.12);
-  // C-10 day: Shadows buildings under the sun (lit / shade faces, roofs lighter, facade grid as darker lines)
-  if (uDayLight.x > 0.001) {
-    vec3 alb = uDayBody * (0.9 + 0.14 * vSeed) * (1.0 + isTop * 0.12) * (1.0 - line * 0.14 - vEdge * 0.3);
-    vec3 dayc = holoSunlit(alb, n) * (0.9 + 0.1 * g01) * (0.72 + 0.28 * smoothstep(0.0, 7.0, y));
-    dayc = mix(dayc, uFogColor, fres * 0.22 * (1.0 - isTop)); // glass catches the pale sky at grazing angles
-    dayc += uOutline * rim * (0.03 + 0.06 * uDetail) + winCol * win * 0.38 * uGain + uActive * crest * (rim * 0.9 + 0.12);
-    col = mix(col, dayc, uDayLight.x);
+  // D-1 day: a white-cream scale model: lit / shade faces, soft AO toward the base, the sun's shadow, fine ink
+  // lines on every box edge (fading out before they would grey the far city), the facade grid barely engraved
+  float nt = vDn.x;
+  float flip = 0.0;
+  if (nt < 0.5) {
+    float sh = dnShadow(vWorld, n);
+    vec3 alb = uDayBody * (0.96 + 0.06 * vSeed) * (1.0 + isTop * 0.03);
+    vec3 dayc = dnLit(alb, n, sh) * mix(0.8 + 0.2 * smoothstep(0.0, 7.0, y), 1.0, isTop);
+    float baseD = y;
+    float aaB = fwidth(baseD) * 1.3 + 1e-4;
+    float baseL = (1.0 - isTop) * (1.0 - smoothstep(0.0, aaB, baseD - 0.05));
+    float inkFade = 1.0 - smoothstep(1.2, 3.2, aaS / 1.3);
+    float ink = max(max(vEdge, rim), baseL) * 0.82 * inkFade + line * 0.09;
+    dayc = mix(dayc, DN_INK, ink);
+    dayc += uActive * crest * (rim * 0.9 + 0.12);
+    col = dayc;
   }
+  // the flip: a teal flash on the edges + roof line as the terminator passes (both directions)
+  flip = dnFlash(vDn.y) * step(abs(vDn.y), 1e5);
+  col += uActive * flip * (max(vEdge, rim) * 0.9 + 0.08) * uGain;
   float a = holoAtmos(vWorld) * smoothstep(0.0, 0.25, vGrow) * smoothstep(0.2, 0.7, vProg);
   col = mix(uFogColor, col, a);
   float alpha = (0.8 + fres * 0.12 + rim * 0.1) * mix(0.4, 1.0, a);
-  alpha = mix(alpha, 0.96 * mix(0.4, 1.0, a), uDayLight.x); // C-10: solid by day (no washed-out glass)
+  alpha = mix(mix(0.4, 1.0, a), alpha, vDn.x); // D-1: solid by day (a model, not glass)
   gl_FragColor = vec4(col, alpha);
   gl_FragColor = seasonSnowCap(gl_FragColor, isTop * step(0.98, vGrow), rim * step(0.98, vGrow), vWorld, a, uFogColor); // F-2 snow on the roofs
 }

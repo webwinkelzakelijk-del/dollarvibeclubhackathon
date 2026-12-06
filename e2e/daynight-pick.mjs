@@ -1,4 +1,4 @@
-// C-10: switching modes never breaks picking: for each mode (HUD toggle click) open a brand room by clicking its
+// C-10 / D-1: switching modes never breaks picking: for each mode (HUD toggle click) open a brand room by clicking its
 // building, check the room view opens, go back. BASE_URL=http://localhost:3310 node e2e/daynight-pick.mjs
 import { chromium } from "@playwright/test";
 const BASE = process.env.BASE_URL ?? "http://localhost:3310";
@@ -12,7 +12,7 @@ await page.waitForSelector(".hw-root.is-ready", { timeout: 120000 });
 await page.waitForTimeout(3000);
 const start = await page.evaluate(() => window.__vt3d?.daynight?.()?.snapshot().mode);
 const results = [`default mode: ${start}`];
-for (const mode of ["Day", "Dusk", "Night", "Auto", "Cycle"]) {
+for (const mode of ["Day", "Night", "Auto", "Day"]) {
   await page.getByRole("button", { name: mode, exact: true }).click();
   await page.waitForTimeout(3000);
   // a brand whose building is under its screen box (the same pick a click uses)

@@ -1,0 +1,180 @@
+{
+  "report": {
+    "desk-day-home.jpg": {
+      "hour": 15.5,
+      "night": 0,
+      "shadow": 1,
+      "shadowRenders": 123,
+      "calls": 35
+    },
+    "desk-day-close.jpg": {
+      "hour": 15.5,
+      "night": 0,
+      "shadow": 1,
+      "shadowRenders": 223,
+      "calls": 35
+    },
+    "desk-day-far.jpg": {
+      "hour": 15.5,
+      "night": 0,
+      "shadow": 1,
+      "shadowRenders": 306,
+      "calls": 36
+    },
+    "desk-night-home.jpg": {
+      "hour": 23,
+      "night": 1,
+      "shadow": 0,
+      "shadowRenders": 0,
+      "calls": 34
+    },
+    "desk-night-close.jpg": {
+      "hour": 23,
+      "night": 1,
+      "shadow": 0,
+      "shadowRenders": 0,
+      "calls": 34
+    },
+    "desk-night-far.jpg": {
+      "hour": 23,
+      "night": 1,
+      "shadow": 0,
+      "shadowRenders": 0,
+      "calls": 35
+    },
+    "desk-hour-8.5.jpg": {
+      "hour": 8.5,
+      "night": 0,
+      "shadow": 1,
+      "shadowRenders": 241,
+      "calls": 35
+    },
+    "desk-hour-13.jpg": {
+      "hour": 13,
+      "night": 0,
+      "shadow": 1,
+      "shadowRenders": 244,
+      "calls": 35
+    },
+    "desk-hour-17.5.jpg": {
+      "hour": 17.5,
+      "night": 0,
+      "shadow": 1,
+      "shadowRenders": 243,
+      "calls": 35
+    },
+    "sweep-dusk-0.jpg": {
+      "hour": 15.71,
+      "night": 0.03,
+      "shadow": 1,
+      "shadowRenders": 136,
+      "calls": 35
+    },
+    "sweep-dusk-1.jpg": {
+      "hour": 16.34,
+      "night": 0.11,
+      "shadow": 1,
+      "shadowRenders": 139,
+      "calls": 35
+    },
+    "sweep-dusk-2.jpg": {
+      "hour": 17.28,
+      "night": 0.24,
+      "shadow": 1,
+      "shadowRenders": 143,
+      "calls": 35
+    },
+    "sweep-dusk-3.jpg": {
+      "hour": 18.51,
+      "night": 0.4,
+      "shadow": 1,
+      "shadowRenders": 149,
+      "calls": 35
+    },
+    "sweep-dusk-4.jpg": {
+      "hour": 19.76,
+      "night": 0.57,
+      "shadow": 1,
+      "shadowRenders": 152,
+      "calls": 35
+    },
+    "sweep-dusk-5.jpg": {
+      "hour": 20.99,
+      "night": 0.73,
+      "shadow": 1,
+      "shadowRenders": 153,
+      "calls": 35
+    },
+    "sweep-dusk-6.jpg": {
+      "hour": 22,
+      "night": 0.87,
+      "shadow": 1,
+      "shadowRenders": 153,
+      "calls": 35
+    },
+    "sweep-dusk-7.jpg": {
+      "hour": 22.73,
+      "night": 0.96,
+      "shadow": 1,
+      "shadowRenders": 153,
+      "calls": 35
+    },
+    "sweep-dusk-8.jpg": {
+      "hour": 23,
+      "night": 1,
+      "shadow": 1,
+      "shadowRenders": 153,
+      "calls": 35
+    },
+    "sweep-dusk-9.jpg": {
+      "hour": 23,
+      "night": 1,
+      "shadow": 0,
+      "shadowRenders": 154,
+      "calls": 35
+    },
+    "sweep-dusk-end.jpg": {
+      "hour": 23,
+      "night": 1,
+      "shadow": 0,
+      "shadowRenders": 154,
+      "calls": 35
+    },
+    "scrub-19-15.jpg": {
+      "hour": 19.15,
+      "night": 0.4,
+      "shadow": 1,
+      "shadowRenders": 155,
+      "calls": 35
+    },
+    "scrub-06-30-dawn.jpg": {
+      "hour": 6.5,
+      "night": 0.5,
+      "shadow": 1,
+      "shadowRenders": 156,
+      "calls": 35
+    },
+    "phone-day.jpg": {
+      "hour": 15.5,
+      "night": 0,
+      "shadow": 1,
+      "shadowRenders": 134,
+      "calls": 36
+    },
+    "phone-night.jpg": {
+      "hour": 23,
+      "night": 1,
+      "shadow": 0,
+      "shadowRenders": 0,
+      "calls": 35
+    },
+    "phone-19.2.jpg": {
+      "hour": 19.2,
+      "night": 0.45,
+      "shadow": 1,
+      "shadowRenders": 133,
+      "calls": 36
+    }
+  },
+  "errors": []
+}

@@ -9,6 +9,7 @@
  * view is open. Zero per-frame allocations; animations run on wall-clock time (performance.now) so slow
  * machines stay in sync; ambient motion is the shared uTime uniform.
  */
+import { dnUniformsFrom } from "../daynight/glsl";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { seasonUniforms } from "../season/uniforms";
@@ -116,8 +117,8 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
   /** the map's entry reveal (shared uniform on the layer root); 1 = everything built when there is none */
   const reveal: { value: number } = (layerRoot.userData?.holoShared as { uReveal?: { value: number } } | undefined)?.uReveal ?? { value: 1 };
   const requestRender = () => opts.requestRender?.();
-  /** C-10 day/night light uniforms from the map's shared block (absent in harnesses) */
-  const dn = ((layerRoot.userData?.holoShared ?? {}) as Partial<Record<"uDayLight" | "uSunDir" | "uSunCol" | "uAmbCol" | "uDayBody", THREE.IUniform>>);
+  /** D-1 day/night (sweep, light, shadow) uniforms from the map's shared block (night defaults in harnesses) */
+  const dn = dnUniformsFrom(layerRoot.userData?.holoShared as Record<string, THREE.IUniform> | undefined);
 
   const root = new THREE.Group();
   root.name = "holo-blocks";
@@ -145,12 +146,8 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       uCutIdx: { value: -1 },
       uCutY: { value: 1e6 },
       uReveal: reveal,
-      // C-10 day/night: the map's shared light uniforms (night defaults when mounted without the map)
-      uDayLight: dn.uDayLight ?? { value: new THREE.Vector4(0, 0, 1, 1) },
-      uSunDir: dn.uSunDir ?? { value: new THREE.Vector3(-0.55, 0.7, -0.45).normalize() },
-      uSunCol: dn.uSunCol ?? { value: new THREE.Color(1, 1, 1) },
-      uAmbCol: dn.uAmbCol ?? { value: new THREE.Color(0.3, 0.3, 0.3) },
-      uDayBody: dn.uDayBody ?? { value: COLORS.shadow },
+      // D-1 day/night: the map's shared uniforms (night defaults when mounted without the map)
+      ...dn,
     },
   });
   const poolMat = new THREE.ShaderMaterial({
@@ -159,7 +156,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
-    uniforms: { uTime: time, uGain: gain, uBlue: { value: COLORS.active }, uGold: { value: COLORS.gold } },
+    uniforms: { uTime: time, uGain: gain, uBlue: { value: COLORS.active }, uGold: { value: COLORS.gold }, ...dn },
   });
   const labelCanvas = typeof document !== "undefined" ? document.createElement("canvas") : null;
   const labelTex = labelCanvas ? new THREE.CanvasTexture(labelCanvas) : null;
@@ -187,7 +184,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       uTime: time,
       uGain: gain,
       uReveal: reveal,
-      uDayLight: dn.uDayLight ?? { value: new THREE.Vector4(0, 0, 1, 1) },
+      ...dn,
       uWave: wave,
     },
   });
@@ -218,7 +215,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     },
   });
 
-  const districts = createDistricts(labelMat.uniforms.uFocusDist, labelMat.uniforms.uDayLight);
+  const districts = createDistricts(labelMat.uniforms.uFocusDist, dn);
   const streams = createStreams(() => cap, time, gain, reveal);
   let streamOf = new Map<string, StreamKind>();
   root.add(districts.mesh);

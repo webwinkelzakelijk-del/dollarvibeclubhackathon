@@ -304,7 +304,7 @@ export function withRoom<B extends RoomBlocks>(blocks: B, map: RoomMap, opts: Ro
           built.glow.uniforms.uTime = built.screen.uniforms.uTime = map.timeUniform;
           if (built.fx) built.fx.uniforms.uTime = map.timeUniform;
         }
-        // C-10: the window light inside follows the time of day (the map's shared tint; 1,1,1 at night)
+        // C-10 / D-1: the window light inside follows the time of day (the map's shared tint; 1,1,1 at night)
         const roomTint = (map as { shared?: { uRoomTint?: THREE.IUniform } }).shared?.uRoomTint;
         if (roomTint) built.toon.uniforms.uTint = roomTint;
         root.add(built.group);

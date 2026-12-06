@@ -145,7 +145,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
   const lifeRef = useRef<LifeHandle | null>(null);
   const chipsRef = useRef<HTMLDivElement>(null);
   const [lifeFeed, setLifeFeed] = useState<LifeHandle["feed"] | null>(null);
-  /** C-10 day & night (time of day: sky, sun flare, light uniforms) */
+  /** D-1 day & night (maquette / neon sweep, sun shadow, light uniforms) */
   const dnRef = useRef<DayNightHandle | null>(null);
   const [dn, setDn] = useState<DayNightHandle | null>(null);
   /** FLAGS lane: rooftop brand flags (cloth near the camera, shader waves far away; never cover signs / labels / screens) */
@@ -498,7 +498,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
         } catch (e) {
           console.warn("[holo] living city failed", e);
         }
-        // C-10: day & night (after the clouds: it drives their colours); sky + flare are its only draw calls
+        // D-1: maquette by day / neon by night (after the clouds: it drives their colours); the sky is its one draw call, the sun shadow renders on demand
         try {
           const { mountDayNight } = await import("@/features/holo/daynight");
           if (disposed) return;
