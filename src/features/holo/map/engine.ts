@@ -39,6 +39,8 @@ const TIER_CFG: TierCfg[] = [
 export type HoloMapExtra = Omit<HoloMap, "reveal"> & {
   /** entry tile reveal; { fromHome: true } keeps the camera at home and only brings the tiles up (~0.5 s) */
   reveal: (o?: { instant?: boolean; fromHome?: boolean; ms?: number }) => Promise<void>;
+  /** C-6: hold rendering while the boot / home screen cover the map (the first frame still draws, to warm shaders) */
+  setPaused: (on: boolean) => void;
   /** RGB kinetic transition pulse (tiers 2+, not with reduced motion): strength 0..1, seconds, radial (+ in / - out) */
   kineticPulse: (strength?: number, duration?: number, radial?: number) => void;
   /** shared map uniforms + GLSL (reveal, vignette, fog) for lane shaders */
@@ -497,6 +499,8 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
   let raf = 0;
   let running = false;
   let dirty = true;
+  /** C-6: the host holds the map while the boot / home screen cover it (one warm-up frame compiles the shaders) */
+  let paused = false;
   let hostAnimating = false;
   let animCount = 0;
   let revealing = false;
@@ -547,6 +551,10 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
   };
 
   const frame = (now: number) => {
+    if (paused && stats.frames > 0) {
+      running = false;
+      return;
+    }
     raf = requestAnimationFrame(frame);
     const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
     last = now;
@@ -946,6 +954,14 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
       requestRender();
     },
     kineticPulse,
+    setPaused: (on) => {
+      if (paused === on) return;
+      paused = on;
+      if (!on) {
+        last = performance.now();
+        requestRender();
+      }
+    },
     home: () => void flyTo({ x: home.x, y: 0, z: home.z }, { distance: home.dist, ms: 1200 }),
     minimap,
     setSize,
