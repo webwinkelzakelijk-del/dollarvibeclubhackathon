@@ -16,6 +16,7 @@ import { migrations as launches } from "./lane-migrations/launches";
 import { migrations as discovery } from "./lane-migrations/discovery";
 import { migrations as share } from "./lane-migrations/share";
 import { migrations as community } from "./lane-migrations/community";
+import { migrations as live } from "./lane-migrations/live";
 
 export type Migration = { id: string; sql: string };
 
@@ -225,4 +226,4 @@ CREATE INDEX IF NOT EXISTS brand_imports_user ON brand_imports (user_id, created
 ];
 
 /** Lanes A–E append to CORE above; lanes F–J use their own file in ./lane-migrations/. */
-export const MIGRATIONS: Migration[] = [...CORE, ...launches, ...discovery, ...community, ...share, ...game, ...city, ...showcase, ...connect, ...space];
+export const MIGRATIONS: Migration[] = [...CORE, ...launches, ...discovery, ...community, ...share, ...game, ...city, ...showcase, ...connect, ...space, ...live];
