@@ -270,6 +270,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
         blocksRef.current = blocks;
         // C-5: billboards + reflective streets (own layer; brand screens fly to the building, ads open the store / /pricing)
         try {
+          if (new URLSearchParams(window.location.search).get("bb") === "0") throw new Error("disabled by ?bb=0");
           const { mountBillboards } = await import("@/features/holo/billboards");
           if (disposed) return;
           bbRef.current = mountBillboards(map.layer("billboards"), {
