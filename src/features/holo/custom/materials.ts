@@ -22,6 +22,9 @@ export type LightUniforms = {
   uTime: { value: number };
   uFlat: { value: number };
   uRim: { value: THREE.Color };
+  /** cutaway: (view dir x, view dir z, on 0..1) and the skirting height walls fold down to */
+  uCut: { value: THREE.Vector3 };
+  uCutH: { value: number };
 };
 
 export function makeLightUniforms(): LightUniforms {
@@ -36,8 +39,19 @@ export function makeLightUniforms(): LightUniforms {
     uTime: { value: 0 },
     uFlat: { value: 0 },
     uRim: { value: new THREE.Color("#F4F1E9") },
+    uCut: { value: new THREE.Vector3(0, -1, 0) },
+    uCutH: { value: 0.35 },
   };
 }
+
+/** walls whose inward normal points along the view fold down to a skirting (R-1's orbiting third-person camera) */
+const CUT_GLSL = /* glsl */ `
+uniform vec3 uCut; uniform float uCutH;
+vec3 cutPos(vec3 p, vec2 n) {
+  float k = uCut.z * smoothstep(0.2, 0.55, dot(n, uCut.xy));
+  p.y = mix(p.y, min(p.y, uCutH), k);
+  return p;
+}`;
 
 const LIGHT_GLSL = /* glsl */ `
 uniform vec3 uL; uniform vec3 uKey; uniform vec3 uAmb; uniform vec3 uRamp; uniform float uLevel; uniform float uFlat; uniform vec3 uRim;
@@ -72,9 +86,11 @@ export function makeSurfaceMaterial(L: LightUniforms): THREE.ShaderMaterial & { 
     uniforms: { ...L, ...own },
     vertexShader: /* glsl */ `
       attribute float aSurf;
+      ${CUT_GLSL}
       varying vec2 vP; varying float vS; varying vec3 vN; varying vec3 vV; varying float vY;
       void main() {
-        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vec3 pos = aSurf < 0.5 ? cutPos(position, normal.xz) : position;
+        vec4 wp = modelMatrix * vec4(pos, 1.0);
         vP = uv; vS = aSurf; vY = position.y;
         vN = normalize(mat3(modelMatrix) * normal);
         vV = normalize(cameraPosition - wp.xyz);
@@ -166,12 +182,13 @@ export function makeToonMaterial(L: LightUniforms): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: { ...L },
     vertexShader: /* glsl */ `
-      attribute vec3 color;
+      attribute vec3 color; attribute vec2 aCut;
+      ${CUT_GLSL}
       varying vec3 vC; varying vec3 vN; varying vec3 vV;
       void main() {
         vC = color;
         vN = normalize(mat3(modelMatrix) * normal);
-        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vec4 wp = modelMatrix * vec4(cutPos(position, aCut), 1.0);
         vV = normalize(cameraPosition - wp.xyz);
         gl_Position = projectionMatrix * viewMatrix * wp;
       }`,
@@ -190,11 +207,12 @@ export function makeToonMaterial(L: LightUniforms): THREE.ShaderMaterial {
 
 export function makeGlowMaterial(L: LightUniforms): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    uniforms: { uTime: L.uTime, uGlow: L.uGlow },
+    uniforms: { uTime: L.uTime, uGlow: L.uGlow, uCut: L.uCut, uCutH: L.uCutH },
     vertexShader: /* glsl */ `
-      attribute vec3 color;
+      attribute vec3 color; attribute vec2 aCut;
+      ${CUT_GLSL}
       varying vec3 vC; varying float vY;
-      void main() { vC = color; vec4 wp = modelMatrix * vec4(position, 1.0); vY = wp.y + wp.x * 0.3; gl_Position = projectionMatrix * viewMatrix * wp; }`,
+      void main() { vC = color; vec4 wp = modelMatrix * vec4(cutPos(position, aCut), 1.0); vY = wp.y + wp.x * 0.3; gl_Position = projectionMatrix * viewMatrix * wp; }`,
     fragmentShader: /* glsl */ `
       uniform float uTime; uniform float uGlow;
       varying vec3 vC; varying float vY;
@@ -206,10 +224,12 @@ export function makeGlowMaterial(L: LightUniforms): THREE.ShaderMaterial {
   });
 }
 
-export function makeEdgeMaterial(): THREE.ShaderMaterial {
+export function makeEdgeMaterial(L: LightUniforms): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    uniforms: { uInk: { value: new THREE.Color("#F4F1E9") }, uAlpha: { value: 0.5 } },
-    vertexShader: /* glsl */ `void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    uniforms: { uInk: { value: new THREE.Color("#F4F1E9") }, uAlpha: { value: 0.5 }, uCut: L.uCut, uCutH: L.uCutH },
+    vertexShader: /* glsl */ `attribute vec2 aCut;
+      ${CUT_GLSL}
+      void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(cutPos(position, aCut), 1.0); }`,
     fragmentShader: /* glsl */ `
       uniform vec3 uInk; uniform float uAlpha;
       void main() { gl_FragColor = vec4(uInk, uAlpha);
@@ -222,10 +242,12 @@ export function makeEdgeMaterial(): THREE.ShaderMaterial {
 
 export function makeAtlasMaterial(map: THREE.Texture, L: LightUniforms): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    uniforms: { uMap: { value: map }, uTime: L.uTime },
+    uniforms: { uMap: { value: map }, uTime: L.uTime, uCut: L.uCut, uCutH: L.uCutH },
     vertexShader: /* glsl */ `
+      attribute vec2 aCut;
+      ${CUT_GLSL}
       varying vec2 vUv; varying float vY;
-      void main() { vUv = uv; vec4 wp = modelMatrix * vec4(position, 1.0); vY = wp.y; gl_Position = projectionMatrix * viewMatrix * wp; }`,
+      void main() { vUv = uv; vec4 wp = modelMatrix * vec4(cutPos(position, aCut), 1.0); vY = wp.y; gl_Position = projectionMatrix * viewMatrix * wp; }`,
     fragmentShader: /* glsl */ `
       uniform sampler2D uMap; uniform float uTime;
       varying vec2 vUv; varying float vY;

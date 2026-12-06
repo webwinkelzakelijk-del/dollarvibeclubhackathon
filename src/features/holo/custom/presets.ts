@@ -436,7 +436,8 @@ const SEEDS: Record<string, Seed> = {
       s.door = "open";
     },
   },
-  tommyyipxyz: { preset: "creator", tweak: (s) => ((s.lighting.strips = "brand"), (s.door = "ring")) },
+  // seed rooms stay OPEN: their owner accounts can't sign in to answer a doorbell
+  tommyyipxyz: { preset: "creator", tweak: (s) => void (s.lighting.strips = "brand") },
   "b2g-pomodoro": { preset: "cafe", tweak: (s) => ((s.theme = "dusk"), (s.floor.style = "tiles"), (s.ambience.particles = "dust")) },
   yiplabs: { preset: "agency", tweak: (s) => ((s.theme = "midnight"), (s.walls.style = "panels"), (s.floor.style = "carpet"), (s.lighting.strips = "brand")) },
 };

@@ -75,6 +75,8 @@ export function createPreview(canvas: HTMLCanvasElement, o: PreviewOpts): Previe
   const placeCamera = () => {
     camera.position.set(target.x + Math.sin(yaw) * Math.cos(pitch) * dist, target.y + Math.sin(pitch) * dist, target.z + Math.cos(yaw) * Math.cos(pitch) * dist);
     camera.lookAt(target);
+    // fold the walls between the camera and the room (wall items, signs and the door frame with them)
+    space.setCutaway(-Math.sin(yaw), -Math.cos(yaw), pitch < 1.3 && dist > 4);
   };
   const view: Preview["view"] = (k) => {
     const { w, d } = space.dims;

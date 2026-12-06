@@ -52,6 +52,10 @@ export class MeshAcc {
   gpos: number[] = [];
   gcol: number[] = [];
   epos: number[] = [];
+  /** cutaway inward normals (x, z) per vertex, parallel to pos / gpos / epos */
+  cut: number[] = [];
+  gcut: number[] = [];
+  ecut: number[] = [];
   private m = new THREE.Matrix4();
   private nm = new THREE.Matrix3();
   private v = new THREE.Vector3();
@@ -67,7 +71,7 @@ export class MeshAcc {
   }
 
   /** add parts transformed by `world` (the item's matrix); returns the world AABB of what was added */
-  add(parts: Part[], world: THREE.Matrix4, pal: Palette, box?: THREE.Box3, edges = true): void {
+  add(parts: Part[], world: THREE.Matrix4, pal: Palette, box?: THREE.Box3, edges = true, cut: [number, number] = [0, 0]): void {
     const U = units(this.lo);
     for (const p of parts) {
       const u = U[p.s];
@@ -80,12 +84,15 @@ export class MeshAcc {
       const glow = GLOW_ROLES.has(p.c);
       const P = glow ? this.gpos : this.pos;
       const Cc = glow ? this.gcol : this.col;
+      const N = glow ? this.gcut : this.cut;
+      const [cx, cz] = p.n ?? cut;
       const a = u.pos;
       if (!glow) this.nm.getNormalMatrix(this.m);
       for (let i = 0; i < a.length; i += 3) {
         this.v.set(a[i], a[i + 1], a[i + 2]).applyMatrix4(this.m);
         P.push(this.v.x, this.v.y, this.v.z);
         Cc.push(c[0], c[1], c[2]);
+        N.push(cx, cz);
         if (box) box.expandByPoint(this.v);
         if (!glow) {
           this.v.set(u.nor[i], u.nor[i + 1], u.nor[i + 2]).applyMatrix3(this.nm).normalize();
@@ -97,6 +104,7 @@ export class MeshAcc {
         for (let i = 0; i < ed.length; i += 3) {
           this.v.set(ed[i], ed[i + 1], ed[i + 2]).applyMatrix4(this.m);
           this.epos.push(this.v.x, this.v.y, this.v.z);
+          this.ecut.push(cx, cz);
         }
       }
     }
@@ -107,6 +115,7 @@ export class MeshAcc {
     g.setAttribute("position", new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute("normal", new THREE.Float32BufferAttribute(this.nor, 3));
     g.setAttribute("color", new THREE.Float32BufferAttribute(this.col, 3));
+    g.setAttribute("aCut", new THREE.Float32BufferAttribute(this.cut, 2));
     g.computeBoundingSphere();
     return g;
   }
@@ -114,12 +123,14 @@ export class MeshAcc {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(this.gpos, 3));
     g.setAttribute("color", new THREE.Float32BufferAttribute(this.gcol, 3));
+    g.setAttribute("aCut", new THREE.Float32BufferAttribute(this.gcut, 2));
     g.computeBoundingSphere();
     return g;
   }
   edgeGeometry(): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(this.epos, 3));
+    g.setAttribute("aCut", new THREE.Float32BufferAttribute(this.ecut, 2));
     g.computeBoundingSphere();
     return g;
   }
