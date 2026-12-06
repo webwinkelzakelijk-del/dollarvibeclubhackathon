@@ -5,7 +5,7 @@
  * join/leave toasts, the audio/video dock (consent first, mic + camera OFF by default, push-to-talk, screen share),
  * the video tile grid with the meeting screen, and the host controls (OPEN / RING / LOCKED, kick, block, end).
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { Participant } from "../shared";
 import { ACCESS_LABEL, CHAT_MAX, MEDIA_CAP, REACTIONS } from "../shared";
 import { joinSpace, LiveHttpError, leaveSpace, manage, savedGuestName, sendChat, sendReaction, sendTyping, toast, useLive } from "../client/store";
@@ -25,25 +25,32 @@ type Props = {
 
 type JoinErr = { status: number; message: string } | null;
 
+const NARROW = "(max-width: 720px)";
+function useNarrow(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      const mq = window.matchMedia(NARROW);
+      mq.addEventListener("change", cb);
+      return () => mq.removeEventListener("change", cb);
+    },
+    () => window.matchMedia(NARROW).matches,
+    () => false,
+  );
+}
+
 export function LiveSpace({ slug, onLeave, name, hideTiles = false }: Props) {
   const { space, toasts } = useLive();
   const [joinErr, setJoinErr] = useState<JoinErr>(null);
   const [attempt, setAttempt] = useState(0);
-  const [panel, setPanel] = useState<"chat" | "people" | "host" | null>(null);
-  const [narrow, setNarrow] = useState(false);
-
-  useEffect(() => {
-    const mq = window.matchMedia("(max-width: 720px)");
-    const f = () => setNarrow(mq.matches);
-    f();
-    setPanel(mq.matches ? null : "chat");
-    mq.addEventListener("change", f);
-    return () => mq.removeEventListener("change", f);
-  }, []);
+  const [panel, setPanel] = useState<"chat" | "people" | "host" | null>(() => (typeof window !== "undefined" && window.matchMedia(NARROW).matches ? null : "chat"));
+  const narrow = useNarrow();
+  const retry = () => {
+    setJoinErr(null);
+    setAttempt((n) => n + 1);
+  };
 
   useEffect(() => {
     let alive = true;
-    setJoinErr(null);
     joinSpace(slug, name ?? savedGuestName()).catch((e) => {
       if (alive) setJoinErr({ status: e instanceof LiveHttpError ? e.status : 0, message: e instanceof Error ? e.message : "Could not enter" });
     });
@@ -67,7 +74,7 @@ export function LiveSpace({ slug, onLeave, name, hideTiles = false }: Props) {
           <div className="lv-card holo-glass holo-cut holo-cut-br holo-hair">
             <div className="holo-label lv-gold">{joinErr.status === 423 ? "Locked" : joinErr.status === 428 ? "Ring to enter" : "Can't enter"}</div>
             <p className="lv-note">{joinErr.message}</p>
-            {(joinErr.status === 428 || joinErr.status === 400) && <LiveDoor slug={slug} onEnter={() => setAttempt((n) => n + 1)} />}
+            {(joinErr.status === 428 || joinErr.status === 400) && <LiveDoor slug={slug} onEnter={retry} />}
             <button type="button" className="holo-btn holo-btn-sm" onClick={onLeave}>
               ◂ Back
             </button>
@@ -101,7 +108,7 @@ export function LiveSpace({ slug, onLeave, name, hideTiles = false }: Props) {
             </p>
             <div className="lv-door-row">
               {r === "lost" && (
-                <button type="button" className="holo-btn holo-btn-sm holo-btn-primary" onClick={() => setAttempt((n) => n + 1)}>
+                <button type="button" className="holo-btn holo-btn-sm holo-btn-primary" onClick={retry}>
                   Rejoin
                 </button>
               )}

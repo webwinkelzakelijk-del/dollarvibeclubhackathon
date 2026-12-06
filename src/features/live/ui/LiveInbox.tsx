@@ -12,14 +12,13 @@ import "./live.css";
 export function LiveInbox() {
   const { rings, answered, managed } = useLive();
   const [now, setNow] = useState(() => Date.now());
-  const [perm, setPerm] = useState<NotificationPermission | "na">("na");
+  const [perm, setPerm] = useState<NotificationPermission | "na">(() => (typeof Notification === "undefined" ? "na" : Notification.permission));
 
   useEffect(() => {
     const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
     const go = () => void startInbox();
     if (w.requestIdleCallback) w.requestIdleCallback(go, { timeout: 3000 });
     else setTimeout(go, 1500);
-    setPerm(typeof Notification === "undefined" ? "na" : Notification.permission);
   }, []);
 
   const live = rings.filter((r) => Date.parse(r.expiresAt) > now);

@@ -41,7 +41,7 @@ export function LiveDoor({ slug, onEnter, compact = false, className = "" }: Pro
       .catch((e) => setErr(e.message));
   }, [slug]);
   useEffect(() => {
-    setName(savedGuestName());
+    void Promise.resolve().then(() => setName((n) => n || savedGuestName()));
     load();
     const id = setInterval(() => document.visibilityState === "visible" && load(), 15_000);
     return () => clearInterval(id);

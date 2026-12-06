@@ -314,10 +314,6 @@ export async function startInbox(): Promise<void> {
 
 /* ------------------------------------------------ handlers ------------------------------------------------ */
 
-function nameOf(pid: string): string {
-  return state.space?.roster.find((p) => p.pid === pid)?.name ?? "Someone";
-}
-
 function handle(e: LiveEvent) {
   const p = e.payload;
   const sp = state.space;

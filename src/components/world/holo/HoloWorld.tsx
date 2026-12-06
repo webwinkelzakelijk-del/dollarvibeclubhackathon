@@ -31,6 +31,9 @@ const startAtOf = (r: LiveRoom, all: readonly LiveRoom[]) => {
   return { x: p.x, y: 0, z: p.z };
 };
 
+/** R-3: the brand-space door (open / ring the bell / locked) on the first room view; lazy, never on first paint */
+const RoomDoor = lazy(() => import("@/features/live/ui/RoomDoor").then((m) => ({ default: m.RoomDoor })));
+
 /** 2D fallback in HOLO style (H-3, no three.js): no WebGL2, software GPU, a failed start, or the 2D engine chosen */
 const HoloFlat = lazy(() => import("@/features/holo/flat").then((m) => ({ default: m.HoloFlatWorld })));
 
@@ -716,6 +719,12 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
         >
           <span>Meet the owner of {roomViewRoom.profile.name} ›</span>
         </button>
+      )}
+
+      {roomViewRoom && entry === "map" && !profileRoom && (
+        <Suspense fallback={null}>
+          <RoomDoor slug={roomViewRoom.slug} />
+        </Suspense>
       )}
 
       {entry === "boot" && <Boot short={shortBoot} progress={progress} onDone={bootDone} rooms={rooms} />}

@@ -5,6 +5,7 @@
  * mounted, and by the two-browser e2e.
  */
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { LiveDoor } from "./LiveDoor";
 import { LiveSpace } from "./LiveSpace";
 import { Floor2D } from "./Floor2D";
@@ -12,9 +13,10 @@ import "./live.css";
 
 export function LiveBrandSpace({ slug, name, ownerName, category, enter }: { slug: string; name: string; ownerName: string; category: string; enter: boolean }) {
   const [inside, setInside] = useState(enter);
+  const router = useRouter();
   const back = () => {
     if (inside) setInside(false);
-    else window.location.href = `/p/${encodeURIComponent(slug)}`;
+    else router.push(`/p/${encodeURIComponent(slug)}`);
   };
   return (
     <main className="lv-page holo" data-testid="live-page">

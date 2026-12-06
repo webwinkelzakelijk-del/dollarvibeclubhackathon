@@ -130,3 +130,18 @@
   .lv-top-t { max-width: 130px; }
   .lv-inbox { right: 12px; left: 12px; width: auto; }
 }
+
+/* ---------------------------------------------------- door on C-3's room view ---------------------------------------------------- */
+.lv-roomdoor { position: fixed; z-index: 42; right: max(24px, calc(var(--holo-frame-inset, 30px) + 8px)); top: 50%; transform: translateY(-50%); display: grid; gap: 6px; justify-items: end; animation: lv-pop-in 0.5s var(--holo-ease, ease-out) 1.2s both; pointer-events: auto; }
+.lv-roomdoor-k { display: flex; align-items: center; gap: 8px; padding-right: 4px; }
+.lv-roomdoor.is-narrow { top: auto; transform: none; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 172px); }
+.lv-roomdoor.is-narrow .lv-door { width: min(320px, calc(100vw - 24px)); }
+.lv-roomdoor-chip { gap: 8px; }
+
+/* ---------------------------------------------------- dashboard ---------------------------------------------------- */
+.lv-dash { display: grid; gap: 16px; }
+.lv-dash-grid { display: grid; gap: 14px; }
+.lv-dash-card { display: grid; gap: 10px; padding: 18px; background: #171d26; border: 1px solid rgba(244, 241, 233, 0.07); border-radius: 3px; }
+.lv-dash-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.lv-dash-pick { display: grid; gap: 6px; max-width: 360px; }
+.lv-select { height: 40px; background: #0c1017; color: #f4f1e9; border: 1px solid rgba(244, 241, 233, 0.16); padding: 0 10px; font-size: 13px; }
