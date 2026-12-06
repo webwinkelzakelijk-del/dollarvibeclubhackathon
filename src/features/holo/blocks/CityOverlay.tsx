@@ -118,9 +118,9 @@ export function CityOverlay({ blocks, hovered, focused, onOpenRoom }: Props) {
       let snap = 0;
       if (box && hs !== HUB_ID) {
         // magnetic: the ring pulls to the building centre and wraps it
-        gx = box.x + box.width / 2;
-        gy = box.y + box.height / 2;
-        gs = Math.max(48, Math.min(240, Math.max(box.width, box.height) * 1.12));
+        gx = st.tx + (box.x + box.width / 2 - st.tx) * 0.15; // a light pull only: the ring stays with the pointer
+        gy = st.ty + (box.y + box.height / 2 - st.ty) * 0.15;
+        gs = 50; // grows a little on a building instead of wrapping it
         snap = 1;
       }
       const k = 1 - Math.exp(-(snap ? 16 : 26) * dt);

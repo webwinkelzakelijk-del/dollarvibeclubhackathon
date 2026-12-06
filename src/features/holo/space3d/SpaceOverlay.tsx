@@ -34,6 +34,8 @@ const touchUI = () => typeof window !== "undefined" && !!window.matchMedia?.("(p
 
 export function SpaceOverlay({ space, focused, profileOpen = false }: Props) {
   const [snap, setSnap] = useState<Snap | null>(null);
+  /** the room menu: every thing you can do in this room, in one fixed place (open by default on desktop) */
+  const [menu, setMenu] = useState(() => !touchUI());
   const rev = useRef(-1);
   const phaseRef = useRef<string>("");
   const stepRef = useRef<HTMLButtonElement>(null);
@@ -216,6 +218,39 @@ export function SpaceOverlay({ space, focused, profileOpen = false }: Props) {
               <span className="sp-zone" data-testid="holo-space-zone">
                 <span className="holo-sq" /> {snap.zone}
               </span>
+            )}
+          </div>
+          <div className="sp-menu" data-testid="holo-space-menu">
+            <button type="button" className="sp-menu-t holo-cut holo-cut-br" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
+              <span className="holo-sq" /> Room menu <span className="sp-menu-c">{menu ? "–" : "+"}</span>
+            </button>
+            {menu && (
+              <div className="sp-menu-list">
+                {snap.spots
+                  .filter((sp, i, all) => sp.kind !== "exit" && sp.kind !== "seat" && all.findIndex((o) => o.label === sp.label) === i)
+                  .slice(0, 9)
+                  .map((sp) => (
+                    <button
+                      key={"m" + sp.id}
+                      type="button"
+                      className={`sp-menu-i is-${sp.kind}`}
+                      onClick={() => {
+                        holoSound.play("hover");
+                        space.useSpot(sp.id);
+                      }}
+                    >
+                      <span className="sp-chip-i">{ICON[sp.kind] ?? "◇"}</span> {sp.label}
+                    </button>
+                  ))}
+                {snap.spots.some((sp) => sp.kind === "seat") && (
+                  <button type="button" className="sp-menu-i" onClick={() => space.useSpot(snap.spots.find((sp) => sp.kind === "seat")!.id)}>
+                    <span className="sp-chip-i">{ICON.seat}</span> Take a seat
+                  </button>
+                )}
+                <button type="button" className="sp-menu-i" onClick={() => void space.exitSpace()}>
+                  <span className="sp-chip-i">{ICON.exit}</span> Back to the room
+                </button>
+              </div>
             )}
           </div>
           <div className="sp-help" aria-hidden>
