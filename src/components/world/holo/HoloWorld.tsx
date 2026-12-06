@@ -102,7 +102,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
   const blocksRef = useRef<HostBlocks | null>(null);
   /** C-5 billboards + reflective streets */
   const bbRef = useRef<BillboardsHandle | null>(null);
-  /** C-10 day & night (time of day: sky, sun flare, light uniforms) */
+  /** D-1 day & night (maquette / neon sweep, sun shadow, light uniforms) */
   const dnRef = useRef<DayNightHandle | null>(null);
   const [dn, setDn] = useState<DayNightHandle | null>(null);
 
@@ -302,7 +302,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
         } catch (e) {
           console.warn("[holo] billboards failed", e);
         }
-        // C-10: day & night (after the clouds: it drives their colours); sky + flare are its only draw calls
+        // D-1: maquette by day / neon by night (after the clouds: it drives their colours); the sky is its one draw call, the sun shadow renders on demand
         try {
           const { mountDayNight } = await import("@/features/holo/daynight");
           if (disposed) return;

@@ -81,28 +81,72 @@
   background: currentColor;
 }
 .dn-toggle[data-mode="night"] .dn-btn.is-on,
-.dn-toggle[data-mode="auto"] .dn-btn.is-on,
-.dn-cycle.is-on {
+.dn-toggle[data-mode="auto"] .dn-btn.is-on {
   color: #72c6bd;
   background: rgba(114, 198, 189, 0.1);
 }
-.dn-cycle {
-  margin-top: 4px;
-  border-top: 1px solid rgba(244, 241, 233, 0.12);
+
+/* D-1 — the 24 h scrubber under the minimap: a track that reads the day (cream) and the night (Canvas) with the two
+   sweeps as ramps, a teal hairline thumb, the city time beside the label */
+.dn-scrub-host { display: block; pointer-events: auto; }
+.dn-scrub {
+  width: 196px;
+  box-sizing: border-box;
+  padding: 7px 10px 6px;
+  background: rgba(12, 16, 23, 0.78);
+  font-family: var(--holo-font-mono);
+  color: rgba(244, 241, 233, 0.7);
+  pointer-events: auto;
 }
-.dn-cycle.is-on svg {
-  animation: dn-spin 3s linear infinite;
+.dn-scrub-row { display: flex; justify-content: space-between; align-items: baseline; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; }
+.dn-scrub-v { color: #f4f1e9; letter-spacing: 0.1em; }
+.dn-scrub[data-look="day"] .dn-scrub-v { color: #f2c06b; }
+.dn-scrub-range {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 18px;
+  margin: 4px 0 1px;
+  background: transparent;
+  cursor: ew-resize;
+  touch-action: none;
 }
-@keyframes dn-spin {
-  to {
-    transform: rotate(360deg);
-  }
+.dn-scrub-range::-webkit-slider-runnable-track {
+  height: 6px;
+  border: 1px solid rgba(244, 241, 233, 0.28);
+  /* 06:00-07:00 dawn sweep, 07:00-18:45 day, 18:45-19:45 dusk sweep (percent of 24 h) */
+  background: linear-gradient(90deg, #10151d 0 25%, #f4f1e9 29.2% 78.1%, #10151d 82.3% 100%);
 }
-@media (prefers-reduced-motion: reduce) {
-  .dn-cycle.is-on svg {
-    animation: none;
-  }
+.dn-scrub-range::-moz-range-track {
+  height: 6px;
+  border: 1px solid rgba(244, 241, 233, 0.28);
+  background: linear-gradient(90deg, #10151d 0 25%, #f4f1e9 29.2% 78.1%, #10151d 82.3% 100%);
 }
+.dn-scrub-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 4px;
+  height: 16px;
+  margin-top: -6px;
+  background: #72c6bd;
+  border: 0;
+  box-shadow: 0 0 0 1px #10151d;
+}
+.dn-scrub-range::-moz-range-thumb {
+  width: 4px;
+  height: 16px;
+  background: #72c6bd;
+  border: 0;
+  border-radius: 0;
+  box-shadow: 0 0 0 1px #10151d;
+}
+.dn-scrub-range:focus-visible { outline: 1px solid #72c6bd; outline-offset: 2px; }
+.dn-scrub-ticks { display: flex; justify-content: space-between; font-size: 8px; letter-spacing: 0.08em; color: rgba(133, 147, 161, 0.9); }
+.hw-root.is-room .dn-scrub,
+.hw-root.has-profile .dn-scrub,
+.hw-root.is-entry .dn-scrub { opacity: 0; visibility: hidden; }
+
 /* phones: icons only, a slim column under the top bar on the right */
 @media (max-width: 640px) {
   .dn-toggle {
@@ -121,21 +165,14 @@
   }
 }
 
-/* by day the city is pale: the HUD's Canvas edge scrims get a little denser so the cream HUD text keeps its contrast
-   (html[data-holo-time] is set by the day/night layer: day | dusk | night) */
+/* D-1 by day the city is a white maquette: the HUD stays dark glass (it reads best over the cream model), the
+   edge scrims turn into a light paper fade so the cream base never looks dirty at the frame; the panels keep their
+   own Canvas glass. html[data-holo-time] is set by the day/night layer: day | night */
 html[data-holo-time="day"] .holo-hud:not(.is-in-room) {
   background:
-    linear-gradient(180deg, rgba(16, 21, 29, 0.7), rgba(16, 21, 29, 0) 170px),
-    linear-gradient(0deg, rgba(16, 21, 29, 0.74), rgba(16, 21, 29, 0) 190px),
-    linear-gradient(90deg, rgba(16, 21, 29, 0.84), rgba(16, 21, 29, 0.5) 190px, rgba(16, 21, 29, 0) 330px);
-}
-
-/* C-2's DOM vignette: a soft hole where the sun / moon sits (vars set by the day/night layer; off-screen when unset)
-   so the disc never turns grey under the dark corner, and a much lighter vignette by day (clear air) */
-.city-vignette {
-  -webkit-mask-image: radial-gradient(circle at var(--dn-sun-x, -999px) var(--dn-sun-y, -999px), transparent 0, transparent 30px, #000 130px);
-  mask-image: radial-gradient(circle at var(--dn-sun-x, -999px) var(--dn-sun-y, -999px), transparent 0, transparent 30px, #000 130px);
+    linear-gradient(180deg, rgba(16, 21, 29, 0.55), rgba(16, 21, 29, 0) 120px),
+    linear-gradient(0deg, rgba(16, 21, 29, 0.5), rgba(16, 21, 29, 0) 130px);
 }
 html[data-holo-time="day"] .city-vignette {
-  background: radial-gradient(ellipse 80% 74% at 50% 52%, rgba(7, 9, 13, 0) 64%, rgba(7, 9, 13, 0.16) 88%, rgba(7, 9, 13, 0.34) 100%);
+  background: radial-gradient(ellipse 80% 74% at 50% 52%, rgba(86, 102, 117, 0) 66%, rgba(86, 102, 117, 0.14) 90%, rgba(86, 102, 117, 0.26) 100%);
 }

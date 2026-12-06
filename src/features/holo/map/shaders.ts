@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { CITY_HEX } from "./palette";
 import { MAP_HALF } from "./district";
 import { CLOUD_FIELD_GLSL } from "../clouds/glsl";
+import { DN_GLSL, createDnUniforms, type DnUniforms } from "../daynight/glsl";
 
 export const TILE = 300; // divides MAP_HALF: the reveal tiles end exactly at the slab rim
 export const TILE_DROP = 70;
@@ -46,7 +47,7 @@ export type SharedUniforms = {
   uCloud: THREE.IUniform<THREE.Vector4>;
   uCloudWind: THREE.IUniform<THREE.Vector4>;
   uCloudBox: THREE.IUniform<THREE.Vector4>;
-};
+} & DnUniforms; // D-1 maquette / neon sweep + sun shadow + ground AO (daynight/glsl.ts)
 
 export function createSharedUniforms(): SharedUniforms {
   return {
@@ -74,6 +75,7 @@ export function createSharedUniforms(): SharedUniforms {
     uCloud: { value: new THREE.Vector4(1 / 2400, 0.5, 0, 1700) },
     uCloudWind: { value: new THREE.Vector4() },
     uCloudBox: { value: new THREE.Vector4(1500, 1850, MAP_HALF, 0) },
+    ...createDnUniforms(),
   };
 }
 
@@ -99,6 +101,7 @@ uniform vec3 uSunCol;
 uniform vec3 uAmbCol;
 uniform vec3 uDayGround;
 uniform vec3 uDayBody;
+${DN_GLSL}
 
 /** C-10: an albedo under the day light: sky ambient (more on up-facing faces) + wrapped sun lambert */
 vec3 holoSunlit(vec3 albedo, vec3 n) {
@@ -307,21 +310,36 @@ void main() {
   float flash = sin(vProg * 3.14159);
   col += uGlow * (seam * 0.6 + 0.04) * flash * flash;
 
-  // C-10 day: the slab top as a lit surface (grid + contours as darker lines, water a shade deeper, road light faint)
+  // D-1 day: the slab top as a cream architectural base (engraved grid + contours, pale grey-blue water, soft AO,
+  // the sun's shadow); the terminator sweeps it back to the night look above
   if (uDayLight.x > 0.001) {
-    float landM = 1.0 - water;
-    vec3 alb = uDayGround * (1.0 - (grid * 0.16 + sub * 0.06 + line * 0.06 + seam * 0.25) * landM);
-    alb = mix(alb, uDayGround * vec3(0.5, 0.56, 0.62), water);
-    alb *= 0.96 + vTileHash * 0.06;
-    vec3 dayc = holoSunlit(alb, n) + uGlow * (d.b * d.b * 0.03 * uRoadGain + cur * 0.03 + sh * 0.02 * water + (seam * 0.6 + 0.04) * flash * flash);
-    col = mix(col, dayc, uDayLight.x);
+    float nt = dnNight(vWorld.xz);
+    if (nt < 0.999) {
+      float landM = 1.0 - water;
+      float sh = dnShadow(vWorld, vec3(0.0, 1.0, 0.0));
+      float ao = dnAO(vWorld.xz);
+      vec3 alb = uDayGround * (0.985 + 0.03 * vTileHash) * mix(1.0, ao, landM);
+      float roadG = smoothstep(0.18, 0.55, d.b);
+      alb *= 1.0 - 0.035 * roadG * landM;                       // roads: a shallow engraved groove
+      vec3 wat = uDayGround * vec3(0.53, 0.64, 0.79);           // pale grey-blue (Shadows lifted toward Outline)
+      wat *= 0.97 + 0.03 * smoothstep(0.6, 1.0, d.g) + sh * 0.0;
+      alb = mix(alb, wat, water);
+      vec3 dayc = dnLit(alb, normalize(mix(vec3(0.0, 1.0, 0.0), n, 0.35)), mix(sh, 1.0, water * 0.6));
+      // ink engraving: contours (topographic model), the 40 m grid very faint, plots up close, the coastline
+      float coast = 1.0 - smoothstep(0.0, max(fwidth(d.g), 1e-4) * 1.4, abs(d.g - 0.52));
+      float ink = (line * 0.16 + grid * 0.05 + sub * 0.02) * landM + coast * 0.4;
+      dayc = mix(dayc, DN_INK, clamp(ink, 0.0, 0.6));
+      dayc += uGlow * sh * water * 0.012; // a whisper of shimmer
+      col = mix(dayc, col, nt);
+    }
+    col += uGlow * dnLine(vWorld.xz) * 0.55 * (1.0 - water * 0.5); // the terminator itself (teal light on the ground)
   }
 
   // skirts (visible while tiles rise)
   if (vSkirt > 0.001) col = uDeep * 0.35 + uGlow * 0.08 * (1.0 - vSkirt) * flash;
 
   // C-8: very soft drifting cloud shadows (off until the clouds mount; tiers 2+)
-  col *= 1.0 - holoCloudShadow(vWorld.xz) * (1.0 - water * 0.5) * (1.0 - 0.45 * uDayLight.x); // C-10: softer by day
+  col *= 1.0 - holoCloudShadow(vWorld.xz) * (1.0 - water * 0.5) * (1.0 - 0.45 * uDayLight.x); // softer by day
   col *= smoothstep(0.0, 0.55, vProg);
   float a = holoAtmos(vWorld);
   gl_FragColor = vec4(mix(uFogColor, col, a), 1.0);
@@ -393,7 +411,12 @@ void main() {
   float prog = holoTileProgress(vWorld.xz);
   float a = holoAtmos(vWorld);
   float k = I * gain * mix(0.35, 1.0, vEnergy) * vEnergy * uRoadGain * smoothstep(0.35, 1.0, prog) * a;
-  k *= uDayLight.w; // C-10: quieter road light by day
-  gl_FragColor = vec4(col * k, 1.0);
+  // D-1: premultiplied blending (alpha 0 = the additive night light). By day the road is an inked engraving: two
+  // fine lines along its edges (one line where it is too thin) and a faint fill; the light returns behind the sweep
+  float nt = uDayLight.x > 0.001 ? dnNight(vWorld.xz) : 1.0;
+  float edgeL = 1.0 - smoothstep(vWpp * 0.35, vWpp * 1.1, abs(d - vCore));
+  float fill = core * 0.18;
+  float ia = clamp((edgeL * 0.42 + fill) * (cls < 0.5 ? 1.0 : cls < 1.5 ? 0.85 : 0.6), 0.0, 0.6) * a * smoothstep(0.35, 1.0, prog) * (1.0 - nt);
+  gl_FragColor = vec4(col * k * nt + DN_INK * ia, ia);
 }
 `;

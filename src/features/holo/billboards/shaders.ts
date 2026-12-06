@@ -11,6 +11,7 @@
  *                iCards = up to 4 card ids    iMeta = card count, period (s), phase (s), countdown target (map s, <0 none)
  *                iColor = accent rgb, tag id  iMisc = label id, slot index, brightness, kind (0 brand 1 landmark 2 arterial 3 banner)
  */
+import { DN_GLSL_FALLBACK } from "../daynight/glsl";
 
 export const BB_COMMON = /* glsl */ `
 attribute vec4 iPos;
@@ -82,6 +83,7 @@ uniform sampler2D uTable;
 uniform float uGain;
 uniform float uCap;
 uniform float uMotion;   // 0 with reduced motion: no glitch / roll / flicker
+uniform vec3 uCream;     // D-1: the paper of the printed day panel
 uniform float uMirrorK;
 uniform float uHover;
 varying vec2 vUv;
@@ -174,6 +176,7 @@ void main() {
   float fringe = 0.0018 + 0.012 * glitch;
   vec3 col = sampleCard(id, uv, fringe);
   col = countdown(col, id, uv, now);
+  vec3 raw = countdown(sampleCard(id, vUv, 0.0), id, vUv, now); // D-1: the clean card for the printed (day) panel
   // ---- CRT: scanlines (faded out where they would alias), rolling bar, flicker ----
   float lines = vSize.y * 2.2;
   float sl = uv.y * lines;
@@ -189,7 +192,7 @@ void main() {
   float hover = abs(vMisc.y - uHover) < 0.5 ? 1.25 : 1.0;
   float far = smoothstep(500.0, 1800.0, distance(cameraPosition, vWorld));
   col = mix(col, vColor.rgb * (0.25 + 0.5 * dot(col, vec3(0.33))), far * 0.7) * (1.0 - 0.45 * far);
-  col *= uGain * vMisc.z * hover * mix(1.0, 0.86, uDayLight.x); // C-10: screens are brightest at night
+  col *= uGain * vMisc.z * hover;
   // never a white blow-out: cap each channel, keep the hue
   float m = max(col.r, max(col.g, col.b));
   if (m > uCap) col *= uCap / m;
@@ -201,7 +204,21 @@ void main() {
   gl_FragColor = vec4(col * fade * atm, 1.0);
 #else
   if (!gl_FrontFacing) col = vec3(0.007, 0.009, 0.013);
-  // C-10: fade into the (day: pale) haze instead of to black; at night uFogColor is ~black = the original look
+  // D-1 day: a printed paper panel - cream paper, the card's light turned into ink (its hue kept, darkened), no CRT;
+  // the screen powers up (scanline flicker on) as the terminator passes
+  float nt = uDayLight.x > 0.001 ? dnNight(vWorld.xz) : 1.0;
+  if (nt < 0.999) {
+    float lum = dot(raw, vec3(0.2126, 0.7152, 0.0722));
+    float inkM = smoothstep(0.04, 0.45, lum);
+    vec3 hue = raw / max(max(raw.r, max(raw.g, raw.b)), 1e-3);
+    vec3 inkC = mix(DN_INK, hue * 0.22, 0.55);
+    vec3 paper = uCream * 0.9 * (0.94 + 0.06 * (1.0 - rim));
+    vec3 printed = mix(paper, inkC, inkM * 0.92);
+    printed *= uAmbCol * 0.9 + uSunCol * 0.45;
+    if (!gl_FrontFacing) printed = uCream * 0.55;
+    float pw = step(0.5, fract(uTime * 13.0 + seed)) * dnFlash(dnSince(vWorld.xz)) ; // power-up flicker at the front
+    col = mix(printed, col, clamp(nt + pw, 0.0, 1.0));
+  }
   gl_FragColor = vec4(mix(uFogColor, col, atm), 1.0);
 #endif
   #include <colorspace_fragment>
@@ -302,7 +319,8 @@ void main() {
     // pole: Shadows, fading towards the ground
     col = uShadows * (0.35 + 0.35 * (1.0 - vUv.y));
   }
-  col *= uGain * (1.0 + hover * 0.35) * (1.0 - 0.75 * vFar) * mix(1.0, uDayLight.w, 0.5); // C-10: quieter frames by day
+  col *= uGain * (1.0 + hover * 0.35) * (1.0 - 0.75 * vFar);
+  col *= uDayLight.x > 0.001 ? mix(0.12, 1.0, dnNight(vWorld.xz)) : 1.0; // D-1: the additive frame light is off by day
   float atm = holoAtmos(vWorld);
 #ifdef MIRROR
   vec3 pos = vWorld; pos.y = -pos.y;
@@ -385,4 +403,8 @@ float holoRise(float p) { return p; }
 float holoAtmos(vec3 wp) { return 1.0; }
 const vec4 uDayLight = vec4(0.0, 0.0, 1.0, 1.0);
 const vec3 uFogColor = vec3(0.0);
+const vec3 uAmbCol = vec3(0.5);
+const vec3 uSunCol = vec3(0.5);
+const vec3 uSunDir = vec3(0.0, 1.0, 0.0);
+${DN_GLSL_FALLBACK}
 `;

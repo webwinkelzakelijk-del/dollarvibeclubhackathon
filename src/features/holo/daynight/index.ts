@@ -1,26 +1,31 @@
 /**
- * C-10 — DAY & NIGHT for the HOLO city.
+ * D-1 — ARCHITECT'S MAQUETTE BY DAY, NEON CITY BY NIGHT (replaces C-10's realistic day: no sun disc, no flare,
+ * no realistic sky).
  *
  *   import { mountDayNight } from "@/features/holo/daynight";
  *   const dn = mountDayNight(map, { tier, reducedMotion });   // after createHoloMap (+ clouds, if any)
- *   dn.setMode("day" | "dusk" | "night" | "auto"); dn.setCycle(true); dn.setHour(17.25);   (default: night)
- *   dn.setTier(t) next to map.setTier; dn.dispose() on unmount. HUD: <DayNightToggle dn={dn} /> (./DayNightToggle).
+ *   dn.setMode("day" | "night" | "auto"); dn.setHour(17.25, { instant: true }) (the scrubber);
+ *   dn.setTier(t) next to map.setTier; dn.dispose() on unmount. HUD: <DayNightToggle dn={dn} /> (+ scrubber).
  *
- * One clock (hour 0..24) drives everything through UNIFORMS only (map/shaders.ts shared block): sun direction +
- * colour, ambient, fog / haze, ground + building albedo of the lit model, window lights (staggered on at dusk), road
- * and traffic glow, screen brightness, bloom calm-down, C-8 cloud colours (sunset rims, moonlit night), the C-3 room
- * window tint. New draw calls: the sky (1, every tier; static gradient on tiers 0-1) and the flare / god-ray / grade
- * pass (1, tiers 2+ only). Transitions are GSAP tweens of the hour (render on demand: setAnimating while they run);
- * AUTO follows the visitor's clock (one gentle update a minute); CYCLE runs the whole day in ~90 s.
- * ?time=day|dusk|night|auto|cycle|<hour> overrides the stored choice (e2e, demos).
+ * TWO LOOKS, ONE SWEEP: the night share p (0 maquette .. 1 neon) moves ONE world-space terminator across the slab
+ * (shared uniform uTerm, daynight/glsl.ts): behind it the city flips building by building (windows switch on with
+ * a stagger, traffic starts glowing, billboards power up, labels invert); reversed at dawn. DAY / NIGHT taps play
+ * the sweep in ~3 s; AUTO follows the visitor's clock (the dusk sweep then takes an hour of real time); the
+ * scrubber drags it through 24 h.
+ * TIME OF DAY = only the sun's shadow (direction + length) and the light colour; no sun object. The shadow map is
+ * rendered on demand (sun turned > 2 deg, casters changed), tiers 2+; tiers 0-1 keep the baked ground AO only.
+ * Draw calls: the sky (1, every tier); the shadow pass (~2) only on the frames it re-renders.
+ * ?time=day|night|auto|cycle|<hour> overrides the stored choice (e2e, demos).
  */
 import * as THREE from "three";
 import gsap from "gsap";
-import type { Pass } from "three/examples/jsm/postprocessing/Pass.js";
 import { CITY_HEX } from "../map/palette";
-import { NIGHT, PRESET_HOUR, lightDir, lookAt, makeLook, sunAzimuth, sunElevation } from "./looks";
+import { MAP_HALF } from "../map/district";
+import { DAY_MAT, NIGHT_MAT, PRESET_HOUR, dayLight, lightDir, nightAt } from "./looks";
 import { createSky } from "./sky";
-import { FlarePass } from "./flare";
+import { createSunShadow, type SunShadow } from "./shadow";
+import { createGroundAO } from "./ao";
+import { SWEEP_NIGHT } from "./glsl";
 
 export type DayMode = "day" | "dusk" | "night" | "auto";
 export type Tier = 0 | 1 | 2 | 3 | 4;
@@ -34,7 +39,7 @@ export type DayNightMap = {
   onFrame: (cb: (dt: number, t: number) => void) => () => void;
   timeUniform: { value: number };
   shared?: unknown;
-  addPostPass?: (p: Pass) => () => void;
+  renderer?: THREE.WebGLRenderer;
 };
 
 export type DayNightOptions = {
@@ -44,26 +49,38 @@ export type DayNightOptions = {
   mode?: DayMode;
 };
 
-export type DayNightSnapshot = { mode: DayMode; cycle: boolean; hour: number; label: string };
+export type DayNightSnapshot = {
+  mode: DayMode;
+  cycle: boolean;
+  /** the hour was set by hand (scrubber / ?time=<hour>): AUTO is not following the clock */
+  scrubbed: boolean;
+  hour: number;
+  label: string;
+  /** night share 0..1 (0 maquette, 1 neon) */
+  night: number;
+};
 
 export type DayNightHandle = {
   setMode: (m: DayMode, o?: { instant?: boolean }) => void;
-  /** jump / tween to an hour (leaves AUTO / CYCLE) */
+  /** jump / tween to an hour (the scrubber: instant) */
   setHour: (h: number, o?: { instant?: boolean; ms?: number }) => void;
-  /** the slow full-day cycle (24 h in ~90 s) */
+  /** the slow full-day cycle (24 h in ~90 s; ?time=cycle) */
   setCycle: (on: boolean) => void;
   setTier: (t: Tier) => void;
   /** HUD: current state (stable object between changes) + change subscription */
   snapshot: () => DayNightSnapshot;
   subscribe: (cb: () => void) => () => void;
   /** probe (e2e): what is applied now */
-  readonly state: { hour: number; day: number; dusk: number; lights: number; flare: number; sunNdc: [number, number]; vis: boolean };
+  readonly state: { hour: number; night: number; day: number; front: number; shadow: number; shadowRenders: number };
   dispose: () => void;
 };
 
-const KEY = "vt-daynight";
+const KEY = "vt-daynight2";
 const CYCLE_S = 90;
-const D2R = Math.PI / 180;
+const SWEEP_MS = 3200;
+/** sweep direction: east -> west (screen right -> left at the default heading), a little skewed so it reads */
+const DIR = new THREE.Vector2(-1, 0.28).normalize();
+const REACH = MAP_HALF * 1.42 + 160;
 
 type SharedLike = Record<string, THREE.IUniform> & {
   uDayLight: THREE.IUniform<THREE.Vector4>;
@@ -74,6 +91,9 @@ type SharedLike = Record<string, THREE.IUniform> & {
   uDayBody: THREE.IUniform<THREE.Color>;
   uFogColor: THREE.IUniform<THREE.Color>;
   uRoomTint?: THREE.IUniform<THREE.Color>;
+  uTerm: THREE.IUniform<THREE.Vector4>;
+  uAOTex: THREE.IUniform<THREE.Texture | null>;
+  uAOP: THREE.IUniform<THREE.Vector4>;
 };
 
 const localHour = () => {
@@ -87,6 +107,7 @@ const fmt = (h: number) => {
   const mm = Math.floor((n - hh) * 60);
   return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
 };
+const isMode = (q: unknown): q is DayMode => q === "day" || q === "dusk" || q === "night" || q === "auto";
 
 function readStart(o: DayNightOptions): { mode: DayMode; cycle: boolean; hour: number | null } {
   let q: string | null = null;
@@ -94,60 +115,71 @@ function readStart(o: DayNightOptions): { mode: DayMode; cycle: boolean; hour: n
     q = new URLSearchParams(window.location.search).get("time");
   } catch {}
   if (q) {
-    if (q === "day" || q === "dusk" || q === "night" || q === "auto") return { mode: q, cycle: false, hour: null };
+    if (isMode(q)) return { mode: q, cycle: false, hour: null };
     if (q === "cycle") return { mode: "auto", cycle: true, hour: null };
     const h = parseFloat(q);
     if (Number.isFinite(h)) return { mode: "auto", cycle: false, hour: norm(h) };
   }
   if (o.mode) return { mode: o.mode, cycle: false, hour: null };
   try {
-    const s = JSON.parse(window.localStorage.getItem(KEY) || "null") as { mode?: DayMode; cycle?: boolean } | null;
-    if (s && (s.mode === "day" || s.mode === "dusk" || s.mode === "night" || s.mode === "auto")) return { mode: s.mode, cycle: !!s.cycle, hour: null };
+    const s = JSON.parse(window.localStorage.getItem(KEY) || "null") as { mode?: DayMode } | null;
+    if (s && isMode(s.mode)) return { mode: s.mode, cycle: false, hour: null };
   } catch {}
-  // default: NIGHT (the signature look); DAY / DUSK / AUTO / CYCLE are one tap away in the HUD
-  return { mode: "night", cycle: false, hour: null };
+  // default: follow the visitor's clock
+  return { mode: "auto", cycle: false, hour: null };
 }
 
 export function mountDayNight(map: DayNightMap, o: DayNightOptions): DayNightHandle {
   const shared = map.shared as SharedLike | undefined;
-  if (!shared?.uDayLight) throw new Error("day/night needs the map's shared uniforms");
+  if (!shared?.uDayLight || !shared.uTerm) throw new Error("day/night needs the map's shared uniforms");
   let tier = o.tier;
   const reduced = !!o.reducedMotion;
+  const renderer = map.renderer ?? (map as unknown as { renderer?: THREE.WebGLRenderer }).renderer;
 
   // ---------- sky (1 draw call) ----------
   const sky = createSky(map.timeUniform as THREE.IUniform<number>, tier <= 1);
   map.scene.add(sky.mesh);
   const skyU = sky.mat.uniforms;
+  (skyU.uAmt.value as THREE.Vector4).set(0, 0, 1, 1);
 
-  // ---------- flare / god rays / grade (1 post draw, tiers 2+) ----------
-  const flare = new FlarePass(shared, tier >= 3);
-  const fu = flare.mat.uniforms;
-  const removePass = map.addPostPass?.(flare) ?? null;
+  // ---------- shadow (tiers 2+) + ground AO (all tiers) ----------
+  const shadowSize = (t: Tier) => (t >= 3 ? 3072 : 2048);
+  let shadow: SunShadow | null = renderer && tier >= 2 ? createSunShadow(renderer, map.scene, shared, MAP_HALF, shadowSize(tier)) : null;
+  let shadowRenders = 0;
+  const ao = createGroundAO(map.scene, MAP_HALF);
+  shared.uAOTex.value = ao.texture;
+  shared.uAOP.value.set(0, 0.42, MAP_HALF, 0);
+  let aoStamp = "";
+  let aoPending = false;
+  const idle = (cb: () => void) => {
+    const ric = (window as unknown as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+    if (ric) ric(cb, { timeout: 400 });
+    else setTimeout(cb, 60);
+  };
 
   // ---------- state ----------
   const start = readStart(o);
   let mode: DayMode = start.mode;
   let cycle = start.cycle;
-  const st = { hour: start.hour ?? (mode === "auto" ? localHour() : PRESET_HOUR[mode]) };
-  const look = makeLook();
-  const state = { hour: st.hour, day: 0, dusk: 0, lights: 1, flare: 0, sunNdc: [0, 0] as [number, number], vis: false };
+  let scrubbed = start.hour !== null;
+  const hourOf = (m: DayMode) => (m === "auto" ? localHour() : PRESET_HOUR[m]);
+  const st = { hour: start.hour ?? hourOf(mode), p: 0 };
+  st.p = nightAt(st.hour);
+  /** while a DAY / NIGHT tap plays the sweep, p is tweened on its own (not derived from the hour) */
+  let pFree = false;
+  const state = { hour: st.hour, night: st.p, day: 1 - st.p, front: 0, shadow: 0, shadowRenders: 0 };
   const listeners = new Set<() => void>();
-  let snap: DayNightSnapshot = { mode, cycle, hour: st.hour, label: fmt(st.hour) };
+  let snap: DayNightSnapshot = { mode, cycle, scrubbed, hour: st.hour, label: fmt(st.hour), night: st.p };
   const emit = () => {
-    snap = { mode, cycle, hour: norm(st.hour), label: fmt(st.hour) };
+    snap = { mode, cycle, scrubbed, hour: norm(st.hour), label: fmt(st.hour), night: st.p };
     for (const l of listeners) l();
   };
   const persist = () => {
     try {
-      window.localStorage.setItem(KEY, JSON.stringify({ mode, cycle }));
+      window.localStorage.setItem(KEY, JSON.stringify({ mode }));
     } catch {}
   };
 
-  // per-hour sun placement (computed in apply, used per frame)
-  let sunAz = 0;
-  let sunEl = 0;
-  let flareAmt = 0;
-  let moonAmt = 0;
   let cloudMat: THREE.ShaderMaterial | null = null;
   const findClouds = () => {
     if (cloudMat && cloudMat.uniforms.uDark) return cloudMat;
@@ -155,124 +187,87 @@ export function mountDayNight(map: DayNightMap, o: DayNightOptions): DayNightHan
     cloudMat = (m?.material as THREE.ShaderMaterial | undefined) ?? null;
     return cloudMat;
   };
+  const tmpC = new THREE.Color();
+  const lerpInto = (out: THREE.Color, a: THREE.Color, b: THREE.Color, t: number) => out.copy(a).lerp(b, t);
 
-  /** the hour -> every uniform (no allocations) */
+  /** hour + night share -> every uniform (no allocations) */
   const apply = () => {
     const h = norm(st.hour);
-    lookAt(h, look);
-    shared.uDayLight.value.set(look.day, look.dusk, look.lights, look.glow);
+    if (!pFree) st.p = nightAt(h);
+    const p = Math.min(1, Math.max(0, st.p));
+    // the terminator: front position along DIR (whole night = far behind the slab: exactly the neon look)
+    const front = p >= 1 ? SWEEP_NIGHT : -REACH + p * 2 * REACH;
+    shared.uTerm.value.set(DIR.x, DIR.y, front, 40);
+    const warm = dayLight(h, shared.uSunCol.value, shared.uAmbCol.value);
+    shared.uDayLight.value.set(p >= 1 ? 0 : Math.max(0.002, 1 - p), warm, 1, 1);
     lightDir(h, shared.uSunDir.value);
-    shared.uSunCol.value.copy(look.sun);
-    shared.uAmbCol.value.copy(look.amb);
-    shared.uDayGround.value.copy(look.ground);
-    shared.uDayBody.value.copy(look.body);
-    shared.uFogColor.value.copy(look.fog);
-    shared.uRoomTint?.value.copy(look.room);
-    if (map.scene.background instanceof THREE.Color) map.scene.background.copy(look.fog);
-    (skyU.uHaze.value as THREE.Color).copy(look.fog);
-    (skyU.uDeep.value as THREE.Color).copy(look.deep);
-    (skyU.uGlowCol.value as THREE.Color).copy(look.glowCol);
-    (fu.uGrade.value as THREE.Color).copy(look.grade);
-    fu.uExposure.value = look.exposure;
-    fu.uDusk.value = look.dusk;
-    (fu.uHaze.value as THREE.Vector4).set(look.haze.r, look.haze.g, look.haze.b, look.hazeK);
-    // CSS hook (HUD scrims / ink by day): the dominant look
-    const tag = look.day > 0.8 ? "day" : look.dusk > 0.45 ? "dusk" : "night";
-    if (document.documentElement.dataset.holoTime !== tag) document.documentElement.dataset.holoTime = tag;
-    sunAz = sunAzimuth(h);
-    sunEl = sunElevation(h);
-    flareAmt = look.flare * THREE.MathUtils.smoothstep(sunEl, -2, 6);
-    moonAmt = look.moon;
+    shared.uDayGround.value.copy(DAY_MAT.ground);
+    shared.uDayBody.value.copy(DAY_MAT.body);
+    // global air: the paper haze turns into the night void over the middle of the sweep
+    const g = THREE.MathUtils.smoothstep(p, 0.15, 0.85);
+    lerpInto(shared.uFogColor.value, DAY_MAT.fog, NIGHT_MAT.fog, g);
+    if (map.scene.background instanceof THREE.Color) map.scene.background.copy(shared.uFogColor.value);
+    (skyU.uHaze.value as THREE.Color).copy(shared.uFogColor.value);
+    lerpInto(skyU.uDeep.value as THREE.Color, DAY_MAT.deep, NIGHT_MAT.deep, g);
+    (skyU.uAmt.value as THREE.Vector4).z = g;
+    if (shared.uRoomTint) lerpInto(shared.uRoomTint.value, DAY_MAT.room, NIGHT_MAT.room, g);
     const cm = findClouds();
     if (cm) {
       const u = cm.uniforms;
-      (u.uDark.value as THREE.Color).copy(look.cDark);
-      (u.uMid.value as THREE.Color).copy(look.cMid);
-      (u.uRim.value as THREE.Color).copy(look.cRim);
-      (u.uUnder.value as THREE.Color).copy(look.cUnder);
-      (u.uSun.value as THREE.Color).copy(look.cSun);
+      lerpInto(u.uDark.value as THREE.Color, DAY_MAT.cDark, NIGHT_MAT.cDark, g);
+      lerpInto(u.uMid.value as THREE.Color, DAY_MAT.cMid, NIGHT_MAT.cMid, g);
+      lerpInto(u.uRim.value as THREE.Color, DAY_MAT.cRim, NIGHT_MAT.cRim, g);
+      lerpInto(u.uUnder.value as THREE.Color, DAY_MAT.cUnder, NIGHT_MAT.cUnder, g);
+      lerpInto(u.uSun.value as THREE.Color, DAY_MAT.cSun, NIGHT_MAT.cSun, g);
     }
+    // CSS hook (HUD ink / scrims): the dominant look
+    const tag = p < 0.5 ? "day" : "night";
+    if (document.documentElement.dataset.holoTime !== tag) document.documentElement.dataset.holoTime = tag;
     state.hour = h;
-    state.day = look.day;
-    state.dusk = look.dusk;
-    state.lights = look.lights;
+    state.night = p;
+    state.day = 1 - p;
+    state.front = front;
+    // the HUD (clock + scrubber) follows a running sweep in coarse steps
+    if (Math.abs(h - snap.hour) > 0.12 || Math.abs(p - snap.night) > 0.12) emit();
     map.requestRender();
   };
+  void tmpC;
 
-  // ---------- per frame: where the sun / moon sit on screen ----------
-  const sunNdc = fu.uSun.value as THREE.Vector2;
-  const moonNdc = fu.uMoon.value as THREE.Vector2;
-  const fl = fu.uFlare.value as THREE.Vector4;
-  const skyAmt = skyU.uAmt.value as THREE.Vector4;
-  /** screen x from the azimuth relative to the view (the sun keeps to the upper left at the default heading); front 0..1 */
-  const place = (az: number, e: Float32Array | number[], out: THREE.Vector2, ndcY: number) => {
-    // camera right + forward on the ground plane (matrixWorld columns 0 and 2)
-    let rx = e[0];
-    let rz = e[2];
-    let fx = -e[8];
-    let fz = -e[10];
-    const rl = Math.hypot(rx, rz) || 1;
-    const fll = Math.hypot(fx, fz) || 1;
-    rx /= rl;
-    rz /= rl;
-    fx /= fll;
-    fz /= fll;
-    const sx = Math.sin(az * D2R);
-    const sz = -Math.cos(az * D2R);
-    const sinYaw = sx * rx + sz * rz;
-    const cosYaw = sx * fx + sz * fz;
-    out.set(sinYaw * 0.64, ndcY);
-    return THREE.MathUtils.smoothstep(cosYaw, -0.2, 0.3);
-  };
+  // ---------- per frame: sky matrices, shadow on demand, AO bake when the casters change ----------
   let W = 1;
   let H = 1;
-  let holeX = -1;
-  let holeY = -1;
-  const rootStyle = document.documentElement.style;
+  let frameNo = 0;
   const offFrame = map.onFrame(() => {
     const cam = map.camera() as THREE.PerspectiveCamera;
-    const canvas = (map as unknown as { renderer?: THREE.WebGLRenderer }).renderer?.domElement;
+    const canvas = renderer?.domElement;
     if (canvas) {
       W = canvas.clientWidth || W;
       H = canvas.clientHeight || H;
     }
     sky.sync(cam, W, H);
-    const e = cam.matrixWorld.elements;
-    const fs = place(sunAz, e, sunNdc, 0.56 + 0.56 * THREE.MathUtils.clamp(sunEl / 47, 0, 1));
-    const fm = place(-38, e, moonNdc, 0.7);
-    const sA = flareAmt * fs;
-    const mA = moonAmt * fm;
-    fl.set(sA, mA, tier >= 3 ? 1 : 0, W / Math.max(1, H));
-    (fu.uTap.value as THREE.Vector2).set(14 / Math.max(1, W), 14 / Math.max(1, H));
-    (fu.uInvProj.value as THREE.Matrix4).copy(cam.projectionMatrixInverse);
-    (fu.uCamWorld.value as THREE.Matrix4).copy(cam.matrixWorld);
-    (fu.uCamPos.value as THREE.Vector3).setFromMatrixPosition(cam.matrixWorld);
-    // haze distance scale: ~2.5x the distance to the ground point at the screen centre
-    const camY = e[13];
-    const fy = -e[9];
-    fu.uHazeD.value = Math.max(300, (fy < -0.05 ? camY / -fy : camY * 3) * 2.5);
-    // far views (above the clouds) get much less sun haze: no warm wash over the whole slab / cloud layer
-    (fu.uHaze.value as THREE.Vector4).w = look.hazeK * (1 - 0.65 * THREE.MathUtils.smoothstep(camY, 1300, 2800));
-    // a hole in the DOM vignette (.city-vignette) where the sun / moon sits, so the disc is never dimmed
-    const lx = sA >= mA ? sunNdc.x : moonNdc.x;
-    const ly = sA >= mA ? sunNdc.y : moonNdc.y;
-    const hx = Math.round((lx * 0.5 + 0.5) * W);
-    const hy = Math.round((0.5 - ly * 0.5) * H);
-    if (hx !== holeX || hy !== holeY) {
-      holeX = hx;
-      holeY = hy;
-      rootStyle.setProperty("--dn-sun-x", `${hx}px`);
-      rootStyle.setProperty("--dn-sun-y", `${hy}px`);
+    if (shadow) {
+      const active = st.p < 1;
+      if (shadow.update(shared.uSunDir.value, active)) {
+        shadowRenders++;
+        map.requestRender();
+      }
     }
-    const gradeOn = look.hazeK > 0.002 || look.exposure !== 1 || look.grade.r !== 1 || look.grade.g !== 1 || look.grade.b !== 1;
-    flare.enabled = sA > 0.002 || mA > 0.002 || gradeOn;
-    skyU.uSun.value.copy(sunNdc);
-    skyU.uMoon.value.copy(moonNdc);
-    skyAmt.set(Math.min(1, look.flare * 1.4) * THREE.MathUtils.smoothstep(sunEl, -3, 4) * fs, mA, look.stars, skyAmt.w);
-    state.flare = sA;
-    state.sunNdc[0] = sunNdc.x;
-    state.sunNdc[1] = sunNdc.y;
-    state.vis = flare.enabled;
+    state.shadow = (shared.uShadowP?.value as THREE.Vector4 | undefined)?.x ?? 0;
+    state.shadowRenders = shadowRenders;
+    if ((++frameNo & 31) === 0 && !aoPending) {
+      const s = ao.stamp();
+      if (s !== aoStamp) {
+        aoPending = true;
+        idle(() => {
+          aoPending = false;
+          aoStamp = ao.stamp();
+          if (ao.bake()) {
+            shared.uAOP.value.x = 1;
+            map.requestRender();
+          }
+        });
+      }
+    }
   });
 
   // ---------- transitions ----------
@@ -281,30 +276,38 @@ export function mountDayNight(map: DayNightMap, o: DayNightOptions): DayNightHan
   const endTween = () => {
     tween?.kill();
     tween = null;
+    pFree = false;
     if (tweenAnim) {
       tweenAnim = false;
       map.setAnimating(false);
     }
   };
+  /** tween the hour (shortest way round) and play the sweep between the two night shares */
   const goTo = (h: number, ms: number) => {
     endTween();
     const from = st.hour;
     let d = norm(h) - norm(from);
     if (d > 12) d -= 24;
     if (d < -12) d += 24;
-    if (reduced || ms <= 0 || Math.abs(d) < 1e-3) {
+    const p0 = st.p;
+    const p1 = nightAt(h);
+    if (reduced || ms <= 0 || (Math.abs(d) < 1e-3 && Math.abs(p1 - p0) < 1e-3)) {
       st.hour = norm(from + d);
       apply();
       emit();
       return;
     }
     st.hour = norm(from);
+    const sweep = Math.abs(p1 - p0) > 1e-3;
+    pFree = true;
     tweenAnim = true;
     map.setAnimating(true);
+    const dur = (sweep ? Math.max(ms, SWEEP_MS * Math.abs(p1 - p0)) : ms) / 1000;
     tween = gsap.to(st, {
       hour: st.hour + d,
-      duration: ms / 1000,
-      ease: "power2.inOut",
+      p: p1,
+      duration: dur,
+      ease: sweep ? "sine.inOut" : "power2.inOut",
       onUpdate: apply,
       onComplete: () => {
         st.hour = norm(st.hour);
@@ -321,10 +324,10 @@ export function mountDayNight(map: DayNightMap, o: DayNightOptions): DayNightHan
   const syncAuto = () => {
     if (autoTimer) clearInterval(autoTimer);
     autoTimer = null;
-    if (mode === "auto" && !cycle && start.hour === null) autoTimer = setInterval(() => goTo(localHour(), 3000), 60_000);
+    if (mode === "auto" && !cycle && !scrubbed) autoTimer = setInterval(() => goTo(localHour(), 2000), 60_000);
   };
 
-  // CYCLE: the whole day in CYCLE_S seconds (continuous frames while it runs)
+  // CYCLE (?time=cycle): the whole day in CYCLE_S seconds (continuous frames while it runs)
   let cycleAnim = false;
   let lastEmit = -1;
   const offCycle = map.onFrame((dt) => {
@@ -355,37 +358,42 @@ export function mountDayNight(map: DayNightMap, o: DayNightOptions): DayNightHan
     setMode: (m, opt) => {
       mode = m;
       cycle = false;
-      start.hour = null;
+      scrubbed = false;
       syncCycle();
       syncAuto();
       persist();
-      goTo(m === "auto" ? localHour() : PRESET_HOUR[m], opt?.instant ? 0 : 2400);
+      goTo(hourOf(m), opt?.instant ? 0 : SWEEP_MS);
     },
     setHour: (h, opt) => {
       mode = "auto";
       cycle = false;
-      start.hour = norm(h);
+      scrubbed = true;
       syncCycle();
       syncAuto();
       goTo(h, opt?.instant ? 0 : opt?.ms ?? 2000);
     },
     setCycle: (on) => {
       cycle = on;
+      scrubbed = false;
       if (on) {
         mode = "auto";
         endTween();
       }
-      start.hour = null;
       syncCycle();
       syncAuto();
-      persist();
-      if (!on) goTo(localHour(), 2400);
+      if (!on) goTo(localHour(), SWEEP_MS);
       else emit();
     },
     setTier: (t) => {
       tier = t;
       sky.setLow(t <= 1);
-      flare.setRays(t >= 3);
+      if (t >= 2 && renderer) {
+        if (!shadow) shadow = createSunShadow(renderer, map.scene, shared, MAP_HALF, shadowSize(t));
+        else shadow.setSize(shadowSize(t));
+      } else if (shadow) {
+        shadow.dispose();
+        shadow = null;
+      }
       map.requestRender();
     },
     snapshot: () => snap,
@@ -401,17 +409,19 @@ export function mountDayNight(map: DayNightMap, o: DayNightOptions): DayNightHan
       cycleAnim = false;
       offFrame();
       offCycle();
-      removePass?.();
-      flare.dispose();
+      shadow?.dispose();
+      shadow = null;
+      shared.uAOP.value.x = 0;
+      shared.uAOTex.value = null;
+      ao.dispose();
       map.scene.remove(sky.mesh);
       sky.dispose();
       // back to the original night look
-      shared.uDayLight.value.set(NIGHT.day, NIGHT.dusk, NIGHT.lights, NIGHT.glow);
+      shared.uDayLight.value.set(0, 0, 1, 1);
+      shared.uTerm.value.set(DIR.x, DIR.y, SWEEP_NIGHT, 40);
       shared.uFogColor.value.set(CITY_HEX.void);
       shared.uRoomTint?.value.setRGB(1, 1, 1);
       delete document.documentElement.dataset.holoTime;
-      rootStyle.removeProperty("--dn-sun-x");
-      rootStyle.removeProperty("--dn-sun-y");
       listeners.clear();
     },
   };

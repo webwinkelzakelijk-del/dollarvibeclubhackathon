@@ -250,7 +250,11 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     },
     vertexShader: ROAD_VERT,
     fragmentShader: ROAD_FRAG.replace(/}\s*$/, "  #include <colorspace_fragment>\n}\n"),
-    blending: THREE.AdditiveBlending,
+    // D-1: premultiplied (src + dst * (1 - a)): alpha 0 = the additive night light, alpha > 0 = day ink lines
+    blending: THREE.CustomBlending,
+    blendEquation: THREE.AddEquation,
+    blendSrc: THREE.OneFactor,
+    blendDst: THREE.OneMinusSrcAlphaFactor,
     depthWrite: false,
     transparent: true,
     side: THREE.DoubleSide,
@@ -672,11 +676,11 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
       bloom.strength = (0.22 + 0.48 * far) * (1 - 0.7 * flyW);
       bloom.radius = 0.3 + 0.2 * far;
       bloom.threshold = 0.32 - 0.14 * far;
-      // C-10: by day the lit city is bright on its own: only real emissives may bloom (no white blow-out)
+      // D-1: by day the white maquette must never bloom (no white blow-out): threshold above the cream, less glow
       const day = shared.uDayLight.value.x;
       if (day > 0) {
-        bloom.strength *= 1 - 0.6 * day;
-        bloom.threshold += 0.5 * day;
+        bloom.strength *= 1 - 0.75 * day;
+        bloom.threshold += 0.72 * day;
       }
     }
     roadMat.uniforms.uWidthScale.value = 0.38 + 0.62 * sstep(Math.log(200), Math.log(1400), Math.log(cam.cur.dist));
