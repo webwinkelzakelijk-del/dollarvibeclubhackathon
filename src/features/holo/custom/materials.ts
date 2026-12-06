@@ -267,8 +267,8 @@ export function makeAtlasMaterial(map: THREE.Texture, L: LightUniforms): THREE.S
       }`,
     transparent: true,
     polygonOffset: true,
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -2,
+    polygonOffsetFactor: -4,
+    polygonOffsetUnits: -8,
   });
 }
 

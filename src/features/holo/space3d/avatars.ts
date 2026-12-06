@@ -189,6 +189,9 @@ export class Avatars {
     }
   }
 
+  /** 0..1: shrinks the local avatar away (screen close-ups: it would stand between the camera and the board) */
+  selfHide = 0;
+
   /** ease remotes, bob walkers, write the instance matrices */
   update(dt: number, t: number) {
     const n = this.list.length;
@@ -215,7 +218,8 @@ export class Avatars {
       this.p.set(a.x, bob + (a.seatY - 0.38) * a.sit, a.z);
       this.e.set(0.08 * a.speed, a.heading, Math.sin(a.phase) * 0.04 * a.speed);
       this.q.setFromEuler(this.e);
-      this.s.set(1, breathe * (1 - 0.2 * a.sit), 1);
+      const vis = a.self ? Math.max(0.0001, 1 - this.selfHide) : 1;
+      this.s.set(vis, breathe * (1 - 0.2 * a.sit) * vis, vis);
       this.m.compose(this.p, this.q, this.s);
       this.body.setMatrixAt(i, this.m);
       this.body.setColorAt(i, a.color);

@@ -821,9 +821,10 @@ export function withSpace<B extends SpaceBlocks>(blocks: B, map: SpaceMap, opts:
     }
     const tSec = map.timeUniform?.value ?? now / 1000;
     custom?.tick(tSec);
+    avatars.selfHide = smooth(viewW);
     avatars.update(dt, tSec);
     selfRing.position.set(self.x, 0.025, self.z);
-    selfRing.visible = !self.seat;
+    selfRing.visible = !self.seat && viewW < 0.5;
     if ((phase as Phase) !== "off") {
       fillTags();
       fillSpots();

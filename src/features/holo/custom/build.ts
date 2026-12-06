@@ -482,7 +482,7 @@ export function buildBrandSpace(initial: BrandSpaceSpec, opts: BrandSpaceOptions
       if (meta.media && d.slot && planes.length < CELLS) {
         const sl = d.slot;
         S.makeRotationFromEuler(new THREE.Euler(sl.rx ?? 0, sl.ry ?? 0, 0, "YXZ")).setPosition(sl.p[0], sl.p[1], sl.p[2]).premultiply(M);
-        const z = 0.006;
+        const z = 0.03 + planes.length * 0.003; // clear of the panel face + staggered, so neighbouring boards never share a depth
         const corners = [new THREE.Vector3(-sl.w / 2, -sl.h / 2, z), new THREE.Vector3(sl.w / 2, -sl.h / 2, z), new THREE.Vector3(sl.w / 2, sl.h / 2, z), new THREE.Vector3(-sl.w / 2, sl.h / 2, z)].map((v) => v.applyMatrix4(S));
         planes.push({ n: wallN, corners, aspect: sl.w / sl.h, content: { t: "media", media: it.media, name: spec.name || opts.name, brand: brandHex, kind: it.kind, downloads: opts.downloads }, itemId: it.id });
         const normal = new THREE.Vector3().subVectors(corners[1], corners[0]).cross(new THREE.Vector3().subVectors(corners[3], corners[0])).normalize();
