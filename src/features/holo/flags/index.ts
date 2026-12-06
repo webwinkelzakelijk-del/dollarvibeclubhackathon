@@ -185,6 +185,14 @@ export function mountFlags(layerRoot: THREE.Object3D, opts: FlagsOptions): Flags
   const sunU = (shared.uSunDir as THREE.IUniform<THREE.Vector3> | undefined) ?? { value: new THREE.Vector3(-0.55, 0.7, -0.45).normalize() };
   const cloudWind = shared.uCloudWind as THREE.IUniform<THREE.Vector4> | undefined;
 
+  /** every frame the flags ask for goes through here (probe: stats().renders / lastRenderWhy) */
+  let inFrame = false;
+  const rr = () => {
+    if (inFrame) return; // placing inside a frame the map is drawing anyway: it shows in this very frame
+    dbg.renders++;
+    dbg.lastRenderAt = Math.round(now());
+    map.requestRender();
+  };
   const root = new THREE.Group();
   root.name = "holo-flags";
   layerRoot.add(root);
@@ -350,7 +358,7 @@ export function mountFlags(layerRoot: THREE.Object3D, opts: FlagsOptions): Flags
     });
     drawFlagAtlas(atlasCanvas, items, rows);
     atlasTex.needsUpdate = true;
-    map.requestRender();
+    rr();
   }
   function loadLogos() {
     if (typeof Image === "undefined") return;
@@ -522,7 +530,7 @@ export function mountFlags(layerRoot: THREE.Object3D, opts: FlagsOptions): Flags
     return grow(r, 2);
   }
 
-  const dbg = { places: 0, writes: 0, fades: 0, hoverTicks: 0 };
+  const dbg = { places: 0, inFramePlaces: 0, writes: 0, fades: 0, hoverTicks: 0, renders: 0, lastRenderAt: 0 };
   function place() {
     dbg.places++;
     if (!flags.length) return;
@@ -595,6 +603,12 @@ export function mountFlags(layerRoot: THREE.Object3D, opts: FlagsOptions): Flags
     // render on demand: ask for a frame only when the placement actually changed (no settle -> render -> settle loop)
     if (changed || !placedOnce) writeAll();
     placedOnce = true;
+    // remember the pose this placement was made for
+    const pm = map.camera().matrixWorld.elements;
+    for (let k = 0; k < 16; k++) placedPose[k] = pm[k];
+    placedPose[16] = vpW;
+    poseDirty = false;
+    lastPlaceT = now();
     startFade();
   }
   let placedOnce = false;
@@ -661,7 +675,7 @@ export function mountFlags(layerRoot: THREE.Object3D, opts: FlagsOptions): Flags
     dbg.writes++;
     for (const f of flags) writeOne(f);
     aPole.needsUpdate = aFlag.needsUpdate = aBase.needsUpdate = aPoleV.needsUpdate = true;
-    map.requestRender();
+    rr();
   }
 
   /* ---------------------------------------------------------------- fades (eased, frames only while they run) */
@@ -676,14 +690,14 @@ export function mountFlags(layerRoot: THREE.Object3D, opts: FlagsOptions): Flags
         writeOne(f);
       }
       aFlag.needsUpdate = aPoleV.needsUpdate = true;
-      map.requestRender();
+      rr();
       return;
     }
     // tiers 2+: the map's ambient loop (30 fps) already runs every frame callback, so the fade rides on it and
     // never asks for full-rate frames of its own
     fading = true;
     dbg.fades++;
-    map.requestRender();
+    rr();
   }
 
   /* ---------------------------------------------------------------- per frame */
@@ -697,13 +711,13 @@ export function mountFlags(layerRoot: THREE.Object3D, opts: FlagsOptions): Flags
     if (Math.abs(vis.value - visTo) > 0.001) {
       vis.value += (visTo - vis.value) * (1 - Math.exp(-10 * dt));
       if (Math.abs(vis.value - visTo) < 0.01) vis.value = visTo;
-      map.requestRender();
+      rr();
     }
     if (inRoom !== roomHidden) {
       roomHidden = inRoom;
       if (!inRoom) poseDirty = true;
     }
-    watchPose();
+    watchPose(true);
     // wind direction eases towards the camera-relative target (a gentle wind shift, never a snap)
     const k = 1 - Math.exp(-3 * dt);
     const wx = wind.value.x + (windTo.x - wind.value.x) * k, wz = wind.value.y + (windTo.y - wind.value.y) * k;
@@ -752,17 +766,37 @@ export function mountFlags(layerRoot: THREE.Object3D, opts: FlagsOptions): Flags
   let lastMove = 0;
   let poseDirty = true;
   let poseTimer: ReturnType<typeof setTimeout> | null = null;
+  /** pose difference that matters on screen: rotation terms > 3e-4, position > 3e-4 x camera height (sub-pixel
+   *  easing tails of a stopping camera count as "still", so the final placement lands in the camera's last frame) */
+  function poseDiff(ref: Float32Array, m: ArrayLike<number>): boolean {
+    const tol = Math.max(50, Math.abs(m[13])) * 3e-4;
+    for (let i = 0; i < 16; i++) if (!(Math.abs(ref[i] - m[i]) <= (i >= 12 && i <= 14 ? tol : 3e-4))) return true;
+    return false;
+  }
   function poseMoved(ref: Float32Array): boolean {
     const m = map.camera().matrixWorld.elements;
-    let moved = false;
-    for (let i = 0; i < 16; i++) {
-      if (Math.abs(ref[i] - m[i]) > 1e-3) moved = true;
-      ref[i] = m[i];
-    }
+    const moved = poseDiff(ref, m);
+    for (let i = 0; i < 16; i++) ref[i] = m[i];
     return moved;
   }
-  function watchPose() {
+  let lastPlaceT = 0;
+  function differsFromPlaced(): boolean {
+    return poseDiff(placedPose, map.camera().matrixWorld.elements) || placedPose[16] !== opts.viewport().width;
+  }
+  /** settled event / frame: note movement; a frame with a still camera places right away, INSIDE that frame (no
+   *  extra render); the timer is the fallback for a camera that stopped on its very last frame */
+  function watchPose(frame = false) {
     if (poseMoved(framePose)) lastMove = now();
+    else if (frame && !blocks.focused && (poseDirty || (now() - lastPlaceT > 150 && differsFromPlaced()) || (reveal.value < 0.999 && now() - lastPlaceT > 300))) {
+      // the entry reveal grows the buildings while the camera stands still: follow it every ~300 ms
+      inFrame = true;
+      dbg.inFramePlaces++;
+      try {
+        place();
+      } finally {
+        inFrame = false;
+      }
+    }
     if (!poseTimer) poseTimer = setTimeout(checkPose, 160);
   }
   function checkPose() {
@@ -773,11 +807,7 @@ export function mountFlags(layerRoot: THREE.Object3D, opts: FlagsOptions): Flags
       return;
     }
     if (blocks.focused) return; // hidden anyway; re-placed when the room view closes
-    const vw = opts.viewport().width;
-    const moved = poseMoved(placedPose) || placedPose[16] !== vw;
-    placedPose[16] = vw;
-    if (!moved && !poseDirty) return;
-    poseDirty = false;
+    if (!poseDirty && !differsFromPlaced()) return;
     place();
   }
   const offCam = map.onCamera((s) => {
@@ -805,7 +835,7 @@ export function mountFlags(layerRoot: THREE.Object3D, opts: FlagsOptions): Flags
       }
       if (moving) {
         aPole.needsUpdate = aBase.needsUpdate = true;
-        map.requestRender();
+        rr();
       }
       if (++n > 40 && !moving) {
         clearInterval(hoverTimer!);
@@ -818,10 +848,9 @@ export function mountFlags(layerRoot: THREE.Object3D, opts: FlagsOptions): Flags
   windTarget();
   wind.value.set(windTo.x, windTo.y, 1, 0);
   // first placement once the camera has a pose
-  // first placement + two re-checks while the map finishes its entry (each renders only if something changed)
+  // first placement; the entry reveal is then followed inside its own frames (watchPose)
   const firstT = setTimeout(() => !disposed && place(), 120);
-  const firstT2 = setTimeout(() => !disposed && !blocks.focused && place(), 1200);
-  const firstT3 = setTimeout(() => !disposed && !blocks.focused && place(), 3000);
+
 
   const handle: FlagsHandle = {
     update(rooms) {
@@ -906,6 +935,8 @@ export function mountFlags(layerRoot: THREE.Object3D, opts: FlagsOptions): Flags
         faded: flags.filter((f) => f.alpha > 0.01 && f.alpha < 0.99).length,
         sim: simOwner.filter(Boolean).length,
         drawCalls: flags.length ? 2 : 0,
+        /** GPU estimate of the flags' own textures: face atlas (+ mips) and the cloth float texture, MB */
+        texMB: Math.round((((atlasCanvas?.width ?? 0) * (atlasCanvas?.height ?? 0) * 4 * 4) / 3 + simData.byteLength) / 104857.6) / 10,
         ...dbg,
         fading,
       };
@@ -913,8 +944,7 @@ export function mountFlags(layerRoot: THREE.Object3D, opts: FlagsOptions): Flags
     dispose() {
       disposed = true;
       clearTimeout(firstT);
-      clearTimeout(firstT2);
-      clearTimeout(firstT3);
+
       if (poseTimer) clearTimeout(poseTimer);
       if (hoverTimer) clearInterval(hoverTimer);
       offFrame();

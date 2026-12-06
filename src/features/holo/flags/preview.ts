@@ -6,7 +6,11 @@
 import * as THREE from "three";
 import { CLOTH_FRAG, CLOTH_VERT, POLE_FRAG, POLE_VERT } from "./shaders";
 import { Cloth, NP } from "./cloth";
-import { FACE_H, FACE_W, HEM_U, drawFace } from "./atlas";
+import { HEM_U, drawFace } from "./atlas";
+
+/** the dashboard preview is big on screen: its single face is drawn at 2x the city atlas cell */
+const FACE_W = 640;
+const FACE_H = 400;
 import { clothGeometry, poleGeometry } from "./index";
 import type { ResolvedFlag } from "./palette";
 

@@ -1,5 +1,6 @@
 // FLAGS render-on-demand check: frames drawn per second with nothing moving (home view and a close-up), flags on
-// vs ?flags=0, at a quality. Must be 0 on low (no ambient loop).   BASE_URL=... [QUALITY=low] node e2e/flag-idle.mjs
+// vs ?flags=0, at a quality, over 6 s from 4 s after ready. Low: must be 0 (no ambient loop); other tiers: no more
+// than the same page without flags (the ambient loop).   BASE_URL=... [QUALITY=low] node e2e/flag-idle.mjs
 import { chromium } from "@playwright/test";
 const BASE = process.env.BASE_URL ?? "http://localhost:3701";
 const Q = process.env.QUALITY ?? "low";
@@ -16,9 +17,9 @@ for (const flags of ["1", "0"]) {
     await page.mouse.move(5, 450); // pointer off the buildings (no hover)
     await page.waitForTimeout(4000);
     const f0 = await page.evaluate(() => window.__vt3d.stats.frames);
-    await page.waitForTimeout(3000);
+    await page.waitForTimeout(6000);
     const f1 = await page.evaluate(() => window.__vt3d.stats.frames);
-    return Math.round(((f1 - f0) / 3) * 10) / 10;
+    return Math.round(((f1 - f0) / 6) * 10) / 10;
   };
   const r = { home: await idle() };
   if (flags === "1") {
@@ -27,9 +28,12 @@ for (const flags of ["1", "0"]) {
     r.close = await idle();
   }
   out[`flags=${flags}`] = r;
-  if (Q === "low" && flags === "1" && (r.home > 0 || r.close > 0)) bad = true;
   await ctx.close();
 }
+// low: no frames at all while idle (close-up included), and never more than the same page without flags
+const on = out["flags=1"], off = out["flags=0"];
+if (Q === "low" && (on.home > 0 || on.close > 0)) bad = true;
+if (on.home > off.home + (Q === "low" ? 0 : 1.5)) bad = true;
 await browser.close();
 console.log(`idle fps at quality=${Q}:`, JSON.stringify(out));
 process.exit(bad ? 1 : 0);
