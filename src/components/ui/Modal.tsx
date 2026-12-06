@@ -41,14 +41,14 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={labelledBy}
         className={cx(
-          "vt-fade-up vt-ink-strong relative max-h-[92dvh] w-full overflow-y-auto rounded-t-[3px] bg-[#0A1733] outline-none sm:max-w-md sm:rounded-[3px]",
+          "vt-fade-up vt-ink-strong relative max-h-[92dvh] w-full overflow-y-auto rounded-t-[3px] bg-[#171D26] outline-none sm:max-w-md sm:rounded-[3px]",
           className,
         )}
       >
         <button
           type="button"
           onClick={onClose}
-          className="absolute right-3 top-3 z-10 grid h-8 w-8 place-items-center rounded-full text-[#DCE6FF]/60 hover:bg-[#DCE6FF]/10 hover:text-[#DCE6FF]"
+          className="absolute right-3 top-3 z-10 grid h-8 w-8 place-items-center rounded-full text-[#F4F1E9]/60 hover:bg-[#F4F1E9]/10 hover:text-[#F4F1E9]"
           aria-label="Close"
         >
           <svg viewBox="0 0 16 16" className="h-4 w-4" aria-hidden>

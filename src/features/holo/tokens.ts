@@ -6,36 +6,61 @@
  *   import { HOLO, HOLO_HEX, HOLO_MOTION } from "@/features/holo/tokens";
  */
 
+/**
+ * THE BRIEF PALETTE (DollarVibeClub brief, page 8). Five colours, nothing else; derived tints
+ * (opacity / darker / lighter of these five) are allowed, other hues are not.
+ *   Canvas         #10151D  backgrounds, ground, panels
+ *   Outline        #F4F1E9  building edges, text, HUD lines, buttons
+ *   Signs          #F2C06B  brand signs, owner names, premium
+ *   Active screens #72C6BD  glow: roads, traffic, live, hover, kinetic pass
+ *   Shadows        #566675  ordinary buildings, grid, secondary
+ */
+export const BRIEF = {
+  canvas: "#10151D",
+  outline: "#F4F1E9",
+  signs: "#F2C06B",
+  active: "#72C6BD",
+  shadows: "#566675",
+} as const;
+
 export const HOLO = {
-  bg: "#020814", // page / void
-  deep: "#04112A", // terrain base, deep panels
-  panel: "rgba(14,24,48,0.72)", // glass panel fill (+ backdrop-blur 14px)
-  panelSolid: "#0E1830", // panel fill when blur is unavailable / on animated elements
-  line: "rgba(120,170,255,0.18)", // 1px hairlines
-  lineStrong: "rgba(120,170,255,0.38)", // hover / active hairline
-  glow: "#2F8BFF", // primary emissive (roads, blocks)
-  glow2: "#5FB6FF", // secondary emissive (highlights, light pools)
-  ice: "#DCE6FF", // text + primary buttons
-  dim: "#6E7FA6", // secondary text
-  gold: "#F2C06B", // Vibe Tribe premium / sponsor only
-  teal: "#72C6BD", // online / live
-  danger: "#FF6B7A", // errors (sparingly)
+  ...BRIEF,
+  bg: "#10151D", // page / void (Canvas)
+  deep: "#0C1017", // terrain base, deep panels (Canvas, darker)
+  panel: "rgba(16,21,29,0.78)", // glass panel fill (+ backdrop-blur 14px) (Canvas)
+  panelSolid: "#1A2029", // panel fill when blur is unavailable / on animated elements (Canvas, lighter)
+  line: "rgba(244,241,233,0.16)", // 1px hairlines (Outline)
+  lineStrong: "rgba(244,241,233,0.4)", // hover / active hairline (Outline)
+  glow: "#72C6BD", // primary emissive: roads, traffic, live, hover (Active screens)
+  glow2: "#9FD8D1", // secondary emissive highlight (Active screens, lighter)
+  ice: "#F4F1E9", // text + primary buttons + building edges (Outline)
+  dim: "#8593A1", // secondary TEXT (Shadows, lightened to pass AA 4.5:1 on Canvas: 5.6:1)
+  shadow: "#566675", // ordinary buildings, grid, secondary strokes (Shadows; not for small text: 3.1:1)
+  gold: "#F2C06B", // brand signs, owner names, premium (Signs)
+  teal: "#72C6BD", // online / live (Active screens)
+  danger: "#F2C06B", // errors: Signs + an explicit label (no other hues in the brief)
 } as const;
 
 export type HoloColor = keyof typeof HOLO;
 
 /** Same palette as 0xRRGGBB numbers for three.js materials (opaque colours only). */
 export const HOLO_HEX = {
-  bg: 0x020814,
-  deep: 0x04112a,
-  panelSolid: 0x0e1830,
-  glow: 0x2f8bff,
-  glow2: 0x5fb6ff,
-  ice: 0xdce6ff,
-  dim: 0x6e7fa6,
+  canvas: 0x10151d,
+  outline: 0xf4f1e9,
+  signs: 0xf2c06b,
+  active: 0x72c6bd,
+  shadows: 0x566675,
+  bg: 0x10151d,
+  deep: 0x0c1017,
+  panelSolid: 0x1a2029,
+  glow: 0x72c6bd,
+  glow2: 0x9fd8d1,
+  ice: 0xf4f1e9,
+  dim: 0x8593a1,
+  shadow: 0x566675,
   gold: 0xf2c06b,
   teal: 0x72c6bd,
-  danger: 0xff6b7a,
+  danger: 0xf2c06b,
 } as const;
 
 /** Geometry of the HUD language. */

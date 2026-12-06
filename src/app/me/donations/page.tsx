@@ -197,7 +197,7 @@ export default async function DonationsPage() {
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
             <tbody>
               {h.ledger.map((l) => (
-                <tr key={l.id} style={{ borderTop: "1px solid rgba(220,230,255,.1)" }}>
+                <tr key={l.id} style={{ borderTop: "1px solid rgba(244,241,233,.1)" }}>
                   <td style={{ padding: "7px 0" }}>{KIND[l.kind] ?? l.kind}</td>
                   <td className="vtc-muted">{date(l.createdAt)}</td>
                   <td style={{ textAlign: "right", fontWeight: 700, color: l.delta > 0 ? "var(--vtc-screen)" : "var(--vtc-line)" }}>

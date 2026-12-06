@@ -7,17 +7,17 @@ import { AGENT_ENDPOINTS } from "./endpoints";
 
 function RouteCard({ n, title, accent, icon, children }: { n: string; title: string; accent: string; icon: ReactNode; children: ReactNode }) {
   return (
-    <section className="flex min-w-0 flex-col rounded-[3px] border border-[#DCE6FF]/12 bg-[#030B1C]/50 p-4 sm:p-5">
+    <section className="flex min-w-0 flex-col rounded-[3px] border border-[#F4F1E9]/12 bg-[#0C1017]/50 p-4 sm:p-5">
       <div className="flex items-center gap-3">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[2px] border-[1.5px]" style={{ borderColor: accent, color: accent }}>
           {icon}
         </span>
         <div>
-          <p className="hp-label text-[#DCE6FF]/45">Route {n}</p>
+          <p className="hp-label text-[#F4F1E9]/45">Route {n}</p>
           <h4 className="font-semibold leading-tight">{title}</h4>
         </div>
       </div>
-      <div className="mt-3 flex flex-1 flex-col gap-3 text-[13px] text-[#DCE6FF]/65">{children}</div>
+      <div className="mt-3 flex flex-1 flex-col gap-3 text-[13px] text-[#F4F1E9]/65">{children}</div>
     </section>
   );
 }
@@ -59,7 +59,7 @@ export function BuildRoutes({ origin, locked }: { origin: string; locked: boolea
         <RouteCard
           n="2"
           title="POST with your API key"
-          accent="#5FB6FF"
+          accent="#9FD8D1"
           icon={
             <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden>
               <path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
@@ -70,11 +70,11 @@ export function BuildRoutes({ origin, locked }: { origin: string; locked: boolea
             multiline
             value={`curl -X POST ${origin}${AGENT_ENDPOINTS.apiCreateRoom} \\\n  -H "Authorization: Bearer vt_live_…" \\\n  -H "Content-Type: application/json" \\\n  -d @room.json`}
           />
-          <details className="group rounded-[2px] border border-[#DCE6FF]/10 bg-[#030B1C]">
-            <summary className="cursor-pointer px-3 py-2 text-[12px] font-semibold text-[#DCE6FF]/75 hover:text-[#DCE6FF]">room.json example</summary>
-            <pre className="max-h-56 overflow-auto px-3 pb-3 font-mono text-[11px] leading-5 text-[#DCE6FF]/75">{SAMPLE}</pre>
+          <details className="group rounded-[2px] border border-[#F4F1E9]/10 bg-[#0C1017]">
+            <summary className="cursor-pointer px-3 py-2 text-[12px] font-semibold text-[#F4F1E9]/75 hover:text-[#F4F1E9]">room.json example</summary>
+            <pre className="max-h-56 overflow-auto px-3 pb-3 font-mono text-[11px] leading-5 text-[#F4F1E9]/75">{SAMPLE}</pre>
           </details>
-          <a href={AGENT_ENDPOINTS.docs} className="text-[13px] font-semibold text-[#5FB6FF] hover:underline">
+          <a href={AGENT_ENDPOINTS.docs} className="text-[13px] font-semibold text-[#9FD8D1] hover:underline">
             Full schema &amp; examples →
           </a>
         </RouteCard>
@@ -82,7 +82,7 @@ export function BuildRoutes({ origin, locked }: { origin: string; locked: boolea
         <RouteCard
           n="3"
           title="PDF brief + PNG upload"
-          accent="#DCE6FF"
+          accent="#F4F1E9"
           icon={
             <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden>
               <path d="M6 3h8l4 4v14H6z" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
@@ -103,11 +103,11 @@ export function BuildRoutes({ origin, locked }: { origin: string; locked: boolea
       </div>
       {locked && (
         <div className="absolute inset-0 grid place-items-center p-4">
-          <div className="vt-ink-strong flex max-w-sm items-center gap-3 rounded-[3px] bg-[#0A1733] px-4 py-3">
+          <div className="vt-ink-strong flex max-w-sm items-center gap-3 rounded-[3px] bg-[#171D26] px-4 py-3">
             <LockIcon />
             <p className="text-sm">
               <span className="font-semibold">Routes unlock after steps 1 &amp; 2.</span>
-              <span className="text-[#DCE6FF]/60"> Pay the listing fee and make one real agent connection.</span>
+              <span className="text-[#F4F1E9]/60"> Pay the listing fee and make one real agent connection.</span>
             </p>
           </div>
         </div>
@@ -118,7 +118,7 @@ export function BuildRoutes({ origin, locked }: { origin: string; locked: boolea
 
 export function LockIcon({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 20 20" className={cx("h-5 w-5 shrink-0 text-[#5FB6FF]", className)} aria-hidden>
+    <svg viewBox="0 0 20 20" className={cx("h-5 w-5 shrink-0 text-[#9FD8D1]", className)} aria-hidden>
       <rect x="4" y="9" width="12" height="8.5" rx="1.8" fill="none" stroke="currentColor" strokeWidth="1.6" />
       <path d="M7 9V6.5a3 3 0 0 1 6 0V9" fill="none" stroke="currentColor" strokeWidth="1.6" />
     </svg>

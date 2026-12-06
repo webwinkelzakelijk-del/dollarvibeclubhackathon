@@ -1,0 +1,227 @@
+/* C-3 room view (brief palette only: Canvas #10151D, Outline #F4F1E9, Signs #F2C06B, Active #72C6BD, Shadows #566675) */
+.hr-blur {
+  position: fixed;
+  inset: 0;
+  z-index: 2; /* above the canvas, below the HUD (5): blurs only the city */
+  pointer-events: none;
+  opacity: 0;
+  -webkit-backdrop-filter: blur(2.5px);
+  backdrop-filter: blur(2.5px);
+  -webkit-mask-image: radial-gradient(circle var(--hr-r, 300px) at var(--hr-cx, 50%) var(--hr-cy, 50%), transparent 70%, #000 100%);
+  mask-image: radial-gradient(circle var(--hr-r, 300px) at var(--hr-cx, 50%) var(--hr-cy, 50%), transparent 70%, #000 100%);
+}
+html[data-holo-tier="0"] .hr-blur,
+html[data-holo-tier="1"] .hr-blur {
+  display: none;
+}
+.hr-art {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 512px;
+  height: 512px;
+  z-index: 30;
+  pointer-events: none;
+  transform-origin: 0 0;
+  visibility: hidden;
+  will-change: transform, clip-path, opacity;
+}
+.hr-art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+}
+.hr-scan {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  margin-top: -1px;
+  background: #72c6bd;
+  box-shadow: 0 0 6px rgba(114, 198, 189, 0.55);
+  opacity: 0;
+}
+.hr-mf {
+  position: absolute;
+  opacity: 0;
+  transition: opacity 0.3s;
+  box-shadow: 0 0 0 1px rgba(114, 198, 189, 0.9), 0 0 10px rgba(114, 198, 189, 0.35);
+}
+.hr-art[data-mf="1"] .hr-mf {
+  opacity: 1;
+  animation: hr-mf-pulse 1.8s ease-in-out infinite;
+}
+@keyframes hr-mf-pulse {
+  50% {
+    box-shadow: 0 0 0 1px rgba(114, 198, 189, 0.45), 0 0 4px rgba(114, 198, 189, 0.2);
+  }
+}
+
+/* the gold brand sign above the room */
+.hr-sign {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 31;
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, opacity;
+  padding: 7px 14px 8px;
+  background: rgba(16, 21, 29, 0.88);
+  border: 1px solid #f2c06b;
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  white-space: nowrap;
+  max-width: calc(100vw - 32px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hr-sign::after {
+  /* the sign's post down to the building */
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 1px;
+  height: 14px;
+  background: #f2c06b;
+}
+.hr-sign-name {
+  font-family: var(--font-holo-mono, ui-monospace, monospace);
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #f2c06b;
+}
+.hr-sign.is-premium {
+  box-shadow: 0 0 0 1px rgba(242, 192, 107, 0.35) inset;
+}
+
+/* owner card + Back to map */
+.hr-bar {
+  position: fixed;
+  left: 50%;
+  bottom: max(84px, calc(env(safe-area-inset-bottom) + 64px)); /* above the HUD's bottom row */
+  z-index: 41;
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+  opacity: 0;
+  transform: translate(-50%, 16px);
+  max-width: calc(100vw - 24px);
+}
+.hr-card {
+  display: grid;
+  gap: 3px;
+  padding: 10px 16px 11px;
+  min-width: 200px;
+  background: rgba(16, 21, 29, 0.9);
+  border: 1px solid rgba(244, 241, 233, 0.16);
+  clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%, 0 10px);
+  font-family: var(--font-holo-mono, ui-monospace, monospace);
+  color: #f4f1e9;
+  min-width: 0;
+}
+.hr-k {
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #8593a1;
+}
+.hr-name {
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #f4f1e9;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hr-owner {
+  all: unset;
+  cursor: pointer;
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  font-size: 12px;
+}
+.hr-owner-name {
+  color: #f2c06b;
+  letter-spacing: 0.06em;
+}
+.hr-owner:hover .hr-owner-name {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.hr-back {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  padding: 0 18px;
+  min-height: 44px;
+  background: #f4f1e9;
+  color: #10151d;
+  font-family: var(--font-holo-mono, ui-monospace, monospace);
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+  white-space: nowrap;
+}
+.hr-back:hover {
+  background: #72c6bd;
+}
+.hr-back:focus-visible {
+  outline: 2px solid #72c6bd;
+  outline-offset: 2px;
+}
+
+/* the host's mainframe hotspot, in the palette; invisible until it sits on the mainframe (still a real button) */
+.hw-root.is-room .hw-hotspot:not(.is-anchored) {
+  filter: opacity(0);
+}
+.hw-root .hw-hotspot.is-anchored span {
+  background: rgba(16, 21, 29, 0.92);
+  color: #f4f1e9;
+  border: 1px solid #72c6bd;
+}
+.hw-root .hw-hotspot.is-anchored:hover span {
+  background: #72c6bd;
+  color: #10151d;
+}
+
+@media (max-width: 640px) {
+  .hr-bar {
+    bottom: max(64px, calc(env(safe-area-inset-bottom) + 56px));
+    width: calc(100vw - 24px);
+  }
+  .hr-card {
+    flex: 1;
+    padding: 8px 12px 9px;
+  }
+  .hr-k {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .hr-name {
+    font-size: 12px;
+    max-width: 46vw;
+  }
+  .hr-back {
+    padding: 0 12px;
+    font-size: 11px;
+  }
+  .hr-sign-name {
+    font-size: 11px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hr-art[data-mf="1"] .hr-mf {
+    animation: none;
+  }
+}
