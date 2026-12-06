@@ -299,7 +299,9 @@ export function mountFlags(layerRoot: THREE.Object3D, opts: FlagsOptions): Flags
 
   // Kevin: readable at the home zoom -> 1.5x linear (2.25x cloth area) over FLAGS 1-6 (cloth 9 x 14.4 m, pole 24 m)
   const flagH = () => cell * 0.225;
-  const poleHFor = (short: boolean) => cell * (short ? 0.45 : 0.6);
+  // pole heights by preference: tall (close / far views), short, low (cloth just under a mid-zoom name label)
+  const POLE_LEVELS = [0.6, 0.45, 0.34];
+  const poleHFor = (level: number) => cell * POLE_LEVELS[level];
   const POLE_R = 0.24;
 
   function build(rooms: LiveRoom[]) {
@@ -317,7 +319,7 @@ export function mountFlags(layerRoot: THREE.Object3D, opts: FlagsOptions): Flags
         flag,
         key,
         foot: prev?.foot ?? new THREE.Vector3(),
-        poleH: prev?.poleH ?? poleHFor(false),
+        poleH: prev?.poleH ?? poleHFor(0),
         H: flagH(),
         corner: prev?.corner ?? 0,
         short: prev?.short ?? false,
@@ -563,17 +565,19 @@ export function mountFlags(layerRoot: THREE.Object3D, opts: FlagsOptions): Flags
       // the building is being lifted on hover right now: measure without it
       const roofY = info.base.y + info.h;
       f.roofY = roofY;
-      // candidates: corners by preference (back + downwind), then the same corners with a shorter pole
+      // candidates: corners by preference (back + downwind), then the same corners with a shorter / low pole (at the
+      // home zoom a front corner keeps the bigger cloth under its own name label)
       const ranked = corners
         .map((c, k) => ({ k, s: (c[0] * fx + c[1] * fz) * 1 + (c[0] * windTo.x + c[1] * windTo.y) * 0.8 }))
         .sort((a, b) => b.s - a.s);
       const cands: Cand[] = [];
-      for (const short of [false, true])
-        for (const { k } of ranked.slice(0, short ? 2 : 4)) {
+      for (const level of [0, 1, 2])
+        for (const { k } of ranked) {
+          const short = level > 0;
           const c = corners[k];
           const inset = cell * 0.035;
           const foot = new THREE.Vector3(info.base.x + c[0] * (info.w / 2 - inset), roofY, info.base.z + c[1] * (info.d / 2 - inset));
-          const poleH = poleHFor(short);
+          const poleH = poleHFor(level);
           const rect = candRect(foot, poleH, H, windTo.x, windTo.y);
           cands.push({ corner: k, short, foot, poleH, rect, depth: candDepth });
         }
