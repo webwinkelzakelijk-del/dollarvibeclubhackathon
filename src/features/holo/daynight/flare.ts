@@ -118,7 +118,8 @@ void main() {
       vec4 vp = uInvProj * vec4(p, z * 2.0 - 1.0, 1.0);
       dist = length(vp.xyz / vp.w);
     }
-    float fogAmt = 1.0 - exp(-dist / uHazeD);
+    float dq = dist / uHazeD;
+    float fogAmt = 1.0 - exp(-dq * dq); // clear near the camera, haze toward the horizon
     // distances in units of the SHORT screen side (a portrait phone keeps the haze in its corner)
     float rs = length((p - uSun) * asp / min(uFlare.w, 1.0));
     float phase = exp(-rs * 1.5) * 0.75 + 0.25 * exp(-rs * 0.5);

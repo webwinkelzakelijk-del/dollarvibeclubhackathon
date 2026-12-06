@@ -127,5 +127,15 @@ html[data-holo-time="day"] .holo-hud:not(.is-in-room) {
   background:
     linear-gradient(180deg, rgba(16, 21, 29, 0.7), rgba(16, 21, 29, 0) 170px),
     linear-gradient(0deg, rgba(16, 21, 29, 0.74), rgba(16, 21, 29, 0) 190px),
-    linear-gradient(90deg, rgba(16, 21, 29, 0.72), rgba(16, 21, 29, 0) 300px);
+    linear-gradient(90deg, rgba(16, 21, 29, 0.84), rgba(16, 21, 29, 0.5) 190px, rgba(16, 21, 29, 0) 330px);
+}
+
+/* C-2's DOM vignette: a soft hole where the sun / moon sits (vars set by the day/night layer; off-screen when unset)
+   so the disc never turns grey under the dark corner, and a much lighter vignette by day (clear air) */
+.city-vignette {
+  -webkit-mask-image: radial-gradient(circle at var(--dn-sun-x, -999px) var(--dn-sun-y, -999px), transparent 0, transparent 30px, #000 130px);
+  mask-image: radial-gradient(circle at var(--dn-sun-x, -999px) var(--dn-sun-y, -999px), transparent 0, transparent 30px, #000 130px);
+}
+html[data-holo-time="day"] .city-vignette {
+  background: radial-gradient(ellipse 80% 74% at 50% 52%, rgba(7, 9, 13, 0) 64%, rgba(7, 9, 13, 0.16) 88%, rgba(7, 9, 13, 0.34) 100%);
 }

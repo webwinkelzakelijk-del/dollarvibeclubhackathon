@@ -160,9 +160,13 @@ void main() {
 
   // C-10 day: brand towers read as darker lit glass in the pale city; edges, gold and the brand stripe keep their light
   if (uDayLight.x > 0.001 && kind < 1.5) {
-    vec3 alb = uDayBody * (kind > 0.5 ? 0.8 : 0.55) * (1.0 + isTop * 0.25) * (1.0 - grid * 0.25);
-    vec3 dayc = dnSunlit(alb, n) * (0.75 + 0.25 * smoothstep(0.0, 8.0, y)) + lines * uGain * 0.9 + uGold * gold * 0.03 + uActive * hover * 0.06;
-    dayc += uAmbCol * fres * 0.12 * isSide; // sky sheen on the glass
+    // a touch warmer + brighter than the fillers, inked edges with the cream / gold line on top (model-like)
+    vec3 alb = (kind > 0.5 ? uDayBody * 1.2 : uDayBody * 1.45 + uGold * (0.06 + gold * 0.05)) * (1.0 + isTop * 0.1) * (1.0 - grid * 0.14 - floorLine * 0.2);
+    vec3 dayc = dnSunlit(alb, n) * (0.78 + 0.22 * smoothstep(0.0, 8.0, y));
+    dayc += uAmbCol * fres * 0.1 * isSide; // sky sheen on the glass
+    dayc *= 1.0 - min(1.0, edgeGlow * 1.5) * 0.75;
+    dayc = mix(dayc, edgeCol * (0.9 + 0.1 * uGain), edge);
+    dayc += edgeCol * flash * (0.5 * topFloor * isSide + 0.1) + uActive * hover * (0.08 + edge * 0.5);
     dayc = mix(dayc, vBrand * (0.75 + 0.25 * uGain), stripe * 0.95);
     col = mix(col, dayc, uDayLight.x);
     alpha = mix(alpha, max(alpha, 0.93), uDayLight.x);
