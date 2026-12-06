@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import type { RoomProps, WorldExtension } from "@/extensions/types";
+import { NextDoor } from "@/features/engage/NextDoor";
 import type { LiveRoom, VoteState } from "./types";
 import { towerTiles, VOTES_PER_TILE } from "./iso";
 import { SlotBoundary } from "./SlotBoundary";
@@ -454,6 +455,8 @@ export function ProfilePanel({
                 <p className="vt-empty">No updates yet.</p>
               ))}
           </section>
+          {/* C-9: explore one more room (brief p.4) */}
+          <NextDoor room={room} />
         </div>
       </div>
     </div>
