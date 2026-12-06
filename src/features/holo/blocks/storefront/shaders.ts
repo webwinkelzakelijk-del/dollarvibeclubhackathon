@@ -218,8 +218,9 @@ void main() {
       } else if (pat < 1.5) {     // ribbon
         cid = vec2(floor(u / (1.8 * uK)), row);
         win = step(0.3, fy) * step(fy, 0.86);
-        float mull = 1.0 - smoothstep(0.0, fwidth(u) * 1.5 + 0.02, abs(fract(u / (1.8 * uK)) - 0.5) * 1.8 * uK - 0.84 * uK);
-        win *= 1.0 - mull * 0.0;
+        // thin mullions at the cell edges (x = distance from the cell centre, 0 .. 0.9 m)
+        float mx = abs(fract(u / (1.8 * uK)) - 0.5) * 1.8 * uK;
+        float mull = smoothstep(0.8 * uK - fwidth(u), 0.8 * uK + fwidth(u), mx);
         frame = mull * win;
         win *= 1.0 - mull;
       } else if (pat < 2.5) {     // curtain wall
@@ -227,7 +228,7 @@ void main() {
         cid = vec2(floor(q), row);
         float mx = abs(fract(q) - 0.5) * 1.6 * uK;
         float mw = fwidth(q) * 1.6 * uK * 1.5 + 0.05 * uK;
-        float mull = 1.0 - smoothstep(0.75 * uK - mw, 0.75 * uK, mx);
+        float mull = smoothstep(0.72 * uK - mw, 0.72 * uK, mx);
         float spandrel = 1.0 - step(0.16, fy);
         win = (1.0 - mull) * (1.0 - spandrel);
         frame = max(mull, spandrel * 0.6);
