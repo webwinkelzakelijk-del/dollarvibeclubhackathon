@@ -24,6 +24,14 @@ for (let k = 0; k < 25; k++) {
   await page.waitForTimeout(200);
 }
 await page.screenshot({ path: `e2e/artifacts/c2/dbg-${SLUG}.png` });
+console.log("ghosts", await page.evaluate(() => {
+  const sc = window.__vt3d?.ctx?.scene;
+  let m = null;
+  sc?.traverse((o) => { if (o.name === "holo-blocks:buildings") m = o; });
+  if (!m) return "no mesh";
+  const g = m.geometry.getAttribute("aGhost");
+  return g ? Array.from(g.array).map((v, i) => (v > 0.01 ? i + ":" + v.toFixed(2) : null)).filter(Boolean).join(" ") || "none" : "no attr";
+}));
 const box = await page.locator(`.vt-tile-overlay[data-slug="${SLUG}"]`).boundingBox();
 console.log("overlay", JSON.stringify(box));
 const res = [];

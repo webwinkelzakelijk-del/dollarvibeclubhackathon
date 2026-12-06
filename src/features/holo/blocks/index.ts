@@ -851,17 +851,18 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       for (let j = 0; j < blocks.length && !blocks1; j++) {
         const t = blocks[j];
         if (t === o || t.build < 0.5) continue;
-        // roof, body centre and the lower part of the face that looks at the camera
-        for (let k = 0; k < 3 && !blocks1; k++) {
+        // the roof and the top band of the face that looks at the camera: when either is hidden behind o, o turns
+        // into a shell (a normal street of equal-height blocks never triggers it; a tower in front of a room does)
+        for (let k = 0; k < 2 && !blocks1; k++) {
           let tx = t.base.x;
           let tz = t.base.z;
-          let ty = t.base.y + (k === 0 ? topOf(t) - 0.5 : k === 1 ? t.h * 0.5 : t.h * 0.3);
-          if (k === 2) {
+          let ty = t.base.y + topOf(t) - 0.5;
+          if (k === 1) {
             const dx = rayO.x - tx;
             const dz = rayO.z - tz;
             if (Math.abs(dx) * t.d > Math.abs(dz) * t.w) tx += Math.sign(dx) * (t.w / 2 + 0.3);
             else tz += Math.sign(dz) * (t.d / 2 + 0.3);
-            ty = t.base.y + t.h * 0.3;
+            ty = t.base.y + t.h * 0.85;
           }
           if (hitsBox(o, tx, ty, tz)) blocks1 = true;
         }
