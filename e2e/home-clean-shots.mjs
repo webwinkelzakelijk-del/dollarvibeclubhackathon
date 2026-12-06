@@ -55,6 +55,16 @@ async function desktop() {
   await page.mouse.move(viewport.width * 0.62, viewport.height * 0.4, { steps: 6 });
   await wait(page, 600);
   await shot("1-home");
+  const fps = await page.evaluate(
+    () =>
+      new Promise((res) => {
+        let n = 0;
+        const t0 = performance.now();
+        const f = () => (performance.now() - t0 < 2000 ? (n++, requestAnimationFrame(f)) : res(n / 2));
+        requestAnimationFrame(f);
+      }),
+  );
+  console.log(`desk home fps ~${fps}`);
   // the strip moving: arrow, mid-move, settled, a drag
   await page.click(".vt-home-arrow[aria-label=Next]");
   await wait(page, 260);
