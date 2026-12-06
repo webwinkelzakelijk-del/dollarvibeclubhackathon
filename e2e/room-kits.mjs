@@ -7,7 +7,7 @@ const page = await browser.newPage({ viewport: { width: W, height: H } });
 const logs = [];
 page.on("console", (m) => (m.type() === "error") && logs.push(m.text().slice(0, 300)));
 for (const s of slugs) {
-  await page.goto("http://localhost:3303/p/" + s + (process.env.Q ?? ""), { waitUntil: "domcontentloaded" });
+  await page.goto((process.env.BASE_URL ?? "http://localhost:3303") + "/p/" + s + (process.env.Q ?? ""), { waitUntil: "domcontentloaded" });
   await page.waitForSelector(".hw-root.is-ready", { timeout: 90000 });
   await page.waitForTimeout(2200);
   await page.keyboard.press("Escape");

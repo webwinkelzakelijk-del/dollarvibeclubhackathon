@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { openSlots } from "@/lib/rooms";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { AdminQueue } from "@/components/admin/AdminQueue";
+import { DemoBrandsToggle } from "@/components/admin/DemoBrandsToggle";
 import { SeasonAdmin } from "@/features/holo/season/SeasonAdmin";
 import { getSeason } from "@/features/holo/season/server";
 import { loadOccupied, loadQueue, loadRecentlyReviewed } from "@/components/dashboard/data";
@@ -35,6 +36,7 @@ export default async function AdminPage() {
   return (
     <div className="vt-page">
       <SiteHeader user={user} />
+      <DemoBrandsToggle />
       <SeasonAdmin initial={season} />
       <AdminQueue initialQueue={queue} initialRecent={recent} initialSlots={slots} initialOccupied={occupied} />
     </div>

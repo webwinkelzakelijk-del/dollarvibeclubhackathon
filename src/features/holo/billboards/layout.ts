@@ -3,8 +3,8 @@
  * centred on the origin. A slot's screen faces n = (sin yaw, 0, cos yaw); yaw 0 faces south (+Z), towards the
  * default camera.
  *
- * Kept clear (agreed with C-2): every cell within 1 cell of a live room and the cells -1..2 around the plaza
- * (new rooms are placed there on approval). Brand screens hang on their own building; everything else stands on
+ * Kept clear (agreed with C-2): the 3x3 plots around every brand (C-2's brandLayout: a zigzag ring 150-200 m out),
+ * the plaza cells -1..2, and the category district plates (340 m): pole screens stand from 420 m outwards. Brand screens hang on their own building; everything else stands on
  * a pole outside that zone, its screen above the filler city (fillers stay under 21 m).
  */
 export type SlotKind = "brand" | "landmark" | "arterial" | "banner";
@@ -35,6 +35,9 @@ export type DistrictLike = { roads: RoadLike[]; isWater: (x: number, z: number) 
 export const CELL = 40;
 /** screens on poles start above the filler city */
 const POLE_BOTTOM = 25;
+/** landmark screens: radius (m) north of the Tribe Center and bottom height (above the district plates at 26 m) */
+const LM_R = 440;
+const LM_BOTTOM = 36;
 
 const frac = (x: number) => x - Math.floor(x);
 const hashOf = (s: string) => {
@@ -97,17 +100,40 @@ export function planSlots(rooms: RoomLike[], boxOf: BoxOf, district: DistrictLik
   }
 
   // ---------- landmarks: three huge screens behind the core (the backdrop of the home view) ----------
-  const LW = 70;
-  const LH = 35;
+  // beyond C-2's brand ring (clearings to ~260 m) and its category district plates (340 m, y 26 m, 150 m wide)
+  const LW = 96;
+  const LH = 48;
+  const far = Math.min(north - 30, -LM_R);
   const lm: [number, number][] = [
-    [cx, north - 22],
-    [cx - 150, north + 8],
-    [cx + 150, north + 8],
+    [cx, far - 20],
+    [cx - 230, far + 30],
+    [cx + 230, far + 30],
   ];
   lm.forEach(([x, z], i) => {
     const yaw = southish(yawTo(x, z, cx, 0), 0.55);
-    out.push({ kind: "landmark", x, y: POLE_BOTTOM + LH / 2 + (i === 0 ? 6 : 0), z, yaw, w: LW, h: LH, pole: true, seed: frac(0.37 + i * 0.29), label: `VT-LM ${String(i + 1).padStart(2, "0")} · NORTH` });
+    out.push({ kind: "landmark", x, y: LM_BOTTOM + LH / 2 + (i === 0 ? 8 : 0), z, yaw, w: LW, h: LH, pole: true, seed: frac(0.37 + i * 0.29), label: `VT-LM ${String(i + 1).padStart(2, "0")} · NORTH` });
   });
+
+  // ---------- core screens: between the plaza ring and the brand ring (visible in the home view) ----------
+  {
+    const CW = 52;
+    const CH = 26;
+    let made = 0;
+    // only the pole needs a free plot (the screen floats above 30 m); north half first, spread out
+    const degs = [-90, -130, -50, -110, -70, -150, -30, -170, -10];
+    for (const deg of degs) {
+      if (made >= 3) break;
+      const a = (deg * Math.PI) / 180;
+      for (const r of [100, 108, 116, 124]) {
+        const x = Math.cos(a) * r;
+        const z = Math.sin(a) * r;
+        if (!free(x, z, 2) || out.some((o) => o.label.startsWith("VT-CORE") && Math.hypot(o.x - x, o.z - z) < CW * 1.4)) continue;
+        out.push({ kind: "landmark", x, y: 30 + CH / 2 + made * 4, z, yaw: yawTo(x, z, x * 0.3, 900), w: CW, h: CH, pole: true, seed: frac(0.71 + made * 0.19), label: `VT-CORE ${made + 1}` });
+        made++;
+        break;
+      }
+    }
+  }
 
   // ---------- Tribe Center: four vertical banners at the plaza corners ----------
   const pc = CELL * 0.8;
@@ -138,7 +164,7 @@ export function planSlots(rooms: RoomLike[], boxOf: BoxOf, district: DistrictLik
     out.push({ kind: "arterial", x: px, y: POLE_BOTTOM + AH / 2 + frac(hashOf(label) * 7) * 12, z: pz, yaw, w: AW, h: AH, pole: true, seed: hashOf(label), label });
   };
   // the core's main axes (k = 0 streets) outside the brand zone
-  const axes = [170, 270, 380];
+  const axes = [460, 590, 720];
   axes.forEach((d, i) => {
     tryAt(0, d, 0, 1, i % 2 ? 1 : -1, `VT-AX S${i + 1}`);
     tryAt(0, -d - 60, 0, -1, i % 2 ? -1 : 1, `VT-AX N${i + 1}`);
@@ -164,7 +190,7 @@ export function planSlots(rooms: RoomLike[], boxOf: BoxOf, district: DistrictLik
         const x = p[i * 2];
         const z = p[i * 2 + 1];
         const rr = Math.hypot(x, z);
-        if (rr < 150 || rr > 1500) continue;
+        if (rr < 420 || rr > 1500) continue;
         tryAt(x, z, dx / l, dz / l, i % 2 ? 1 : -1, `VT-RD ${String(Math.round(r.seed)).padStart(3, "0")}·${i}`);
       }
     }
