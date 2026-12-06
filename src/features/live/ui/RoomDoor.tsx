@@ -10,7 +10,8 @@ import { useRouter } from "next/navigation";
 import { LiveDoor, BellIcon } from "./LiveDoor";
 import "./live.css";
 
-export function RoomDoor({ slug, onEnter }: { slug: string; onEnter?: (slug: string) => void }) {
+/** `placement="top"`: phones put the chip/panel under the header (hosts whose room bar sits low, e.g. the 2D FlatWorld). */
+export function RoomDoor({ slug, onEnter, placement = "bottom" }: { slug: string; onEnter?: (slug: string) => void; placement?: "bottom" | "top" }) {
   const [narrow, setNarrow] = useState(false);
   const [openFor, setOpenFor] = useState<string | null>(null);
   const open = openFor === slug;
@@ -25,7 +26,7 @@ export function RoomDoor({ slug, onEnter }: { slug: string; onEnter?: (slug: str
   }, []);
   const enter = onEnter ?? ((s: string) => router.push(`/live/${encodeURIComponent(s)}?enter=1`));
   return (
-    <div className={`lv-roomdoor${narrow ? " is-narrow" : ""}`} data-testid="live-room-door">
+    <div className={`lv-roomdoor${narrow ? " is-narrow" : ""}${placement === "top" ? " is-top" : ""}`} data-testid="live-room-door">
       {narrow && !open ? (
         <button type="button" className="holo-btn holo-btn-sm holo-btn-glass holo-cut holo-cut-br holo-hair holo-hair-gold lv-roomdoor-chip" onClick={() => setOpen(true)} data-testid="live-room-door-chip">
           <BellIcon /> Brand space

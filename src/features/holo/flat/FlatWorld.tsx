@@ -13,7 +13,7 @@
  * Camera stays outside React: the view lives in a ref, rooms / hub are positioned with direct style writes in one
  * rAF; React state is committed only when the view settles (~140 ms).
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { WorldEvent } from "@/lib/events";
 import type { LiveRoom, Toast, ToastTone, Viewer } from "@/components/world/types";
 import type { HoloCameraState } from "@/components/world/holo/contract";
@@ -26,6 +26,9 @@ import { drawBackground, type View } from "./background";
 import "@/components/world/world.css";
 import "@/components/world/holo/holo-world.css";
 import "./flat.css";
+
+/** R-3: the brand-space door (open / ring the bell / locked) on the room view; lazy, never on first paint */
+const RoomDoor = lazy(() => import("@/features/live/ui/RoomDoor").then((m) => ({ default: m.RoomDoor })));
 
 type Props = { initialRooms: LiveRoom[]; initialSlug?: string | null; initialTab?: string | null; sponsored?: string[] };
 
@@ -531,6 +534,11 @@ export function HoloFlatWorld({ initialRooms, initialSlug = null, initialTab = n
       />
 
       {rv && <FlatRoomView key={rv.slug} room={rv} gold={gold.has(rv.slug)} onBack={exitRoom} onMainframe={(el) => openProfile(rv.slug, el.getBoundingClientRect())} />}
+      {rv && !pr && (
+        <Suspense fallback={null}>
+          <RoomDoor slug={rv.slug} placement="top" />
+        </Suspense>
+      )}
 
       {toasts.length > 0 && (
         <div className="hf-toasts" role="status" aria-live="polite">
