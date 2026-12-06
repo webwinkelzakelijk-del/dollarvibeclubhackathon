@@ -474,6 +474,48 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     if (aSign) (aSign.array as Float32Array)[i * 4 + 3] = 0;
   }
 
+  /* the arch's LED sign: VIBE TRIBE in a gold dot matrix on both faces of the lintel */
+  let ledSign: THREE.Mesh[] | null = null;
+  function makeLedTexture(): THREE.CanvasTexture {
+    const LW = 150, LH = 22, S = 8; // low-res text -> one lit dot per pixel
+    const lo = document.createElement("canvas");
+    lo.width = LW; lo.height = LH;
+    const lc = lo.getContext("2d")!;
+    lc.fillStyle = "#000"; lc.fillRect(0, 0, LW, LH);
+    lc.fillStyle = "#fff"; lc.textAlign = "center"; lc.textBaseline = "middle";
+    lc.font = "900 15px Arial, Helvetica, sans-serif";
+    lc.fillText("VIBE  TRIBE", LW / 2 + 9, LH / 2 + 1);
+    // the mark: a small arch
+    lc.fillRect(8, 5, 3, 13); lc.fillRect(17, 5, 3, 13); lc.fillRect(8, 5, 12, 3);
+    const px = lc.getImageData(0, 0, LW, LH).data;
+    const hi = document.createElement("canvas");
+    hi.width = LW * S; hi.height = LH * S;
+    const hc = hi.getContext("2d")!;
+    hc.fillStyle = "#10151D"; hc.fillRect(0, 0, hi.width, hi.height);
+    for (let y = 0; y < LH; y++)
+      for (let x = 0; x < LW; x++) {
+        const on = px[(y * LW + x) * 4] > 110;
+        hc.fillStyle = on ? "#F2C06B" : "rgba(86,102,117,0.22)";
+        hc.beginPath(); hc.arc(x * S + S / 2, y * S + S / 2, on ? S * 0.4 : S * 0.2, 0, Math.PI * 2); hc.fill();
+      }
+    const tex = new THREE.CanvasTexture(hi);
+    tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    return tex;
+  }
+  function placeLed(x: number, y: number, z: number, w: number, h: number, halfDepth: number) {
+    if (typeof document === "undefined") return;
+    if (!ledSign) {
+      const mat = new THREE.MeshBasicMaterial({ map: makeLedTexture(), toneMapped: false, color: 0xcfcfcf, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+      const geo = new THREE.PlaneGeometry(1, 1);
+      ledSign = [new THREE.Mesh(geo, mat), new THREE.Mesh(geo, mat)];
+      ledSign[1].rotation.y = Math.PI;
+      for (const m of ledSign) { m.renderOrder = 3; root.add(m); }
+    }
+    ledSign[0].position.set(x, y, z + halfDepth);
+    ledSign[1].position.set(x, y, z - halfDepth);
+    for (const m of ledSign) m.scale.set(w, h, 1);
+  }
+
   function writeHub() {
     if (!partMesh || !poolMesh || !labelMesh || !signMesh) return;
     const w = HUB_FOOT * cell;
@@ -499,6 +541,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     }
     writeMatrix(partMesh, SLOT_HUB + 2 * cap, hubBase.x, hubBase.y + ah - lt + lift, hubBase.z, span + pw * 0.5, lt, ad * 1.15);
     writePart(SLOT_HUB + 2 * cap, hubHover, 1, 0, dim, lt * 3, 1, 0, 0.83);
+    placeLed(hubBase.x, hubBase.y + ah - lt / 2 + lift, hubBase.z, span * 0.92, lt * 0.72, (ad * 1.15) / 2 + 0.03 * cell);
     void w;
     const p = aPool.array as Float32Array;
     const r = HUB_FOOT * cell * 3.4;

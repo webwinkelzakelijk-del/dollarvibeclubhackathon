@@ -225,7 +225,8 @@ void main() {
   float wave = clamp((uReveal - delay) / 0.14, 0.0, 1.0);
   float grow = holoRise(wave);
   vGrow = wave;
-  vec3 size = vec3(aB.x, max(0.01, aA.w * grow) * (1.0 - aB.w), aB.y);
+  float keep = step(0.002, 1.0 - aB.w); // hidden: no footprint at all (a flat box flickered against the ground)
+  vec3 size = vec3(aB.x * keep, max(0.01, aA.w * grow) * (1.0 - aB.w), aB.y * keep);
   vec3 p = position * size;
   float c = cos(aA.z);
   float s = sin(aA.z);

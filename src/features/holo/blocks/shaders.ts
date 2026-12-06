@@ -179,7 +179,7 @@ void main() {
     vec2 wc = floor(g);
     float wh = fract(sin(dot(wc + vMeta.w * 17.0, vec2(127.1, 311.7))) * 43758.5453);
     vec2 wf = abs(fract(g) - 0.5);
-    float win = isSide * step(wh, kind > 0.5 ? 0.18 : 0.42) * step(wf.x, 0.3) * step(wf.y, 0.24) * step(0.6, y) * (1.0 - smoothstep(0.25, 0.6, max(gfw.x, gfw.y)));
+    float win = isSide * step(wh, kind > 0.5 ? -1.0 : 0.42) * step(wf.x, 0.3) * step(wf.y, 0.24) * step(0.6, y) * (1.0 - smoothstep(0.25, 0.6, max(gfw.x, gfw.y)));
     dayc = mix(dayc, uGold * (0.62 + 0.2 * wh), win * 0.9);
     dayc += edgeCol * grid * 0.05;
     float ed = max(edge, (1.0 - smoothstep(ew * 1.6 - aa, ew * 1.6 + aa, mid)) * 0.85);
