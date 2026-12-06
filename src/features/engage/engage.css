@@ -1,0 +1,91 @@
+/* C-9 — engagement chips on the holo map (brief palette only). */
+.c9-launch-chip {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--holo-frame-inset, 30px) + var(--holo-safe-t, 0px) + 112px);
+  transform: translateX(-50%);
+  z-index: 30;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(560px, calc(100vw - 32px));
+  padding: 8px 14px 8px 10px;
+  border: 1px solid rgba(242, 192, 107, 0.55);
+  background: rgba(16, 21, 29, 0.86);
+  color: var(--holo-ice, #f4f1e9);
+  font: 500 12px/1.2 var(--holo-font-mono, ui-monospace, monospace);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  animation: c9-in 0.5s var(--holo-ease, ease-out) both;
+}
+.c9-launch-chip:hover,
+.c9-launch-chip:focus-visible {
+  border-color: #f2c06b;
+  background: rgba(242, 192, 107, 0.12);
+  outline: none;
+}
+.c9-launch-chip:focus-visible {
+  box-shadow: 0 0 0 2px #72c6bd;
+}
+.c9-launch-chip .c9-dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  background: #f2c06b;
+}
+.c9-launch-chip.is-live .c9-dot {
+  background: #72c6bd;
+  animation: c9-pulse 1.4s ease-in-out infinite;
+}
+.c9-launch-chip .c9-k {
+  color: #f2c06b;
+  white-space: nowrap;
+}
+.c9-launch-chip.is-live .c9-k {
+  color: #72c6bd;
+}
+.c9-launch-chip .c9-t {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-transform: none;
+  letter-spacing: 0.02em;
+  font-family: var(--holo-font-sans, system-ui, sans-serif);
+  font-size: 13px;
+}
+.c9-launch-chip .c9-n {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--holo-ice, #f4f1e9);
+}
+@keyframes c9-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -6px);
+  }
+}
+@keyframes c9-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (max-width: 640px) {
+  .c9-launch-chip {
+    top: calc(var(--holo-frame-inset, 12px) + var(--holo-safe-t, 0px) + 104px);
+    padding: 7px 10px 7px 8px;
+    gap: 8px;
+    font-size: 11px;
+  }
+  .c9-launch-chip .c9-t {
+    font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .c9-launch-chip,
+  .c9-launch-chip.is-live .c9-dot {
+    animation: none;
+  }
+}

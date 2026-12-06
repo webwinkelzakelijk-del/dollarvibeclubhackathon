@@ -19,6 +19,7 @@ import { BlocksOverlay } from "@/features/holo/blocks/BlocksOverlay";
 import type { BlocksHandle } from "@/features/holo/blocks/types";
 import { prefersReducedMotion } from "@/features/holo/tokens";
 import { holoSound, useHoloSound } from "@/features/holo/ui/sound";
+import { NextLaunchChip } from "@/features/engage/NextLaunchChip";
 import { HoloWorldProvider, useHoloWorldApi, useProfileExtensions, useWorldEventHub } from "@/features/holo-profile";
 import "../world.css";
 import "./holo-world.css";
@@ -685,6 +686,9 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
           }}
         />
       )}
+
+      {/* C-9: "come back for a launch": the next launch in the district, click = its profile on the Launch tab */}
+      {entry === "map" && ready && !roomView && !profile && <NextLaunchChip onOpen={(slug, tab) => openProfile(slug, tab, null)} subscribe={worldHub.subscribe} />}
 
       {/* H-3's DOM layer: hover chip, room-view HUD (Back to map), the room art in the hologram panel */}
       <BlocksOverlay
