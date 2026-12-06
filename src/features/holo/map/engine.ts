@@ -246,6 +246,12 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     },
     vertexShader: TERRAIN_VERT,
     fragmentShader: TERRAIN_FRAG.replace(/}\s*$/, "  #include <colorspace_fragment>\n}\n"),
+    // the district edge fades by alpha into the sky; blended inside the opaque list (same draw order, after the sky)
+    blending: THREE.CustomBlending,
+    blendSrc: THREE.SrcAlphaFactor,
+    blendDst: THREE.OneMinusSrcAlphaFactor,
+    blendSrcAlpha: THREE.OneFactor,
+    blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
   });
   const terrain = new THREE.Mesh(buildTiles(), terrainMat);
   terrain.frustumCulled = false;
@@ -280,7 +286,8 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
 
   // ---------- C-2: floating slab, filler city, traffic ----------
   const slab = createSlab(shared as unknown as Record<string, THREE.IUniform>);
-  scene.add(slab.mesh);
+  // the slab's side walls stay hidden: the district fades softly into the dark at every edge (holoEdge)
+  slab.mesh.visible = false;
   // the filler city + traffic are generated just after the first frame (two short tasks, never on the critical path)
   let city: ReturnType<typeof createCity> | null = null;
   let traffic: ReturnType<typeof createTraffic> | null = null;

@@ -72,6 +72,8 @@ type Props = { initialRooms: LiveRoom[]; initialSlug?: string | null; initialTab
 const SEEN_KEY = "vt_holo_seen";
 /** descent mode ends below this camera altitude (m): C-8's CLOUD_BASE (kept here so the host does not import the clouds) */
 const DESCENT_ABOVE = 1500;
+/** entering the district (home dive / boot / how-to) starts this far out: above the cloud layer (= the home strip's END) */
+const ENTRY_DIST = 4400;
 const DRAG_PX = 6;
 /** close-up fly distance (m) for a new neighbour (the map resolves it against its near limit / block collision) */
 const FLY_DIST = 220;
@@ -297,10 +299,17 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
     if (!showMap || revealed.current) return;
     revealed.current = true;
     const afterBoot = bootPlayed.current;
+    // boot (home stage skipped) -> how-to / map: start above the clouds too, the descent carries on down to home zoom
+    // (the home dive lands there by itself; share links and ?boot=0 never get here with afterBoot)
+    if (afterBoot && entry !== "home" && !startSlug) {
+      const k = Math.min(1.5, Math.max(1, Math.sqrt(1.25 / (window.innerWidth / Math.max(1, window.innerHeight))))); // phones: a little further (= the strip)
+      m.aimCamera?.(0, 0, Math.min(6200, ENTRY_DIST * k), 0, true);
+      m.setDescent?.(true, DESCENT_ABOVE);
+    }
     void m.reveal(afterBoot ? { fromHome: true, ms: 500 } : undefined);
     // H-TV: the TV dive plays its own pulse across the handover
     if (afterBoot && entry === "home" && !tvUsed.current) m.kineticPulse?.(1, 0.95, 0.85);
-  }, [showMap, entry, ready, tvLive]);
+  }, [showMap, entry, ready, tvLive, startSlug]);
   // H-TV: film grain rides in the map's output pass on the map (the CSS grain covers boot / home / how-to)
   useEffect(() => {
     if (!ready) return;

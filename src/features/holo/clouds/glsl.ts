@@ -23,8 +23,11 @@ float holoCloudCov(vec2 xz) {
   float b = texture2D(uCloudTex, uv * 1.37 + vec2(0.37, 0.71) + uTime * uCloudWind.zw * uCloud.x).g;
   float c = 0.5 + (a * 0.6 + b * 0.4 - 0.5) * 1.8; // blending two fields halves the contrast: restore it
   c -= uCloudBox.w * (1.0 - smoothstep(260.0, 1150.0, length(xz)));
-  float e = max(abs(xz.x), abs(xz.y));
-  c -= smoothstep(uCloudBox.z * 0.82, uCloudBox.z * 1.1, e) * 0.7;
+  // rounded-square edge (same superellipse as the map's holoEdge): the layer thins out before the district rim
+  vec2 q = abs(xz) / max(uCloudBox.z, 1.0);
+  q *= q;
+  float e = sqrt(sqrt(dot(q, q)));
+  c -= smoothstep(0.62, 1.0, e) * 0.75;
   return c;
 }
 

@@ -125,16 +125,30 @@ float holoTileProgress(vec2 xz) {
 }
 float holoRise(float p) { float q = 1.0 - p; return 1.0 - q * q * q; }
 
-/** 1 = fully visible, 0 = lost in the dark (vignette around the focus, district edge, distance fog). */
-float holoAtmos(vec3 wp) {
+/**
+ * 1 = inside the district, 0 = past its rim: a soft rounded-square fade over the outer ~25 % (superellipse, so the
+ * corners round off and no straight cut line shows from any angle). Every map layer fades through this.
+ */
+float holoEdge(vec3 wp) {
+  vec2 q = abs(wp.xz) / max(uWorldR, 1.0);
+  q *= q;
+  float m = sqrt(sqrt(dot(q, q)));                 // (x^4 + z^4)^(1/4)
+  float e = 1.0 - smoothstep(0.7, 0.97, m);
+  return e * e * (3.0 - 2.0 * e);                  // eased twice: a long soft tail into the dark
+}
+/** vignette around the focus + distance fog (no district edge) */
+float holoAtmosAir(vec3 wp) {
   float r = length(wp.xz - uFocus.xz) / max(uViewR, 1.0);
   float vig = 1.0 - smoothstep(0.22, 1.05, r);
   // C-10 day: clear air near the camera (a light edge falloff only); the distance fog keeps the horizon haze
   vig = mix(vig, 1.0 - 0.3 * smoothstep(0.7, 1.5, r), uDayLight.x);
-  float edge = 1.0 - step(uWorldR + 0.5, max(abs(wp.x), abs(wp.z))); // C-2: crisp slab rim, no edge fade
   float fd = distance(cameraPosition, wp);
   float fog = 1.0 - smoothstep(uFogNear, uFogFar, fd);
-  return vig * edge * fog;
+  return vig * fog;
+}
+/** 1 = fully visible, 0 = lost in the dark (vignette around the focus, district edge fade, distance fog). */
+float holoAtmos(vec3 wp) {
+  return holoAtmosAir(wp) * holoEdge(wp);
 }
 `;
 
@@ -298,11 +312,13 @@ void main() {
   vec3 wcol = uWater * (0.8 + 0.2 * smoothstep(0.6, 1.0, d.g)) + uGlow * sh * 0.035;
   col = mix(col, wcol, water);
 
-  // reveal tiles: per-tile tint, seams, landing flash
-  col *= 0.92 + vTileHash * 0.12;
+  // reveal tiles: per-tile tint, seams, landing flash (both calm down toward the district edge: no straight
+  // tile lines inside the soft edge fade)
+  float tileK = smoothstep(0.0, 0.6, holoEdge(vWorld));
+  col *= 1.0 + (vTileHash * 0.12 - 0.06) * tileK;
   float e = min(min(vLocal.x, 1.0 - vLocal.x), min(vLocal.y, 1.0 - vLocal.y)) * uTile;
   float efw = fwidth(e) * 1.5;
-  float seam = 1.0 - smoothstep(0.0, max(efw, 1.2), e);
+  float seam = (1.0 - smoothstep(0.0, max(efw, 1.2), e)) * max(tileK, 1.0 - vProg);
   col *= 1.0 - seam * 0.55;
   float flash = sin(vProg * 3.14159);
   col += uGlow * (seam * 0.6 + 0.04) * flash * flash;
@@ -312,19 +328,23 @@ void main() {
     float landM = 1.0 - water;
     vec3 alb = uDayGround * (1.0 - (grid * 0.16 + sub * 0.06 + line * 0.06 + seam * 0.25) * landM);
     alb = mix(alb, uDayGround * vec3(0.5, 0.56, 0.62), water);
-    alb *= 0.96 + vTileHash * 0.06;
+    alb *= 1.0 + (vTileHash * 0.06 - 0.03) * tileK;
     vec3 dayc = holoSunlit(alb, n) + uGlow * (d.b * d.b * 0.03 * uRoadGain + cur * 0.03 + sh * 0.02 * water + (seam * 0.6 + 0.04) * flash * flash);
     col = mix(col, dayc, uDayLight.x);
   }
 
-  // skirts (visible while tiles rise)
+  // skirts (visible while tiles rise). Landed: dropped, else they show through the alpha edge fade as bright bands
+  if (vSkirt > 0.001 && vProg > 0.999) discard;
   if (vSkirt > 0.001) col = uDeep * 0.35 + uGlow * 0.08 * (1.0 - vSkirt) * flash;
 
   // C-8: very soft drifting cloud shadows (off until the clouds mount; tiers 2+)
   col *= 1.0 - holoCloudShadow(vWorld.xz) * (1.0 - water * 0.5) * (1.0 - 0.45 * uDayLight.x); // C-10: softer by day
   col *= smoothstep(0.0, 0.55, vProg);
-  float a = holoAtmos(vWorld);
-  gl_FragColor = vec4(mix(uFogColor, col, a), 1.0);
+  // fog / vignette mix toward the haze; the district edge fades by alpha into whatever sky is behind (no slab cut)
+  float a = holoAtmosAir(vWorld);
+  float edge = holoEdge(vWorld);
+  if (edge < 0.004) discard;
+  gl_FragColor = vec4(mix(uFogColor, col, a * mix(0.6, 1.0, edge)), edge);
 }
 `;
 
