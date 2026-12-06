@@ -20,6 +20,7 @@ import type { BlocksHandle } from "@/features/holo/blocks/types";
 import { prefersReducedMotion } from "@/features/holo/tokens";
 import { holoSound, useHoloSound } from "@/features/holo/ui/sound";
 import { NextLaunchChip } from "@/features/engage/NextLaunchChip";
+import { useWelcomeBack } from "@/features/engage/useWelcomeBack";
 import { HoloWorldProvider, useHoloWorldApi, useProfileExtensions, useWorldEventHub } from "@/features/holo-profile";
 import "../world.css";
 import "./holo-world.css";
@@ -638,6 +639,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
     },
   });
   const profileExtensions = useProfileExtensions(ready || !!profile);
+  useWelcomeBack(rooms, ready && entry === "map", toast); // C-9: "N new neighbours since your last visit"
 
   /* ------------------------------------------------ render ------------------------------------------------ */
   if (failed)

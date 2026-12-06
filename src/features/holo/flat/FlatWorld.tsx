@@ -23,6 +23,7 @@ import { CELL } from "@/features/holo/map/district";
 import { holoTag, prefersReducedMotion } from "@/features/holo/tokens";
 import { holoSound, useHoloSound } from "@/features/holo/ui/sound";
 import { NextLaunchChip } from "@/features/engage/NextLaunchChip";
+import { useWelcomeBack } from "@/features/engage/useWelcomeBack";
 import { HoloWorldProvider, useHoloWorldApi, useProfileExtensions, useWorldEventHub } from "@/features/holo-profile";
 import { drawBackground, type View } from "./background";
 import "@/components/world/world.css";
@@ -494,6 +495,7 @@ export function HoloFlatWorld({ initialRooms, initialSlug = null, initialTab = n
     },
   });
   const profileExtensions = useProfileExtensions(true);
+  useWelcomeBack(rooms, true, toast); // C-9: "N new neighbours since your last visit"
 
   /* ------------------------------------------------ render ------------------------------------------------ */
   const rv = roomView ? bySlug.get(roomView) : null;
