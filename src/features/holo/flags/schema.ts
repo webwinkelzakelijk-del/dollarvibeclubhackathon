@@ -12,7 +12,7 @@ export const FlagSchema = z.object({
   color: z
     .string()
     .regex(/^#[0-9a-fA-F]{6}$/, "Use a #RRGGBB hex colour")
-    .describe("Flag cloth colour #RRGGBB. Brief palette colours pass as-is; any other colour is softened into the city palette (saturation <= 62%, lightness 20-80%)."),
+    .describe("Flag cloth colour #RRGGBB. Brief palette colours pass as-is; any other colour is softened into the city palette (saturation <= 55%, lightness 20-80%)."),
   logo: z
     .union([
       z.literal("brand"),

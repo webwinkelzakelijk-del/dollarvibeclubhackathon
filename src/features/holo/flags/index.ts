@@ -116,7 +116,7 @@ const seedOf = (s: string) => {
 };
 const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
 
-function poleGeometry(): THREE.InstancedBufferGeometry {
+export function poleGeometry(): THREE.InstancedBufferGeometry {
   const cyl = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true);
   cyl.translate(0, 0.5, 0);
   const ball = new THREE.IcosahedronGeometry(1, 1);
@@ -145,7 +145,7 @@ function poleGeometry(): THREE.InstancedBufferGeometry {
   return g;
 }
 
-function clothGeometry(): THREE.InstancedBufferGeometry {
+export function clothGeometry(): THREE.InstancedBufferGeometry {
   const g = new THREE.InstancedBufferGeometry();
   const pos = new Float32Array(NP * 3), grid = new Float32Array(NP * 2), ids = new Float32Array(NP);
   for (let j = 0; j < NY; j++)

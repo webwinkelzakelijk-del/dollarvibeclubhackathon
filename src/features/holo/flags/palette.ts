@@ -3,7 +3,7 @@
  *
  * A flag's colour is the owner's choice, clamped into a palette-safe range so it never clashes with the city:
  *   - presets: the brief palette (Canvas, Outline, Signs, Active, Shadows) + the brand's own primary / accent
- *   - custom: any #RRGGBB, softened into HSL saturation <= 0.62 and lightness 0.2 .. 0.8 (no neon, no pure
+ *   - custom: any #RRGGBB, softened into HSL saturation <= 0.55 and lightness 0.2 .. 0.8 (no neon, no pure
  *     black / white), which keeps every flag inside the city's muted, inked look.
  * Contrast: the banner text is cream or canvas (whichever reads better); a logo whose average luminance is too
  * close to the flag colour gets a soft backing disc (cream behind dark logos, canvas behind light ones).
@@ -78,14 +78,14 @@ const BRIEF_SET = new Set(FLAG_BRIEF.map((c) => c.hex.toUpperCase()));
 
 /**
  * Clamp any colour into the palette-safe range. Brief colours pass unchanged; everything else is softened:
- * saturation <= 0.62, lightness 0.2 .. 0.8. Returns { hex, changed }.
+ * saturation <= 0.55, lightness 0.2 .. 0.8. Returns { hex, changed }.
  */
 export function clampFlagColor(hex: string): { hex: string; changed: boolean } {
   if (!isHex(hex)) return { hex: FLAG_BRIEF[4].hex, changed: true };
   const up = hex.toUpperCase();
   if (BRIEF_SET.has(up)) return { hex: up, changed: false };
   const [h, s, l] = rgbToHsl(...hexToRgb(up));
-  const s2 = Math.min(s, 0.62);
+  const s2 = Math.min(s, 0.55);
   const l2 = Math.min(0.8, Math.max(0.2, l));
   if (Math.abs(s2 - s) < 0.005 && Math.abs(l2 - l) < 0.005) return { hex: up, changed: false };
   const out = rgbToHex(...hslToRgb(h, s2, l2));
