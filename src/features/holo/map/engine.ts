@@ -792,8 +792,12 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
   // Kevin: double-click / double-tap zooms in ONE step (same as "+") toward that point. A brand click opens its room
   // (the camera locks), so the second click / the dblclick of a brand is ignored by the lock.
   const ZOOM_STEP = 0.62;
+  let lastStep = 0;
   const zoomStepAt = (x: number, y: number) => {
-    if (cam.locked) return;
+    // touch browsers may fire both our double-tap and a native dblclick: one step only
+    const now = performance.now();
+    if (cam.locked || now - lastStep < 450) return;
+    lastStep = now;
     cam.zoomAt(x, y, ZOOM_STEP);
     requestRender();
   };
