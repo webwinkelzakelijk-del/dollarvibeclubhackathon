@@ -1129,7 +1129,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
           <i className="hw-curtain-glass" />
         </div>
       )}
-      {entry === "boot" && <Boot short={shortBoot} progress={homeNext ? 1 : progress} onDone={bootDone} rooms={rooms} />}
+      {entry === "boot" && <Boot short={shortBoot} progress={homeNext ? 1 : progress} onDone={bootDone} rooms={rooms} toHome={homeNext} />}
       {entry === "home" && (
         <HoloHome
           rooms={rooms}
