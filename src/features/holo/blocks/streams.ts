@@ -1,6 +1,6 @@
 /**
  * C-2 — DATA STREAMS: a thin vertical light beam rising from a brand's roof with packets travelling up it, while
- * the brand is LIVE (Signs gold: a launch is running) or has people in it (Active teal: members online there).
+ * the brand has a launch live or within 24 h (Active teal beacon) or has people in it (faint Outline cream).
  * One instanced mesh (a camera-facing vertical quad per brand), animated only by the shared uTime; the CPU writes
  * attributes only when the stream list or a building changes. Width never drops under ~1.5 px, so the beams double
  * as "something is happening here" markers at far zoom.
@@ -39,7 +39,7 @@ const FRAG = /* glsl */ `
 uniform float uTime;
 uniform float uGain;
 uniform vec3 uTeal;
-uniform vec3 uGold;
+uniform vec3 uCream;
 uniform float uH;
 varying vec2 vUv;
 varying vec4 vS;
@@ -56,7 +56,8 @@ void main() {
   float ph2 = fract(y * 11.0 - uTime * sp * 1.6 + vS.w * 3.0);
   float pk2 = smoothstep(0.0, 0.04, ph2) * (1.0 - smoothstep(0.04, 0.12, ph2)) * 0.6;
   float fade = smoothstep(0.0, 0.04, y) * pow(1.0 - y, 1.3);
-  vec3 col = vS.x > 1.5 ? uGold : uTeal;
+  // launch beacon (live or within 24 h) = Active teal, bright; people online in the room = faint Outline cream
+  vec3 col = vS.x > 1.5 ? uTeal : uCream * 0.55;
   float I = (core * 0.6 + (pk + pk2) * core * 2.0) * fade * vS.y * uGain;
   gl_FragColor = vec4(col * I, 1.0);
 }
@@ -78,7 +79,7 @@ export function createStreams(cap: () => number, time: { value: number }, gain: 
       uViewportH: { value: 900 },
       uH: { value: 190 },
       uTeal: { value: new THREE.Color("#72C6BD") },
-      uGold: { value: new THREE.Color("#F2C06B") },
+      uCream: { value: new THREE.Color("#F4F1E9") },
     },
   });
   let mesh: THREE.InstancedMesh | null = null;

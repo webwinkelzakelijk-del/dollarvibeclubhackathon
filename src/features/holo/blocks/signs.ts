@@ -9,7 +9,7 @@ export function signGrid(cap: number): SignGrid {
   // <= 32 signs: 1024 x 256 slots in a 2048-wide atlas; more: 512 x 128 slots, 4 columns (max 4096 tall)
   if (cap <= 32) return { cols: 2, rows: Math.ceil(cap / 2), sw: 1024, sh: 256 };
   const cols = 4;
-  return { cols, rows: Math.min(32, Math.ceil(cap / cols)), sw: 512, sh: 128 };
+  return { cols, rows: Math.min(40, Math.ceil(cap / cols)), sw: 384, sh: 96 };
 }
 
 export type SignItem = { slot: number; name: string; gold: boolean; logo: HTMLImageElement | null; brand: string | null };

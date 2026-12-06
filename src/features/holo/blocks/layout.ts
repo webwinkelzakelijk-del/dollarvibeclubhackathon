@@ -142,8 +142,32 @@ function compute(rooms: readonly LayoutRoom[], cell: number) {
       last.slugs.push(r.slug);
     } else sectors.push({ category: cat, a0: a, a1: a, count: 1, slugs: [r.slug] });
   });
-  return { map, sectors, rings };
+  // many categories: merge neighbouring sectors (smallest pair first) down to MAX_SECTORS; the label keeps the
+  // biggest category's name + how many more ("WEB DESIGN +2")
+  type Acc = Sector & { names: { c: string; n: number }[] };
+  const acc: Acc[] = sectors.map((x) => ({ ...x, names: [{ c: x.category, n: x.count }] }));
+  while (acc.length > MAX_SECTORS) {
+    let bi = 0;
+    let bn = Infinity;
+    for (let i = 0; i < acc.length - 1; i++) {
+      const c = acc[i].count + acc[i + 1].count;
+      if (c < bn) {
+        bn = c;
+        bi = i;
+      }
+    }
+    const a = acc[bi];
+    const b = acc[bi + 1];
+    acc.splice(bi, 2, { category: "", a0: a.a0, a1: b.a1, count: a.count + b.count, slugs: [...a.slugs, ...b.slugs], names: [...a.names, ...b.names] });
+  }
+  const merged: Sector[] = acc.map((x) => {
+    const top = [...x.names].sort((p, q) => q.n - p.n)[0];
+    return { category: x.names.length > 1 ? `${top.c} +${x.names.length - 1}` : top.c, a0: x.a0, a1: x.a1, count: x.count, slugs: x.slugs };
+  });
+  return { map, sectors: merged, rings };
 }
+/** at most this many category sectors around the cluster (more categories merge with their neighbours) */
+const MAX_SECTORS = 8;
 
 function cached(rooms: readonly LayoutRoom[], cell: number) {
   const key = rooms.map((r) => `${r.slug}:${r.profile.category}`).sort().join("|");
@@ -203,8 +227,11 @@ export function buildingBox(
   return { x: p.x, z: p.z, w: st.w, d: st.d, h, top: h + (st.crown ? CROWN_H * cell : 0) };
 }
 
-/** C-2: the Tribe Center hub box (metres) at the map's cell size; top includes its crown tier */
+/** the Tribe Center ARCH, in cells: span (outer width), pillar width, height, lintel thickness, depth */
+export const ARCH = { span: 1.5, pillar: 0.26, h: 1.0, lintel: 0.24, depth: 0.32 } as const;
+
+/** C-2: the Tribe Center arch's bounding box (metres) at the map's cell size (two pillars + lintel, open in the middle) */
 export function hubBox(cell = 40) {
-  const h = HUB_H * cell;
-  return { x: 0, z: 0, w: HUB_FOOT * cell, d: HUB_FOOT * cell, h, top: h * 1.35 };
+  const h = ARCH.h * cell;
+  return { x: 0, z: 0, w: ARCH.span * cell, d: ARCH.depth * cell, h, top: h, pillar: ARCH.pillar * cell, lintel: ARCH.lintel * cell };
 }
