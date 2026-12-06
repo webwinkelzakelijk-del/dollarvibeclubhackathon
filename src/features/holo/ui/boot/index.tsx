@@ -20,6 +20,7 @@ import { holoGsap } from "../motion";
 import { holoSound } from "../sound";
 import { SoundToggle } from "../hud";
 import { prefersReducedMotion } from "../../tokens";
+import { currentSeason } from "../../season/state";
 
 const LOG = [
   { at: 0.04, text: "VT-OS 2.0 SIGNAL LOCK ...... OK" },
@@ -29,6 +30,9 @@ const LOG = [
   { at: 0.74, text: "CONNECTING TRIBE CENTER .... OK" },
   { at: 0.9, text: "DISTRICT ON AIR ............ OK" },
 ];
+/** F-2 seasons: the boot log of the active season (one extra line; none = the normal log) */
+const logFor = () =>
+  currentSeason() === "christmas" ? [...LOG.slice(0, 5), { at: 0.82, text: "SEASON'S GREETINGS ......... ON" }, LOG[5]] : LOG;
 /** the exit zoom: the map is plotted at 1/MATCH_ZOOM and grows exactly onto the 3D home view */
 const MATCH_ZOOM = 1.6;
 
@@ -120,6 +124,7 @@ export function HoloBoot({ short, progress, onDone, rooms }: Props) {
     const state: BootContentState = { progress: 0, log: [], prompt: false, promptOn: true, touch, textAlpha: 1 };
     let rect: Rect = { x: 0, y: 0, w: 1, h: 1 };
     let logIdx = 0;
+    const LOGS = logFor();
     let typing = 0; // chars typed of the current last line
     let lastBlocks = 0;
     let chimed = false;
@@ -293,14 +298,14 @@ export function HoloBoot({ short, progress, onDone, rooms }: Props) {
         state.progress = st.shown;
         // boot log: next line starts once the current one is fully typed and its threshold is reached
         const lastLine = state.log[state.log.length - 1];
-        const curFull = logIdx > 0 ? LOG[logIdx - 1].text : "";
-        if ((logIdx === 0 || lastLine.length >= curFull.length) && logIdx < LOG.length && st.shown >= LOG[logIdx].at) {
+        const curFull = logIdx > 0 ? LOGS[logIdx - 1].text : "";
+        if ((logIdx === 0 || lastLine.length >= curFull.length) && logIdx < LOGS.length && st.shown >= LOGS[logIdx].at) {
           state.log = [...state.log, ""];
           typing = 0;
           logIdx++;
         }
         if (logIdx > 0) {
-          const full = LOG[logIdx - 1].text;
+          const full = LOGS[logIdx - 1].text;
           const shownLine = state.log[state.log.length - 1];
           if (shownLine.length < full.length) {
             typing += dt * (shortRef.current ? 400 : 90);

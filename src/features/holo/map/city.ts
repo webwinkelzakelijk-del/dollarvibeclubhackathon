@@ -12,6 +12,7 @@ import * as THREE from "three";
 import { CELL, MAP_HALF, mulberry32, fbm, type District, type Road } from "./district";
 import { HOLO_COMMON } from "./shaders";
 import { CITY_HEX } from "./palette";
+import { SEASON_GLSL, seasonUniforms } from "../season/uniforms";
 
 /** buildings drawn per device tier (prefix of the centre-first list) */
 export const CITY_COUNT = [3200, 5200, 9000, 12500, 16000] as const;
@@ -243,6 +244,7 @@ void main() {
 
 const CITY_FRAG = /* glsl */ `
 ${HOLO_COMMON}
+${SEASON_GLSL}
 uniform vec3 uShadow;
 uniform vec3 uOutline;
 uniform vec3 uActive;
@@ -301,6 +303,7 @@ void main() {
   col = mix(uFogColor, col, a);
   float alpha = (0.8 + fres * 0.12 + rim * 0.1) * mix(0.4, 1.0, a);
   gl_FragColor = vec4(col, alpha);
+  gl_FragColor = seasonSnowCap(gl_FragColor, isTop * step(0.98, vGrow), rim * step(0.98, vGrow), vWorld, a, uFogColor); // F-2 snow on the roofs
 }
 `;
 
@@ -338,6 +341,7 @@ export function createCity(d: District, shared: Record<string, THREE.IUniform>, 
       uSign: { value: new THREE.Color(CITY_HEX.signs) },
       uDetail: { value: 1 },
       uGain: { value: 1 },
+      ...seasonUniforms,
     },
     vertexShader: CITY_VERT,
     fragmentShader: CITY_FRAG.replace(/}\s*$/, "  #include <colorspace_fragment>\n}\n"),

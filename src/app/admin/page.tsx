@@ -5,6 +5,8 @@ import { getCurrentUser } from "@/lib/auth";
 import { openSlots } from "@/lib/rooms";
 import { SiteHeader } from "@/components/ui/SiteHeader";
 import { AdminQueue } from "@/components/admin/AdminQueue";
+import { SeasonAdmin } from "@/features/holo/season/SeasonAdmin";
+import { getSeason } from "@/features/holo/season/server";
 import { loadOccupied, loadQueue, loadRecentlyReviewed } from "@/components/dashboard/data";
 import "@/components/ui/ui.css";
 
@@ -29,10 +31,11 @@ export default async function AdminPage() {
       </div>
     );
   }
-  const [queue, recent, slots, occupied] = await Promise.all([loadQueue(), loadRecentlyReviewed(), openSlots(), loadOccupied()]);
+  const [queue, recent, slots, occupied, season] = await Promise.all([loadQueue(), loadRecentlyReviewed(), openSlots(), loadOccupied(), getSeason()]);
   return (
     <div className="vt-page">
       <SiteHeader user={user} />
+      <SeasonAdmin initial={season} />
       <AdminQueue initialQueue={queue} initialRecent={recent} initialSlots={slots} initialOccupied={occupied} />
     </div>
   );

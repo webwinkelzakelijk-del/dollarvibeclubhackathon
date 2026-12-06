@@ -21,6 +21,9 @@ import type { BlocksHandle } from "@/features/holo/blocks/types";
 import type { BillboardsBlocks, BillboardsHandle, BillboardsMap } from "@/features/holo/billboards";
 import { prefersReducedMotion } from "@/features/holo/tokens";
 import { holoSound, useHoloSound } from "@/features/holo/ui/sound";
+import { attachSeason, seasonGreeting, type SeasonAttach } from "@/features/holo/season/host";
+import { applySeason } from "@/features/holo/season/state";
+import { SEASON_EVENT } from "@/features/holo/season/types";
 import "../world.css";
 import "./holo-world.css";
 
@@ -97,6 +100,8 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
   const blocksRef = useRef<HostBlocks | null>(null);
   /** C-5 billboards + reflective streets */
   const bbRef = useRef<BillboardsHandle | null>(null);
+  /** F-2 seasons (snow, lights, tree, wreaths; loads its three.js layer only when a season is on) */
+  const seasonRef = useRef<SeasonAttach | null>(null);
 
   /* ------------------------------------------------ toasts ------------------------------------------------ */
   const enterRoomRef = useRef<(slug: string) => void>(() => {});
@@ -276,6 +281,13 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
         } catch (e) {
           console.warn("[holo] billboards failed", e);
         }
+        // F-2 seasons: off = one listener; on = its own layer + the snow-cap uniform (live over SSE)
+        seasonRef.current = attachSeason(map, blocks, {
+          rooms: roomsRef.current,
+          tier: tierIdx(startTier),
+          reducedMotion: prefersReducedMotion(),
+          onSeason: (s) => bbRef.current?.setGreeting?.(seasonGreeting(s)),
+        });
         // camera -> HUD (settled only, so React never renders per frame) + DOM anchors (every frame, no React)
         offs.push(
           map.onCamera((s) => {
@@ -325,6 +337,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
               setHtmlTier(tierIdx(t));
               blocks.setTier?.(tierIdx(t));
               bbRef.current?.setTier(tierIdx(t));
+              seasonRef.current?.setTier(tierIdx(t));
             },
           });
           offs.push(map.onDrawn((t, full) => gov.frame(t, full)), () => gov.dispose());
@@ -358,6 +371,8 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
       ro.disconnect();
       for (const off of offs) off();
       bbRef.current?.dispose();
+      seasonRef.current?.dispose();
+      seasonRef.current = null;
       bbRef.current = null;
       blocksRef.current?.dispose();
       blocksRef.current = null;
@@ -511,7 +526,9 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
     try {
       const r = await fetch("/api/world", { cache: "no-store" });
       if (!r.ok) return null;
-      return ((await r.json()) as { rooms: LiveRoom[] }).rooms;
+      const j = (await r.json()) as { rooms: LiveRoom[]; season?: unknown };
+      if (j.season !== undefined) applySeason(j.season); // F-2: also catches up after a dropped SSE connection
+      return j.rooms;
     } catch {
       return null;
     }
@@ -521,6 +538,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
     setRooms(next);
     blocksRef.current?.update(next);
     bbRef.current?.update(next);
+    seasonRef.current?.update(next);
     (mapRef.current as (HoloMap & { setRooms?: (r: LiveRoom[]) => void }) | null)?.setRooms?.(next);
   }, []);
   const applyNet = useCallback(
@@ -534,6 +552,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
       setRooms(next);
       blocksRef.current?.update(next); // animates the vote floors
       bbRef.current?.update(next);
+      seasonRef.current?.update(next);
       if (after > before) toast(`${net} net votes · ${after} floors high — ${r.profile.name} just grew.`, { tone: "gold", action: { label: "Visit", slug: r.slug } });
     },
     [toast],
@@ -582,6 +601,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
           if (r) toast(`${r.profile.name} just refreshed their room`, { tone: "teal", action: { label: "Visit", slug: r.slug } });
         });
       else if (evt.type === "room.voted" && evt.roomId) applyNet((r) => r.id === evt.roomId, Number(evt.payload.netVotes ?? 0));
+      else if (evt.type === SEASON_EVENT) applySeason(evt.payload.season); // F-2: live, no reload
       else if (evt.type === "toast" && typeof evt.payload.text === "string") toast(evt.payload.text, { tone: TONES[String(evt.payload.tone)] ?? "plain" });
     });
     return () => es?.close();

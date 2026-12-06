@@ -11,6 +11,8 @@
  * uGain scales the emissive output (the map's bloom on medium+ tiers needs ~half).
  */
 
+import { SEASON_GLSL } from "../season/uniforms";
+
 export const BLOCK_VERT = /* glsl */ `
 attribute vec4 aState;
 attribute vec4 aMeta;
@@ -56,6 +58,7 @@ void main() {
 `;
 
 export const BLOCK_FRAG = /* glsl */ `
+${SEASON_GLSL}
 uniform float uTime;
 uniform vec3 uBody;        // Shadows (glass body)
 uniform vec3 uOutline;     // Outline cream (edges)
@@ -180,6 +183,10 @@ void main() {
   alpha *= mix(1.0, 0.45, dim);
 
   gl_FragColor = vec4(col, alpha);
+  // F-2 snow caps: roofs of built blocks (not the antenna / pillar, not the open room shell), dimmed with filters
+  float snowCap = isTop * step(kind, 1.5) * step(0.999, build) * (1.0 - vFocus) * (1.0 - 0.8 * dim);
+  float snowLip = isSide * step(kind, 1.5) * smoothstep(h - min(1.6, h * 0.1), h - 0.05, y) * (1.0 - vFocus);
+  gl_FragColor = seasonSnowCap(gl_FragColor, snowCap, (snowLip + snowCap * edge) * (1.0 - 0.8 * dim), vLocal + vec3(vMeta.w * 97.0), 1.0, vec3(0.0));
 }
 `;
 
