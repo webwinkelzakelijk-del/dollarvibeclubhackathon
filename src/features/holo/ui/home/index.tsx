@@ -545,7 +545,7 @@ export function HoloHome({ rooms, onEnter, onGone, tv: tvMap, onTvLive }: HomePr
   const fit = Math.min(1, 13 / Math.max(6, title.length));
   const line = cur.kind === "district" ? (
     <>
-      The business district <i aria-hidden>·</i> <span className="vt-home-cta">Enter &rarr;</span>
+      <span className="vt-home-cta">Enter the district</span> <i aria-hidden>▸</i>
     </>
   ) : (
     <>
@@ -602,7 +602,7 @@ export function HoloHome({ rooms, onEnter, onGone, tv: tvMap, onTvLive }: HomePr
           <h1 ref={titleRef} key={`t-${cur.key}`} className="vt-home-title" style={{ ["--fit" as string]: fit.toFixed(3) }}>
             {title}
           </h1>
-          <button ref={lineRef} key={`l-${cur.key}`} type="button" className="vt-home-line" onClick={() => enter(active)} {...sfxProps()}>
+          <button ref={lineRef} key={`l-${cur.key}`} type="button" className={`vt-home-line${cur.kind === "district" ? " is-district" : ""}`} onClick={() => enter(active)} {...sfxProps()}>
             {line}
           </button>
         </main>

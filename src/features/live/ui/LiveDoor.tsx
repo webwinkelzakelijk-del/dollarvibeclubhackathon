@@ -214,8 +214,8 @@ export function LiveDoor({ slug, onEnter, compact = false, className = "", hideS
                   Step inside
                 </button>
               )}
-              <button type="button" className="holo-btn holo-btn-sm lv-icon-btn" onClick={() => void doRing()} disabled={busy} title="Ring the bell: tell the host you are here" aria-label="Ring the bell">
-                <BellIcon />
+              <button type="button" className="holo-btn holo-btn-sm holo-btn-gold holo-cut holo-cut-br lv-grow" onClick={() => void doRing()} disabled={busy} title="Ring the bell: tell the host you are here" aria-label="Ring the bell" data-testid="live-ring-open">
+                <BellIcon /> Ring the bell
               </button>
             </div>
           ) : (

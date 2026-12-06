@@ -130,11 +130,11 @@
 .vt-home-title {
   margin: 0;
   max-width: 100%;
-  font-family: var(--font-holo-serif), "Playfair Display", Georgia, "Times New Roman", serif;
-  font-weight: 600;
+  font-family: var(--holo-font-sans);
+  font-weight: 700;
   font-size: calc(clamp(40px, 6.4vw, 104px) * var(--fit, 1));
   line-height: 1.02;
-  letter-spacing: -0.005em;
+  letter-spacing: -0.035em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -454,3 +454,11 @@
     animation: none;
   }
 }
+
+/* the district frame: an unmistakable entry button */
+.vt-home-line.is-district { margin-top: 10px; padding: 13px 26px; gap: 12px; background: #f2c06b; color: #10151d; font: 700 13px/1 var(--holo-font-mono); letter-spacing: 0.14em; text-transform: uppercase; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%); box-shadow: 0 0 28px rgba(242, 192, 107, 0.35); animation: vt-home-enter 2.2s ease-in-out infinite; }
+.vt-home-line.is-district i { color: #10151d; }
+.vt-home-line.is-district .vt-home-cta, .vt-home-line.is-district:hover .vt-home-cta { color: #10151d; border: 0; padding: 0; }
+.vt-home-line.is-district:hover { background: #f4f1e9; }
+@keyframes vt-home-enter { 0%, 100% { box-shadow: 0 0 18px rgba(242, 192, 107, 0.25); } 50% { box-shadow: 0 0 36px rgba(242, 192, 107, 0.6); } }
+@media (prefers-reduced-motion: reduce) { .vt-home-line.is-district { animation: none; } }
