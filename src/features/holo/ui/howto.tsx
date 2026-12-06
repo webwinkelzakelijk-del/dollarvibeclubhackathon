@@ -19,7 +19,7 @@ const STEPS = [
   { key: "click", title: "Click", touch: "Tap", body: "Open a room and meet its owner", touchBody: "Open a room and meet its owner" },
 ] as const;
 
-export function HoloHowTo({ onEnter }: HowToProps) {
+export function HoloHowTo({ onEnter, onTour }: HowToProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [leaving, setLeaving] = useState(false);
   const touch = useSyncExternalStore(
@@ -29,14 +29,14 @@ export function HoloHowTo({ onEnter }: HowToProps) {
   );
   useHoloEntrance(ref, { delay: 0.05, stagger: 0.09 });
 
-  const enter = () => {
+  const enter = (then: () => void = onEnter) => {
     if (leaving) return;
     setLeaving(true);
     holoSound.play("whoosh");
     const el = ref.current;
-    if (!el || prefersReducedMotion()) return onEnter();
+    if (!el || prefersReducedMotion()) return then();
     holoGsap()
-      .timeline({ onComplete: onEnter })
+      .timeline({ onComplete: then })
       .to(el.querySelectorAll("[data-holo-in]"), { autoAlpha: 0, y: -16, duration: 0.45, stagger: 0.04, ease: "power2.in" })
       .to(el, { autoAlpha: 0, duration: 0.5, ease: HOLO_MOTION.easeSoft }, "-=0.2");
   };
@@ -72,10 +72,16 @@ export function HoloHowTo({ onEnter }: HowToProps) {
           </Card>
         ))}
       </div>
-      <div data-holo-in="up">
-        <Button variant="primary" size="lg" cut="tr bl" glyph onClick={enter} className="holo-howto-enter" autoFocus>
+      <div data-holo-in="up" className="holo-howto-ctas">
+        <Button variant="primary" size="lg" cut="tr bl" glyph onClick={() => enter()} className="holo-howto-enter" autoFocus>
           Enter the map
         </Button>
+        {onTour && (
+          // F-3: first visit "Start here": a guided camera tour past the brief's ten brands
+          <Button variant="line" size="lg" cut="tl br" onClick={() => enter(onTour)} className="holo-howto-tour">
+            Take the tour <span className="holo-howto-tour-tag">Start here</span>
+          </Button>
+        )}
       </div>
     </div>
   );
