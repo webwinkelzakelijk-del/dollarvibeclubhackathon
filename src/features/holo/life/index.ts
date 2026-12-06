@@ -119,7 +119,8 @@ export function mountLife(map: LifeMap, blocks: LifeBlocks, opts: LifeOptions): 
       if (now - s.at > PRESENCE_TTL_MS) seats.delete(k);
       else if (s.room && bySlug.has(s.room)) next[s.room] = (next[s.room] ?? 0) + 1;
     }
-    if (now < baseUntil) for (const [slug, n] of Object.entries(base)) if (bySlug.has(slug)) next[slug] = Math.max(next[slug] ?? 0, n);
+    // the backfill snapshot only bridges the first beat period; after that the live beats are the truth
+    if (now < baseUntil) for (const [slug, n] of Object.entries(base)) if (n > 0 && bySlug.has(slug)) next[slug] = Math.max(next[slug] ?? 0, n);
     const changed = Object.keys(next).length !== Object.keys(counts).length || Object.keys(next).some((k) => next[k] !== counts[k]);
     if (!changed) return;
     const prev = counts;
@@ -152,6 +153,7 @@ export function mountLife(map: LifeMap, blocks: LifeBlocks, opts: LifeOptions): 
     if (slug === inside) return;
     const prev = inside;
     inside = slug;
+    if (prev && base[prev]) base[prev]--;
     window.clearInterval(beatTimer);
     beatTimer = 0;
     send(slug, prev);
@@ -167,7 +169,9 @@ export function mountLife(map: LifeMap, blocks: LifeBlocks, opts: LifeOptions): 
       if (!r.ok || disposed) return;
       const d = (await r.json()) as FeedPayload;
       base = d.presence ?? {};
-      baseUntil = Date.now() + PRESENCE_TTL_MS;
+      baseUntil = Date.now() + PRESENCE_BEAT_MS + 3000;
+      // the snapshot may include me: my own seat is tracked live
+      if (inside && base[inside]) base[inside]--;
       feed.backfill((d.items ?? []).filter((x) => x.kind !== "presence"));
       recount();
     } catch {}
