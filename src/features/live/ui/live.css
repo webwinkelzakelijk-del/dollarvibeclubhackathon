@@ -145,3 +145,4 @@
 .lv-dash-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .lv-dash-pick { display: grid; gap: 6px; max-width: 360px; }
 .lv-select { height: 40px; background: #0c1017; color: #f4f1e9; border: 1px solid rgba(244, 241, 233, 0.16); padding: 0 10px; font-size: 13px; }
+.lv-welcome { font-style: italic; color: rgba(244, 241, 233, 0.88); border-left: 2px solid rgba(242, 192, 107, 0.6); padding-left: 8px; }
