@@ -1408,6 +1408,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     for (const b of [...blocks].sort((a, c) => a.base.x - c.base.x || a.base.z - c.base.z)) b.goldIdx = b.gold ? k++ : 0;
   }
   let signKey = "";
+  let logoTimer = 0;
   const logos = new Map<string, HTMLImageElement | null>();
   function drawSigns() {
     if (!signCanvas || !signTex) return;
@@ -1431,8 +1432,13 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       const img = new Image();
       img.onload = () => {
         logos.set(b.slug, img);
-        drawSigns();
-        requestRender();
+        // many logos decode at once: one atlas redraw + upload for the whole batch
+        if (!logoTimer)
+          logoTimer = setTimeout(() => {
+            logoTimer = 0;
+            drawSigns();
+            requestRender();
+          }, 250) as unknown as number;
       };
       img.src = src;
     }

@@ -190,9 +190,12 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
   const cam = new HoloCamera();
 
   // ---------- district + bakes ----------
+  performance.mark("holo:map-create");
   const district = generateDistrict({ lanes: cfg.lanes, patchDensity: tier <= 1 ? 0.7 : 1 });
+  performance.mark("holo:district");
   const N = cfg.dataRes;
   const dataTex = new THREE.DataTexture(bakeData(district, N), N, N, THREE.RGBAFormat);
+  performance.mark("holo:baked");
   dataTex.minFilter = THREE.LinearFilter;
   dataTex.magFilter = THREE.LinearFilter;
   dataTex.wrapS = dataTex.wrapT = THREE.ClampToEdgeWrapping;
@@ -271,13 +274,21 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     if (disposed) return;
     city = createCity(district, shared as unknown as Record<string, THREE.IUniform>, tier);
     city.setRooms(plotsOf(rooms));
-    scene.add(city.mesh);
-    requestRender();
+    const cm = city.mesh;
+    renderer.compileAsync(cm, cam.cam, scene).finally(() => {
+      if (disposed) return;
+      scene.add(cm);
+      requestRender();
+    });
     idle(() => {
       if (disposed) return;
       traffic = createTraffic(district, shared as unknown as Record<string, THREE.IUniform>, tier);
-      scene.add(traffic.mesh);
-      requestRender();
+      const tm = traffic.mesh;
+      renderer.compileAsync(tm, cam.cam, scene).finally(() => {
+        if (disposed) return;
+        scene.add(tm);
+        requestRender();
+      });
     });
   });
 
@@ -574,8 +585,28 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     return true;
   };
 
+  // C-2: compile every program of the first frame in parallel (KHR_parallel_shader_compile) instead of one long
+  // blocking link inside the first render; a 2.5 s safety net draws anyway
+  let warm: "no" | "busy" | "done" = "no";
+  const warmUp = () => {
+    warm = "busy";
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      warm = "done";
+      requestRender();
+    };
+    renderer.compileAsync(scene, cam.cam).then(finish, finish);
+    setTimeout(finish, 2500);
+  };
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame);
+    if (warm !== "done") {
+      if (warm === "no") warmUp();
+      last = now;
+      return;
+    }
     const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
     last = now;
     const keyMove = applyKeys(dt);
@@ -661,6 +692,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     shared.uFogFar.value = cam.cur.dist * 3.2 + 800;
     renderer.info.reset();
     const r0 = performance.now();
+    if (stats.frames === 0) performance.mark("holo:first-render-start");
     if (composer) composer.render(dt);
     else renderer.render(scene, cam.cam);
     stats.totalMs += performance.now() - r0;
