@@ -22,6 +22,7 @@ import { Hud } from "@/components/world/holo/lanes-ui";
 import { CELL } from "@/features/holo/map/district";
 import { holoTag, prefersReducedMotion } from "@/features/holo/tokens";
 import { holoSound, useHoloSound } from "@/features/holo/ui/sound";
+import { NextLaunchChip } from "@/features/engage/NextLaunchChip";
 import { HoloWorldProvider, useHoloWorldApi, useProfileExtensions, useWorldEventHub } from "@/features/holo-profile";
 import { drawBackground, type View } from "./background";
 import "@/components/world/world.css";
@@ -552,6 +553,18 @@ export function HoloFlatWorld({ initialRooms, initialSlug = null, initialTab = n
           })}
         </div>
       </div>
+
+      {/* C-9: the next launch in the district (click = its profile on the Launch tab) */}
+      {!roomView && !profile && (
+        <NextLaunchChip
+          onOpen={(slug, tab) => {
+            holoSound.play("open");
+            setProfile((p) => ({ slug, tab, nonce: (p?.nonce ?? 0) + 1, origin: null }));
+            syncUrl(slug);
+          }}
+          subscribe={worldHub.subscribe}
+        />
+      )}
 
       <Hud
         rooms={rooms}
