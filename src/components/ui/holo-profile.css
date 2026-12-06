@@ -230,3 +230,164 @@
   letter-spacing: 0.08em;
   font-size: 12px;
 }
+
+/* ---------------- C-6: Follow / More in the brief palette (chamfered; cream primary, teal live; gold stays for
+   brand / premium only) ---------------- */
+:root .vt-profile .vt-profile-inner button[class*="from-[#F7CF85]"],
+:root .vt-profile .vt-profile-inner a[class*="from-[#F7CF85]"] {
+  border-radius: 0 !important;
+  background: #f4f1e9 !important;
+  color: #10151d !important;
+  box-shadow: none !important;
+  border: 0 !important;
+  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 9px 100%, 0 calc(100% - 9px));
+  font-family: var(--holo-font-mono, ui-monospace, monospace);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-size: 11.5px;
+}
+:root .vt-profile .vt-profile-inner button[class*="from-[#F7CF85]"]:hover,
+:root .vt-profile .vt-profile-inner a[class*="from-[#F7CF85]"]:hover {
+  background: #ffffff !important;
+}
+/* following: teal outline (live) */
+:root .vt-profile .vt-profile-inner button[aria-pressed="true"][class*="border-[#72C6BD]"] {
+  border-radius: 0 !important;
+  border: 1px solid #72c6bd !important;
+  background: rgba(114, 198, 189, 0.12) !important;
+  color: #72c6bd !important;
+  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 9px 100%, 0 calc(100% - 9px));
+  font-family: var(--holo-font-mono, ui-monospace, monospace);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-size: 11.5px;
+}
+/* any leftover rounded Tailwind skin inside the profile goes square (follower count chip, cards, lists) */
+:root .vt-profile .vt-profile-inner [class*="rounded-xl"],
+:root .vt-profile .vt-profile-inner [class*="rounded-2xl"],
+:root .vt-profile .vt-profile-inner [class*="rounded-lg"] {
+  border-radius: 0 !important;
+}
+:root .vt-profile .vt-profile-inner .vt-hero-actions span[class*="rounded-xl"] {
+  font-family: var(--holo-font-mono, ui-monospace, monospace);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 11px;
+  border-color: rgba(244, 241, 233, 0.22) !important;
+}
+/* the More menu: a HOLO glass panel instead of the white card */
+:root .vt-profile .vt-profile-inner .vt-more-menu {
+  border-radius: 0;
+  background: rgba(16, 21, 29, 0.97);
+  border: 1px solid rgba(244, 241, 233, 0.22);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 30px -12px rgba(114, 198, 189, 0.45);
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+}
+:root .vt-profile .vt-profile-inner .vt-more-menu :is(button, a) {
+  border-radius: 0 !important;
+  color: #f4f1e9 !important;
+  background: rgba(244, 241, 233, 0.04) !important;
+  border: 1px solid rgba(244, 241, 233, 0.16) !important;
+  box-shadow: none !important;
+  font-family: var(--holo-font-mono, ui-monospace, monospace);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 11px;
+}
+:root .vt-profile .vt-profile-inner .vt-more-menu :is(button, a):hover {
+  border-color: rgba(114, 198, 189, 0.6) !important;
+  background: rgba(114, 198, 189, 0.12) !important;
+}
+:root .vt-profile .vt-profile-inner .vt-more-menu [data-share] {
+  color: #f4f1e9;
+}
+:root .vt-profile .vt-profile-inner .vt-more-btn span {
+  color: #72c6bd;
+}
+
+/* ---------------- C-6: the tab bar fits 390 px: three tabs + "More" (no sideways scroll) ---------------- */
+:root .vt-profile .vt-profile-inner .vt-tabs.has-more {
+  overflow: visible;
+  gap: 0;
+}
+:root .vt-profile .vt-profile-inner .vt-tabs.has-more > button {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 12px 8px;
+  font-size: 10.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:root .vt-profile .vt-profile-inner .vt-tab-more {
+  position: relative;
+  flex: none;
+  margin-left: auto;
+}
+:root .vt-profile .vt-profile-inner .vt-tab-more-btn {
+  height: 100%;
+  padding: 12px 10px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  color: #f4f1e9;
+  font-family: var(--holo-font-mono, ui-monospace, monospace);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+:root .vt-profile .vt-profile-inner .vt-tab-more-btn span {
+  color: #72c6bd;
+}
+:root .vt-profile .vt-profile-inner .vt-tab-more-menu {
+  position: absolute;
+  z-index: 6;
+  right: 0;
+  top: calc(100% + 4px);
+  min-width: 210px;
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  background: rgba(16, 21, 29, 0.97);
+  border: 1px solid rgba(244, 241, 233, 0.22);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+}
+:root .vt-profile .vt-profile-inner .vt-tab-more-menu button {
+  text-align: left;
+  padding: 11px 12px;
+  border: 0;
+  border-bottom: 1px solid rgba(244, 241, 233, 0.07);
+  background: transparent;
+  cursor: pointer;
+  color: #f4f1e9;
+  font-family: var(--holo-font-mono, ui-monospace, monospace);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+:root .vt-profile .vt-profile-inner .vt-tab-more-menu button:hover,
+:root .vt-profile .vt-profile-inner .vt-tab-more-menu button:focus-visible {
+  background: rgba(114, 198, 189, 0.12);
+  color: #72c6bd;
+}
+:root .vt-profile .vt-profile-inner .vt-more-menu :is(button, a) {
+  width: 100%;
+  justify-content: flex-start;
+}
+/* desktop: 11 tabs fit the card without sideways scroll */
+@media (min-width: 641px) {
+  :root .vt-profile .vt-profile-inner .vt-tabs {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+  :root .vt-profile .vt-profile-inner .vt-tabs button {
+    padding: 12px 11px;
+  }
+}
+:root .vt-profile .vt-profile-inner .vt-hero-actions button [class*="rounded-full"] {
+  border-radius: 0 !important;
+  background: rgba(16, 21, 29, 0.14) !important;
+}
