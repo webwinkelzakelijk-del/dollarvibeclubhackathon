@@ -13,7 +13,7 @@ export const CELLS = 16;
 
 export type CellContent =
   | { t: "sign"; sign: Sign; text: string; logo: string | null; brand: string }
-  | { t: "media"; media: Media | undefined; name: string; brand: string; kind: string };
+  | { t: "media"; media: Media | undefined; name: string; brand: string; kind: string; downloads?: { title: string; url?: string }[] };
 
 export type AtlasLoaders = { mediaUrl: (id: string) => string; ytThumb: (url: string) => string | null };
 
@@ -172,6 +172,23 @@ export class Atlas {
         ctx.fillRect(x, y, w, h);
       }
     }
+    if (!m && c.kind === "downloads") {
+      ctx.strokeStyle = BRIEF.signs;
+      ctx.lineWidth = Math.max(2, u * 0.008);
+      ctx.strokeRect(x + u * 0.03, y + u * 0.03, w - u * 0.06, h - u * 0.06);
+      ctx.textAlign = "left";
+      ctx.fillStyle = BRIEF.signs;
+      ctx.font = `500 ${h * 0.12}px ${mono}`;
+      ctx.fillText("↓ DOWNLOADS", x + padX, y + h * 0.22);
+      const list = c.downloads?.length ? c.downloads : [{ title: "Files from " + c.name }];
+      ctx.font = `600 ${h * 0.11}px ${sans}`;
+      list.slice(0, 4).forEach((d, i) => {
+        ctx.fillStyle = BRIEF.outline;
+        ctx.fillText(`▸ ${d.title}`.slice(0, 34), x + padX, y + h * (0.42 + i * 0.16), w - padX * 2);
+      });
+      ctx.restore();
+      return;
+    }
     if (!m) {
       // idle screen: brand name on a faint grid
       ctx.strokeStyle = "rgba(114,198,189,0.14)";
@@ -247,15 +264,16 @@ export class Atlas {
       ctx.fillText("▶ VIDEO", x + padX, y + u * 0.1);
     } else {
       const product = m.kind === "product";
-      ctx.strokeStyle = product ? BRIEF.signs : BRIEF.active;
+      const download = m.kind === "download";
+      ctx.strokeStyle = product || download ? BRIEF.signs : BRIEF.active;
       ctx.lineWidth = Math.max(2, u * 0.008);
       ctx.strokeRect(x + u * 0.03, y + u * 0.03, w - u * 0.06, h - u * 0.06);
-      ctx.fillStyle = product ? BRIEF.signs : BRIEF.active;
+      ctx.fillStyle = product || download ? BRIEF.signs : BRIEF.active;
       ctx.font = `500 ${u * 0.05}px ${mono}`;
-      ctx.fillText(product ? "PRODUCT" : "LINK ↗", x + padX, y + u * 0.13);
+      ctx.fillText(product ? "PRODUCT" : download ? "DOWNLOAD ↓" : "LINK ↗", x + padX, y + u * 0.13);
       ctx.fillStyle = BRIEF.outline;
       ctx.font = `700 ${u * 0.1}px ${sans}`;
-      const tl = wrap(ctx, m.title || (product ? "Product" : "Visit"), w - padX * 2, 2);
+      const tl = wrap(ctx, m.title || (product ? "Product" : download ? "File" : "Visit"), w - padX * 2, 2);
       tl.forEach((l, i) => ctx.fillText(l, x + padX, y + u * 0.28 + i * u * 0.115));
       let yy = y + u * 0.3 + tl.length * u * 0.115;
       if (m.body) {
@@ -274,12 +292,12 @@ export class Atlas {
       if (m.url) {
         let host = "";
         try {
-          host = new URL(m.url).hostname.replace(/^www\./, "");
+          host = new URL(m.url, "https://vibetribe.local").hostname.replace(/^www\./, "").replace("vibetribe.local", "");
         } catch {}
         ctx.fillStyle = BRIEF.active;
         ctx.font = `500 ${u * 0.05}px ${mono}`;
         ctx.textAlign = "right";
-        ctx.fillText(product ? "BUY ↗" : host, x + w - padX, y + h - u * 0.09);
+        ctx.fillText(product ? "BUY ↗" : download ? "GET ↓" : host, x + w - padX, y + h - u * 0.09);
       }
     }
     ctx.restore();

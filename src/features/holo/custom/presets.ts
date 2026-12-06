@@ -4,7 +4,7 @@
  * else a preset picked from its category). Pure data (no three.js). Layouts are for the M size (16 x 12 cells);
  * the door is centred on the entrance wall (cells x 7-8, z 11), so presets keep x 6-9 at z 9-11 clear.
  */
-import { BrandSpaceSpecSchema, type BrandSpaceSpec, type BrandSpaceSpecInput, type Item, type Media, type Tint } from "./spec";
+import { BrandSpaceSpecSchema, type BrandSpaceSpec, type BrandSpaceSpecInput, type Item, type Media, type Tint, type Zone } from "./spec";
 
 export type BrandCtx = {
   slug?: string;
@@ -24,7 +24,19 @@ function withIds(items: ItemIn[], prefix = "i"): Item[] {
   return items.map((x, i) => ({ id: `${prefix}${i + 1}`, variant: 0, r: 0, tint: "neutral", ...x }) as Item);
 }
 
-const yt = (u?: string) => !!u && /youtube\.com|youtu\.be/.test(u);
+/** only real video links become video media (a channel URL stays a link card) */
+const Z = (id: string, kind: Zone["kind"], label: string, x: number, z: number, w: number, d: number): Zone => ({ id, kind, label, x, z, w, d });
+/** default zones per template (presets that don't declare their own) */
+const ZONES: Partial<Record<PresetId, Zone[]>> = {
+  agency: [Z("z1", "lobby", "Reception", 0, 7, 5, 5), Z("z2", "meeting", "Boardroom", 5, 1, 6, 5), Z("z3", "lounge", "Client lounge", 0, 2, 4, 5), Z("z4", "work", "Work bay", 10, 2, 6, 5)],
+  creator: [Z("z1", "stage", "Set", 4, 1, 8, 5), Z("z2", "lounge", "Guest lounge", 0, 3, 4, 8), Z("z3", "play", "Stream corner", 12, 3, 4, 4)],
+  saas: [Z("z1", "stage", "Demo stage", 5, 0, 6, 4), Z("z2", "work", "Desk bay", 0, 3, 5, 5), Z("z3", "lounge", "Stand-up corner", 11, 3, 5, 4), Z("z4", "play", "Ping-pong", 11, 7, 5, 4)],
+  cafe: [Z("z1", "bar", "Coffee bar", 4, 0, 8, 3), Z("z2", "lounge", "Tables", 0, 3, 16, 5), Z("z3", "lobby", "Entrance", 5, 8, 6, 4)],
+  gallery: [Z("z1", "gallery", "Exhibition", 2, 2, 12, 7), Z("z2", "lobby", "Info", 11, 9, 5, 3)],
+  game: [Z("z1", "play", "Arcade", 0, 1, 3, 6), Z("z2", "stage", "Showcase", 5, 0, 6, 5), Z("z3", "play", "Play corner", 1, 7, 14, 4)],
+};
+
+const yt = (u?: string) => !!u && /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/)|youtu\.be\/)[\w-]{11}/.test(u);
 
 /** media helpers from the profile (facts only: CTA, price, featured work) */
 function ctaMedia(b: BrandCtx): Media | undefined {
@@ -39,7 +51,7 @@ function featuredMedia(b: BrandCtx, i: number): Media | undefined {
 }
 const taglineCard = (b: BrandCtx): Media | undefined => (b.tagline ? { kind: "link", title: b.name.slice(0, 60), body: b.tagline.slice(0, 200), url: b.website ?? b.cta?.url } : undefined);
 
-export const PRESET_IDS = ["agency", "creator", "saas", "cafe", "gallery", "game"] as const;
+export const PRESET_IDS = ["agency", "creator", "saas", "cafe", "gallery", "game", "shop", "fintech"] as const;
 export type PresetId = (typeof PRESET_IDS)[number];
 
 export type Preset = { id: PresetId; label: string; blurb: string; build: (b: BrandCtx) => BrandSpaceSpecInput };
@@ -80,6 +92,7 @@ export const PRESETS: Preset[] = [
         it("plant", 0, 11, 0, 0),
         it("plant", 15, 11, 0, 1),
         it("water-cooler", 15, 9, 3, 0),
+        it("downloads", 15, 4, 3, 0, "brand"),
         it("partition", 11, 7, 0, 1),
       ]),
       ambience: { particles: "dust", density: 0.3, music: "room" },
@@ -165,6 +178,7 @@ export const PRESETS: Preset[] = [
         it("plant", 0, 11, 0, 2),
         it("ping-pong", 12, 8, 1, 0, "brand"),
         it("light-column", 5, 9, 0, 1, "brand"),
+        it("link-portal", 4, 9, 0, 0, "brand", b.website ? { kind: "link", title: "Visit the website", url: b.website } : undefined),
       ]),
       ambience: { particles: "dust", density: 0.35, music: "room" },
     }),
@@ -281,6 +295,87 @@ export const PRESETS: Preset[] = [
       ambience: { particles: "sparkles", density: 0.5, music: "city" },
     }),
   },
+  {
+    id: "shop",
+    label: "Shop",
+    blurb: "A retail floor: product plinths, display cases, rails, a till counter and a downloads stand.",
+    build: (b) => ({
+      theme: "paper",
+      walls: { style: "panels" },
+      floor: { style: "terrazzo" },
+      lighting: { preset: "gallery", strips: "brand" },
+      signage: [
+        { at: "lobby", kind: "text", style: "brand" },
+        { at: "entrance", kind: "text", style: "gold" },
+      ],
+      items: withIds([
+        it("screen", 7, 0, 0, 0, "neutral", ctaMedia(b)),
+        it("shelf", 2, 0, 0, 1, "brand"),
+        it("shelf", 11, 0, 0, 1, "brand"),
+        it("rack", 0, 3, 1, 0, "brand"),
+        it("rack", 0, 6, 1, 1, "brand"),
+        it("display-case", 4, 3, 0, 0, "brand", featuredMedia(b, 0) ?? ctaMedia(b)),
+        it("display-case", 6, 3, 0, 1, "gold"),
+        it("plinth", 9, 3, 0, 1, "brand", featuredMedia(b, 1)),
+        it("plinth", 11, 3, 0, 2, "gold"),
+        it("plinth", 5, 6, 0, 0, "brand"),
+        it("plinth", 10, 6, 0, 0, "brand"),
+        it("rug", 6, 5, 0, 2, "brand"),
+        it("reception", 12, 8, 3, 1, "brand"),
+        it("brochure-stand", 5, 10, 0, 0, "brand", { kind: "download", title: `${b.name} catalogue`, body: "PDF", url: b.website ?? b.cta?.url }),
+        it("photo-wall", 15, 2, 3, 0, "brand"),
+        it("pendant", 5, 3, 0, 0, "gold"),
+        it("pendant", 10, 3, 0, 0, "gold"),
+        it("plant", 0, 0, 0, 1),
+        it("plant", 15, 0, 0, 2),
+        it("plant", 0, 11, 0, 0),
+        it("bench", 1, 10, 0, 1, "brand"),
+      ]),
+      zones: [Z("z1", "shop", "Shop floor", 3, 2, 10, 6), Z("z2", "bar", "Till", 11, 8, 5, 4), Z("z3", "lobby", "Entrance", 5, 9, 6, 3)],
+      ambience: { particles: "none", density: 0.3, music: "home" },
+    }),
+  },
+  {
+    id: "fintech",
+    label: "Fintech",
+    blurb: "A trading-floor wall, a boardroom, a vault-gold trophy wall and a downloads shelf for reports.",
+    build: (b) => ({
+      theme: "ink-gold",
+      walls: { style: "panels" },
+      floor: { style: "carpet" },
+      ceiling: { style: "grid" },
+      lighting: { preset: "studio", strips: "gold" },
+      signage: [
+        { at: "lobby", kind: "text", style: "gold" },
+        { at: "roof", kind: "text", style: "cream" },
+      ],
+      items: withIds([
+        it("screen", 5, 0, 0, 1, "neutral", ctaMedia(b)),
+        it("screen", 7, 0, 0, 1, "neutral", featuredMedia(b, 0) ?? taglineCard(b)),
+        it("screen", 9, 0, 0, 1, "neutral", featuredMedia(b, 1)),
+        it("desk", 4, 2, 0, 2, "gold"),
+        it("desk", 6, 2, 0, 2, "gold"),
+        it("desk", 8, 2, 0, 2, "gold"),
+        it("desk", 10, 2, 0, 2, "gold"),
+        it("meeting-table", 1, 5, 0, 0),
+        it("rug", 1, 5, 0, 0, "gold"),
+        it("pendant", 2, 6, 0, 1, "gold"),
+        it("trophy-case", 13, 0, 0, 0),
+        it("downloads", 15, 4, 3, 0, "gold"),
+        it("server-rack", 0, 0, 0, 1),
+        it("server-rack", 1, 0, 0, 1),
+        it("sofa", 12, 8, 3, 0, "brand"),
+        it("coffee-table", 11, 8, 1, 0),
+        it("kiosk", 10, 10, 2, 0, "gold", taglineCard(b)),
+        it("plant", 0, 11, 0, 1),
+        it("plant", 15, 11, 0, 2),
+        it("column", 4, 8, 0, 0),
+        it("column", 11, 5, 0, 0),
+      ]),
+      zones: [Z("z1", "work", "Trading floor", 3, 1, 10, 3), Z("z2", "meeting", "Boardroom", 0, 4, 5, 5), Z("z3", "lounge", "Client lounge", 10, 7, 6, 4), Z("z4", "downloads", "Reports", 13, 3, 3, 4)],
+      ambience: { particles: "dust", density: 0.25, music: "room" },
+    }),
+  },
 ];
 
 export function presetById(id: string): Preset | undefined {
@@ -291,7 +386,9 @@ export function presetFor(category: string | undefined, style?: string | null): 
   const c = (category ?? "").toLowerCase();
   if (/youtube|creator|video|media|podcast|stream|music/.test(c) || style === "studio") return "creator";
   if (/game|gaming|esport|arcade/.test(c)) return "game";
-  if (/coffee|cafe|food|restaurant|bakery|fitness|wellness|beauty|shop|store|retail/.test(c) || style === "storefront") return "cafe";
+  if (/fintech|finance|bank|invest|crypto|insur|account|legal|law/.test(c)) return "fintech";
+  if (/shop|store|retail|fashion|merch|commerce|beauty/.test(c)) return "shop";
+  if (/coffee|cafe|food|restaurant|bakery|fitness|wellness/.test(c) || style === "storefront") return "cafe";
   if (/design|art|gallery|photo|education|museum|culture/.test(c)) return "gallery";
   if (/ai|dev|tech|software|cloud|saas|data|deploy|tool|telephony|productivity/.test(c) || style === "glass-tower") return "saas";
   return "agency";
@@ -302,7 +399,9 @@ export function buildPreset(id: PresetId | string, b: BrandCtx, keep?: Partial<B
   const p = presetById(id) ?? PRESETS[0];
   const raw = p.build(b);
   return BrandSpaceSpecSchema.parse({
+    zones: ZONES[p.id] ?? [],
     ...raw,
+    template: p.id,
     name: keep?.name ?? b.name.slice(0, 40),
     welcome: keep?.welcome ?? (b.tagline ? b.tagline.slice(0, 160) : undefined),
     door: keep?.door ?? "open",

@@ -151,7 +151,7 @@ export function makeSurfaceMaterial(L: LightUniforms): THREE.ShaderMaterial & { 
           col *= 0.82 + 0.18 * smoothstep(0.0, 0.9, vY);
           col *= 1.0 + uWallGrad * (clamp(vY / 5.0, 0.0, 1.0) - 0.5);
         }
-        col = mix(col, uLine * 0.55 * uGlow, pat.a * 0.55);
+        col = mix(col, uLine * 0.5 * uGlow, pat.a * 0.38);
         gl_FragColor = vec4(min(col, vec3(0.92)), 1.0);
         #include <colorspace_fragment>
       }`,
@@ -254,18 +254,20 @@ export function makeParticleMaterial(L: LightUniforms): THREE.ShaderMaterial {
       void main() {
         vec3 p = aSeed.xyz * uBox - vec3(uBox.x * 0.5, 0.0, uBox.z * 0.5);
         float t = uTime * (0.4 + aSeed.w * 0.6);
-        float fall = uMode > 2.5 && uMode < 3.5 ? 1.0 : (uMode > 5.5 ? 1.0 : 0.0);  // snow, confetti fall
-        float rise = uMode > 3.5 && uMode < 4.5 ? 1.0 : 0.0;                       // bubbles rise
+        // modes: 1 dust, 2 fireflies, 3 sparkles, 4 snow, 5 bubbles, 6 confetti
+        float fall = (uMode > 3.5 && uMode < 4.5) || uMode > 5.5 ? 1.0 : 0.0;
+        float rise = uMode > 4.5 && uMode < 5.5 ? 1.0 : 0.0;
         float drift = 1.0 - fall - rise;
         p.y = mod(p.y - fall * t * 0.6 + rise * t * 0.5 + drift * sin(t + aSeed.x * 6.28) * 0.3, uBox.y);
         p.x += sin(t * 0.7 + aSeed.z * 9.0) * (0.25 + drift * 0.3);
         p.z += cos(t * 0.5 + aSeed.x * 7.0) * 0.25;
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
-        float tw = uMode > 0.5 && uMode < 2.5 ? 0.5 + 0.5 * sin(uTime * 3.0 + aSeed.w * 40.0) : 1.0; // fireflies / sparkles twinkle
+        float tw = uMode > 1.5 && uMode < 3.5 ? 0.5 + 0.5 * sin(uTime * 3.0 + aSeed.w * 40.0) : 1.0; // fireflies / sparkles twinkle
         vA = tw * smoothstep(0.0, 0.4, p.y) * smoothstep(uBox.y, uBox.y - 0.6, p.y);
         vK = aSeed.w;
-        gl_PointSize = uSize * (uMode > 5.5 ? 7.0 : (uMode > 3.5 ? 9.0 : 5.0)) * (0.6 + aSeed.w * 0.6) * (60.0 / max(1.0, -mv.z));
+        float px = uSize * (uMode > 5.5 ? 2.6 : (uMode > 4.5 ? 3.2 : 1.8)) * (0.6 + aSeed.w * 0.6) * (24.0 / max(1.0, -mv.z));
+        gl_PointSize = clamp(px, 1.0, 7.0);
       }`,
     fragmentShader: /* glsl */ `
       uniform vec3 uCol; uniform float uMode;
@@ -273,7 +275,7 @@ export function makeParticleMaterial(L: LightUniforms): THREE.ShaderMaterial {
       void main() {
         vec2 c = gl_PointCoord - 0.5;
         float d = length(c);
-        float a = uMode > 3.5 && uMode < 4.5 ? smoothstep(0.5, 0.42, d) * smoothstep(0.28, 0.4, d) : smoothstep(0.5, 0.1, d);
+        float a = uMode > 4.5 && uMode < 5.5 ? smoothstep(0.5, 0.42, d) * smoothstep(0.28, 0.4, d) : smoothstep(0.5, 0.1, d);
         if (uMode > 5.5) a = step(abs(c.x), 0.35) * step(abs(c.y), 0.2);
         vec3 col = uCol;
         if (uMode > 5.5) col = vK < 0.33 ? vec3(0.95, 0.75, 0.42) : (vK < 0.66 ? vec3(0.45, 0.78, 0.74) : vec3(0.96, 0.95, 0.91));

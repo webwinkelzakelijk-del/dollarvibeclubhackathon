@@ -53,7 +53,9 @@ export const PARTICLES = ["none", "dust", "fireflies", "sparkles", "snow", "bubb
 /** C-7's ambient library (public/audio/ambient/manifest.json); unknown ids fall back to "room" */
 export const MUSIC = ["none", "room", "city", "home"] as const;
 export const DOOR_POLICIES = ["open", "ring", "locked"] as const;
-export const MEDIA_KINDS = ["image", "video", "link", "product"] as const;
+export const MEDIA_KINDS = ["image", "video", "link", "product", "download"] as const;
+/** named floor areas (templates set them; R-1 / R-3 use them for spawn, meeting spots, spatial audio) */
+export const ZONE_KINDS = ["lobby", "lounge", "stage", "work", "meeting", "shop", "play", "gallery", "bar", "downloads"] as const;
 
 const HttpUrl = z
   .string()
@@ -61,6 +63,8 @@ const HttpUrl = z
   .url()
   .refine((u) => /^https?:\/\//i.test(u.trim()), "Use an http:// or https:// link");
 const MEDIA_ID = /^sm_[a-z0-9]{16}$/;
+/** an absolute http(s) link, or a same-origin path (F-4 downloads: /api/...) */
+const LinkUrl = z.union([HttpUrl, z.string().max(500).regex(/^\/(?!\/)[\w\-./?=&%]*$/, "Use an http(s):// link or a /path on this site")]);
 
 export const SurfaceSchema = z.object({
   style: z.enum(SURFACE_STYLES).default("plain"),
@@ -80,8 +84,8 @@ export const MediaSchema = z.object({
   title: z.string().max(60).optional(),
   body: z.string().max(200).optional(),
   price: z.string().max(30).optional(),
-  /** link / product: where a click goes */
-  url: HttpUrl.optional(),
+  /** link / product / download: where a click goes (download: the file URL, e.g. F-4's /api/... file) */
+  url: LinkUrl.optional(),
 });
 export type Media = z.infer<typeof MediaSchema>;
 
@@ -109,6 +113,17 @@ export const SignSchema = z.object({
 });
 export type Sign = z.infer<typeof SignSchema>;
 
+export const ZoneSchema = z.object({
+  id: z.string().min(1).max(40).regex(/^[\w-]+$/),
+  kind: z.enum(ZONE_KINDS),
+  label: z.string().max(32).optional(),
+  x: z.number().int().min(0).max(31),
+  z: z.number().int().min(0).max(31),
+  w: z.number().int().min(1).max(20),
+  d: z.number().int().min(1).max(16),
+});
+export type Zone = z.infer<typeof ZoneSchema>;
+
 export const BrandSpaceSpecSchema = z.object({
   v: z.literal(SPEC_VERSION).default(SPEC_VERSION),
   size: z.enum(["s", "m", "l"]).default("m"),
@@ -131,6 +146,9 @@ export const BrandSpaceSpecSchema = z.object({
     .default({ preset: "studio", strips: "teal", level: 1 }),
   signage: z.array(SignSchema).max(3).default([]),
   items: z.array(ItemSchema).max(120).default([]),
+  zones: z.array(ZoneSchema).max(8).default([]),
+  /** the industry template this space started from (informational) */
+  template: z.string().max(24).optional(),
   ambience: z
     .object({
       particles: z.enum(PARTICLES).default("none"),

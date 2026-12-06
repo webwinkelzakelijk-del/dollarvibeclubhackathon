@@ -51,6 +51,7 @@ export const CATALOG = [
   I("display-case", "Display case", "storage", [1, 1], ["Vitrine", "Counter"], { media: true, tags: "product showcase" }),
   I("rack", "Clothes rack", "storage", [2, 1], ["Rail", "Tiered"], { tags: "fashion merch" }),
   I("locker", "Lockers", "storage", [2, 1], ["Two", "Three"], { wall: true }),
+  I("downloads", "Downloads shelf", "storage", [2, 1], ["Shelf", "Rack"], { wall: true, media: true, tags: "files pdf brochure download" }),
   // decor
   I("plant", "Plant", "decor", [1, 1], ["Pot", "Tall", "Palm", "Cactus"], { tags: "green" }),
   I("planter", "Planter box", "decor", [2, 1], ["Hedge", "Flowers"]),
@@ -74,6 +75,8 @@ export const CATALOG = [
   I("projector", "Projection screen", "tech", [3, 1], ["Pull-down", "Framed"], { wall: true, media: true, tags: "presentation" }),
   I("server-rack", "Server rack", "tech", [1, 1], ["Single", "Double"], { tags: "data cloud" }),
   I("kiosk", "Info kiosk", "tech", [1, 1], ["Totem", "Tablet"], { media: true, tags: "touch" }),
+  I("link-portal", "Link portal", "tech", [1, 1], ["Arch", "Frame"], { media: true, tags: "link url website door" }),
+  I("brochure-stand", "Brochure stand", "decor", [1, 1], ["Stand"], { media: true, tags: "download flyer pdf" }),
   I("podium", "Podium", "tech", [1, 1], ["Lectern", "Mic stand"], { tags: "speaker talk stage" }),
   I("camera-rig", "Camera rig", "tech", [1, 1], ["Tripod", "Ring light"], { tags: "video creator stream" }),
   I("speaker", "Speaker", "tech", [1, 1], ["Tower", "Monitor pair"], { tags: "audio music" }),

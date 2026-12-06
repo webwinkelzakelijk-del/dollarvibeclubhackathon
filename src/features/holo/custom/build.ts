@@ -33,6 +33,10 @@ export type BrandSpaceOptions = {
   onDirty?: () => void;
   /** hide the ceiling (third-person / editor views from above) */
   ceiling?: boolean;
+  /** F-4: the room's downloadable files, listed on Downloads shelves without their own media */
+  downloads?: { title: string; url?: string }[];
+  /** draw the template's zone outlines on the floor (editor: true; walk-in: false by default) */
+  zones?: boolean;
 };
 
 export type SpaceHit = { id: string; kind: string; media?: Media; point: THREE.Vector3; distance: number };
@@ -49,6 +53,8 @@ export type BrandSpace = {
   itemBox(id: string): THREE.Box3 | null;
   /** media slots in world space (R-1 / R-3: click targets, DOM overlays) */
   mediaSlots(): { id: string; kind: string; media?: Media; center: THREE.Vector3 }[];
+  /** the template's named zones in local units (R-1 / R-3: meeting spots, spatial audio areas) */
+  zones(): { id: string; kind: string; label?: string; box: THREE.Box3 }[];
   /** inside the door, looking at the back wall */
   spawn: { position: THREE.Vector3; lookAt: THREE.Vector3 };
   /** the doorway on the entrance wall (z = d/2), local units */
@@ -270,17 +276,17 @@ function signPlanes(spec: BrandSpaceSpec, dims: { w: number; d: number; h: numbe
     let h = 0;
     let face = 1;
     if (s.at === "lobby") {
-      w = logo ? 2.4 : Math.min(7, dims.w * 0.46);
-      h = logo ? 2.4 : w * 0.24;
-      cy = Math.min(dims.h - 0.6 - h / 2, dims.h * 0.62);
+      w = logo ? 1.7 : Math.min(6.4, dims.w * 0.42);
+      h = logo ? 1.7 : w * 0.2;
+      cy = dims.h - 0.55 - h / 2;
       cz = -dims.d / 2 + 0.1;
       parts.push({ s: "box", p: [0, cy, cz - 0.05], d: [w + 0.5, h + 0.4, 0.08], c: "dark", e: true });
       parts.push({ s: "box", p: [0, cy - h / 2 - 0.26, cz - 0.02], d: [w + 0.3, 0.04, 0.04], c: s.style === "gold" ? "glowGold" : s.style === "neon" ? "glow" : "glowCream" });
     } else if (s.at === "roof") {
       w = logo ? 1.6 : Math.min(4.2, dims.w * 0.3);
       h = logo ? 1.6 : w * 0.26;
-      cy = dims.h - 1.0 - h / 2;
-      cz = -dims.d * 0.12;
+      cy = dims.h - 0.75 - h / 2;
+      cz = dims.d * 0.16;
       parts.push({ s: "box", p: [0, cy, cz], d: [w + 0.3, h + 0.24, 0.1], c: "dark", e: true });
       for (const x of [-w / 2, w / 2]) parts.push({ s: "box", p: [x, cy + h / 2 + 0.12 + (dims.h - cy - h / 2 - 0.12) / 2, cz], d: [0.02, dims.h - cy - h / 2 - 0.12, 0.02], c: "metal", e: false });
       cz += 0.056;
@@ -366,6 +372,7 @@ export function buildBrandSpace(initial: BrandSpaceSpec, opts: BrandSpaceOptions
   let dims = { ...dimsOf(spec) };
   const boxes = new Map<string, { box: THREE.Box3; kind: string; media?: Media }>();
   let slots: { id: string; kind: string; media?: Media; center: THREE.Vector3 }[] = [];
+  let zoneList: { id: string; kind: string; label?: string; box: THREE.Box3 }[] = [];
   const spawn = { position: new THREE.Vector3(), lookAt: new THREE.Vector3() };
   const door = { x: 0, w: DOOR_W, h: DOOR_H, z: 0 };
 
@@ -437,9 +444,35 @@ export function buildBrandSpace(initial: BrandSpaceSpec, opts: BrandSpaceOptions
         S.makeRotationFromEuler(new THREE.Euler(sl.rx ?? 0, sl.ry ?? 0, 0, "YXZ")).setPosition(sl.p[0], sl.p[1], sl.p[2]).premultiply(M);
         const z = 0.006;
         const corners = [new THREE.Vector3(-sl.w / 2, -sl.h / 2, z), new THREE.Vector3(sl.w / 2, -sl.h / 2, z), new THREE.Vector3(sl.w / 2, sl.h / 2, z), new THREE.Vector3(-sl.w / 2, sl.h / 2, z)].map((v) => v.applyMatrix4(S));
-        planes.push({ corners, aspect: sl.w / sl.h, content: { t: "media", media: it.media, name: spec.name || opts.name, brand: brandHex, kind: it.kind }, itemId: it.id });
+        planes.push({ corners, aspect: sl.w / sl.h, content: { t: "media", media: it.media, name: spec.name || opts.name, brand: brandHex, kind: it.kind, downloads: opts.downloads }, itemId: it.id });
         slots.push({ id: it.id, kind: it.kind, media: it.media, center: corners[0].clone().add(corners[2]).multiplyScalar(0.5) });
       }
+    }
+    zoneList = spec.zones.map((zn) => {
+      const x0 = -dims.w / 2 + zn.x;
+      const z0 = -dims.d / 2 + zn.z;
+      const w = Math.min(zn.w, dims.w - zn.x);
+      const d = Math.min(zn.d, dims.d - zn.z);
+      return { id: zn.id, kind: zn.kind, label: zn.label, box: new THREE.Box3(new THREE.Vector3(x0, 0, z0), new THREE.Vector3(x0 + w, dims.h, z0 + d)) };
+    });
+    if (opts.zones) {
+      const zp: Part[] = [];
+      const t = 0.03;
+      for (const zn of zoneList) {
+        const { min, max } = zn.box;
+        const cx = (min.x + max.x) / 2;
+        const cz = (min.z + max.z) / 2;
+        const w = max.x - min.x - 0.2;
+        const d = max.z - min.z - 0.2;
+        const c: Role = "screen";
+        zp.push(
+          { s: "box", p: [cx, 0.012, min.z + 0.1], d: [w, 0.01, t], c },
+          { s: "box", p: [cx, 0.012, max.z - 0.1], d: [w, 0.01, t], c },
+          { s: "box", p: [min.x + 0.1, 0.012, cz], d: [t, 0.01, d], c },
+          { s: "box", p: [max.x - 0.1, 0.012, cz], d: [t, 0.01, d], c },
+        );
+      }
+      acc.add(zp, I, palette(c, "neutral"), undefined, false);
     }
     for (const m of [toon, glow, edges, signs]) m.geometry.dispose();
     toon.geometry = acc.toonGeometry();
@@ -472,7 +505,7 @@ export function buildBrandSpace(initial: BrandSpaceSpec, opts: BrandSpaceOptions
 
   const keyOf = (s: BrandSpaceSpec) => ({
     shell: s.size,
-    content: JSON.stringify([s.size, s.items, s.signage, s.theme, s.accent, s.lighting.strips, s.door, s.name]),
+    content: JSON.stringify([s.size, s.items, s.signage, s.theme, s.accent, s.lighting.strips, s.door, s.name, s.zones]),
     particles: JSON.stringify([s.size, s.ambience.particles, s.ambience.density]),
   });
   let keys = keyOf(spec);
@@ -515,6 +548,7 @@ export function buildBrandSpace(initial: BrandSpaceSpec, opts: BrandSpaceOptions
     },
     itemBox: (id) => boxes.get(id)?.box ?? null,
     mediaSlots: () => slots,
+    zones: () => zoneList,
     spawn,
     door,
     setCeiling(v) {
