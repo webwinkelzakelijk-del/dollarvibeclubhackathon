@@ -88,10 +88,7 @@
   z-index: 1;
 }
 .season-christmas .holo-menu-head::before { top: -11px; }
-.season-christmas [data-vt-site-header] a[aria-label^="Vibe Tribe"]::before { left: -5px; top: -9px; width: 18px; height: 13px; }
-@media (min-width: 640px) {
-  .season-christmas [data-vt-site-header] a[aria-label^="Vibe Tribe"]::before { top: -2px; }
-}
+.season-christmas [data-vt-site-header] a[aria-label^="Vibe Tribe"]::before { left: -6px; top: -7px; width: 16px; height: 12px; }
 /* gold ribbon under the wordmark, tied with a bow at the end */
 .season-christmas .holo-topbar-logo::after {
   content: "";
@@ -157,10 +154,16 @@
   bottom: -4px;
   height: 7px;
   pointer-events: none;
-  background:
-    radial-gradient(circle at 50% 50%, var(--season-gold) 0 1.6px, rgba(242, 192, 107, 0.25) 2.2px, transparent 3.5px) 0 0 / 28px 7px repeat-x,
-    radial-gradient(circle at 50% 50%, var(--season-red) 0 1.5px, rgba(210, 80, 74, 0.22) 2.2px, transparent 3.4px) 14px 0 / 56px 7px repeat-x,
-    radial-gradient(circle at 50% 50%, var(--season-cream) 0 1.3px, transparent 3px) 42px 0 / 56px 7px repeat-x;
+  /* one 84 px tile: gold, red, gold, cream, gold, gold */
+  background-image:
+    radial-gradient(circle at 7px 50%, #f2c06b 0 1.6px, rgba(242, 192, 107, 0.25) 2.2px, transparent 3.5px),
+    radial-gradient(circle at 21px 50%, #d2504a 0 1.6px, rgba(210, 80, 74, 0.25) 2.2px, transparent 3.5px),
+    radial-gradient(circle at 35px 50%, #f2c06b 0 1.6px, rgba(242, 192, 107, 0.25) 2.2px, transparent 3.5px),
+    radial-gradient(circle at 49px 50%, #f4f1e9 0 1.4px, rgba(244, 241, 233, 0.2) 2px, transparent 3.2px),
+    radial-gradient(circle at 63px 50%, #f2c06b 0 1.6px, rgba(242, 192, 107, 0.25) 2.2px, transparent 3.5px),
+    radial-gradient(circle at 77px 50%, #d2504a 0 1.6px, rgba(210, 80, 74, 0.25) 2.2px, transparent 3.5px);
+  background-size: 84px 7px;
+  background-repeat: repeat-x;
   animation: season-twinkle 3.2s ease-in-out infinite;
 }
 /* the profile panel and HOLO drawers get a gold ribbon corner with a bow */

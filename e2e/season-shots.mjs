@@ -54,7 +54,7 @@ results.callsOn = await calls();
 results.statsOn = await vp.evaluate(() => window.__vtSeasonWorld.stats());
 await shot(vp, "1-on-home");
 // close-ups: the tree on the Tribe Center, a brand with its wreath, street lights
-await vp.evaluate(() => window.__vtSeasonWorld.fly(0, 60, 260, 0.75));
+await vp.evaluate(() => window.__vtSeasonWorld.fly(0, 0, 480, 1));
 await vp.waitForTimeout(2500);
 await shot(vp, "2-tree");
 const brand = await vp.evaluate(() => {
@@ -62,7 +62,7 @@ const brand = await vp.evaluate(() => {
   return ov?.getAttribute("data-slug") ?? null;
 });
 log("brand overlay", brand);
-await vp.evaluate(() => window.__vtSeasonWorld.fly(170, 40, 150, 0.8));
+await vp.evaluate(() => window.__vtSeasonWorld.fly(150, -110, 160, 0.9));
 await vp.waitForTimeout(2500);
 await shot(vp, "3-brands-close");
 await vp.evaluate(() => window.__vtSeasonWorld.fly(0, 0, 2600, 0.6));
@@ -106,11 +106,12 @@ await setSeason("christmas");
 const bootCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
 const bp = await bootCtx.newPage();
 await bp.goto(`${BASE}/?world=holo&boot=1&quality=${Q}`, { waitUntil: "domcontentloaded" });
-for (const ms of [5200, 1600]) {
+for (const ms of [6800]) {
   await bp.waitForTimeout(ms);
   await bp.screenshot({ path: path.join(OUT, `9-boot-${ms}.png`) });
 }
 // how-to (home screen) after the boot
+await bp.keyboard.press("Enter").catch(() => null);
 await bp.waitForSelector(".holo-howto", { timeout: 30000 }).catch(() => null);
 await bp.waitForTimeout(1500);
 await bp.screenshot({ path: path.join(OUT, "10-howto.png") });
