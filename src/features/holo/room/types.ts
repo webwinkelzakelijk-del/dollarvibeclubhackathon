@@ -13,6 +13,22 @@ import type { LiveRoom } from "@/lib/rooms";
 
 export type P3 = { x: number; y: number; z: number };
 
+/** a clickable object in the room: fixed fields set when the room opens, x / y / ok every frame (css px) */
+export type RoomSpotFrame = {
+  id: string;
+  kind: "screen" | "sign" | "door" | "owner-screen" | "hotspot";
+  label: string;
+  /** where it leads: an http(s) link, or null (share / exit / info card) */
+  href: string | null;
+  /** owner hotspot (profile.space.hotspots) details for the info card */
+  body?: string;
+  price?: string;
+  hsKind?: "link" | "product" | "video" | "lead" | "info";
+  x: number;
+  y: number;
+  ok: boolean;
+};
+
 /** What the DOM overlay reads every frame (one mutable object, no allocations). */
 export type RoomFrame = {
   slug: string;
@@ -37,6 +53,8 @@ export type RoomFrame = {
   /** the art's mainframe box on the 512 canvas */
   mf: { x: number; y: number; w: number; h: number };
   closing: boolean;
+  /** objects visitors can click (screen -> link, sign -> share, door -> exit, owner screens + hotspots) */
+  spots: RoomSpotFrame[];
   /** fully inside (transition done) */
   inside: boolean;
 };
@@ -56,4 +74,8 @@ export type RoomOptions = {
   onOpenProfile?: (slug: string) => void;
   onRoomView?: (slug: string | null) => void;
   viewport?: () => { width: number; height: number };
+  /** device tier 0..4 (tier 0-1: no edge lines, flat shading) */
+  tier?: 0 | 1 | 2 | 3 | 4;
+  /** the map canvas (drag = a small orbit inside a 3D room) */
+  canvas?: HTMLElement | null;
 };

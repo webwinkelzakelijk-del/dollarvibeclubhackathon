@@ -14,8 +14,9 @@
  */
 import * as THREE from "three";
 import type { LiveRoom } from "@/lib/rooms";
-import type { RoomApi, RoomFrame, RoomOptions, P3 } from "./types";
+import type { RoomApi, RoomFrame, RoomOptions, RoomSpotFrame, P3 } from "./types";
 import { RO_SHELL, buildShellGeometry, makeShellMaterial, makeVeil } from "./shell";
+import { buildRoom, specFor, type BuiltRoom } from "./kit/build";
 
 export type * from "./types";
 
@@ -34,6 +35,10 @@ export type RoomMap = {
     setInputLocked?: (locked: boolean) => void;
   };
   kineticPulse?: (strength?: number, duration?: number, radial?: number) => void;
+  /** for the still city backdrop while settled inside a room (optional: without them the city stays live) */
+  renderer?: THREE.WebGLRenderer;
+  scene?: THREE.Scene;
+  timeUniform?: { value: number };
 };
 
 /** the subset of the blocks handle the room needs (C-2 adds w/d/h + setRoomCut; both feature-detected) */
@@ -44,8 +49,18 @@ export type RoomBlocks = {
   update: (rooms: LiveRoom[]) => void;
   setRoomCut?: (slug: string | null, cut: number) => void;
   focused?: string | null;
+  setTier?: (tier: 0 | 1 | 2 | 3 | 4) => void;
 };
 
+/** ?roomslow=N stretches the whole transition N times (frame strips / reviews); 1 in normal use */
+const SLOW = (() => {
+  try {
+    const n = Number(new URLSearchParams(window.location.search).get("roomslow"));
+    return n > 0 && n <= 20 ? n : 1;
+  } catch {
+    return 1;
+  }
+})();
 const FLY_MS = 1000;
 /** the open timeline starts this far into the flight (the dive blends from the live, still-flying camera) */
 const OPEN_DELAY = 560;
@@ -54,8 +69,9 @@ const CLOSE_MS = 1100;
 const BACK_MS = 1000;
 /** brief p.8: floor edges run 2 px across for every 1 px up -> 30 deg elevation (polar 60 deg) */
 const ISO_POLAR = THREE.MathUtils.degToRad(60);
-/** lens at the end of the dolly zoom (then blended to a true orthographic projection) */
-const ISO_FOV = 2.5;
+/** lens at the end of the dolly zoom (then blended to a true orthographic projection); 7 deg keeps the eye
+ *  ~350 m out, inside the city fog range (the map fogs by distance from the camera) */
+const ISO_FOV = 7;
 
 const now = () => performance.now();
 const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
@@ -98,7 +114,38 @@ type Geo = {
   name: string;
   artUrl: string;
   mf: { x: number; y: number; w: number; h: number };
+  /** the 3D toon room (null = the art diorama) */
+  built: BuiltRoom | null;
+  /** world anchors of frame.spots (same order) */
+  spotAt: THREE.Vector3[];
 };
+
+/** 3D toon rooms by default; ?room=art keeps the phase-1 art diorama */
+const want3d = () => typeof window === "undefined" || !/[?&]room=art\b/.test(window.location.search);
+
+/**
+ * ?roomspace=demo: give a room without space-editor data a demo space (2 screens, 3 hotspots, sparkles), for
+ * reviews and frame strips only; real rooms use their approved profile.space.
+ */
+function withDemoSpace(room: LiveRoom | null): LiveRoom | null {
+  if (!room || typeof window === "undefined" || new URLSearchParams(window.location.search).get("roomspace") !== "demo") return room;
+  if (room.profile.space?.screens?.length || room.profile.space?.hotspots?.length) return room;
+  const site = room.profile.website ?? room.profile.cta?.url;
+  const space = {
+    placements: [],
+    screens: [
+      { id: "demo-1", slot: "lobby" as const, kind: "product" as const, title: "Starter pack", body: "Everything you need to ship your first build this weekend.", price: "$49", link: site },
+      { id: "demo-2", slot: "lobby" as const, kind: "youtube" as const, title: "Latest episode", body: "Live build, start to deploy.", src: "https://www.youtube.com/" },
+    ],
+    hotspots: [
+      { id: "h1", x: 120, y: 330, kind: "info" as const, label: "Open hours", body: "Mon to Fri, 9:00 to 18:00 CET. Book a call any time." },
+      { id: "h2", x: 300, y: 430, kind: "product" as const, label: "Merch", price: "$25", body: "Hoodie in the brand colours.", url: site },
+      { id: "h3", x: 400, y: 250, kind: "link" as const, label: "Newsletter", url: site },
+    ],
+    ambient: { effect: "sparkles" as const },
+  };
+  return { ...room, profile: { ...room.profile, space } } as LiveRoom;
+}
 
 export function withRoom<B extends RoomBlocks>(blocks: B, map: RoomMap, opts: RoomOptions): B & RoomApi {
   const cell = map.cellSize;
@@ -107,6 +154,9 @@ export function withRoom<B extends RoomBlocks>(blocks: B, map: RoomMap, opts: Ro
   const viewport = () => opts.viewport?.() ?? { width: window.innerWidth, height: window.innerHeight };
 
   const root = map.layer("room");
+  // a Group's renderOrder sorts everything under it (three's groupOrder): the room layer draws after every city
+  // layer (the map gives layers 2), whatever renderOrder their own meshes use (signs, labels)
+  root.renderOrder = 990;
   const veil = makeVeil();
   const shellMat = makeShellMaterial();
   const shell = new THREE.Mesh(new THREE.BufferGeometry(), shellMat);
@@ -131,6 +181,12 @@ export function withRoom<B extends RoomBlocks>(blocks: B, map: RoomMap, opts: Ro
   let openTimer = 0;
   let resolveOpen: (() => void) | null = null;
   let resolveClose: (() => void) | null = null;
+  let tier = opts.tier ?? 3;
+  // small orbit inside a 3D room (drag): yaw / pitch offsets from the iso pose, spring back on release
+  let yaw = 0;
+  let pitch = 0;
+  let yawTo = 0;
+  let pitchTo = 0;
 
   // scratch (zero per-frame allocations)
   const f = new THREE.Vector3();
@@ -154,6 +210,7 @@ export function withRoom<B extends RoomBlocks>(blocks: B, map: RoomMap, opts: Ro
     center: { x: 0, y: 0, r: 0 },
     mf: { x: 330, y: 300, w: 80, h: 80 },
     closing: false,
+    spots: [],
     inside: false,
   };
 
@@ -167,7 +224,7 @@ export function withRoom<B extends RoomBlocks>(blocks: B, map: RoomMap, opts: Ro
   function makeGeo(slug: string): Geo | null {
     const i = blocks.info(slug);
     if (!i) return null;
-    const room = bySlug.get(slug) ?? null;
+    const room = withDemoSpace(bySlug.get(slug) ?? null);
     const w = i.w ?? cell * 0.56;
     const d = i.d ?? cell * 0.56;
     const h = i.h ?? Math.max(cell * 0.5, i.top.y - i.base.y);
@@ -177,7 +234,8 @@ export function withRoom<B extends RoomBlocks>(blocks: B, map: RoomMap, opts: Ro
     const k = (a * Math.SQRT2) / 512;
     // the art may rise to the canvas top: 256 px above the back corner = 256 k / sin(polar) world metres
     const artH = (256 * k) / Math.sin(ISO_POLAR);
-    const top = Math.max(artH * 0.6, Math.min(h - bottom, artH * 1.02));
+    const top3d = want3d();
+    const top = top3d ? (a / 10) * 6.0 : Math.max(artH * 0.6, Math.min(h - bottom, artH * 1.02));
     // iso heading: the nearest diagonal (45 + 90 n deg) to the visitor's current heading, so the turn is short
     const cam = map.camera();
     cam.getWorldDirection(f);
@@ -214,6 +272,8 @@ export function withRoom<B extends RoomBlocks>(blocks: B, map: RoomMap, opts: Ro
       name: room?.profile.name ?? i.name ?? slug,
       artUrl: room?.artUrl ?? "",
       mf: room?.mainframe ? { x: room.mainframe.x, y: room.mainframe.y, w: room.mainframe.w, h: room.mainframe.h } : { x: 330, y: 300, w: 80, h: 80 },
+      built: null,
+      spotAt: [],
     };
   }
 
@@ -227,6 +287,90 @@ export function withRoom<B extends RoomBlocks>(blocks: B, map: RoomMap, opts: Ro
     u.uBottom.value = g.bottom;
     u.uFloorH.value = g.top / 3;
     u.uBuild.value = 0;
+    if (want3d()) {
+      try {
+        const t0 = performance.now();
+        const built = buildRoom(specFor(g.room, g.slug), tier);
+        try {
+          performance.measure("holo:room-build", { start: t0, end: performance.now() });
+        } catch {}
+        built.group.position.copy(g.F);
+        built.group.rotation.y = g.H - Math.PI / 4;
+        built.group.scale.setScalar(g.a / 10);
+        built.group.updateMatrixWorld(true);
+        // toon light from the upper left of the iso view (and a little from the camera side)
+        built.toon.uniforms.uL.value.set(0, 0.6, 0).addScaledVector(g.right, -0.55).addScaledVector(g.up, 0.45).addScaledVector(g.o, 0.35).normalize();
+        if (map.timeUniform) {
+          built.glow.uniforms.uTime = built.screen.uniforms.uTime = map.timeUniform;
+          if (built.fx) built.fx.uniforms.uTime = map.timeUniform;
+        }
+        // C-10: the window light inside follows the time of day (the map's shared tint; 1,1,1 at night)
+        const roomTint = (map as { shared?: { uRoomTint?: THREE.IUniform } }).shared?.uRoomTint;
+        if (roomTint) built.toon.uniforms.uTint = roomTint;
+        root.add(built.group);
+        g.built = built;
+      } catch (e) {
+        console.warn("[room] 3D room failed, art diorama instead", e);
+        g.built = null;
+      }
+    }
+  }
+  function dropBuilt(g: Geo | null) {
+    if (!g?.built) return;
+    root.remove(g.built.group);
+    g.built.dispose();
+    g.built = null;
+  }
+
+  /** owner's link for the big art screen: the profile's call to action, else the website */
+  const ownerLink = (r: LiveRoom | null) => r?.profile.cta?.url ?? r?.profile.website ?? null;
+  const httpOnly = (u: string | null | undefined) => (u && /^https?:\/\//i.test(u) ? u : null);
+  /**
+   * An owner hotspot sits on the 512 art canvas: in the art diorama it is a point on the art plane; in a 3D room
+   * we cast the iso view ray through that point onto the room's floor or back walls, so it stays on the object it
+   * marks even while the visitor orbits.
+   */
+  function hotspotWorld(g: Geo, px: number, py: number, out: THREE.Vector3) {
+    artPoint(g, px, py, out);
+    if (!g.built) return out;
+    const grp = g.built.group;
+    const o = grp.worldToLocal(out.clone());
+    const far = grp.worldToLocal(out.clone().addScaledVector(g.o, -100));
+    const d = far.sub(o).normalize();
+    let best = Infinity;
+    const hit = new THREE.Vector3();
+    const tryT = (t: number, ok: (p: THREE.Vector3) => boolean) => {
+      if (!(t > -50 && t < best)) return;
+      const q = o.clone().addScaledVector(d, t);
+      if (ok(q)) {
+        best = t;
+        hit.copy(q);
+      }
+    };
+    if (Math.abs(d.y) > 1e-6) tryT(-o.y / d.y, (q) => Math.abs(q.x) <= 5 && Math.abs(q.z) <= 5);
+    if (Math.abs(d.x) > 1e-6) tryT((-4.9 - o.x) / d.x, (q) => q.z >= -5 && q.z <= 5 && q.y >= 0 && q.y <= 6);
+    if (Math.abs(d.z) > 1e-6) tryT((-4.9 - o.z) / d.z, (q) => q.x >= -5 && q.x <= 5 && q.y >= 0 && q.y <= 6);
+    if (best === Infinity) hit.set(0, 0, 0);
+    return out.copy(grp.localToWorld(hit));
+  }
+  function makeSpots(g: Geo) {
+    const spots: RoomSpotFrame[] = [];
+    const at: THREE.Vector3[] = [];
+    const base = { x: 0, y: 0, ok: false };
+    if (g.built) {
+      for (const sp of g.built.spots) {
+        const href = sp.kind === "screen" ? httpOnly(ownerLink(g.room)) : sp.kind === "owner-screen" ? httpOnly(sp.screen?.link) : null;
+        // the art screen without a link opens the profile instead (still useful)
+        spots.push({ id: sp.id, kind: sp.kind, label: sp.kind === "screen" && !href ? "Open profile" : sp.label, href, ...base });
+        at.push(g.built.group.localToWorld(sp.at.clone()));
+      }
+    }
+    for (const hs of (g.room?.profile.space?.hotspots ?? []).slice(0, 24)) {
+      spots.push({ id: `hs:${hs.id}`, kind: "hotspot", label: hs.label, href: httpOnly(hs.url), body: hs.body, price: hs.price, hsKind: hs.kind, ...base });
+      at.push(hotspotWorld(g, hs.x, hs.y, new THREE.Vector3()));
+    }
+    g.spotAt = at;
+    frame.spots = spots;
   }
 
   /** half the visible height (world) at rest so the room fits the viewport (phones: fit the width) */
@@ -261,8 +405,8 @@ export function withRoom<B extends RoomBlocks>(blocks: B, map: RoomMap, opts: Ro
     T.copy(TL).lerp(g.C, w);
     // lift the room a little above the bottom HUD bar at rest
     T.addScaledVector(g.up, -SI * 0.07 * w);
-    const phi = lerp(phiL, ISO_POLAR, w);
-    const H = HL + angDiff(HL, g.H) * w;
+    const phi = lerp(phiL, ISO_POLAR + pitch, w);
+    const H = HL + angDiff(HL, g.H + yaw) * w;
     const fov = Math.exp(lerp(Math.log(fovL), Math.log(ISO_FOV), w));
     const S = Math.exp(lerp(Math.log(SL), Math.log(SI), w));
     const D = S / Math.tan(THREE.MathUtils.degToRad(fov) / 2);
@@ -328,6 +472,12 @@ export function withRoom<B extends RoomBlocks>(blocks: B, map: RoomMap, opts: Ro
       frame.center.y = pxScratch.y;
     }
     frame.center.r = Math.hypot(frame.quad[2] - frame.quad[0], frame.quad[3] - frame.quad[1]) * 0.62;
+    for (let i = 0; i < frame.spots.length; i++) {
+      const sp = frame.spots[i];
+      sp.ok = project(g.spotAt[i], pxScratch);
+      sp.x = pxScratch.x;
+      sp.y = pxScratch.y;
+    }
   }
 
   /* --------------------------------------------------------------- the timeline */
@@ -338,7 +488,16 @@ export function withRoom<B extends RoomBlocks>(blocks: B, map: RoomMap, opts: Ro
     const veilA = smooth(seg(p, 0, 0.5));
     const cut = inOutCubic(seg(p, 0.02, 0.55));
     const build = outExpo(seg(p, 0.12, 0.72));
-    const art = smooth(seg(p, 0.7, 0.96));
+    const art = g.built ? 0 : smooth(seg(p, 0.7, 0.96));
+    if (g.built) {
+      const b3 = outExpo(seg(p, 0.28, 0.9));
+      g.built.toon.uniforms.uBuild.value = b3;
+      g.built.glow.uniforms.uBuild.value = b3;
+      g.built.edges.uniforms.uBuild.value = b3;
+      g.built.screen.uniforms.uBuild.value = b3;
+      if (g.built.fx) g.built.fx.uniforms.uBuild.value = b3;
+      g.built.group.visible = p > 0;
+    }
     const ui = smooth(seg(p, 0.86, 1));
     if (p > 0) poseCamera(g, w, ortho);
     else releaseCamera();
@@ -368,12 +527,21 @@ export function withRoom<B extends RoomBlocks>(blocks: B, map: RoomMap, opts: Ro
     if (p > 0) fillFrame(g);
   }
 
-  const offFrame = map.onFrame(() => {
+  const offFrame = map.onFrame((dt) => {
     if (!geo) return;
+    if (yaw !== yawTo || pitch !== pitchTo) {
+      const k = 1 - Math.exp(-(dragging ? 14 : 3.2) * dt);
+      yaw += (yawTo - yaw) * k;
+      pitch += (pitchTo - pitch) * k;
+      if (Math.abs(yaw - yawTo) < 1e-4 && Math.abs(pitch - pitchTo) < 1e-4) {
+        yaw = yawTo;
+        pitch = pitchTo;
+      }
+    }
     if (dir !== 0) {
       const t = now();
       if (t >= tFrom) {
-        const ms = dir > 0 ? OPEN_MS : CLOSE_MS;
+        const ms = (dir > 0 ? OPEN_MS : CLOSE_MS) * SLOW;
         p = clamp01(pFrom + (dir * (t - tFrom)) / ms);
       }
     }
@@ -388,14 +556,102 @@ export function withRoom<B extends RoomBlocks>(blocks: B, map: RoomMap, opts: Ro
       dir = 0;
       finishClose();
     }
+    if (geo && dir === 0) setAnim(yaw !== yawTo || pitch !== pitchTo);
+    syncBackdrop();
   });
+
+  /* --------------------------------------------------------------- orbit (drag inside a 3D room) */
+  let dragging = false;
+  let dragX = 0;
+  let dragY = 0;
+  let yaw0 = 0;
+  let pitch0 = 0;
+  const canvas = opts.canvas ?? null;
+  const onDown = (e: PointerEvent) => {
+    if (!geo?.built || dir !== 0 || p < 1 || reduced()) return;
+    dragging = true;
+    dragX = e.clientX;
+    dragY = e.clientY;
+    yaw0 = yawTo;
+    pitch0 = pitchTo;
+  };
+  const onMove = (e: PointerEvent) => {
+    if (!dragging) return;
+    yawTo = Math.max(-0.5, Math.min(0.5, yaw0 - (e.clientX - dragX) * 0.005));
+    pitchTo = Math.max(-0.16, Math.min(0.12, pitch0 - (e.clientY - dragY) * 0.003));
+    setAnim(true);
+  };
+  const onUp = () => {
+    if (!dragging) return;
+    dragging = false;
+    // spring back to the brief's angle (a little parallax, never lost)
+    yawTo = 0;
+    pitchTo = 0;
+    setAnim(true);
+  };
+  canvas?.addEventListener("pointerdown", onDown);
+  window.addEventListener("pointermove", onMove);
+  window.addEventListener("pointerup", onUp);
+  window.addEventListener("pointercancel", onUp);
+
+  /* --------------------------------------------------------------- still city backdrop (perf, settled inside) */
+  // Inside a room the city is veiled and does not move: render it ONCE into a half-res target the veil draws, and
+  // hide the live city until the camera moves again (orbit, closing, resize). Every frame then draws only the
+  // room + one full-screen quad, instead of the whole instanced city.
+  let backRT: THREE.WebGLRenderTarget | null = null;
+  let backKey = "";
+  const hidden: THREE.Object3D[] = [];
+  const v2 = new THREE.Vector2();
+  function showCity() {
+    for (const o of hidden) o.visible = true;
+    hidden.length = 0;
+    veil.material.uniforms.uHasBack.value = 0;
+  }
+  function syncBackdrop() {
+    const renderer = map.renderer;
+    const scene = map.scene;
+    const want = !!(renderer && scene && geo && p >= 1 && dir === 0 && !dragging && yaw === 0 && pitch === 0 && yawTo === 0 && pitchTo === 0);
+    if (!want || !renderer || !scene) {
+      if (hidden.length) showCity();
+      backKey = "";
+      return;
+    }
+    renderer.getDrawingBufferSize(v2);
+    const key = `${v2.x}x${v2.y}:${geo!.slug}`;
+    if (key === backKey && hidden.length) return;
+    // (re)capture with the live city visible and the room layer hidden
+    showCity();
+    const w = Math.max(2, Math.round(v2.x / 2));
+    const h = Math.max(2, Math.round(v2.y / 2));
+    if (!backRT) backRT = new THREE.WebGLRenderTarget(w, h, { depthBuffer: true, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    else if (backRT.width !== w || backRT.height !== h) backRT.setSize(w, h);
+    const prev = renderer.getRenderTarget();
+    root.visible = false;
+    renderer.setRenderTarget(backRT);
+    renderer.clear();
+    renderer.render(scene, map.camera());
+    renderer.setRenderTarget(prev);
+    root.visible = true;
+    for (const o of scene.children) {
+      if (o === root || !o.visible || (o as THREE.Light).isLight) continue;
+      o.visible = false;
+      hidden.push(o);
+    }
+    veil.material.uniforms.uBack.value = backRT.texture;
+    veil.material.uniforms.uHasBack.value = 1;
+    backKey = key;
+    map.requestRender();
+  }
 
   function finishClose() {
     releaseCamera();
     blocks.setRoomCut?.(null, 0);
     lastCut = -1;
     veil.visible = shell.visible = false;
+    dropBuilt(geo);
     geo = null;
+    yaw = pitch = yawTo = pitchTo = 0;
+    dragging = false;
     setAnim(false);
     const r = resolveClose;
     resolveClose = null;
@@ -438,6 +694,7 @@ export function withRoom<B extends RoomBlocks>(blocks: B, map: RoomMap, opts: Ro
     frame.mf = g.mf;
     frame.ui = 0;
     buildShell(g);
+    makeSpots(g);
     preloadArt(g.artUrl);
     opts.onRoomView?.(slug);
     const flyTarget = { x: g.F.x, y: g.F.y, z: g.F.z };
@@ -453,11 +710,11 @@ export function withRoom<B extends RoomBlocks>(blocks: B, map: RoomMap, opts: Ro
     p = 0;
     pFrom = 0;
     dir = 1;
-    tFrom = now() + OPEN_DELAY;
+    tFrom = now() + OPEN_DELAY * SLOW;
     setAnim(true);
-    void cam3.flyTo(flyTarget, { distance: cell * 3.1, tilt: 0.7, ms: FLY_MS });
+    void cam3.flyTo(flyTarget, { distance: cell * 3.1, tilt: 0.7, ms: FLY_MS * SLOW });
     // the dive: an inward kinetic pulse as the camera leaves the flight
-    openTimer = window.setTimeout(() => map.kineticPulse?.(0.7, 1.0, 0.8), OPEN_DELAY + 120);
+    openTimer = window.setTimeout(() => map.kineticPulse?.(0.45, 1.0 * SLOW, 0.8), (OPEN_DELAY + 120) * SLOW);
     return new Promise<void>((res) => {
       resolveOpen?.();
       resolveOpen = res;
@@ -488,19 +745,20 @@ export function withRoom<B extends RoomBlocks>(blocks: B, map: RoomMap, opts: Ro
       if (geo) return; // a new room opened meanwhile
     }
     cam3.setInputLocked?.(false);
-    if (back != null) await cam3.setState(back, { ms: reduced() ? 0 : BACK_MS });
+    if (back != null) await cam3.setState(back, { ms: reduced() ? 0 : BACK_MS * SLOW });
   }
 
   /* --------------------------------------------------------------- the wrapped handle */
   function mainframeAnchor(): { x: number; y: number; width: number; height: number } | null {
-    if (!geo || dir === -1 || frame.ui < 0.4 || !frame.quadOk) return null;
+    if (!geo || dir === -1 || frame.ui < 0.4 || (!geo.built && !frame.quadOk)) return null;
     const m = geo.mf;
     let x0 = Infinity;
     let y0 = Infinity;
     let x1 = -Infinity;
     let y1 = -Infinity;
     for (let i = 0; i < 4; i++) {
-      artPoint(geo, i & 1 ? m.x + m.w : m.x, i & 2 ? m.y + m.h : m.y, W4);
+      if (geo.built) geo.built.group.localToWorld(W4.copy(geo.built.mf[i]));
+      else artPoint(geo, i & 1 ? m.x + m.w : m.x, i & 2 ? m.y + m.h : m.y, W4);
       if (!project(W4, pxScratch)) return null;
       x0 = Math.min(x0, pxScratch.x);
       y0 = Math.min(y0, pxScratch.y);
@@ -532,6 +790,11 @@ export function withRoom<B extends RoomBlocks>(blocks: B, map: RoomMap, opts: Ro
         geo.room = frame.room = r;
       }
     },
+    setTier: (t: 0 | 1 | 2 | 3 | 4) => {
+      tier = t;
+      blocks.setTier?.(t);
+      geo?.built?.setTier(t);
+    },
     click: (ndcX: number, ndcY: number) => {
       const a = mainframeAnchor();
       if (!a || !geo) return false;
@@ -543,7 +806,14 @@ export function withRoom<B extends RoomBlocks>(blocks: B, map: RoomMap, opts: Ro
       return true;
     },
     dispose: () => {
+      showCity();
+      backRT?.dispose();
       offFrame();
+      canvas?.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      dropBuilt(geo);
       window.clearTimeout(openTimer);
       releaseCamera();
       setAnim(false);

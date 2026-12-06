@@ -1,27 +1,30 @@
 /**
- * Home framing (shared by the engine and the CRT intro's match-cut): the district core (brands + Tribe Center)
+ * Home framing (shared by the engine and the CRT intro's match-cut): the brand cluster around the Tribe Center
  * fills ~60 % of the short screen side. Measured, not estimated: a scratch camera with the real auto tilt is posed
  * and the distance binary-searched until the core's projected box (footprint + typical block height) fits.
  */
 import * as THREE from "three";
 import { CELL } from "./district";
 import { HoloCamera, MIN_DIST, FOV, type CamState } from "./camera";
+import { brandLayout, type LayoutRoom } from "../blocks/layout";
 
 export const HOME_FOV = FOV;
 const HOME_FILL = 0.68;
 const HOME_BLOCK_H = 24;
 const HOME_MIN_DIST = Math.max(MIN_DIST, 260);
 
-type R = { x: number; y: number };
+type R = LayoutRoom;
 
 export function fitHome(rooms: readonly R[], W: number, H: number, ctl: HoloCamera, out: { x: number; z: number; dist: number }) {
   let x0 = -CELL;
   let x1 = CELL;
   let z0 = -CELL;
   let z1 = CELL;
+  const lay = brandLayout(rooms, CELL);
   for (const r of rooms) {
-    const cx = (r.x - 0.5) * CELL;
-    const cz = (r.y - 0.5) * CELL;
+    const p = lay.get(r.slug);
+    const cx = p ? p.x : (r.x - 0.5) * CELL;
+    const cz = p ? p.z : (r.y - 0.5) * CELL;
     x0 = Math.min(x0, cx - CELL / 2);
     x1 = Math.max(x1, cx + CELL / 2);
     z0 = Math.min(z0, cz - CELL / 2);
@@ -47,6 +50,7 @@ export function fitHome(rooms: readonly R[], W: number, H: number, ctl: HoloCame
         }
     const pw = ((sx1 - sx0) / 2) * W;
     const ph = ((sy1 - sy0) / 2) * H;
+    // the brand cluster spans ~60 % of the short side, never overflowing either side
     return Math.max(Math.max(pw, ph) / Math.min(W, H) / HOME_FILL, pw / (W * 0.92), ph / (H * 0.8));
   };
   let lo = HOME_MIN_DIST;

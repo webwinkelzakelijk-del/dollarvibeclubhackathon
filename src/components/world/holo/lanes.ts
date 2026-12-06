@@ -22,3 +22,9 @@ export async function loadRoom() {
   const m = await import("@/features/holo/room");
   return m.withRoom;
 }
+
+/** C-8: the cloud layer you zoom through (tiers 2+; one draw call, only above the layer base) */
+export async function loadClouds() {
+  const m = await import("@/features/holo/clouds");
+  return m.mountClouds;
+}

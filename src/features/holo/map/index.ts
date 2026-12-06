@@ -13,3 +13,4 @@ export { HOLO_COMMON, TILE, createSharedUniforms, type SharedUniforms } from "./
 export { DEFAULT_DIST, MIN_DIST, MAX_DIST } from "./camera";
 export { projectHome, HOME_FOV } from "./home";
 export { buildingBox, hubBox } from "../blocks/layout";
+export { brandLayout, brandPosition, brandSectors } from "../blocks/layout";

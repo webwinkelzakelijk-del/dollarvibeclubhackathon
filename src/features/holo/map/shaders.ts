@@ -6,6 +6,7 @@
 import * as THREE from "three";
 import { CITY_HEX } from "./palette";
 import { MAP_HALF } from "./district";
+import { CLOUD_FIELD_GLSL } from "../clouds/glsl";
 
 export const TILE = 300; // divides MAP_HALF: the reveal tiles end exactly at the slab rim
 export const TILE_DROP = 70;
@@ -25,6 +26,26 @@ export type SharedUniforms = {
   uViewportH: THREE.IUniform<number>;
   /** C-2 cursor light on the ground: x, z, radius (m), strength 0..1 */
   uCursor: THREE.IUniform<THREE.Vector4>;
+  /**
+   * C-10 day/night (src/features/holo/daynight): x = day (0 night .. 1 noon: how much the sunlit model replaces the
+   * night glow), y = dusk warmth 0..1, z = window lights 0..1 (staggered on at dusk), w = glow gain (roads, traffic,
+   * screens; 1 at night). Defaults = night = the original look, so a map without the day/night layer is unchanged.
+   */
+  uDayLight: THREE.IUniform<THREE.Vector4>;
+  /** C-10: direction TO the sun (upper left of the default view), sun + ambient light colours (linear) */
+  uSunDir: THREE.IUniform<THREE.Vector3>;
+  uSunCol: THREE.IUniform<THREE.Color>;
+  uAmbCol: THREE.IUniform<THREE.Color>;
+  /** C-10: albedos of the lit (day) model: slab ground, ordinary buildings */
+  uDayGround: THREE.IUniform<THREE.Color>;
+  uDayBody: THREE.IUniform<THREE.Color>;
+  /** C-10: soft window-light tint for room interiors (C-3 toon material multiplies by it; 1,1,1 = unchanged) */
+  uRoomTint: THREE.IUniform<THREE.Color>;
+  /** C-8 cloud field (clouds/glsl.ts): noise texture, params (z = ground shadow strength, 0 = off), wind, slab */
+  uCloudTex: THREE.IUniform<THREE.Texture | null>;
+  uCloud: THREE.IUniform<THREE.Vector4>;
+  uCloudWind: THREE.IUniform<THREE.Vector4>;
+  uCloudBox: THREE.IUniform<THREE.Vector4>;
 };
 
 export function createSharedUniforms(): SharedUniforms {
@@ -42,6 +63,17 @@ export function createSharedUniforms(): SharedUniforms {
     uRoadGain: { value: 1 },
     uViewportH: { value: 900 },
     uCursor: { value: new THREE.Vector4(0, 0, 100, 0) },
+    uDayLight: { value: new THREE.Vector4(0, 0, 1, 1) },
+    uSunDir: { value: new THREE.Vector3(-0.55, 0.7, -0.45).normalize() },
+    uSunCol: { value: new THREE.Color(CITY_HEX.outline) },
+    uAmbCol: { value: new THREE.Color(CITY_HEX.shadows) },
+    uDayGround: { value: new THREE.Color(CITY_HEX.shadows) },
+    uDayBody: { value: new THREE.Color(CITY_HEX.shadows) },
+    uRoomTint: { value: new THREE.Color(1, 1, 1) },
+    uCloudTex: { value: null },
+    uCloud: { value: new THREE.Vector4(1 / 2400, 0.5, 0, 1700) },
+    uCloudWind: { value: new THREE.Vector4() },
+    uCloudBox: { value: new THREE.Vector4(1500, 1850, MAP_HALF, 0) },
   };
 }
 
@@ -60,6 +92,20 @@ uniform float uDrop;
 uniform float uRoadGain;
 uniform float uViewportH;
 uniform vec4 uCursor;
+// C-10 day/night (see SharedUniforms)
+uniform vec4 uDayLight;
+uniform vec3 uSunDir;
+uniform vec3 uSunCol;
+uniform vec3 uAmbCol;
+uniform vec3 uDayGround;
+uniform vec3 uDayBody;
+
+/** C-10: an albedo under the day light: sky ambient (more on up-facing faces) + wrapped sun lambert */
+vec3 holoSunlit(vec3 albedo, vec3 n) {
+  float l = clamp(dot(n, uSunDir) * 0.85 + 0.15, 0.0, 1.0);
+  float sky = 0.62 + 0.38 * n.y;
+  return albedo * (uAmbCol * sky + uSunCol * l);
+}
 
 /** 0..1 soft falloff around the cursor's ground point (C-2 hover light) */
 float holoCursor(vec2 xz) {
@@ -83,6 +129,8 @@ float holoRise(float p) { float q = 1.0 - p; return 1.0 - q * q * q; }
 float holoAtmos(vec3 wp) {
   float r = length(wp.xz - uFocus.xz) / max(uViewR, 1.0);
   float vig = 1.0 - smoothstep(0.22, 1.05, r);
+  // C-10 day: clear air near the camera (a light edge falloff only); the distance fog keeps the horizon haze
+  vig = mix(vig, 1.0 - 0.3 * smoothstep(0.7, 1.5, r), uDayLight.x);
   float edge = 1.0 - step(uWorldR + 0.5, max(abs(wp.x), abs(wp.z))); // C-2: crisp slab rim, no edge fade
   float fd = distance(cameraPosition, wp);
   float fog = 1.0 - smoothstep(uFogNear, uFogFar, fd);
@@ -114,6 +162,7 @@ void main() {
 
 export const TERRAIN_FRAG = /* glsl */ `
 ${HOLO_COMMON}
+${CLOUD_FIELD_GLSL}
 uniform sampler2D uData;
 uniform float uMapHalf;
 uniform float uTexel;
@@ -125,6 +174,15 @@ uniform float uContours;
 uniform float uDetail;
 uniform float uCell;
 uniform float uCoreR;
+// C-5 wet streets hook: a planar reflection (three Reflector style: texture + textureMatrix), 0 = off
+uniform sampler2D uReflectTex;
+uniform mat4 uReflectMatrix;
+uniform float uWet;
+// C-2 category sectors of the brand cluster: (start, end) clockwise from north (rad), tint index, 0
+uniform vec4 uSectors[24];
+uniform int uSectorN;
+uniform float uClusterR;
+uniform vec3 uTints[4];
 varying vec3 vWorld;
 varying vec2 vLocal;
 varying float vProg;
@@ -197,6 +255,43 @@ void main() {
   // light pools from the road network
   col += uGlow * d.b * d.b * 0.03 * uRoadGain;
 
+  // C-2 category sectors: a gentle tint on the ground of each category's slice of the brand cluster
+  if (uSectorN > 0) {
+    float rc = max(abs(vWorld.x), abs(vWorld.z));
+    float inside = 1.0 - smoothstep(uClusterR - 4.0, uClusterR + 4.0, rc);
+    if (inside > 0.001 && rc > uCell + 2.0) {
+      float an = atan(vWorld.x, -vWorld.z);           // clockwise from north
+      if (an < 0.0) an += 6.2831853;
+      vec3 tint = vec3(0.0);
+      float edgeL = 1.0;
+      for (int i = 0; i < 24; i++) {
+        if (i >= uSectorN) break;
+        vec4 sc = uSectors[i];
+        float a = an;
+        if (a < sc.x) a += 6.2831853;
+        if (a >= sc.x && a < sc.y) {
+          int ti = int(sc.z);
+          tint = ti == 0 ? uTints[0] : ti == 1 ? uTints[1] : ti == 2 ? uTints[2] : uTints[3];
+          // thin radial boundary line at the sector edges (in metres along the arc)
+          float d = min(a - sc.x, sc.y - a) * length(vWorld.xz);
+          edgeL = smoothstep(0.0, max(fwidth(d) * 1.5, 0.4), d - 0.6);
+        }
+      }
+      col += tint * 0.05 * inside;
+      col += uDeep * (1.0 - edgeL) * 0.35 * inside;
+    }
+  }
+
+  // C-5 wet streets: reflection strongest on the roads (baked road glow), with puddle noise and fresnel
+  if (uWet > 0.001) {
+    vec4 ruv = uReflectMatrix * vec4(vWorld, 1.0);
+    vec3 refl = texture2DProj(uReflectTex, ruv).rgb;
+    float roadW = smoothstep(0.05, 0.6, d.b);
+    float puddle = smoothstep(0.45, 0.75, vn(vWorld.xz * 0.045 + 13.0));
+    float fres = pow(1.0 - clamp(normalize(cameraPosition - vWorld).y, 0.0, 1.0), 3.0);
+    col += refl * uWet * (0.15 + 0.85 * fres) * (0.25 * roadW + 0.55 * roadW * puddle + 0.08);
+  }
+
   // water: darker, slow shimmer streaks
   float sh = sin(vWorld.x * 0.045 + vWorld.z * 0.012 + uTime * 0.9 + sin(vWorld.z * 0.02 + uTime * 0.4) * 3.0);
   sh = smoothstep(0.92, 1.0, sh) * (0.5 + 0.5 * sin(vWorld.z * 0.07 - uTime * 0.6));
@@ -212,9 +307,21 @@ void main() {
   float flash = sin(vProg * 3.14159);
   col += uGlow * (seam * 0.6 + 0.04) * flash * flash;
 
+  // C-10 day: the slab top as a lit surface (grid + contours as darker lines, water a shade deeper, road light faint)
+  if (uDayLight.x > 0.001) {
+    float landM = 1.0 - water;
+    vec3 alb = uDayGround * (1.0 - (grid * 0.16 + sub * 0.06 + line * 0.06 + seam * 0.25) * landM);
+    alb = mix(alb, uDayGround * vec3(0.5, 0.56, 0.62), water);
+    alb *= 0.96 + vTileHash * 0.06;
+    vec3 dayc = holoSunlit(alb, n) + uGlow * (d.b * d.b * 0.03 * uRoadGain + cur * 0.03 + sh * 0.02 * water + (seam * 0.6 + 0.04) * flash * flash);
+    col = mix(col, dayc, uDayLight.x);
+  }
+
   // skirts (visible while tiles rise)
   if (vSkirt > 0.001) col = uDeep * 0.35 + uGlow * 0.08 * (1.0 - vSkirt) * flash;
 
+  // C-8: very soft drifting cloud shadows (off until the clouds mount; tiers 2+)
+  col *= 1.0 - holoCloudShadow(vWorld.xz) * (1.0 - water * 0.5) * (1.0 - 0.45 * uDayLight.x); // C-10: softer by day
   col *= smoothstep(0.0, 0.55, vProg);
   float a = holoAtmos(vWorld);
   gl_FragColor = vec4(mix(uFogColor, col, a), 1.0);
@@ -286,6 +393,7 @@ void main() {
   float prog = holoTileProgress(vWorld.xz);
   float a = holoAtmos(vWorld);
   float k = I * gain * mix(0.35, 1.0, vEnergy) * vEnergy * uRoadGain * smoothstep(0.35, 1.0, prog) * a;
+  k *= uDayLight.w; // C-10: quieter road light by day
   gl_FragColor = vec4(col * k, 1.0);
 }
 `;

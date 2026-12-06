@@ -184,6 +184,11 @@ html[data-holo-tier="1"] .hr-blur {
 .hw-root.is-room .hw-hotspot:not(.is-anchored) {
   filter: opacity(0);
 }
+.hw-root.is-room .hw-hotspot.is-anchored span {
+  /* under the mainframe (the brand sign hangs above it) */
+  bottom: auto;
+  top: calc(100% + 8px);
+}
 .hw-root .hw-hotspot.is-anchored span {
   background: rgba(16, 21, 29, 0.92);
   color: #f4f1e9;
@@ -222,6 +227,109 @@ html[data-holo-tier="1"] .hr-blur {
 }
 @media (prefers-reduced-motion: reduce) {
   .hr-art[data-mf="1"] .hr-mf {
+    animation: none;
+  }
+}
+
+/* objects visitors can click inside the room: a teal ring on the object, the label chip on hover / focus */
+.hr-spot {
+  all: unset;
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 40;
+  width: 28px;
+  height: 28px;
+  margin: -14px 0 0 -14px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.3s;
+  will-change: transform, opacity;
+}
+.hr-spot-dot {
+  position: absolute;
+  inset: 7px;
+  border-radius: 50%;
+  border: 1.5px solid #72c6bd;
+  background: rgba(16, 21, 29, 0.55);
+  box-shadow: 0 0 6px rgba(114, 198, 189, 0.45);
+  animation: hr-spot-pulse 2.4s ease-in-out infinite;
+}
+.hr-spot-sign .hr-spot-dot {
+  border-color: #f2c06b;
+  box-shadow: 0 0 6px rgba(242, 192, 107, 0.4);
+}
+@keyframes hr-spot-pulse {
+  50% {
+    transform: scale(1.25);
+    opacity: 0.6;
+  }
+}
+.hr-spot-chip {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 4px);
+  translate: -50% 0;
+  white-space: nowrap;
+  padding: 6px 10px;
+  background: rgba(16, 21, 29, 0.92);
+  color: #f4f1e9;
+  border: 1px solid #72c6bd;
+  font-family: var(--font-holo-mono, ui-monospace, monospace);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+.hr-spot:hover .hr-spot-chip,
+.hr-spot:focus-visible .hr-spot-chip {
+  opacity: 1;
+}
+.hr-spot:focus-visible .hr-spot-dot {
+  outline: 2px solid #72c6bd;
+  outline-offset: 3px;
+}
+@media (pointer: coarse) {
+  .hr-spot {
+    width: 44px;
+    height: 44px;
+    margin: -22px 0 0 -22px;
+  }
+  .hr-spot-dot {
+    inset: 14px;
+  }
+}
+.hr-spot-card {
+  position: fixed;
+  z-index: 45;
+  transform: translate(-50%, calc(-100% - 12px));
+  max-width: min(320px, calc(100vw - 24px));
+}
+.hr-spot-body {
+  font-size: 12px;
+  line-height: 1.45;
+  color: rgba(244, 241, 233, 0.78);
+  letter-spacing: 0.02em;
+  white-space: normal;
+}
+.hr-spot-go {
+  all: unset;
+  cursor: pointer;
+  padding: 6px 10px;
+  border: 1px solid #72c6bd;
+  color: #f4f1e9;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.hr-spot-go:hover {
+  background: #72c6bd;
+  color: #10151d;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hr-spot-dot {
     animation: none;
   }
 }

@@ -1,0 +1,59 @@
+{
+  "note": "Seamless loops (loop point crossfaded), loudness-normalised to -20 LUFS, Opus/WebM 40 kbps + AAC 56 kbps.",
+  "beds": [
+    {
+      "file": "home.webm / home.m4a",
+      "role": "home screen + boot (with the CRT hum)",
+      "loop_s": 84,
+      "layers": [
+        {
+          "title": "PAD_LightWaves - pretty.wav",
+          "creator": "Karma-Ron",
+          "creator_url": "https://freesound.org/people/Karma-Ron",
+          "source_url": "https://freesound.org/people/Karma-Ron/sounds/240624",
+          "openverse_id": "fa8ea37a-8dfa-4ffa-b6f4-356acb8fc624",
+          "licence": "CC0 1.0",
+          "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+        }
+      ]
+    },
+    {
+      "file": "city.webm / city.m4a",
+      "role": "city map",
+      "loop_s": 90,
+      "layers": [
+        {
+          "title": "image31_s ambient pad.wav",
+          "creator": "Karma-Ron",
+          "creator_url": "https://freesound.org/people/Karma-Ron",
+          "source_url": "https://freesound.org/people/Karma-Ron/sounds/240622",
+          "openverse_id": "33b617a8-88cf-46a4-9980-47bb5234ccb6",
+          "licence": "CC0 1.0",
+          "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+        },
+        {
+          "title": "Futuristic city night hum texture (20 s)",
+          "generated_with": "WaveSpeed AI, model elevenlabs/sound-effects-v2 (ElevenLabs Sound Effects v2), 2026-12-06",
+          "licence": "Generated for Vibe Tribe, owned by the project",
+          "cost_usd": 0.044
+        }
+      ]
+    },
+    {
+      "file": "room.webm / room.m4a",
+      "role": "inside rooms",
+      "loop_s": 72,
+      "layers": [
+        {
+          "title": "VHS warm pad",
+          "creator": "SamplingSamTheMarylandMan",
+          "creator_url": "https://freesound.org/people/SamplingSamTheMarylandMan",
+          "source_url": "https://freesound.org/people/SamplingSamTheMarylandMan/sounds/468033",
+          "openverse_id": "e2672eae-b10d-42cd-a1e6-95f7a0720dcd",
+          "licence": "CC0 1.0",
+          "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+        }
+      ]
+    }
+  ]
+}

@@ -24,7 +24,7 @@ async function run(name, viewport, phone) {
       return s ? { calls: s.drawCalls, tris: s.triangles } : null;
     });
   };
-  await page.goto(`${BASE}/?world=holo&boot=0&quality=${Q}`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${BASE}/?world=holo&boot=0&quality=${Q}${process.env.STREAMS ? "&streams=demo" : ""}`, { waitUntil: "domcontentloaded" });
   await page.waitForSelector(".hw-root.is-ready", { timeout: 90000 });
   await page.waitForTimeout(5500);
   await shot("1-home");

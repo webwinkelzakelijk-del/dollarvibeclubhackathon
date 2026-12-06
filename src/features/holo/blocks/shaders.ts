@@ -17,6 +17,7 @@ attribute vec4 aMeta;
 attribute vec3 aBrand;     // brand primary colour (accent stripe)
 uniform float uTime;
 uniform float uCutIdx;     // C-3 room cut: instance index (-1 none)
+uniform float uReveal;     // map entry reveal 0..1: brands build last (0.6 .. 0.95, staggered)
 uniform float uLift;
 uniform float uFocus;      // instance index of the room in room view (-1 = none)
 uniform float uCap;
@@ -41,6 +42,10 @@ void main() {
   vNormalW = normalize(mat3(modelMatrix) * normal);
   vViewDir = cameraPosition - wp.xyz;
   vState = aState;
+  // entry reveal: the hub first, then each brand builds with the scan line (stagger by slot)
+  float slot = mod(float(gl_InstanceID), uCap);
+  float st = aMeta.y > 0.5 && aMeta.y < 1.5 ? 0.5 : 0.6 + 0.2 * fract(slot * 0.618);
+  vState.y = min(aState.y, clamp((uReveal - st) / 0.13, 0.0, 1.0));
   vMeta = aMeta;
   vFocus = float(abs(mod(float(gl_InstanceID), uCap) - uFocus) < 0.5);
   vCut = float(abs(mod(float(gl_InstanceID), uCap) - uCutIdx) < 0.5);
@@ -59,6 +64,16 @@ uniform vec3 uActive;      // Active teal (hover, cut line)
 uniform float uDetail;     // 0 low tier (no scan bands), 1 full
 uniform float uGain;
 uniform float uCutY;       // C-3 room cut: world y above which the cut building is gone
+// C-10 day/night (the map's shared uniforms; night defaults = the original look)
+uniform vec4 uDayLight;
+uniform vec3 uSunDir;
+uniform vec3 uSunCol;
+uniform vec3 uAmbCol;
+uniform vec3 uDayBody;
+vec3 dnSunlit(vec3 albedo, vec3 n) {
+  float l = clamp(dot(n, uSunDir) * 0.85 + 0.15, 0.0, 1.0);
+  return albedo * (uAmbCol * (0.62 + 0.38 * n.y) + uSunCol * l);
+}
 varying vec3 vLocal;
 varying vec3 vSize;
 varying vec3 vNormalW;
@@ -142,6 +157,20 @@ void main() {
   vec3 col = body + lines * uGain;
   col = mix(col, vBrand * (0.75 + 0.25 * uGain), stripe * 0.95);
   float alpha = 0.62 + fres * 0.18 + edge * 0.38 + isTop * 0.06 + floorLine * 0.12 + hover * 0.06 + stripe * 0.3;
+
+  // C-10 day: brand towers read as darker lit glass in the pale city; edges, gold and the brand stripe keep their light
+  if (uDayLight.x > 0.001 && kind < 1.5) {
+    // a touch warmer + brighter than the fillers, inked edges with the cream / gold line on top (model-like)
+    vec3 alb = (kind > 0.5 ? uDayBody * 1.2 : uDayBody * 1.45 + uGold * (0.06 + gold * 0.05)) * (1.0 + isTop * 0.1) * (1.0 - grid * 0.14 - floorLine * 0.2);
+    vec3 dayc = dnSunlit(alb, n) * (0.78 + 0.22 * smoothstep(0.0, 8.0, y));
+    dayc += uAmbCol * fres * 0.1 * isSide; // sky sheen on the glass
+    dayc *= 1.0 - min(1.0, edgeGlow * 1.5) * 0.75;
+    dayc = mix(dayc, edgeCol * (0.9 + 0.1 * uGain), edge);
+    dayc += edgeCol * flash * (0.5 * topFloor * isSide + 0.1) + uActive * hover * (0.08 + edge * 0.5);
+    dayc = mix(dayc, vBrand * (0.75 + 0.25 * uGain), stripe * 0.95);
+    col = mix(col, dayc, uDayLight.x);
+    alpha = mix(alpha, max(alpha, 0.93), uDayLight.x);
+  }
 
   // mainframe pillar / antenna: small, pulsing
   if (kind > 1.5) {
@@ -316,10 +345,12 @@ uniform float uSignNear;
 uniform float uMidFar;
 uniform float uFocusDist;
 uniform float uTime;
+uniform float uReveal;
 varying vec2 vUv;
 varying float vA;
 void main() {
   vec4 c = viewMatrix * modelMatrix * vec4(instanceMatrix[3].xyz + vec3(0.0, aLab.w + aLab.y * uLift, 0.0), 1.0);
+  float built = smoothstep(0.85, 1.0, clamp((uReveal - (0.6 + 0.2 * fract(aLab.x * 0.618))) / 0.13, 0.0, 1.0));
   float wpp = -c.z * 2.0 / (projectionMatrix[1][1] * uViewportH);
   float prem = aLab2.x;
   float mid = smoothstep(uSignNear * 0.92, uSignNear * 1.05, uFocusDist) * (1.0 - smoothstep(uMidFar * 0.95, uMidFar * 1.08, uFocusDist));
@@ -332,7 +363,7 @@ void main() {
   float col = mod(aLab.x, 2.0);
   float row = floor(aLab.x / 2.0);
   vUv = vec2((col + uv.x) / 2.0, 1.0 - (row + 1.0 - uv.y) / uRows);
-  vA = max(mid, far * prem) * (1.0 - aLab.z) * step(0.0, -c.z);
+  vA = max(mid, far * prem) * (1.0 - aLab.z) * step(0.0, -c.z) * built;
   gl_Position = projectionMatrix * c;
 }
 `;
@@ -341,6 +372,7 @@ export const LABEL_FRAG = /* glsl */ `
 uniform sampler2D uMap;
 uniform float uGain;
 uniform float uTime;
+uniform vec4 uDayLight; // C-10: x = day -> the cream / gold names turn into dark ink on the pale city
 varying vec2 vUv;
 varying float vA;
 void main() {
@@ -348,7 +380,8 @@ void main() {
   vec4 t = texture2D(uMap, vUv);
   float a = t.a * vA;
   if (a < 0.01) discard;
-  gl_FragColor = vec4(t.rgb * (0.8 + 0.2 * uGain), a);
+  vec3 c = t.rgb * (0.8 + 0.2 * uGain);
+  gl_FragColor = vec4(mix(c, t.rgb * 0.05, uDayLight.x), a);
 }
 `;
 
@@ -362,10 +395,17 @@ uniform float uCols;
 uniform float uSignNear;
 uniform float uFocusDist;
 uniform float uLift;
+uniform float uReveal;
+uniform float uTime;
 varying vec2 vUv;
 varying float vA;
 void main() {
   vec3 base = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz + vec3(0.0, aSign.z, 0.0);
+  // entry: the gold sign flickers on (neon start) just after its building completes
+  float done = (uReveal - (0.6 + 0.2 * fract(aSign.x * 0.618))) / 0.13;
+  float on = clamp((done - 1.0) * 6.0, 0.0, 1.0);
+  float flick = step(0.45, fract(sin(floor(uTime * 24.0) * 12.9898 + aSign.x * 78.233) * 43758.5453));
+  float lit = on >= 1.0 ? 1.0 : on * flick;
   vec2 f = cameraPosition.xz - base.xz;
   float fl = length(f);
   f = fl > 1e-3 ? f / fl : vec2(0.0, 1.0);
@@ -375,7 +415,7 @@ void main() {
   float col = mod(aSign.x, uCols);
   float row = floor(aSign.x / uCols);
   vUv = vec2((col + uv.x) / uCols, 1.0 - (row + 1.0 - uv.y) / uRows);
-  vA = aSign.w * (1.0 - smoothstep(uSignNear * 0.95, uSignNear * 1.08, uFocusDist));
+  vA = aSign.w * (1.0 - smoothstep(uSignNear * 0.95, uSignNear * 1.08, uFocusDist)) * lit;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }
 `;

@@ -2,7 +2,7 @@
 // CRT intro -> match-cut into the map -> city far / mid / close -> hover owner card -> room transition strip ->
 // inside the room -> profile; then the same on a 390 px phone. Bursts of frames are taken during the intro and the
 // room transition and stitched into strips, so the script keeps working while the lanes change those sequences.
-//   BASE_URL=http://localhost:3304 OUT=e2e/artifacts/city node e2e/city-shots.mjs
+//   BASE_URL=http://localhost:3304 OUT=e2e/artifacts/city [REDUCED=1] [WEAK=1] node e2e/city-shots.mjs
 import { chromium } from "@playwright/test";
 import path from "node:path";
 import fs from "node:fs";
@@ -10,6 +10,9 @@ import sharp from "sharp";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3304";
 const OUT = process.env.OUT ?? "e2e/artifacts/city";
+/** REDUCED=1: prefers-reduced-motion; WEAK=1: 2-core device (boot CSS fallback) */
+const REDUCED = !!process.env.REDUCED;
+const WEAK = !!process.env.WEAK;
 fs.mkdirSync(OUT, { recursive: true });
 for (const f of fs.readdirSync(OUT)) if (f.endsWith(".png")) fs.rmSync(path.join(OUT, f));
 const browser = await chromium.launch({ channel: "chrome", args: ["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist"] });
@@ -31,7 +34,9 @@ async function strip(files, out, h = 300) {
 }
 
 async function run(name, viewport, phone) {
-  const ctx = await browser.newContext({ viewport, deviceScaleFactor: phone ? 2 : 1, hasTouch: phone, isMobile: phone });
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor: phone ? 2 : 1, hasTouch: phone, isMobile: phone, reducedMotion: REDUCED ? "reduce" : "no-preference" });
+  // WEAK=1: a 2-core device (the CRT boot's CSS fallback path, src/features/holo/ui/boot weakDevice())
+  if (WEAK) await ctx.addInitScript(() => Object.defineProperty(Navigator.prototype, "hardwareConcurrency", { get: () => 2 }));
   const page = await ctx.newPage();
   page.on("pageerror", (e) => errors.push(`${name}: pageerror ${e.message}`));
   page.on("console", (m) => m.type() === "error" && errors.push(`${name}: ${m.text()}`));
@@ -58,7 +63,7 @@ async function run(name, viewport, phone) {
     if (endAt && Date.now() > endAt) break;
     // like a visitor: let each entry screen play ~1.4 s, then press Enter / the "Enter the map" button
     if (state.entry && state.ready && ++readyFor % 4 === 0) {
-      const go = page.getByRole("button", { name: /enter the map/i }).first();
+      const go = page.getByRole("button", { name: /enter the map|enter the district/i }).first();
       if (await go.isVisible().catch(() => false)) await go.click().catch(() => {});
       else if (phone) await page.touchscreen.tap(vpw / 2, vph / 2).catch(() => {});
       else await page.keyboard.press("Enter");
@@ -76,37 +81,48 @@ async function run(name, viewport, phone) {
   const zoom = async (steps) => {
     // wheel on both (the phone HUD has no zoom buttons; the map takes wheel events on touch devices too)
     await page.mouse.move(vp.width / 2, vp.height / 2);
-    for (let i = 0; i < steps; i++) {
-      await page.mouse.wheel(0, -260);
+    for (let i = 0; i < Math.abs(steps); i++) {
+      await page.mouse.wheel(0, steps > 0 ? -260 : 260);
       await page.waitForTimeout(160);
     }
     await page.waitForTimeout(1300);
   };
-  await zoom(2);
+  await zoom(1);
   await shot("3-city-mid");
-  await zoom(2);
+  await zoom(1);
   await shot("4-city-close");
 
-  // 3. hover owner card (desktop: mouse; phone: none, skip)
-  const overlays = page.locator(".vt-tile-overlay");
-  const n = await overlays.count();
-  let target = null;
-  for (let i = 0; i < n; i++) {
-    const b = await overlays.nth(i).boundingBox();
-    if (b && b.x > 40 && b.y > 60 && b.x + b.width < vp.width - 40 && b.y + b.height < vp.height - 60) {
-      target = { b, slug: await overlays.nth(i).getAttribute("data-slug") };
-      break;
-    }
+  // 3. hover owner card: find a brand building the visitor can SEE (canvas on top, the map's own pick names a brand)
+  const findBrand = () =>
+    page.evaluate(({ w, h }) => {
+      const pick = window.__vt3d?.pick;
+      if (!pick) return null;
+      let best = null;
+      for (let j = 2; j < 18; j++)
+        for (let i = 2; i < 18; i++) {
+          const x = (i / 20) * w;
+          const y = (j / 20) * h;
+          if (!document.elementFromPoint(x, y)?.matches?.("canvas")) continue;
+          const s = pick(x, y);
+          if (!s || s === "__hub") continue;
+          const d = Math.hypot(x - w / 2, y - h / 2);
+          if (!best || d < best.d) best = { x, y, slug: s, d };
+        }
+      return best;
+    }, { w: vp.width, h: vp.height });
+  let target = await findBrand();
+  for (let i = 0; i < 4 && !target; i++) {
+    await zoom(-1);
+    target = await findBrand();
   }
-  if (!target && n) target = { b: await overlays.first().boundingBox(), slug: await overlays.first().getAttribute("data-slug") };
   summary[`${name}.room`] = target?.slug ?? null;
-  if (!target?.b) {
-    errors.push(`${name}: no room overlay on screen`);
+  if (!target) {
+    errors.push(`${name}: no brand building visible`);
     await ctx.close();
     return;
   }
-  const px = target.b.x + target.b.width / 2;
-  const py = target.b.y + target.b.height * 0.7;
+  const px = target.x;
+  const py = target.y;
   if (!phone) {
     await page.mouse.move(px - 20, py - 20);
     await page.mouse.move(px, py, { steps: 4 });
@@ -116,7 +132,10 @@ async function run(name, viewport, phone) {
 
   // 4. room transition burst -> strip, then inside the room
   const trFrames = [];
+  const onCanvas = await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.matches?.("canvas"), { x: px, y: py });
+  const openBtn = page.getByRole("button", { name: /open room/i }).first();
   if (phone) await page.touchscreen.tap(px, py);
+  else if (!onCanvas && (await openBtn.isVisible().catch(() => false))) await openBtn.click(); // the owner card covers the building
   else await page.mouse.click(px, py);
   const tStart = Date.now();
   for (let i = 0; i < 14; i++) {
@@ -134,7 +153,7 @@ async function run(name, viewport, phone) {
   const hs = page.locator("button.vt-hotspot").first();
   if (await hs.isVisible().catch(() => false)) {
     await hs.click();
-    await page.waitForTimeout(1500);
+    await page.waitForTimeout(3000); // the profile art reveals over ~2 s
     await shot("8-profile");
     summary[`${name}.profile`] = await page.locator('[role="dialog"][aria-label*="profile" i]').first().isVisible().catch(() => false);
   } else errors.push(`${name}: no mainframe hotspot visible in the room`);

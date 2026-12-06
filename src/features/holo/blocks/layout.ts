@@ -69,14 +69,138 @@ export function buildingStyle(slug: string, gold: boolean, cell: number): { w: n
   return { w: cell * (0.58 + 0.18 * fracOf(s * 7.31)), d: cell * (0.58 + 0.18 * fracOf(s * 13.7)), crown: gold || fracOf(s * 9.13) < 0.5 };
 }
 
+/* ------------------------------------------------------------------------------------------------------------
+ * C-2 BRAND LAYOUT (brief p.4: one contiguous cluster growing out from the plaza). The rooms fill the rings of
+ * plots around the 2x2 Tribe Center plaza from the inside out, so every room shares an edge with the plaza or with
+ * another room. Categories are SECTORS of that cluster: rooms are ordered by category and laid out by angle around
+ * the plaza, so each category owns one direction (gently tinted ground + a sector label outside the cluster).
+ * Pure + deterministic for a room list.
+ * ------------------------------------------------------------------------------------------------------------ */
+export type LayoutRoom = { slug: string; x: number; y: number; profile: { category: string } };
+export type BrandSlot = { slug: string; gx: number; gy: number; x: number; z: number };
+export type Sector = { category: string; a0: number; a1: number; count: number; slugs: string[] };
+
+let lastLayout: { key: string; cell: number; map: Map<string, BrandSlot>; sectors: Sector[]; rings: number } | null = null;
+
+/** cells of ring k (Chebyshev distance k from the plaza block [0,1]^2), corners flagged */
+function ringCells(k: number): { gx: number; gy: number; corner: boolean }[] {
+  const out: { gx: number; gy: number; corner: boolean }[] = [];
+  for (let gy = -k; gy <= 1 + k; gy++)
+    for (let gx = -k; gx <= 1 + k; gx++) {
+      const edgeX = gx === -k || gx === 1 + k;
+      const edgeY = gy === -k || gy === 1 + k;
+      if (edgeX || edgeY) out.push({ gx, gy, corner: edgeX && edgeY });
+    }
+  return out;
+}
+const angleOf = (gx: number, gy: number) => Math.atan2(gy - 0.5, gx - 0.5);
+/** angle measured from north (-z), clockwise, 0..2pi: sector order starts at the top of the screen */
+const fromNorth = (a: number) => {
+  let t = a + Math.PI / 2;
+  while (t < 0) t += Math.PI * 2;
+  while (t >= Math.PI * 2) t -= Math.PI * 2;
+  return t;
+};
+
+function compute(rooms: readonly LayoutRoom[], cell: number) {
+  const sorted = [...rooms].sort((a, b) => {
+    const ca = a.profile.category.trim().toLowerCase();
+    const cb = b.profile.category.trim().toLowerCase();
+    return ca < cb ? -1 : ca > cb ? 1 : a.y - b.y || a.x - b.x || (a.slug < b.slug ? -1 : 1);
+  });
+  const n = sorted.length;
+  // pick the plots: full inner rings, then the open edge cells of the next ring (corners last: they only touch
+  // their ring neighbours), spread evenly around it
+  const cells: { gx: number; gy: number }[] = [];
+  let k = 1;
+  while (cells.length < n) {
+    const ring = ringCells(k);
+    const need = n - cells.length;
+    if (need >= ring.length) cells.push(...ring);
+    else {
+      const edges = ring.filter((c) => !c.corner).sort((p, q) => fromNorth(angleOf(p.gx, p.gy)) - fromNorth(angleOf(q.gx, q.gy)));
+      const corners = ring.filter((c) => c.corner);
+      if (need <= edges.length) for (let i = 0; i < need; i++) cells.push(edges[Math.floor((i * edges.length) / need)]);
+      else cells.push(...edges, ...corners.slice(0, need - edges.length));
+    }
+    k++;
+  }
+  const rings = k - 1;
+  // assign by angle: category order = clockwise from north, so each category gets one contiguous direction
+  cells.sort((p, q) => fromNorth(angleOf(p.gx, p.gy)) - fromNorth(angleOf(q.gx, q.gy)) || Math.max(Math.abs(p.gx - 0.5), Math.abs(p.gy - 0.5)) - Math.max(Math.abs(q.gx - 0.5), Math.abs(q.gy - 0.5)));
+  const map = new Map<string, BrandSlot>();
+  const sectors: Sector[] = [];
+  sorted.forEach((r, i) => {
+    const c = cells[i];
+    map.set(r.slug, { slug: r.slug, gx: c.gx, gy: c.gy, x: (c.gx - 0.5) * cell, z: (c.gy - 0.5) * cell });
+    const cat = r.profile.category.trim() || "Other";
+    const a = fromNorth(angleOf(c.gx, c.gy));
+    const last = sectors[sectors.length - 1];
+    if (last && last.category.toLowerCase() === cat.toLowerCase()) {
+      last.a1 = a;
+      last.count++;
+      last.slugs.push(r.slug);
+    } else sectors.push({ category: cat, a0: a, a1: a, count: 1, slugs: [r.slug] });
+  });
+  return { map, sectors, rings };
+}
+
+function cached(rooms: readonly LayoutRoom[], cell: number) {
+  const key = rooms.map((r) => `${r.slug}:${r.profile.category}`).sort().join("|");
+  if (!lastLayout || lastLayout.key !== key || lastLayout.cell !== cell) lastLayout = { key, cell, ...compute(rooms, cell) };
+  return lastLayout;
+}
+
+export function brandLayout(rooms: readonly LayoutRoom[], cell = 40): Map<string, BrandSlot> {
+  return cached(rooms, cell).map;
+}
+
+/** category sectors of the cluster (angles clockwise from north, radians) + how many plot rings the cluster uses */
+export function brandSectors(rooms: readonly LayoutRoom[], cell = 40): { sectors: Sector[]; rings: number } {
+  const c = cached(rooms, cell);
+  return { sectors: c.sectors, rings: c.rings };
+}
+
+/** sector boundaries (clockwise from north, radians): [start, end, mid] per sector; start may be < 0 */
+export function sectorBounds(sectors: readonly Sector[]): { start: number; end: number; mid: number }[] {
+  const n = sectors.length;
+  if (!n) return [];
+  if (n === 1) return [{ start: 0, end: Math.PI * 2, mid: (sectors[0].a0 + sectors[0].a1) / 2 }];
+  const out: { start: number; end: number; mid: number }[] = [];
+  for (let i = 0; i < n; i++) {
+    const prev = sectors[(i - 1 + n) % n];
+    const next = sectors[(i + 1) % n];
+    const prevEnd = i === 0 ? prev.a1 - Math.PI * 2 : prev.a1;
+    const nextStart = i === n - 1 ? next.a0 + Math.PI * 2 : next.a0;
+    const start = (prevEnd + sectors[i].a0) / 2;
+    const end = (sectors[i].a1 + nextStart) / 2;
+    out.push({ start, end, mid: (start + end) / 2 });
+  }
+  return out;
+}
+
+/** world position of one brand (layout of the given room list; falls back to the last layout, then its grid cell) */
+export function brandPosition(room: LayoutRoom, rooms?: readonly LayoutRoom[], cell = 40): { x: number; z: number; gx: number; gy: number } {
+  const m = rooms ? brandLayout(rooms, cell) : lastLayout?.cell === cell ? lastLayout.map : null;
+  const s = m?.get(room.slug);
+  return s ?? { x: (room.x - 0.5) * cell, z: (room.y - 0.5) * cell, gx: room.x, gy: room.y };
+}
+
 /**
  * C-2: the world box (metres, y up from the ground) of a brand building at the map's cell size (40 m) as drawn:
  * x/z centre, w/d footprint, h body incl. vote floors, top = h + crown (the rooftop sign stands on top).
+ * Pass `rooms` (the whole live list) to get the brand layout position; without it the last computed layout is used.
  */
-export function buildingBox(room: { slug: string; x: number; y: number; netVotes: number }, cell = 40, sponsored: readonly string[] = DEFAULT_SPONSORED) {
+export function buildingBox(
+  room: LayoutRoom & { netVotes: number },
+  cell = 40,
+  sponsored: readonly string[] = DEFAULT_SPONSORED,
+  rooms?: readonly LayoutRoom[],
+) {
   const st = buildingStyle(room.slug, sponsored.includes(room.slug), cell);
   const h = blockHeight(floorsFor(room.netVotes), cell);
-  return { x: (room.x - 0.5) * cell, z: (room.y - 0.5) * cell, w: st.w, d: st.d, h, top: h + (st.crown ? CROWN_H * cell : 0) };
+  const p = brandPosition(room, rooms, cell);
+  return { x: p.x, z: p.z, w: st.w, d: st.d, h, top: h + (st.crown ? CROWN_H * cell : 0) };
 }
 
 /** C-2: the Tribe Center hub box (metres) at the map's cell size; top includes its crown tier */
