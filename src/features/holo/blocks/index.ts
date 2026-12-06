@@ -841,6 +841,9 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
   const pa = new THREE.Vector3();
   const camRight = new THREE.Vector3();
   let declutterDirty = true;
+  /** the declutter's last LOD mode (0 rooftop signs, 1 names, 2 premium names), for labelShown() */
+  let lastMode = 1;
+  const shownOut = { label: false, sign: false, fascia: false };
   /** the brand last flown to (search): its shopfront stays clear (see the x-ray pass) */
   let spotSlug: string | null = null;
   const sp1 = { x: 0, y: 0 };
@@ -968,6 +971,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     if (ghostChanged) kick();
     const mpp = labelMat.uniforms.uFocusDist.value as number;
     const mode = mpp < SIGN_NEAR * 1.02 ? 0 : mpp < MID_FAR ? 1 : 2; // 0 signs, 1 names, 2 premium names
+    lastMode = mode;
     const px = labelMat.uniforms.uPx.value as number;
     if (rects.length < blocks.length * 4) rects = new Float32Array(blocks.length * 4 + 64);
     order.length = 0;
@@ -1663,6 +1667,31 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       for (const b of blocks) writeBlock(b);
       flush();
       requestRender();
+    },
+    labelShown(slug) {
+      // what the declutter actually shows for this brand right now (a hidden name / sign is no obstacle for others)
+      const b = bySlug.get(slug);
+      shownOut.label = shownOut.sign = shownOut.fascia = false;
+      if (!b || focusedSlug || b.build < 0.99) return shownOut;
+      // the storefront's fascia sign: seen from the front and not hidden behind another (solid) building
+      {
+        const cam = opts.camera();
+        rayO.setFromMatrixPosition(cam.matrixWorld);
+        if (b.ghostTo < 0.5 && rayO.z > b.base.z + b.d / 2) {
+          const kk = cell / 40;
+          const fy = b.base.y + 9 * kk + (b.w * 0.9) / 4.87 / 2;
+          const fz = b.base.z + b.d / 2 + 1.4 * kk;
+          shownOut.fascia = !occluded(b, b.base.x - b.w * 0.3, fy, fz) || !occluded(b, b.base.x + b.w * 0.3, fy, fz);
+        }
+      }
+      if (b.lbl < 0.5 || b.dim > 0.5) return shownOut;
+      if (lastMode === 0) {
+        // the rooftop sign only shows from behind / the side (the fascia carries the name to the front)
+        const cam = opts.camera();
+        const dx = cam.position.x - b.base.x, dz = cam.position.z - b.base.z;
+        shownOut.sign = dz / (Math.hypot(dx, dz) || 1) < 0.05;
+      } else shownOut.label = lastMode === 1 || b.gold > 0.5 || b.slug === hoverSlug;
+      return shownOut;
     },
     flyToBrand(slug) {
       const b = bySlug.get(slug);
