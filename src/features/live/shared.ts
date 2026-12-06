@@ -46,6 +46,8 @@ export type ChatMsg = { id: string; pid: string; name: string; text: string; mem
 
 export type DoorState = {
   room: { id: string; slug: string; name: string; ownerName: string };
+  /** R-2 brand space spec: the owner's welcome line (≤160 chars) */
+  welcome: string | null;
   access: LiveAccess;
   media: LiveMediaPolicy;
   inside: number;

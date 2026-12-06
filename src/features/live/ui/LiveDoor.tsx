@@ -133,6 +133,12 @@ export function LiveDoor({ slug, onEnter, compact = false, className = "" }: Pro
         </span>
       </div>
 
+      {door.welcome && (
+        <p className="lv-note lv-welcome" data-testid="live-welcome">
+          “{door.welcome}”
+        </p>
+      )}
+
       {door.canManage ? (
         <>
           <div className="lv-door-row">

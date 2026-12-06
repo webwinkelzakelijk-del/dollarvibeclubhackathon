@@ -43,10 +43,32 @@ export async function roomById(id: string): Promise<RoomRef> {
 
 /* ------------------------------------------ settings + roles ------------------------------------------ */
 
+/**
+ * R-2's brand space spec (approved profile.space.room): `door` is the owner's DEFAULT policy (admin-reviewed),
+ * `welcome` the line shown at the door. The live toggle (live_settings) is the runtime override.
+ * Same source as effectiveSpec() in @/features/holo/custom/presets (swap to it once both lanes are merged, so the
+ * seed presets' defaults apply too).
+ */
+const DOORS = ["open", "ring", "locked"] as const;
+export async function spaceSpecOf(roomId: string): Promise<{ door: LiveAccess | null; welcome: string | null }> {
+  const db = await getDb();
+  const [v] = await db
+    .select({ profile: schema.roomVersions.profile })
+    .from(schema.rooms)
+    .innerJoin(schema.roomVersions, eq(schema.roomVersions.id, schema.rooms.approvedVersionId))
+    .where(eq(schema.rooms.id, roomId))
+    .limit(1);
+  const room = (v?.profile as { space?: { room?: { door?: unknown; welcome?: unknown } } } | undefined)?.space?.room;
+  const door = DOORS.find((d) => d === room?.door) ?? null;
+  const welcome = typeof room?.welcome === "string" && room.welcome.trim() ? room.welcome.trim().slice(0, 160) : null;
+  return { door, welcome };
+}
+
 export async function getSettings(roomId: string): Promise<{ access: LiveAccess; media: LiveMediaPolicy; epoch: number }> {
   const db = await getDb();
   const [s] = await db.select().from(t.settings).where(eq(t.settings.roomId, roomId)).limit(1);
-  return { access: s?.access ?? "open", media: s?.media ?? "open", epoch: s?.epoch ?? 0 };
+  if (s) return { access: s.access, media: s.media, epoch: s.epoch };
+  return { access: (await spaceSpecOf(roomId)).door ?? "open", media: "open", epoch: 0 };
 }
 
 /** Owner, a co-owner/admin on the room's list, or a site admin (moderation). */
@@ -182,8 +204,10 @@ async function validPass(roomId: string, user: User | null, clientId: string): P
 export async function doorState(room: RoomRef, user: User | null, clientId: string | null): Promise<DoorState> {
   const s = await getSettings(room.id);
   const manage = await canManage(user, room);
+  const spec = await spaceSpecOf(room.id);
   return {
     room: { id: room.id, slug: room.slug, name: room.name, ownerName: room.ownerName },
+    welcome: spec.welcome,
     access: s.access,
     media: s.media,
     inside: await insideCount(room.id),
@@ -643,6 +667,6 @@ export async function managedRooms(user: User): Promise<{ id: string; slug: stri
     .where(ids ? inArray(schema.rooms.id, ids) : sql`${schema.rooms.gridX} is not null`)
     .orderBy(schema.rooms.slug);
   return rows
-    .map((r) => ({ id: r.id, slug: r.slug, name: r.profile.name, owner: r.ownerId === user.id, access: r.s?.access ?? "open", media: r.s?.media ?? "open" }))
+    .map((r) => ({ id: r.id, slug: r.slug, name: r.profile.name, owner: r.ownerId === user.id, access: r.s?.access ?? DOORS.find((d) => d === (r.profile as { space?: { room?: { door?: unknown } } }).space?.room?.door) ?? "open", media: r.s?.media ?? "open" }))
     .sort((a, b) => Number(b.owner) - Number(a.owner));
 }

@@ -40,7 +40,8 @@ Units are metres on the space floor (x right, z towards the entrance); spatial v
 - Persisted events (`live_events`, bigserial id) are replayed via Last-Event-ID for 5 minutes; poses, typing and
   reactions are NOTIFY-only. Payloads over NOTIFY's limit travel as a pointer resolved once per instance.
 - Tables (`src/db/lane-migrations/live.ts`): `live_settings`, `live_coowners`, `live_presence`, `live_chat`,
-  `live_rings`, `live_blocks`, `live_events`. Default access: OPEN (seed rooms have no reachable owner).
+  `live_rings`, `live_blocks`, `live_events`. Default access = R-2's brand space spec `space.room.door` (owner-set,
+  admin-reviewed), else OPEN; the live OPEN / RING / LOCKED toggle overrides it at runtime. The door shows `space.room.welcome`.
 - Auth: participant token `pid.secret` (hashed in `live_presence`). Guests join open rooms with a display name;
   signed-in members appear with their profile name + `@username`. Hosts = owner + co-owners/admins (+ site admins
   for moderation; site admins don't get pop-ups unless they co-own the room).
