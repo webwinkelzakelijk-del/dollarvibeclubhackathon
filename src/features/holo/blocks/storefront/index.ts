@@ -263,20 +263,30 @@ export function createStorefronts(opts: { cell: number; uniforms: StorefrontUnif
       stateDirty = false;
     }
     if (hi < lo || !box || !cyl) return;
-    for (const L of [box, cyl]) {
-      const a0 = lo * L.per;
-      const n = (hi - lo + 1) * L.per;
-      L.mesh.instanceMatrix.clearUpdateRanges();
-      L.mesh.instanceMatrix.addUpdateRange(a0 * 16, n * 16);
-      L.mesh.instanceMatrix.needsUpdate = true;
-      for (const [attr, sz] of [[L.part, 4], [L.col, 4], [L.slot, 1]] as const) {
-        attr.clearUpdateRanges();
-        attr.addUpdateRange(a0 * sz, n * sz);
-        attr.needsUpdate = true;
-      }
-    }
+    upload(box);
+    upload(cyl);
     lo = Infinity;
     hi = -1;
+  }
+  /** upload only the dirty buildings' slots (no allocations: runs every frame of a vote-growth animation) */
+  function upload(L: Layer) {
+    const a0 = lo * L.per;
+    const n = (hi - lo + 1) * L.per;
+    range(L.mesh.instanceMatrix, a0, n, 16);
+    range(L.part, a0, n, 4);
+    range(L.col, a0, n, 4);
+    range(L.slot, a0, n, 1);
+  }
+  /** one reusable range object per attribute (addUpdateRange would allocate one per call) */
+  const ranges = new WeakMap<THREE.BufferAttribute, { start: number; count: number }>();
+  function range(attr: THREE.BufferAttribute, a0: number, n: number, sz: number) {
+    let r = ranges.get(attr);
+    if (!r) ranges.set(attr, (r = { start: 0, count: 0 }));
+    r.start = a0 * sz;
+    r.count = n * sz;
+    attr.updateRanges.length = 0;
+    attr.updateRanges.push(r);
+    attr.needsUpdate = true;
   }
 
   /* ---------------- textures ---------------- */
