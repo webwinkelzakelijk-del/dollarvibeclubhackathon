@@ -22,6 +22,11 @@ const flags = mountFlags(map.layer("flags"), { rooms, tier, map, blocks, billboa
   billboard screen or other flag; none free: fade to 25 % (small overlap) or hide. A flag fully BEHIND an opaque sign
   plate is covered by it, not covering it. Hidden in room views and near the camera; never pickable (raycast no-op);
   drawn before signs (renderOrder 3).
+* **Render on demand**: placement re-runs only when the camera pose has really changed and held still ~150 ms
+  (pose watcher on the camera's own frames + settled events; no settle -> render -> settle loop), and asks for a
+  frame only when a placement changed. Tiers 0-1 / reduced motion: no simulation, wind and fades snap (one frame),
+  so idle = 0 fps (`node e2e/flag-idle.mjs`). Sign / label LOD thresholds and label width are read live from C-2's
+  label material (`holo-blocks:labels` uSignNear / uMidFar / uPx).
 * **Data**: `profile.flag` (`schema.ts`, optional) = `{ color, logo: "brand" | "none" | data URI, text?, backing }`.
   Missing = brand colour + brand logo / initial (all seeded + demo brands). Saving = a new room-version draft
   (`server.ts`), admin approval like every edit; visitors see the last approved flag.
