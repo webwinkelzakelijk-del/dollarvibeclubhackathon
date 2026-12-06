@@ -20,7 +20,7 @@ async function run(name, viewport, phone) {
   const page = await ctx.newPage();
   page.on("pageerror", (e) => errors.push(`${name}: ${e.message}`));
   page.on("console", (m) => m.type() === "error" && errors.push(`${name}: ${m.text()}`));
-  await page.goto(`${BASE}/?world=holo&boot=0&roomslow=${SLOW}${QUALITY ? `&quality=${QUALITY}` : ""}`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${BASE}/?world=holo&boot=0&roomslow=${SLOW}${process.env.SPACE ? "&roomspace=demo" : ""}${QUALITY ? `&quality=${QUALITY}` : ""}`, { waitUntil: "domcontentloaded" });
   await page.waitForSelector(".hw-root.is-ready", { timeout: 90000 });
   await page.waitForTimeout(5200);
   const ov = page.locator(`.vt-tile-overlay[data-slug="${SLUG}"]`).first();
@@ -33,8 +33,31 @@ async function run(name, viewport, phone) {
     frames.push({ file, label });
   };
   await grab("map");
+  // click a point of the building the visitor can SEE (the map's own pick names this room; no HUD on top)
+  const vp = page.viewportSize();
+  const pt = await page.evaluate(
+    ({ b, slug, w, h }) => {
+      const pick = window.__vt3d?.pick;
+      for (let j = 1; j < 12; j++)
+        for (let i = 1; i < 8; i++) {
+          const x = b.x + (i / 8) * b.width;
+          const y = b.y + (j / 12) * b.height;
+          if (x < 8 || y < 8 || x > w - 8 || y > h - 8) continue;
+          if (!document.elementFromPoint(x, y)?.matches?.("canvas")) continue;
+          if (!pick || pick(x, y) === slug) return [x, y];
+        }
+      return [b.x + b.width / 2, b.y + b.height * 0.7];
+    },
+    { b, slug: SLUG, w: vp.width, h: vp.height },
+  );
+  await page.mouse.click(pt[0], pt[1]);
+  // the city may answer a click with its owner card first ("Open room"): open the room from there
+  const openBtn = page.getByRole("button", { name: /^open room(?! list)/i }).first();
+  if (await openBtn.waitFor({ state: "visible", timeout: 900 }).then(() => true, () => false)) {
+    await grab("owner-card");
+    await openBtn.click();
+  }
   const t0 = Date.now();
-  await page.mouse.click(b.x + b.width / 2, b.y + b.height * 0.7);
   for (const t of OPEN_T) {
     const wait = t0 + t * SLOW - Date.now();
     if (wait > 0) await page.waitForTimeout(wait);
