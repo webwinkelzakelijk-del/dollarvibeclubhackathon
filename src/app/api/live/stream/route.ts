@@ -71,7 +71,7 @@ export async function GET(req: Request) {
       write(`retry: 2000\n\n`);
       // buffer live events while the replay query runs, then flush in order
       const buffered: LiveBusEvent[] = [];
-      let replaying = since > 0;
+      let replaying = since > 0 || url.searchParams.has("since");
       const off = onLive((e) => (replaying ? buffered.push(e) : send(e)));
       const ping = setInterval(() => write(`: ping\n\n`), 15000);
       const refresh = user ? setInterval(() => void bellRoomsFor(user.id).then((ids) => (mgr = new Set(ids))).catch(() => {}), 60_000) : null;

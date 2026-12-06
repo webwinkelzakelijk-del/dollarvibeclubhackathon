@@ -5,7 +5,7 @@
  * eased towards their last ~5 Hz pose (`stepRemotes`). One canvas, rAF only while visible, no per-frame allocations.
  */
 import { useEffect, useRef } from "react";
-import { getLive, remotes, setLocalPose, stepRemotes, subscribeLive } from "../client/store";
+import { getLive, remotes, setLocalPose, spawnOf, stepRemotes, subscribeLive } from "../client/store";
 
 const W = 24; // metres
 const D = 15;
@@ -18,7 +18,7 @@ export function Floor2D({ roomName }: { roomName: string }) {
     if (!cv) return;
     const ctx = cv.getContext("2d");
     if (!ctx) return;
-    const me = { x: (Math.random() - 0.5) * 6, z: 3 + Math.random() * 2, r: 0, tx: NaN, tz: NaN };
+    const me = { x: 0, z: 4, r: Math.PI, tx: NaN, tz: NaN, placed: "" };
     const keys = new Set<string>();
     let raf = 0;
     let last = performance.now();
@@ -90,6 +90,13 @@ export function Floor2D({ roomName }: { roomName: string }) {
     const frame = (now: number) => {
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
+      const sp0 = getLive().space;
+      if (sp0 && me.placed !== sp0.me.pid) {
+        me.placed = sp0.me.pid;
+        const s0 = spawnOf(sp0.me.pid);
+        me.x = s0.x;
+        me.z = s0.z;
+      }
       // move
       let vx = 0;
       let vz = 0;

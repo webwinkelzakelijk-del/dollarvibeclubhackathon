@@ -172,6 +172,25 @@ function flushPose() {
   void liveApi("pose", { token: sp.token, x: local.x, z: local.z, r: local.r, a: local.a }).catch(() => {});
 }
 
+/** Where someone stands before their first pose arrives: a deterministic spot near the entrance (z+). */
+export function spawnOf(pid: string): { x: number; z: number } {
+  let h = 0;
+  for (let i = 0; i < pid.length; i++) h = (h * 31 + pid.charCodeAt(i)) | 0;
+  const u = ((h >>> 0) % 1000) / 1000;
+  const v = ((h >>> 10) % 1000) / 1000;
+  return { x: (u - 0.5) * 8, z: 3 + v * 3 };
+}
+function placeAtSpawn(pid: string) {
+  if (remotes.has(pid)) return;
+  const s = spawnOf(pid);
+  remotes.set(pid, { pid, x: s.x, z: s.z, r: Math.PI, tx: s.x, tz: s.z, tr: Math.PI, anim: "", seen: false, at: performance.now() });
+}
+/** Someone new arrived: send them where I stand (poses are only sent on movement otherwise). */
+function resendPose() {
+  local.sentX = NaN;
+  if (Number.isFinite(local.x)) setLocalPose(local.x, local.z, local.r, local.a);
+}
+
 function upsertRemote(pid: string, x: number, z: number, r: number, a: string) {
   let m = remotes.get(pid);
   if (!m) {
@@ -331,7 +350,11 @@ function handle(e: LiveEvent) {
         const np = p.p as Participant;
         if (!sp.roster.some((x) => x.pid === np.pid)) {
           setSpace({ roster: [...sp.roster, np] });
-          if (np.pid !== sp.me.pid) toast(`${np.name} joined`, "teal");
+          if (np.pid !== sp.me.pid) {
+            placeAtSpawn(np.pid);
+            resendPose();
+            toast(`${np.name} joined`, "teal");
+          }
         }
         break;
       }
@@ -471,6 +494,7 @@ export async function joinSpace(slug: string, name: string): Promise<SpaceState>
   remotes.clear();
   lastId = r.cursor;
   const sp: SpaceState = { token: r.token, me: r.me, room: r.room, access: r.access, media: r.media, canManage: r.canManage, roster: r.roster, chat: r.chat, ice: r.ice, typing: {}, ended: null };
+  for (const p of r.roster) if (p.pid !== r.me.pid) placeAtSpawn(p.pid);
   set({ space: sp, myRing: null });
   connect();
   if (beatTimer) clearInterval(beatTimer);
@@ -478,8 +502,7 @@ export async function joinSpace(slug: string, name: string): Promise<SpaceState>
     const s = state.space;
     if (s && !s.ended) void liveApi("beat", { token: s.token }).catch((e) => e instanceof LiveHttpError && e.status === 401 && void recover());
   }, BEAT_MS);
-  local.sentX = NaN; // resend our pose to the newcomers
-  if (Number.isFinite(local.x)) setLocalPose(local.x, local.z, local.r, local.a);
+  resendPose();
   return sp;
 }
 
@@ -529,8 +552,9 @@ export async function leaveSpace() {
   }
 }
 
-/** pagehide: leave without waiting (sendBeacon). */
+/** pagehide: leave without waiting (sendBeacon). `window.__vtLive` = read-only debug/e2e handle. */
 if (typeof window !== "undefined") {
+  (window as unknown as { __vtLive?: unknown }).__vtLive = { getLive, remotes };
   window.addEventListener("pagehide", () => {
     const sp = state.space;
     if (sp?.token) navigator.sendBeacon?.("/api/live/leave", new Blob([JSON.stringify({ token: sp.token })], { type: "application/json" }));
