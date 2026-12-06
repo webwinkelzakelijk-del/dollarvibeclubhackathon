@@ -189,7 +189,7 @@ void main() {
   float hover = abs(vMisc.y - uHover) < 0.5 ? 1.25 : 1.0;
   float far = smoothstep(500.0, 1800.0, distance(cameraPosition, vWorld));
   col = mix(col, vColor.rgb * (0.25 + 0.5 * dot(col, vec3(0.33))), far * 0.7) * (1.0 - 0.45 * far);
-  col *= uGain * vMisc.z * hover;
+  col *= uGain * vMisc.z * hover * mix(1.0, 0.86, uDayLight.x); // C-10: screens are brightest at night
   // never a white blow-out: cap each channel, keep the hue
   float m = max(col.r, max(col.g, col.b));
   if (m > uCap) col *= uCap / m;
@@ -201,7 +201,8 @@ void main() {
   gl_FragColor = vec4(col * fade * atm, 1.0);
 #else
   if (!gl_FrontFacing) col = vec3(0.007, 0.009, 0.013);
-  gl_FragColor = vec4(col * atm, 1.0);
+  // C-10: fade into the (day: pale) haze instead of to black; at night uFogColor is ~black = the original look
+  gl_FragColor = vec4(mix(uFogColor, col, atm), 1.0);
 #endif
   #include <colorspace_fragment>
 }
@@ -301,7 +302,7 @@ void main() {
     // pole: Shadows, fading towards the ground
     col = uShadows * (0.35 + 0.35 * (1.0 - vUv.y));
   }
-  col *= uGain * (1.0 + hover * 0.35) * (1.0 - 0.75 * vFar);
+  col *= uGain * (1.0 + hover * 0.35) * (1.0 - 0.75 * vFar) * mix(1.0, uDayLight.w, 0.5); // C-10: quieter frames by day
   float atm = holoAtmos(vWorld);
 #ifdef MIRROR
   vec3 pos = vWorld; pos.y = -pos.y;
@@ -382,4 +383,6 @@ float holoHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.54
 float holoTileProgress(vec2 xz) { return 1.0; }
 float holoRise(float p) { return p; }
 float holoAtmos(vec3 wp) { return 1.0; }
+const vec4 uDayLight = vec4(0.0, 0.0, 1.0, 1.0);
+const vec3 uFogColor = vec3(0.0);
 `;

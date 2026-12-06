@@ -16,6 +16,8 @@ export type RoomLike = {
   netVotes?: number;
   placedAt?: string | null;
   isSeed?: boolean;
+  /** C-9: fictional demo brand (not a founding room) */
+  isDemo?: boolean;
   profile: { name: string; tagline?: string; category?: string; country?: string };
 };
 
@@ -46,7 +48,7 @@ export function applyFilters<R extends RoomLike>(rooms: R[], f: RoomFilters, now
     const v = r.netVotes ?? 0;
     if (f.votes === "top" && v < 10) return false;
     if (f.votes === "rising" && v <= 0) return false;
-    if (f.status === "founding" && !r.isSeed) return false;
+    if (f.status === "founding" && (!r.isSeed || r.isDemo)) return false;
     if (f.status === "new" && !isNew(r, now)) return false;
     return true;
   });
@@ -269,7 +271,8 @@ export function RoomList<R extends RoomLike>({
                 {r.profile.tagline && <span className="holo-roomrow-tag">{r.profile.tagline}</span>}
               </span>
               <span className="holo-roomrow-meta">
-                {r.profile.category && <Tag tone={r.isSeed ? "glow" : "teal"}>{r.profile.category}</Tag>}
+                {r.profile.category && <Tag tone={r.isSeed && !r.isDemo ? "glow" : "teal"}>{r.profile.category}</Tag>}
+                {r.isDemo && <Tag tone="gold">Demo</Tag>}
                 <span className="holo-num holo-dim">▲ {r.netVotes ?? 0}</span>
               </span>
             </button>

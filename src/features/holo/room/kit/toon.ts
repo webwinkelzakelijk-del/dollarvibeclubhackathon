@@ -36,6 +36,7 @@ export function makeToonMaterial(): THREE.ShaderMaterial {
       }`,
     fragmentShader: /* glsl */ `
       uniform float uBuild; uniform vec3 uL; uniform float uFlat; uniform vec3 uRim; uniform float uGain;
+      uniform vec3 uTint; // C-10 day/night window light (1,1,1 = unchanged)
       varying float vH; varying vec3 vC; varying vec3 vN; varying vec3 vV;
       void main() {
         if (vH > uBuild * 1.02 + 0.001) discard;
@@ -46,6 +47,7 @@ export function makeToonMaterial(): THREE.ShaderMaterial {
         // thin rim on faces turned away from the eye (reads like a toon highlight on lit corners)
         float rim = uFlat > 0.5 ? 0.0 : smoothstep(0.62, 0.92, 1.0 - max(dot(n, normalize(vV)), 0.0)) * step(0.3, d);
         col = mix(col, uRim, rim * 0.18);
+        col *= uTint;
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
       }`,
@@ -56,6 +58,7 @@ export function makeToonMaterial(): THREE.ShaderMaterial {
       uFlat: { value: 0 },
       uRim: { value: new THREE.Color("#F4F1E9") },
       uGain: { value: 1 },
+      uTint: { value: new THREE.Color(1, 1, 1) },
     },
     transparent: true,
     depthWrite: true,

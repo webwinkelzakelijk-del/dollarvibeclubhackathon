@@ -18,6 +18,7 @@ import type { LaunchDTO } from "@/features/launches/types";
 import type { SponsorSlotDTO, SponsorsPayload } from "@/features/launches/sponsor-types";
 import { ATLAS, ID_CARDS, ID_TAGS, MAX_CARDS, TAGS, drawAtlas, type CardAction, type CardSpec, type TagName } from "./atlas";
 import { planSlots, type DistrictLike, type Slot } from "./layout";
+import { brandLayout, buildingBox } from "@/features/holo/blocks/layout";
 import { FRAME_FRAG, FRAME_VERT, HOLO_COMMON_FALLBACK, SCREEN_FRAG, SCREEN_VERT } from "./shaders";
 import { createReflection, type Reflection } from "./reflection";
 
@@ -34,6 +35,9 @@ export type BillboardsMap = {
   shared?: unknown;
   holoCommonGlsl?: string;
   district?: unknown;
+  /** C-2's ground reflection hook (wet streets inside the terrain shader) */
+  setGroundReflection?: (tex: THREE.Texture | null, matrix: THREE.Matrix4 | null, strength: number) => void;
+  terrain?: THREE.Mesh;
   camera3?: { flyTo: (target: P3, opts?: { distance?: number; tilt?: number; ms?: number }) => Promise<void> };
 };
 /** the parts of the blocks handle we use */
@@ -302,7 +306,8 @@ export function mountBillboards(layerRoot: THREE.Object3D, opts: BillboardsOptio
     screensMir.visible = framesMir.visible = mirror;
     const wantRefl = tier >= 3;
     if (wantRefl && !refl) {
-      refl = createReflection(map.renderer, common, shared, half);
+      const ground = map.setGroundReflection && map.terrain ? { setGroundReflection: map.setGroundReflection, terrain: map.terrain } : null;
+      refl = createReflection(map.renderer, common, shared, half, ground);
       root.add(refl.mesh);
     }
     refl?.setEnabled(wantRefl, REFLECT_SCALE);
@@ -329,12 +334,19 @@ export function mountBillboards(layerRoot: THREE.Object3D, opts: BillboardsOptio
     if (i) return { x: i.base.x, z: i.base.z, w: i.w, d: i.d, h: i.h };
     const r = rooms.find((x) => x.slug === slug);
     if (!r) return null;
-    return { x: (r.x - 0.5) * 40, z: (r.y - 0.5) * 40, w: 26, d: 26, h: 25 };
+    const b = buildingBox(r, 40, undefined, rooms);
+    return { x: b.x, z: b.z, w: b.w, d: b.d, h: b.h };
   };
 
   const plan = () => {
     const nowMs = Date.now();
-    slots = planSlots(rooms, boxOf, district, { maxBrand: 20 }).slice(0, MAX_SLOTS);
+    // the brands' plots as C-2 lays them out (zigzag ring around the plaza), for the clear zone
+    const lay = brandLayout(rooms, 40);
+    const plots = rooms.map((r) => {
+      const p = lay.get(r.slug);
+      return { ...r, x: p ? p.gx : r.x, y: p ? p.gy : r.y };
+    });
+    slots = planSlots(plots, boxOf, district, { maxBrand: 20 }).slice(0, MAX_SLOTS);
     const bySlug = new Map(rooms.map((r) => [r.slug, r]));
     // newest neighbour (placed most recently, not a seed)
     const newest = rooms
@@ -406,7 +418,8 @@ export function mountBillboards(layerRoot: THREE.Object3D, opts: BillboardsOptio
         }
         if (sponsors.some((x) => x.roomSlug === r.slug)) p.accent = COL.signs.clone();
       } else if (s.kind === "landmark") {
-        const n = slots.slice(0, i).filter((x) => x.kind === "landmark").length;
+        // far-north backdrop: city / ads / top brands; the three core screens: ads, city + launch, top brands
+        const n = [0, 1, 2, 1, 0, 2][slots.slice(0, i).filter((x) => x.kind === "landmark").length % 6];
         if (n === 0) {
           p.cards.push(cityCards[0]);
           if (newest) p.cards.push(neighborCard(newest));
@@ -629,7 +642,9 @@ export function mountBillboards(layerRoot: THREE.Object3D, opts: BillboardsOptio
     rc.setFromCamera(v2, map.camera());
     const ray = rc.ray;
     let best = -1;
-    let bestD = Infinity;
+    // the ground occludes: nothing behind the point where the ray meets it (a tap on a room's floor never
+    // reaches a screen far behind it)
+    let bestD = ray.direction.y < -1e-4 ? ray.origin.y / -ray.direction.y : Infinity;
     for (let i = 0; i < slots.length; i++) {
       const s = slots[i];
       if (i === local.uHide.value) continue;
