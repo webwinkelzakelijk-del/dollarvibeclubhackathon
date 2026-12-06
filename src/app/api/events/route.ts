@@ -24,7 +24,8 @@ export async function GET(req: Request) {
           controller.enqueue(encoder.encode(s));
         } catch {}
       };
-      const send = (evt: WorldEvent) => write(`${evt.id ? `id: ${evt.id}\n` : ""}event: world\ndata: ${JSON.stringify(redact(evt))}\n\n`);
+      // R-3: live brand-space events (chat, doorbell, WebRTC signalling) are private; only /api/live/stream delivers them.
+      const send = (evt: WorldEvent) => !String(evt.type).startsWith("live.") && write(`${evt.id ? `id: ${evt.id}\n` : ""}event: world\ndata: ${JSON.stringify(redact(evt))}\n\n`);
       write(`retry: 2000\n\n`);
       bus.on("event", send);
       const ping = setInterval(() => write(`: ping\n\n`), 15000);

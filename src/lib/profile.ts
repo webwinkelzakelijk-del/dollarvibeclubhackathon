@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { FlagSchema } from "@/features/holo/flags/schema";
+import { BrandSpaceSpecSchema } from "@/features/holo/custom/spec";
 
 /**
  * The public business profile shown when a visitor clicks a room's mainframe.
@@ -115,6 +117,8 @@ export const SpaceSchema = z.object({
     .default({ effect: "none" }),
   /** The brand's own glTF, uploaded + validated by Lane N (asset id), placed via a placement with asset "custom". */
   customModel: z.object({ id: z.string().max(60), scale: z.number().min(0.1).max(3).default(1) }).optional(),
+  /** R-2: the walk-in BRAND SPACE (2.0) customisation: theme, surfaces, lighting, signage, items, media, ambience, door. */
+  room: BrandSpaceSpecSchema.optional().describe("The walk-in 3D brand space (theme, lighting, signage, furniture on the grid, media slots, ambience, door policy). See GET /api/space/room for the catalog."),
 });
 export type Space = z.infer<typeof SpaceSchema>;
 
@@ -154,6 +158,8 @@ export const ProfileSchema = z.object({
   brand: BrandSchema.optional().describe("Brand kit: the world stays neutral; these colours + logo style the room's sign, glow, plinth edge and profile card"),
   building: BuildingSchema.optional().describe("The brand's building on the city map (exterior). The room art is its interior."),
   space: SpaceSchema.optional().describe("Everything the brand customises in the space it paid for: placed objects, screens, interior hotspots, atmosphere, custom 3D model."),
+  /** FLAGS lane: the rooftop flag (colour + transparent logo + short text); missing = brand colour + logo/initial */
+  flag: FlagSchema.optional().describe("The brand's rooftop flag on the city map: colour, transparent logo, short banner text"),
 });
 export type Profile = z.infer<typeof ProfileSchema>;
 

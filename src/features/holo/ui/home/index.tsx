@@ -46,6 +46,8 @@ export type HomeProps = {
   onEnter: (slug: string | null) => void;
   /** the home stage is gone: the host moves on (how-to or map, then the room for a slug) */
   onGone: (slug: string | null) => void;
+  /** F-3: "Take the tour · Start here": the same dive as ENTER, then the host starts the guided city tour */
+  onTour?: () => void;
 };
 
 const emit = (phase: "in" | "enter" | "gone") => {
@@ -64,7 +66,7 @@ function when(l: HomeLaunch, now: number) {
   return { live: false, label: `${day} · ${time}` };
 }
 
-export function HoloHome({ rooms, online, onEnter, onGone }: HomeProps) {
+export function HoloHome({ rooms, online, onEnter, onGone, onTour }: HomeProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const glRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<HomeStage | null>(null);
@@ -247,9 +249,26 @@ export function HoloHome({ rooms, online, onEnter, onGone }: HomeProps) {
           A living business district where every brand gets its own building. Visit, meet the owner, try or buy.
         </p>
         <nav className="vt-home-actions" aria-label="Start" data-holo-in="up">
-          <Button variant="primary" size="lg" cut="tr bl" glyph className="vt-home-enter" onClick={() => enter(null)} sfx="click" autoFocus>
-            Enter the district
-          </Button>
+          <div className="vt-home-row1">
+            <Button variant="primary" size="lg" cut="tr bl" glyph className="vt-home-enter" onClick={() => enter(null)} sfx="click" autoFocus>
+              Enter the district
+            </Button>
+            {onTour && (
+              // F-3 guided city tour: first-visit "Start here" for judges
+              <Button
+                variant="line"
+                size="lg"
+                cut="tl br"
+                className="vt-home-tour"
+                onClick={() => {
+                  onTour();
+                  enter(null);
+                }}
+              >
+                Take the tour <span className="holo-howto-tour-tag">Start here</span>
+              </Button>
+            )}
+          </div>
           <Link href="/pricing" className="holo-btn holo-btn-lg holo-btn-gold holo-cut holo-cut-tr vt-home-opt" {...sfxProps()}>
             <Sq size={5} />
             <span>Open your room</span>

@@ -277,7 +277,7 @@ void main() {
           edgeL = smoothstep(0.0, max(fwidth(d) * 1.5, 0.4), d - 0.6);
         }
       }
-      col += tint * 0.05 * inside;
+      col += tint * 0.03 * inside;
       col += uDeep * (1.0 - edgeL) * 0.35 * inside;
     }
   }

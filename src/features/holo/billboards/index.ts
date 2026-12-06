@@ -21,6 +21,7 @@ import { planSlots, type DistrictLike, type Slot } from "./layout";
 import { brandLayout, buildingBox } from "@/features/holo/blocks/layout";
 import { FRAME_FRAG, FRAME_VERT, HOLO_COMMON_FALLBACK, SCREEN_FRAG, SCREEN_VERT } from "./shaders";
 import { createReflection, type Reflection } from "./reflection";
+import type { ChartsDTO } from "@/features/discover/types";
 
 export type Tier = 0 | 1 | 2 | 3 | 4;
 type P3 = { x: number; y: number; z: number };
@@ -391,6 +392,23 @@ export function mountBillboards(layerRoot: THREE.Object3D, opts: BillboardsOptio
       { key: "city:vote", spec: { kind: "city", title: "VOTE THEM UP", line1: "every 10 votes = a new floor", line2: "click a building · meet the owner", accent: "teal" } as CardSpec, action: null },
     ];
     const sponsorList = sponsors.length ? sponsors : [];
+    // F-3 #10 TRIBE CHARTS on the Tribe Center screens: one card per weekly board (leader big, #2-#3 below)
+    const chartCards = (charts?.boards ?? [])
+      .filter((b) => b.rows.length && bySlug.has(b.rows[0].slug))
+      .map((b, k) => {
+        const [a, ...rest] = b.rows;
+        return {
+          key: `chart:${b.key}:${b.rows.map((r) => `${r.slug}${r.label}`).join(",")}`,
+          spec: {
+            kind: "city",
+            title: a.name.toUpperCase(),
+            line1: `#1 ${b.title} · ${a.label}`,
+            line2: rest.slice(0, 2).map((r, i) => `${i + 2} ${r.name} ${r.label}`).join(" · ") || `tribe charts · ${b.fallback ? "all-time" : "this week"}`,
+            accent: k % 2 ? "teal" : "gold",
+          } as CardSpec,
+          action: { kind: "brand", slug: a.slug } as CardAction,
+        };
+      });
     plans = slots.map((s, i) => {
       const p: SlotPlan = { cards: [], tag: "LIVE", accent: COL.active.clone(), period: 6.5 + frac(s.seed * 7.7) * 3.5, countdownAt: null };
       if (s.kind === "brand" && s.slug) {
@@ -431,7 +449,8 @@ export function mountBillboards(layerRoot: THREE.Object3D, opts: BillboardsOptio
           p.tag = "AD";
           p.accent = COL.signs.clone();
         } else {
-          for (const r of byVotes.slice(0, 4)) p.cards.push(brandCard(r));
+          for (const c of chartCards) p.cards.push(c);
+          for (const r of byVotes.slice(0, chartCards.length ? 1 : 4)) p.cards.push(brandCard(r));
           p.tag = "HOT";
         }
       } else if (s.kind === "banner") {
@@ -585,6 +604,9 @@ export function mountBillboards(layerRoot: THREE.Object3D, opts: BillboardsOptio
 
   // ---------- data: sponsors + launches (lazy, after first paint) ----------
   let disposed = false;
+  let charts: ChartsDTO | null = null;
+  let chartsKey = "";
+  let offCharts: (() => void) | null = null;
   const fetchData = async () => {
     try {
       const [sp, la] = await Promise.all([
@@ -595,6 +617,19 @@ export function mountBillboards(layerRoot: THREE.Object3D, opts: BillboardsOptio
       if (sp) sponsors = sp.billboard ?? [];
       if (la) launches = la.launches ?? [];
       rebuild();
+      // F-3 Tribe Charts (weekly leaderboards), refreshed every minute while the map is open
+      if (!disposed && !offCharts) {
+        const { subscribeCharts } = await import("@/features/discover/client/charts-data");
+        if (disposed) return;
+        offCharts = subscribeCharts((c) => {
+          if (!c || disposed) return;
+          const key = c.boards.map((b) => b.rows.map((r) => r.slug + r.label).join(",")).join("|");
+          if (key === chartsKey) return;
+          chartsKey = key;
+          charts = c;
+          rebuild();
+        });
+      }
     } catch {
       /* billboards keep their room content */
     }
@@ -726,6 +761,7 @@ export function mountBillboards(layerRoot: THREE.Object3D, opts: BillboardsOptio
     stats: () => ({ instances: slots.length, cards: cardCount, reflection: !!refl && refl.mesh.visible, mirror: screensMir.visible }),
     dispose() {
       disposed = true;
+      offCharts?.();
       if (regrow) clearTimeout(regrow);
       offFrame();
       layerRoot.remove(root);

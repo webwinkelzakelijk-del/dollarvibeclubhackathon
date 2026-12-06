@@ -42,6 +42,17 @@ codex mcp add vibetribe --url ${mcp} --bearer-token-env-var VIBETRIBE_API_KEY`;
   }
 }`;
 
+  const roomGet = `curl -s $BASE/api/space/room -H "Authorization: Bearer $VT"   # spec + catalog (62 items, themes, templates)`;
+  const roomPut = `curl -s -X PUT $BASE/api/space/room -H "Authorization: Bearer $VT" -H "Content-Type: application/json" \
+  -d '{"save": true, "spec": {"theme": "warm-wood", "lighting": {"preset": "warm-lounge", "strips": "gold"},
+       "signage": [{"at": "lobby", "kind": "text", "style": "gold"}],
+       "items": [{"id": "bar", "kind": "coffee-bar", "x": 6, "z": 0, "tint": "brand"},
+                 {"id": "tv", "kind": "screen", "x": 2, "z": 0,
+                  "media": {"kind": "product", "title": "House blend", "price": "$14", "url": "https://example.com"}}],
+       "ambience": {"particles": "fireflies", "music": "home"}, "door": "ring"}}'`;
+  const roomTemplate = `curl -s -X POST $BASE/api/space/room -H "Authorization: Bearer $VT" -H "Content-Type: application/json" \
+  -d '{"action": "preset", "preset": "cafe"}'   # agency | creator | saas | cafe | gallery | game | shop | fintech`;
+
   const kits = listKits();
   const kitCurl = `curl -s -X POST ${origin}/api/v1/drafts \\
   -H "Authorization: Bearer $VT" -H "Content-Type: application/json" \\
@@ -93,6 +104,8 @@ codex mcp add vibetribe --url ${mcp} --bearer-token-env-var VIBETRIBE_API_KEY`;
     ["list_my_drafts", "Every version of your room and its status."],
     ["submit_for_review", "Sends a draft to the admin queue."],
     ["get_review_status", "Status and admin note for a version."],
+    ["set_brand_flag", "Your building's rooftop flag: colour, transparent PNG / SVG logo, short text -> private draft."],
+    ["get_brand_flag", "The flag visitors see now, the latest flag draft and the colour swatches."],
   ];
 
   return (
@@ -208,6 +221,28 @@ codex mcp add vibetribe --url ${mcp} --bearer-token-env-var VIBETRIBE_API_KEY`;
           </div>
         </details>
 
+        {/* R-2: the walk-in brand space */}
+        <h2 data-split="" className="mt-14 text-xl font-semibold sm:text-2xl">Customise the walk-in brand space</h2>
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#F4F1E9]/65">
+          Behind the room is a bigger 3D brand space visitors step into. Your agent can furnish it: one of 12 themes, wall / floor / ceiling patterns, 5 lighting presets, signs (lobby, roof, entrance), 62 procedural items on a 16 x 12 grid (desks, sofas, screens, plinths, arcade cabinets, a coffee bar, downloads shelf…), media on screens and posters (image, YouTube video, link, product card, download), particles, music and the door policy (open, doorbell, locked). Saving creates a draft that goes through admin review like every edit. Owners can do the same by hand at <a className="text-[#72C6BD] hover:underline" href="/dashboard/space/room">/dashboard/space/room</a>.
+        </p>
+        <div className="mt-4 space-y-4">
+          <Labeled label="MCP tools">
+            <Hint>
+              <Kbd>get_brand_space</Kbd> <Kbd>list_room_items</Kbd> <Kbd>apply_room_preset</Kbd> <Kbd>add_room_item</Kbd> <Kbd>update_room_item</Kbd> <Kbd>remove_room_item</Kbd> <Kbd>set_brand_space</Kbd>, then <Kbd>save_space_draft</Kbd> with <Kbd>submit: true</Kbd>. Try: “Make my brand space a cafe template, add a product card on the wall screen and ring-to-enter”.
+            </Hint>
+          </Labeled>
+          <Labeled label="REST · read the spec and the catalog">
+            <Code code={roomGet} />
+          </Labeled>
+          <Labeled label="REST · start from an industry template">
+            <Code code={roomTemplate} />
+          </Labeled>
+          <Labeled label="REST · set the spec and save a draft for review">
+            <Code code={roomPut} />
+          </Labeled>
+        </div>
+
         {/* Look + brand kit */}
         <h2 data-split="" className="mt-14 text-xl font-semibold sm:text-2xl">The look: your brand, our district</h2>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#F4F1E9]/65">
@@ -296,6 +331,7 @@ codex mcp add vibetribe --url ${mcp} --bearer-token-env-var VIBETRIBE_API_KEY`;
           <div>POST /api/v1/drafts/:id/submit</div>
           <div>GET  /api/v1/drafts/:id/preview.png</div>
           <div>POST /api/v1/preview  (dry-run render of {"{ svg, mainframe }"})</div>
+          <div>GET  /api/flags · POST /api/flags  ({"{ flag: { color, logo?, text?, backing? }, submit? }"} → rooftop flag draft)</div>
         </div>
 
         {/* PDF */}

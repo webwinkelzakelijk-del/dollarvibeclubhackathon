@@ -126,6 +126,10 @@ export default async function OverviewPage() {
           }
         : null,
     plan: plan.plan,
+    templates:
+      room && latest && hasRoute("dashboard/space/room")
+        ? { category: (liveVersion ?? latest).profile.category, style: (liveVersion ?? latest).profile.building?.style ?? null }
+        : null,
   };
   return <OverviewClient data={data} />;
 }

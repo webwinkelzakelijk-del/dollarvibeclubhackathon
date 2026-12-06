@@ -195,9 +195,12 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
   const cam = new HoloCamera();
 
   // ---------- district + bakes ----------
+  performance.mark("holo:map-create");
   const district = generateDistrict({ lanes: cfg.lanes, patchDensity: tier <= 1 ? 0.7 : 1 });
+  performance.mark("holo:district");
   const N = cfg.dataRes;
   const dataTex = new THREE.DataTexture(bakeData(district, N), N, N, THREE.RGBAFormat);
+  performance.mark("holo:baked");
   dataTex.minFilter = THREE.LinearFilter;
   dataTex.magFilter = THREE.LinearFilter;
   dataTex.wrapS = dataTex.wrapT = THREE.ClampToEdgeWrapping;
@@ -276,13 +279,21 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     if (disposed) return;
     city = createCity(district, shared as unknown as Record<string, THREE.IUniform>, tier);
     city.setRooms(plotsOf(rooms));
-    scene.add(city.mesh);
-    requestRender();
+    const cm = city.mesh;
+    renderer.compileAsync(cm, cam.cam, scene).finally(() => {
+      if (disposed) return;
+      scene.add(cm);
+      requestRender();
+    });
     idle(() => {
       if (disposed) return;
       traffic = createTraffic(district, shared as unknown as Record<string, THREE.IUniform>, tier);
-      scene.add(traffic.mesh);
-      requestRender();
+      const tm = traffic.mesh;
+      renderer.compileAsync(tm, cam.cam, scene).finally(() => {
+        if (disposed) return;
+        scene.add(tm);
+        requestRender();
+      });
     });
   });
 
@@ -684,6 +695,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     shared.uFogFar.value = cam.cur.dist * 3.2 + 800;
     renderer.info.reset();
     const r0 = performance.now();
+    if (stats.frames === 0) performance.mark("holo:first-render-start");
     if (composer) composer.render(dt);
     else renderer.render(scene, cam.cam);
     stats.totalMs += performance.now() - r0;
@@ -805,6 +817,43 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     }
     requestRender();
   };
+  // Kevin: double-click / double-tap zooms in ONE step (same as "+") toward that point. A brand click opens its room
+  // (the camera locks), so the second click / the dblclick of a brand is ignored by the lock.
+  const ZOOM_STEP = 0.62;
+  let lastStep = 0;
+  const zoomStepAt = (x: number, y: number) => {
+    // touch browsers may fire both our double-tap and a native dblclick: one step only
+    const now = performance.now();
+    if (cam.locked || now - lastStep < 450) return;
+    lastStep = now;
+    cam.zoomAt(x, y, ZOOM_STEP);
+    requestRender();
+  };
+  const onDbl = (e: MouseEvent) => {
+    const p = rel(e as unknown as PointerEvent);
+    zoomStepAt(p.x, p.y);
+  };
+  const tap = { t: 0, x: 0, y: 0, dx: 0, dy: 0, id: -1 };
+  const onTapDown = (e: PointerEvent) => {
+    if (e.pointerType === "mouse") return;
+    tap.dx = e.clientX;
+    tap.dy = e.clientY;
+    tap.id = e.pointerId;
+  };
+  const onTapUp = (e: PointerEvent) => {
+    if (e.pointerType === "mouse" || e.pointerId !== tap.id || pointers.size > 0) return;
+    if (Math.hypot(e.clientX - tap.dx, e.clientY - tap.dy) > 10) return; // a drag, not a tap
+    const now = performance.now();
+    if (now - tap.t < 320 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 36) {
+      tap.t = 0;
+      const p = rel(e);
+      zoomStepAt(p.x, p.y);
+      return;
+    }
+    tap.t = now;
+    tap.x = e.clientX;
+    tap.y = e.clientY;
+  };
   const onWheel = (e: WheelEvent) => {
     e.preventDefault();
     if (cam.locked) return;
@@ -850,6 +899,9 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
   canvas.addEventListener("pointerup", onUp);
   canvas.addEventListener("pointercancel", onUp);
   canvas.addEventListener("pointerleave", onHoverLeave);
+  canvas.addEventListener("dblclick", onDbl);
+  canvas.addEventListener("pointerdown", onTapDown);
+  canvas.addEventListener("pointerup", onTapUp);
   canvas.addEventListener("wheel", onWheel, { passive: false });
   window.addEventListener("keydown", onKey);
   window.addEventListener("keyup", onKey);
@@ -889,6 +941,11 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
   let revealTween: gsap.core.Timeline | null = null;
   /** entry tile assembly. instant (= fromHome): keep the camera at home and only bring the tiles up (CRT match-cut, ~0.5 s) */
   const reveal = (o: { instant?: boolean; fromHome?: boolean; ms?: number } = {}) => {
+    // a deep link (/p/<slug>) starts fully built at the room: never collapse the city / zoom out after that
+    if (opts.startAt && shared.uReveal.value >= 1) {
+      performance.mark("holo:revealed");
+      return Promise.resolve();
+    }
     revealTween?.kill();
     if ((o.instant || o.fromHome) && !reduced) {
       revealing = true;
@@ -939,6 +996,10 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     cam.cur.x = cam.goal.x = opts.startAt.x;
     cam.cur.z = cam.goal.z = opts.startAt.z;
     cam.cur.dist = cam.goal.dist = 420;
+    // a share link looks down more steeply (~32 deg from vertical): the neighbours in front never hide the
+    // room's facade, so the room reads (and clicks) whole; the first drag / wheel releases the tilt
+    cam.tiltOverride = THREE.MathUtils.degToRad(32);
+    cam.tiltW = 1;
   }
 
   const setTier = (t: Tier) => {
@@ -1025,6 +1086,9 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
       canvas.removeEventListener("pointerup", onUp);
       canvas.removeEventListener("pointercancel", onUp);
       canvas.removeEventListener("pointerleave", onHoverLeave);
+      canvas.removeEventListener("dblclick", onDbl);
+      canvas.removeEventListener("pointerdown", onTapDown);
+      canvas.removeEventListener("pointerup", onTapUp);
       canvas.removeEventListener("wheel", onWheel);
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keyup", onKey);
