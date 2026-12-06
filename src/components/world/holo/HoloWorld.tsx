@@ -21,6 +21,7 @@ import type { BlocksHandle } from "@/features/holo/blocks/types";
 import type { BillboardsBlocks, BillboardsHandle, BillboardsMap } from "@/features/holo/billboards";
 import type { DayNightHandle, DayNightMap } from "@/features/holo/daynight";
 import { DayNightToggle } from "@/features/holo/daynight/DayNightToggle";
+import type { FlagsBlocks, FlagsHandle, FlagsMap } from "@/features/holo/flags";
 import { prefersReducedMotion } from "@/features/holo/tokens";
 import { holoSound, useHoloAudioScene, useHoloSound } from "@/features/holo/ui/sound";
 import { NextLaunchChip } from "@/features/engage/NextLaunchChip";
@@ -119,6 +120,8 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
   /** C-10 day & night (time of day: sky, sun flare, light uniforms) */
   const dnRef = useRef<DayNightHandle | null>(null);
   const [dn, setDn] = useState<DayNightHandle | null>(null);
+  /** FLAGS lane: rooftop brand flags (cloth near the camera, shader waves far away; never cover signs / labels / screens) */
+  const flagsRef = useRef<FlagsHandle | null>(null);
 
   /* ------------------------------------------------ toasts ------------------------------------------------ */
   const enterRoomRef = useRef<(slug: string) => void>(() => {});
@@ -354,6 +357,24 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
         } catch (e) {
           console.warn("[holo] billboards failed", e);
         }
+        // FLAGS: brand flags on every roof (own layer, 2 draw calls; ?flags=0 switches them off for A/B)
+        if (new URLSearchParams(window.location.search).get("flags") !== "0") {
+          try {
+            const { mountFlags } = await import("@/features/holo/flags");
+            if (disposed) return;
+            flagsRef.current = mountFlags(map.layer("flags"), {
+              rooms: roomsRef.current,
+              tier: tierIdx(startTier),
+              map: map as unknown as FlagsMap,
+              blocks: blocks as unknown as FlagsBlocks,
+              billboards: bbRef.current,
+              viewport: vp,
+              reducedMotion: prefersReducedMotion(),
+            });
+          } catch (e) {
+            console.warn("[holo] flags failed", e);
+          }
+        }
         // C-10: day & night (after the clouds: it drives their colours); sky + flare are its only draw calls
         try {
           const { mountDayNight } = await import("@/features/holo/daynight");
@@ -431,6 +452,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
               clouds.setTier(tierIdx(t));
               bbRef.current?.setTier(tierIdx(t));
               dnRef.current?.setTier(tierIdx(t));
+              flagsRef.current?.setTier(tierIdx(t));
             },
           });
           offs.push(map.onDrawn((t, full) => gov.frame(t, full)), () => gov.dispose());
@@ -465,6 +487,8 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
       for (const off of offs) off();
       bbRef.current?.dispose();
       bbRef.current = null;
+      flagsRef.current?.dispose();
+      flagsRef.current = null;
       blocksRef.current?.dispose();
       blocksRef.current = null;
       mapRef.current?.dispose();
@@ -516,6 +540,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
   }, [placeAnchors]);
   useEffect(() => {
     blocksRef.current?.hover(hover);
+    flagsRef.current?.hover(hover);
     placeAnchors();
   }, [hover, placeAnchors]);
   useEffect(() => placeAnchors(), [roomView, placeAnchors]);
@@ -628,6 +653,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
     setRooms(next);
     blocksRef.current?.update(next);
     bbRef.current?.update(next);
+    flagsRef.current?.update(next);
     (mapRef.current as (HoloMap & { setRooms?: (r: LiveRoom[]) => void }) | null)?.setRooms?.(next);
   }, []);
   const applyNet = useCallback(
@@ -641,6 +667,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
       setRooms(next);
       blocksRef.current?.update(next); // animates the vote floors
       bbRef.current?.update(next);
+      flagsRef.current?.update(next);
       if (after > before) toast(`${net} net votes · ${after} floors high — ${r.profile.name} just grew.`, { tone: "gold", action: { label: "Visit", slug: r.slug } });
     },
     [toast],

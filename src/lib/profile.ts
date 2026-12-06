@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { FlagSchema } from "@/features/holo/flags/schema";
 
 /**
  * The public business profile shown when a visitor clicks a room's mainframe.
@@ -154,6 +155,8 @@ export const ProfileSchema = z.object({
   brand: BrandSchema.optional().describe("Brand kit: the world stays neutral; these colours + logo style the room's sign, glow, plinth edge and profile card"),
   building: BuildingSchema.optional().describe("The brand's building on the city map (exterior). The room art is its interior."),
   space: SpaceSchema.optional().describe("Everything the brand customises in the space it paid for: placed objects, screens, interior hotspots, atmosphere, custom 3D model."),
+  /** FLAGS lane: the rooftop flag (colour + transparent logo + short text); missing = brand colour + logo/initial */
+  flag: FlagSchema.optional().describe("The brand's rooftop flag on the city map: colour, transparent logo, short banner text"),
 });
 export type Profile = z.infer<typeof ProfileSchema>;
 
