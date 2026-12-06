@@ -412,3 +412,16 @@
 .hw-root .holo-boot {
   background: transparent;
 }
+
+/* H-TV: the home TV draws on the map canvas, so the canvas shows while the rest of the map stays held */
+.hw-root.is-map-held.is-tv .hw-canvas {
+  visibility: visible;
+  opacity: 1;
+}
+/* the map's own DOM chrome stays away while the home (TV) is up: it showed through once the home went transparent */
+.hw-root.is-entry .city-search,
+.hw-root.is-entry .city-ring,
+.hw-root.is-entry .city-card,
+.hw-root.is-entry [data-testid="holo-hub-label"] {
+  visibility: hidden;
+}
