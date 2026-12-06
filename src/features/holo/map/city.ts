@@ -297,7 +297,6 @@ void main() {
   // rising buildings: a teal crest on the roof line while they grow
   float crest = vGrow * (1.0 - vGrow) * 4.0;
   col += uActive * crest * (rim * 0.9 + 0.12);
-  col *= holoCloud(vWorld.xz);
   float a = holoAtmos(vWorld) * smoothstep(0.0, 0.25, vGrow) * smoothstep(0.2, 0.7, vProg);
   col = mix(uFogColor, col, a);
   float alpha = (0.8 + fres * 0.12 + rim * 0.1) * mix(0.4, 1.0, a);

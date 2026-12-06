@@ -58,11 +58,6 @@ export type HoloMapExtra = Omit<HoloMap, "reveal"> & {
    * three's Reflector builds them (world -> projective uv); strength 0 turns it off. Call requestRender after updates.
    */
   setGroundReflection: (tex: THREE.Texture | null, matrix: THREE.Matrix4 | null, strength: number) => void;
-  /**
-   * C-8 cloud shadows on the ground + filler city (no extra pass): texture R = cloud density; uv = worldXZ * scale +
-   * offset + velocity * t (uv / s, animated by the shared time uniform); strength 0 turns it off.
-   */
-  setCloudShadow: (tex: THREE.Texture | null, o?: { scale?: number; offset?: [number, number]; velocity?: [number, number]; strength?: number }) => void;
   /** the terrain mesh (e.g. to hide it from a mirror pass) */
   terrain: THREE.Mesh;
   district: District;
@@ -1070,14 +1065,6 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
       requestRender();
       frameHome();
       drawMinimap();
-    },
-    setCloudShadow: (tex, o = {}) => {
-      shared.uCloudTex.value = tex;
-      const sc = o.scale ?? 1 / 3000;
-      shared.uCloudXform.value.set(sc, sc, o.offset?.[0] ?? 0, o.offset?.[1] ?? 0);
-      if (o.velocity) shared.uCloudVel.value.set(o.velocity[0], o.velocity[1]);
-      shared.uCloudK.value = tex ? Math.max(0, Math.min(0.8, o.strength ?? 0.35)) : 0;
-      requestRender();
     },
     setGroundReflection: (tex, matrix, strength) => {
       const u = terrainMat.uniforms;
