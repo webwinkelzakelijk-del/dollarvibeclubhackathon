@@ -22,3 +22,9 @@ export async function loadRoom() {
   const m = await import("@/features/holo/room");
   return m.withRoom;
 }
+
+/** R-1: the walk-in brand space wraps the room handle (STEP INSIDE from the first room view) */
+export async function loadSpace() {
+  const m = await import("@/features/holo/space3d");
+  return m.withSpace;
+}
