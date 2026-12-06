@@ -1156,7 +1156,6 @@ export function withSpace<B extends SpaceBlocks>(blocks: B, map: SpaceMap, opts:
     },
   });
   void selfSet;
-  (h as unknown as { __debug: () => unknown }).__debug = () => ({ path: path.slice(), pathI, keys: [...keys], pending, phase, viewing });
   spaceBus.set(h);
   if (typeof window !== "undefined") (window as unknown as { __vtSpace?: unknown }).__vtSpace = h;
   return h;

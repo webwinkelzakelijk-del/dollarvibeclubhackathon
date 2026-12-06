@@ -109,7 +109,7 @@ async function run(name, viewport, phone) {
     const f0 = window.__vt3d.stats.frames;
     let n = 0;
     await new Promise((r) => { const t = () => { if (++n < 30) requestAnimationFrame(t); else r(); }; requestAnimationFrame(t); });
-    return { self: window.__vtSpace.self(), dbg: window.__vtSpace.__debug(), drawn: window.__vt3d.stats.frames - f0, raf: n, hidden: document.hidden };
+    return { self: window.__vtSpace.self(), drawn: window.__vt3d.stats.frames - f0, raf: n, hidden: document.hidden };
   });
   await page.evaluate(() => {
     const h = window.__vtSpace;
