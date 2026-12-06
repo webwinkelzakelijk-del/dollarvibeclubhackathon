@@ -297,6 +297,7 @@ void main() {
   // rising buildings: a teal crest on the roof line while they grow
   float crest = vGrow * (1.0 - vGrow) * 4.0;
   col += uActive * crest * (rim * 0.9 + 0.12);
+  col *= holoCloud(vWorld.xz);
   float a = holoAtmos(vWorld) * smoothstep(0.0, 0.25, vGrow) * smoothstep(0.2, 0.7, vProg);
   col = mix(uFogColor, col, a);
   float alpha = (0.8 + fres * 0.12 + rim * 0.1) * mix(0.4, 1.0, a);
@@ -325,6 +326,8 @@ export function createCity(d: District, shared: Record<string, THREE.IUniform>, 
   geo.setAttribute("position", box.getAttribute("position"));
   geo.setAttribute("normal", box.getAttribute("normal"));
   const aA = new THREE.InstancedBufferAttribute(data.a, 4);
+  const origH = new Float32Array(data.count);
+  for (let i = 0; i < data.count; i++) origH[i] = data.a[i * 4 + 3];
   const aB = new THREE.InstancedBufferAttribute(data.b, 4);
   geo.setAttribute("aA", aA);
   geo.setAttribute("aB", aB);
@@ -357,21 +360,34 @@ export function createCity(d: District, shared: Record<string, THREE.IUniform>, 
       mat.uniforms.uGain.value = t >= 2 ? 0.8 : 1;
     },
     setRooms: (rooms) => {
-      const hide = new Set<number>();
-      // each brand stands in a small clearing (its plot + the eight around it)
-      for (const r of rooms) for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) hide.add(cellKey(r.x + dx, r.y + dy));
-      // the plaza's own ring (open plots next to the Tribe Center)
-      for (let gx = -1; gx <= 2; gx++) for (let gy = -1; gy <= 2; gy++) hide.add(cellKey(gx, gy));
-      let changed = false;
+      // The brand cluster is the downtown core and must read (and click) from every angle: no filler on the plots
+      // around a brand or the plaza, low fillers (<= 8 m) within 3 plots, <= 13 m within 5 plots.
+      const pts: [number, number][] = rooms.map((r) => [r.x, r.y]);
+      for (let gx = 0; gx <= 1; gx++) for (let gy = 0; gy <= 1; gy++) pts.push([gx, gy]);
+      let hideCh = false;
+      let hCh = false;
       for (let i = 0; i < data.count; i++) {
         if (data.cell[i] < 0) continue;
-        const v = hide.has(data.cell[i]) ? 1 : 0;
+        const gx = Math.floor(data.cell[i] / 4096) - 2048;
+        const gy = (data.cell[i] % 4096) - 2048;
+        let dmin = 99;
+        for (const [px, py] of pts) {
+          const d = Math.max(Math.abs(px - gx), Math.abs(py - gy));
+          if (d < dmin) dmin = d;
+        }
+        const v = dmin <= 1 ? 1 : 0;
         if (data.b[i * 4 + 3] !== v) {
           data.b[i * 4 + 3] = v;
-          changed = true;
+          hideCh = true;
+        }
+        const h = Math.min(origH[i], dmin <= 3 ? 8 : dmin <= 5 ? 13 : H_MAX);
+        if (data.a[i * 4 + 3] !== h) {
+          data.a[i * 4 + 3] = h;
+          hCh = true;
         }
       }
-      if (changed) aB.needsUpdate = true;
+      if (hideCh) aB.needsUpdate = true;
+      if (hCh) aA.needsUpdate = true;
     },
     setDetail: (x) => {
       mat.uniforms.uDetail.value = x;

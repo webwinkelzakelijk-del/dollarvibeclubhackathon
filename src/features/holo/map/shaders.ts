@@ -25,6 +25,11 @@ export type SharedUniforms = {
   uViewportH: THREE.IUniform<number>;
   /** C-2 cursor light on the ground: x, z, radius (m), strength 0..1 */
   uCursor: THREE.IUniform<THREE.Vector4>;
+  /** C-8 cloud shadows: texture (R = density), world xz -> uv (scale.xy, offset.zw), uv drift per second, strength */
+  uCloudTex: THREE.IUniform<THREE.Texture | null>;
+  uCloudXform: THREE.IUniform<THREE.Vector4>;
+  uCloudVel: THREE.IUniform<THREE.Vector2>;
+  uCloudK: THREE.IUniform<number>;
 };
 
 export function createSharedUniforms(): SharedUniforms {
@@ -42,6 +47,10 @@ export function createSharedUniforms(): SharedUniforms {
     uRoadGain: { value: 1 },
     uViewportH: { value: 900 },
     uCursor: { value: new THREE.Vector4(0, 0, 100, 0) },
+    uCloudTex: { value: null },
+    uCloudXform: { value: new THREE.Vector4(1 / 3000, 1 / 3000, 0, 0) },
+    uCloudVel: { value: new THREE.Vector2(0.004, 0.0015) },
+    uCloudK: { value: 0 },
   };
 }
 
@@ -60,6 +69,17 @@ uniform float uDrop;
 uniform float uRoadGain;
 uniform float uViewportH;
 uniform vec4 uCursor;
+uniform sampler2D uCloudTex;
+uniform vec4 uCloudXform;
+uniform vec2 uCloudVel;
+uniform float uCloudK;
+
+/** 1 = full light, lower under a cloud (C-8 hook; 1 when no cloud texture is set) */
+float holoCloud(vec2 xz) {
+  if (uCloudK <= 0.001) return 1.0;
+  float d = texture2D(uCloudTex, xz * uCloudXform.xy + uCloudXform.zw + uCloudVel * uTime).r;
+  return 1.0 - d * uCloudK;
+}
 
 /** 0..1 soft falloff around the cursor's ground point (C-2 hover light) */
 float holoCursor(vec2 xz) {
@@ -187,6 +207,7 @@ void main() {
   vec2 sfw = fwidth(sc);
   vec2 sg = abs(fract(sc - 0.5) - 0.5) / max(sfw, vec2(1e-4));
   float sub = (1.0 - min(min(sg.x, sg.y), 1.0)) * (1.0 - smoothstep(0.1, 0.35, max(sfw.x, sfw.y)));
+  col *= holoCloud(vWorld.xz);
   float cur = holoCursor(vWorld.xz) * (1.0 - water);
   col += uDeep * (grid * 0.16 + sub * 0.05) * (1.0 - water);
   col += uGlow * (cur * 0.045 + (grid * 0.5 + sub * 0.3) * cur * 0.35);

@@ -203,8 +203,11 @@ export function buildingBox(
   return { x: p.x, z: p.z, w: st.w, d: st.d, h, top: h + (st.crown ? CROWN_H * cell : 0) };
 }
 
-/** C-2: the Tribe Center hub box (metres) at the map's cell size; top includes its crown tier */
+/** the Tribe Center ARCH, in cells: span (outer width), pillar width, height, lintel thickness, depth */
+export const ARCH = { span: 1.5, pillar: 0.26, h: 1.0, lintel: 0.24, depth: 0.32 } as const;
+
+/** C-2: the Tribe Center arch's bounding box (metres) at the map's cell size (two pillars + lintel, open in the middle) */
 export function hubBox(cell = 40) {
-  const h = HUB_H * cell;
-  return { x: 0, z: 0, w: HUB_FOOT * cell, d: HUB_FOOT * cell, h, top: h * 1.35 };
+  const h = ARCH.h * cell;
+  return { x: 0, z: 0, w: ARCH.span * cell, d: ARCH.depth * cell, h, top: h, pillar: ARCH.pillar * cell, lintel: ARCH.lintel * cell };
 }

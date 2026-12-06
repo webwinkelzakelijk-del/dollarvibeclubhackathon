@@ -30,7 +30,7 @@ import {
 import { drawSignAtlas, signGrid } from "./signs";
 import { createDistricts, districtsOf, PLATE_W } from "./districts";
 import { createStreams, type StreamKind } from "./streams";
-import { CELL, CROWN_H, DEFAULT_SPONSORED, brandLayout, brandSectors, HUB_FOOT, HUB_H, HUB_ID, blockHeight, buildingStyle, clamp01, defaultCellToWorld, expoOut, floorBand, floorsFor, seedOf } from "./layout";
+import { ARCH, CELL, CROWN_H, DEFAULT_SPONSORED, brandLayout, brandSectors, HUB_FOOT, HUB_ID, blockHeight, buildingStyle, clamp01, defaultCellToWorld, expoOut, floorBand, floorsFor, seedOf } from "./layout";
 
 export type * from "./types";
 export { floorsFor, blockHeight, CELL, HUB_ID } from "./layout";
@@ -79,6 +79,9 @@ type Block = {
   hoverTo: number;
   /** declutter: 1 = its name / sign may show (screen-space collision + occlusion), 0 = hidden this view */
   lbl: number;
+  /** x-ray: this block stands in front of another brand from the current camera -> ghost shell, no clicks */
+  ghost: number;
+  ghostTo: number;
   flash: number;
   dim: number;
   dimTo: number;
@@ -216,6 +219,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
   let signMesh: THREE.InstancedMesh | null = null;
   let aState!: THREE.InstancedBufferAttribute;
   let aBrand!: THREE.InstancedBufferAttribute;
+  let aGhost!: THREE.InstancedBufferAttribute;
   let aLab2!: THREE.InstancedBufferAttribute;
   let aSign!: THREE.InstancedBufferAttribute;
   let aMeta!: THREE.InstancedBufferAttribute;
@@ -252,6 +256,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     signMesh = mk(signGeo, signMat, cap, "holo-blocks:signs", 4);
     aState = attr(cap * 3);
     aBrand = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3 * 3), 3);
+    aGhost = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 1);
     aLab2 = attr(cap);
     aSign = attr(cap);
     aMeta = attr(cap * 3);
@@ -263,6 +268,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     labelMesh.geometry.setAttribute("aLab", aLab);
     labelMesh.geometry.setAttribute("aLab2", aLab2);
     partMesh.geometry.setAttribute("aBrand", aBrand);
+    partMesh.geometry.setAttribute("aGhost", aGhost);
     signMesh.geometry.setAttribute("aSign", aSign);
     labelMesh.visible = !!labelTex;
     signMesh.visible = !!signTex;
@@ -277,7 +283,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     const z = (a.z + b.z) / 2;
     return { x, y: groundY(x, z), z };
   })();
-  const hubH = HUB_H * cell;
+  const hubH = ARCH.h * cell;
   const beamH = cell * 6;
   const ringMat = new THREE.ShaderMaterial({
     vertexShader: RING_VERT,
@@ -365,6 +371,8 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     if (!partMesh || !poolMesh || !labelMesh || !signMesh) return;
     const i = b.idx;
     writeBrand(i, b.brand);
+    const gh = aGhost.array as Float32Array;
+    gh[i] = gh[i + cap] = gh[i + 2 * cap] = b.ghost;
     const bodyBuild = clamp01(b.build / 0.82);
     const topBuild = clamp01((b.build - 0.82) / 0.18);
     writeMatrix(partMesh, i, b.base.x, b.base.y, b.base.z, b.w, Math.max(0.001, b.h), b.d);
@@ -427,12 +435,22 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     (aSign.array as Float32Array)[SLOT_HUB * 4 + 3] = 0;
     (aSign.array as Float32Array)[SLOT_PILLAR * 4 + 3] = 0;
     const dim = focusedSlug ? 1 : 0;
-    writeMatrix(partMesh, SLOT_HUB, hubBase.x, hubBase.y, hubBase.z, w, hubH, w);
-    writePart(SLOT_HUB, hubHover, 1, 0, dim, hubH / 2, 1, 0, 0.37);
-    // hub crown: a slimmer bright tier on top
-    writeMatrix(partMesh, SLOT_HUB + cap, hubBase.x, hubBase.y + hubH, hubBase.z, w * 0.55, hubH * 0.35, w * 0.55);
-    writePart(SLOT_HUB + cap, hubHover, 1, 0, dim, hubH, 1, 0, 0.61);
-    writeMatrix(partMesh, SLOT_HUB + 2 * cap, 0, -1e4, 0, 0, 0, 0);
+    // THE ARCH (brief p.4: "the arch is the first landmark"): two pillars + a lintel across the 2x2 plaza,
+    // facing south (the default view looks north through it). Three instances of the same box mesh.
+    const lift = hubHover * LIFT * cell * 0.5;
+    const pw = ARCH.pillar * cell;
+    const span = ARCH.span * cell;
+    const ah = ARCH.h * cell;
+    const lt = ARCH.lintel * cell;
+    const ad = ARCH.depth * cell;
+    for (const side of [-1, 1]) {
+      const slot = side < 0 ? SLOT_HUB : SLOT_HUB + cap;
+      writeMatrix(partMesh, slot, hubBase.x + side * (span / 2 - pw / 2), hubBase.y + lift, hubBase.z, pw, ah - lt, ad);
+      writePart(slot, hubHover, 1, 0, dim, ah, 1, 0, side < 0 ? 0.37 : 0.61);
+    }
+    writeMatrix(partMesh, SLOT_HUB + 2 * cap, hubBase.x, hubBase.y + ah - lt + lift, hubBase.z, span + pw * 0.5, lt, ad * 1.15);
+    writePart(SLOT_HUB + 2 * cap, hubHover, 1, 0, dim, lt * 3, 1, 0, 0.83);
+    void w;
     const p = aPool.array as Float32Array;
     const r = HUB_FOOT * cell * 3.4;
     writeMatrix(poolMesh, SLOT_HUB, hubBase.x, hubBase.y + 0.03 * cell, hubBase.z, r, 1, r);
@@ -465,6 +483,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     labelMesh.instanceMatrix.needsUpdate = true;
     signMesh.instanceMatrix.needsUpdate = true;
     aBrand.needsUpdate = true;
+    aGhost.needsUpdate = true;
     aLab2.needsUpdate = true;
     aSign.needsUpdate = true;
     streams.flush(count);
@@ -555,7 +574,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     const gold = sponsored.has(room.slug) ? 1 : 0;
     return {
       slug: room.slug, room, idx, base, ...styleFor(room.slug, gold), floors, h, hFrom: h, hTo: h, growT0: -1,
-      build: 1, buildT0: -1, hover: 0, hoverTo: 0, lbl: 1, flash: 0, dim: 0, dimTo: 0, gold, goldIdx: 0, brand: brandColor(room), seed: seedOf(room.slug),
+      build: 1, buildT0: -1, hover: 0, hoverTo: 0, lbl: 1, ghost: 0, ghostTo: 0, flash: 0, dim: 0, dimTo: 0, gold, goldIdx: 0, brand: brandColor(room), seed: seedOf(room.slug),
     };
   }
 
@@ -667,6 +686,10 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
         b.dim = approach(b.dim, b.dimTo, kDim);
         dirty = true;
       }
+      if (b.ghost !== b.ghostTo) {
+        b.ghost = approach(b.ghost, b.ghostTo, kEase);
+        dirty = true;
+      }
       if (dirty) {
         writeBlock(b);
         busy = true;
@@ -752,13 +775,39 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     out.y = (-dv.y * 0.5 + 0.5) * h;
     return true;
   }
+  /** does the segment camera -> (px, py, pz) pass through block o's box? */
+  function hitsBox(o: Block, px: number, py: number, pz: number): boolean {
+    rayD.set(px - rayO.x, py - rayO.y, pz - rayO.z);
+    const len = rayD.length();
+    rayD.divideScalar(len || 1);
+    const x0 = o.base.x - o.w / 2, x1 = o.base.x + o.w / 2;
+    const z0 = o.base.z - o.d / 2, z1 = o.base.z + o.d / 2;
+    const y0 = o.base.y, y1 = o.base.y + topOf(o);
+    let tmin = 0, tmax = len - 1;
+    for (let ax = 0; ax < 3; ax++) {
+      const oo = ax === 0 ? rayO.x : ax === 1 ? rayO.y : rayO.z;
+      const dd = ax === 0 ? rayD.x : ax === 1 ? rayD.y : rayD.z;
+      const lo = ax === 0 ? x0 : ax === 1 ? y0 : z0;
+      const hi = ax === 0 ? x1 : ax === 1 ? y1 : z1;
+      if (Math.abs(dd) < 1e-6) {
+        if (oo < lo || oo > hi) return false;
+      } else {
+        let t1 = (lo - oo) / dd, t2 = (hi - oo) / dd;
+        if (t1 > t2) { const t = t1; t1 = t2; t2 = t; }
+        if (t1 > tmin) tmin = t1;
+        if (t2 < tmax) tmax = t2;
+        if (tmin > tmax) return false;
+      }
+    }
+    return true;
+  }
   function occluded(b: Block, px: number, py: number, pz: number): boolean {
     rayD.set(px - rayO.x, py - rayO.y, pz - rayO.z);
     const len = rayD.length();
     rayD.divideScalar(len || 1);
     for (let k = 0; k < blocks.length; k++) {
       const o = blocks[k];
-      if (o === b || o.build < 0.5) continue;
+      if (o === b || o.build < 0.5 || o.ghostTo > 0.5) continue;
       const x0 = o.base.x - o.w / 2, x1 = o.base.x + o.w / 2;
       const z0 = o.base.z - o.d / 2, z1 = o.base.z + o.d / 2;
       const y0 = o.base.y, y1 = o.base.y + topOf(o);
@@ -793,6 +842,27 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     for (let i = 0; i < 16; i++) lastCam[i] = m[i];
     lastCam[16] = vp.width;
     declutterDirty = false;
+    // x-ray: any brand standing between the camera and another brand's roof / body centre turns into a ghost
+    rayO.setFromMatrixPosition(cam.matrixWorld);
+    let ghostChanged = false;
+    for (let i = 0; i < blocks.length; i++) {
+      const o = blocks[i];
+      let blocks1 = false;
+      for (let j = 0; j < blocks.length && !blocks1; j++) {
+        const t = blocks[j];
+        if (t === o || t.build < 0.5) continue;
+        for (let k = 0; k < 2 && !blocks1; k++) {
+          const ty = t.base.y + (k === 0 ? topOf(t) - 0.5 : t.h * 0.5);
+          if (hitsBox(o, t.base.x, ty, t.base.z)) blocks1 = true;
+        }
+      }
+      const to = blocks1 && !focusedSlug ? 1 : 0;
+      if (o.ghostTo !== to) {
+        o.ghostTo = to;
+        ghostChanged = true;
+      }
+    }
+    if (ghostChanged) kick();
     const mpp = labelMat.uniforms.uFocusDist.value as number;
     const mode = mpp < SIGN_NEAR * 1.02 ? 0 : mpp < MID_FAR ? 1 : 2; // 0 signs, 1 names, 2 premium names
     const px = labelMat.uniforms.uPx.value as number;
@@ -811,7 +881,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     let changed = false;
     for (const i of order) {
       const b = blocks[i];
-      let vis = 1;
+      let vis = b.ghostTo > 0.5 ? 0 : 1;
       const isHover = b.slug === hoverSlug;
       if (mode === 2 && !b.gold && !isHover) vis = 0;
       let x0 = 0, y0 = 0, x1 = 0, y1 = 0;
@@ -921,10 +991,26 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
   function raycast(ray: THREE.Ray, margin = 0): { slug: string; distance: number } | null {
     let best: string | null = null;
     let bestD = Infinity;
+    let ghostBest: string | null = null;
+    let ghostD = Infinity;
     const lift = LIFT * cell;
     for (let i = 0; i < blocks.length; i++) {
       const b = blocks[i];
       if (b.build < 0.05) continue;
+      if (b.ghostTo > 0.5) {
+        // an x-rayed block in front of another brand only catches the click when nothing is behind it
+        const yg = b.base.y + b.hover * lift;
+        box.min.set(b.base.x - b.w / 2 - margin, yg, b.base.z - b.d / 2 - margin);
+        box.max.set(b.base.x + b.w / 2 + margin, yg + topOf(b) + margin, b.base.z + b.d / 2 + margin);
+        if (!box.containsPoint(ray.origin) && ray.intersectBox(box, hit)) {
+          const d = hit.distanceTo(ray.origin);
+          if (d < ghostD) {
+            ghostD = d;
+            ghostBest = b.slug;
+          }
+        }
+        continue;
+      }
       const y0 = b.base.y + b.hover * lift;
       box.min.set(b.base.x - b.w / 2 - margin, y0, b.base.z - b.d / 2 - margin);
       box.max.set(b.base.x + b.w / 2 + margin, y0 + topOf(b) + margin, b.base.z + b.d / 2 + margin);
@@ -936,14 +1022,16 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
         }
       }
     }
-    const hh = (HUB_FOOT * cell) / 2;
-    box.min.set(hubBase.x - hh, hubBase.y, hubBase.z - hh);
-    box.max.set(hubBase.x + hh, hubBase.y + hubH, hubBase.z + hh);
+    const hh = (ARCH.span * cell) / 2;
+    const hd = (ARCH.depth * cell) / 2;
+    box.min.set(hubBase.x - hh, hubBase.y, hubBase.z - hd);
+    box.max.set(hubBase.x + hh, hubBase.y + hubH, hubBase.z + hd);
     // the hub is translucent glass and only a landmark: a room block behind it still wins the click
     if (!best && !box.containsPoint(ray.origin) && ray.intersectBox(box, hit)) {
       bestD = hit.distanceTo(ray.origin);
       best = HUB_ID;
     }
+    if (!best && ghostBest) return { slug: ghostBest, distance: ghostD };
     return best ? { slug: best, distance: bestD } : null;
   }
 
@@ -1268,8 +1356,8 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     if (slug === HUB_ID) {
       return {
         slug, name: "Tribe Center", category: "Vibe Tribe hub", floors: 1, netVotes: 0, gold: false,
-        base: { ...hubBase }, top: { x: hubBase.x, y: hubBase.y + hubH * 1.35 + hubHover * LIFT * cell, z: hubBase.z },
-        w: HUB_FOOT * cell, d: HUB_FOOT * cell, h: hubH,
+        base: { ...hubBase }, top: { x: hubBase.x, y: hubBase.y + hubH + hubHover * LIFT * cell * 0.5, z: hubBase.z },
+        w: ARCH.span * cell, d: ARCH.depth * cell, h: hubH,
       };
     }
     const b = bySlug.get(slug);

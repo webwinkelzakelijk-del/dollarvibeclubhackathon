@@ -185,7 +185,11 @@ export function CityOverlay({ blocks, hovered, focused, onOpenRoom }: Props) {
           if (r.ok) {
             const d = (await r.json()) as WorldLaunches;
             const now = Date.now();
-            for (const l of d.launches ?? []) if (l.roomSlug && launchPhase(l, now) === "live") list.push({ slug: l.roomSlug, kind: "launch" });
+            // launch beacon: live now, or starting within the next 24 h
+            for (const l of d.launches ?? []) {
+              const ph = l.roomSlug ? launchPhase(l, now) : "ended";
+              if (ph === "live" || (ph === "upcoming" && Date.parse(l.startsAt) - now < 24 * 3600_000)) list.push({ slug: l.roomSlug, kind: "launch" });
+            }
           }
         } catch {}
         try {
