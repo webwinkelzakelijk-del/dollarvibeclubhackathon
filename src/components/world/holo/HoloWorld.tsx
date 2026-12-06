@@ -17,6 +17,9 @@ import { CELL as CELL_M, MAP_HALF } from "@/features/holo/map/district";
 import { brandPosition } from "@/features/holo/blocks/layout";
 import { Boot, HowTo, Hud, holoToast } from "./lanes-ui";
 import { BlocksOverlay } from "@/features/holo/blocks/BlocksOverlay";
+import { attachSeason, seasonGreeting, type SeasonAttach } from "@/features/holo/season/host";
+import { applySeason } from "@/features/holo/season/state";
+import { SEASON_EVENT } from "@/features/holo/season/types";
 import type { BlocksHandle } from "@/features/holo/blocks/types";
 import type { BillboardsBlocks, BillboardsHandle, BillboardsMap } from "@/features/holo/billboards";
 import type { DayNightHandle, DayNightMap } from "@/features/holo/daynight";
@@ -125,6 +128,8 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
   const hotspotRef = useRef<HTMLButtonElement>(null);
   const mapRef = useRef<HoloMap | null>(null);
   const blocksRef = useRef<HostBlocks | null>(null);
+  /** F-2 seasons (snow, lights, tree, wreaths; loads its three.js layer only when a season is on) */
+  const seasonRef = useRef<SeasonAttach | null>(null);
   /** C-5 billboards + reflective streets */
   const bbRef = useRef<BillboardsHandle | null>(null);
   /** C-10 day & night (time of day: sky, sun flare, light uniforms) */
@@ -436,6 +441,13 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
         );
         // anchors also follow block / panel animation (frames only run while something moves)
         offs.push(map.onFrame(() => (roomViewRef.current || hoverRef.current) && placeAnchorsRef.current()));
+        // F-2 seasons: off = one listener; on = its own layer + the snow-cap uniform (live over SSE)
+        seasonRef.current = attachSeason(map, blocks, {
+          rooms: roomsRef.current,
+          tier: tierIdx(startTier),
+          reducedMotion: prefersReducedMotion(),
+          onSeason: (s) => bbRef.current?.setGreeting?.(seasonGreeting(s)),
+        });
         // perf probes (scripts/perf/measure.mjs, e2e): window.__vt3d
         const stats: HostStats = { frames: 0, lastFrameMs: 0, totalMs: 0, firstFrameAt: 0, detailAt: 0, drawCalls: 0, triangles: 0, ambientFps: 30 };
         const offDrawn = map.onDrawn?.((t) => {
@@ -474,6 +486,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
             max: dev.tier,
             onTier: (t, why) => {
               console.info(`[holo] governor: ${t} (${why})`);
+              seasonRef.current?.setTier(tierIdx(t));
               T.setActiveTier(t);
               stats.ambientFps = T.TIERS[t].ambientFps || 30;
               map.setTier(tierIdx(t));
@@ -516,6 +529,8 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
       ro.disconnect();
       for (const off of offs) off();
       bbRef.current?.dispose();
+      seasonRef.current?.dispose();
+      seasonRef.current = null;
       bbRef.current = null;
       flagsRef.current?.dispose();
       flagsRef.current = null;
@@ -673,7 +688,9 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
     try {
       const r = await fetch("/api/world", { cache: "no-store" });
       if (!r.ok) return null;
-      return ((await r.json()) as { rooms: LiveRoom[] }).rooms;
+      const j = (await r.json()) as { rooms: LiveRoom[]; season?: unknown };
+      if (j.season !== undefined) applySeason(j.season); // F-2: also catches up after a dropped SSE connection
+      return j.rooms;
     } catch {
       return null;
     }
@@ -684,6 +701,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
     blocksRef.current?.update(next);
     bbRef.current?.update(next);
     flagsRef.current?.update(next);
+    seasonRef.current?.update(next);
     (mapRef.current as (HoloMap & { setRooms?: (r: LiveRoom[]) => void }) | null)?.setRooms?.(next);
   }, []);
   const applyNet = useCallback(
@@ -698,6 +716,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
       blocksRef.current?.update(next); // animates the vote floors
       bbRef.current?.update(next);
       flagsRef.current?.update(next);
+      seasonRef.current?.update(next);
       if (after > before) toast(`${net} net votes · ${after} floors high — ${r.profile.name} just grew.`, { tone: "gold", action: { label: "Visit", slug: r.slug } });
     },
     [toast],
@@ -787,7 +806,8 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
       else if (evt.type === "presence.ping" && typeof evt.payload.clientId === "string") {
         seenClients.set(evt.payload.clientId, Date.now());
         countOnline();
-      } else if (evt.type === "toast" && typeof evt.payload.text === "string") toast(evt.payload.text, { tone: TONES[String(evt.payload.tone)] ?? "plain" });
+      } else if (evt.type === SEASON_EVENT) applySeason(evt.payload.season); // F-2: live, no reload
+      else if (evt.type === "toast" && typeof evt.payload.text === "string") toast(evt.payload.text, { tone: TONES[String(evt.payload.tone)] ?? "plain" });
     });
     return () => es?.close();
   }, [applyNet, countOnline, fetchWorld, onPlaced, setAll, toast, worldHub]);
