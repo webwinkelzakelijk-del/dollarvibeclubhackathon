@@ -151,7 +151,18 @@ test("share link -> profile -> map -> room -> mainframe -> profile", async ({ pa
       const x = box.x + (cx / 512) * box.width;
       const y = box.y + (cy / 512) * box.height;
       if (x < 4 || y < 4 || x > vp.width - 4 || y > vp.height - 4) continue;
-      await page.mouse.click(x, y);
+      if (holo && info.project.use.hasTouch) {
+        // a phone taps (no hover, so no owner card in the way), exactly as a visitor's finger does
+        await page.touchscreen.tap(x, y);
+      } else if (holo) {
+        // desktop: the pointer arrives first (hover shows the owner card); only click if the building is still what is
+        // under the pointer, as a visitor would (otherwise try the next visible point)
+        await page.mouse.move(x, y);
+        await page.waitForTimeout(250);
+        const free = await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.matches?.("canvas"), { x, y });
+        if (!free) continue;
+        await page.mouse.click(x, y);
+      } else await page.mouse.click(x, y);
       // a badge on the storefront (guestbook / launch) opens the profile: close it and try the next point
       if (await profileDialog(page).isVisible().catch(() => false)) {
         await page.keyboard.press("Escape");
