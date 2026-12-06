@@ -19,8 +19,13 @@ import { Boot, HowTo, Hud, holoToast } from "./lanes-ui";
 import { BlocksOverlay } from "@/features/holo/blocks/BlocksOverlay";
 import type { BlocksHandle } from "@/features/holo/blocks/types";
 import type { BillboardsBlocks, BillboardsHandle, BillboardsMap } from "@/features/holo/billboards";
+import type { DayNightHandle, DayNightMap } from "@/features/holo/daynight";
+import { DayNightToggle } from "@/features/holo/daynight/DayNightToggle";
 import { prefersReducedMotion } from "@/features/holo/tokens";
-import { holoSound, useHoloSound } from "@/features/holo/ui/sound";
+import { holoSound, useHoloAudioScene, useHoloSound } from "@/features/holo/ui/sound";
+import { NextLaunchChip } from "@/features/engage/NextLaunchChip";
+import { useWelcomeBack } from "@/features/engage/useWelcomeBack";
+import { HoloWorldProvider, useHoloWorldApi, useProfileExtensions, useWorldEventHub } from "@/features/holo-profile";
 import { HoloHome, homeSkipped, type HomeTvHost } from "@/features/holo/ui/home";
 import "../world.css";
 import "./holo-world.css";
@@ -102,6 +107,9 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
   const [viewer, setViewer] = useState<Viewer | undefined>(undefined);
   const [highlighted, setHighlighted] = useState<string[] | null>(null);
   const sound = useHoloSound();
+  // C-7 ambient score: home bed (+ CRT hum) through the boot and how-to, the city bed on the map, the room bed inside
+  useHoloAudioScene(entry === "boot" ? "boot" : entry === "home" || entry === "howto" ? "home" : roomView ? "room" : "city");
+  const worldHub = useWorldEventHub(); // C-9: fans the ONE EventSource out to profile plugins
 
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -111,6 +119,9 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
   const blocksRef = useRef<HostBlocks | null>(null);
   /** C-5 billboards + reflective streets */
   const bbRef = useRef<BillboardsHandle | null>(null);
+  /** C-10 day & night (time of day: sky, sun flare, light uniforms) */
+  const dnRef = useRef<DayNightHandle | null>(null);
+  const [dn, setDn] = useState<DayNightHandle | null>(null);
 
   /* ------------------------------------------------ toasts ------------------------------------------------ */
   const enterRoomRef = useRef<(slug: string) => void>(() => {});
@@ -224,9 +235,12 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
   const enterRoom = useCallback(async (slug: string) => {
     const b = blocksRef.current;
     if (!b || !roomsRef.current.some((r) => r.slug === slug)) return;
+    // C-7: fly-to whoosh, a riser under the dive, the room "opens" (scan) on arrival
     holoSound.play("whoosh");
+    holoSound.play("riser", { delay: 0.35 });
     setRoomView(slug);
     await b.focus(slug);
+    if (roomViewRef.current === slug) holoSound.play("door", { gain: 0.8 });
   }, []);
   useEffect(() => {
     enterRoomRef.current = (slug: string) => void enterRoom(slug);
@@ -243,8 +257,11 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
   }, []);
   const exitRoom = useCallback(async () => {
     if (profileRef.current) closeProfile();
+    holoSound.play("back");
+    holoSound.play("whoosh", { gain: 0.6, pitch: 0.85, delay: 0.05 });
     setRoomView(null);
     await blocksRef.current?.focus(null);
+    setOverlayTick((n) => n + 1); // the map camera is back: refresh the per-room boxes
   }, [closeProfile]);
 
   /* ----------------------------------------------- engine ------------------------------------------------- */
@@ -252,6 +269,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
   useEffect(() => {
     const canvas = canvasRef.current!;
     let disposed = false;
+    let overlayTimer = 0;
     const offs: Array<() => void> = [];
     const t0 = performance.now();
     const size = (v: { width: number; height: number }) => ({ width: Math.max(1, v.width), height: Math.max(1, v.height) });
@@ -332,6 +350,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
         });
         // C-5: billboards + reflective streets (own layer; brand screens fly to the building, ads open the store / /pricing)
         try {
+          if (new URLSearchParams(window.location.search).get("bb") === "0") throw new Error("disabled by ?bb=0");
           const { mountBillboards } = await import("@/features/holo/billboards");
           if (disposed) return;
           bbRef.current = mountBillboards(map.layer("billboards"), {
@@ -345,6 +364,20 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
         } catch (e) {
           console.warn("[holo] billboards failed", e);
         }
+        // C-10: day & night (after the clouds: it drives their colours); sky + flare are its only draw calls
+        try {
+          const { mountDayNight } = await import("@/features/holo/daynight");
+          if (disposed) return;
+          const d = mountDayNight(map as unknown as DayNightMap, { tier: tierIdx(startTier), reducedMotion: prefersReducedMotion() });
+          dnRef.current = d;
+          setDn(d);
+          offs.push(() => {
+            d.dispose();
+            dnRef.current = null;
+          });
+        } catch (e) {
+          console.warn("[holo] day/night failed", e);
+        }
         // camera -> HUD (settled only, so React never renders per frame) + DOM anchors (every frame, no React)
         offs.push(
           map.onCamera((s) => {
@@ -353,7 +386,12 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
               setCam({ ...s, target: { ...s.target } });
               setOverlayTick((n) => n + 1);
             }
+            // camera moves that end without a settled event (e.g. the room exit restoring a saved camera) still
+            // refresh the per-room boxes: one trailing update 250 ms after the last move
+            window.clearTimeout(overlayTimer);
+            overlayTimer = window.setTimeout(() => setOverlayTick((n) => n + 1), 250);
           }),
+          () => window.clearTimeout(overlayTimer),
         );
         // anchors also follow block / panel animation (frames only run while something moves)
         offs.push(map.onFrame(() => (roomViewRef.current || hoverRef.current) && placeAnchorsRef.current()));
@@ -374,10 +412,16 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
           ctx: { THREE: map.THREE, scene: map.scene, renderer: map.renderer, requestRender: map.requestRender, setAnimating: map.setAnimating },
           standins: STANDINS,
           clouds: () => cloudsRef.current,
+          daynight: () => dnRef.current,
           /** e2e: which building (slug, "__hub") or null is under a CSS-px screen point — the same pick a click uses */
           pick: (clientX: number, clientY: number) => {
             const r = canvas.getBoundingClientRect();
-            return blocksRef.current?.pick(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1) ?? null;
+            const x = ((clientX - r.left) / r.width) * 2 - 1;
+            const y = -((clientY - r.top) / r.height) * 2 + 1;
+            // same order as the click handler: a billboard card with an action takes the click before the buildings
+            const bh = !blocksRef.current?.focused ? (bbRef.current?.pick(x, y) ?? null) : null;
+            if (bh && bh.kind !== "brand" && bh.action) return "__billboard";
+            return blocksRef.current?.pick(x, y) ?? null;
           },
         };
         // T-8 fps governor with hysteresis (drops / raises the tier from full-rate frames only)
@@ -396,6 +440,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
               blocks.setTier?.(tierIdx(t));
               clouds.setTier(tierIdx(t));
               bbRef.current?.setTier(tierIdx(t));
+              dnRef.current?.setTier(tierIdx(t));
             },
           });
           offs.push(map.onDrawn((t, full) => gov.frame(t, full)), () => gov.dispose());
@@ -503,6 +548,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
     const onMove = (e: PointerEvent) => {
       if (down && e.pointerId === down.id && Math.hypot(e.clientX - down.x, e.clientY - down.y) > DRAG_PX) moved = true;
       if (e.pointerType !== "mouse" || down) return;
+      if (e.target === canvas) holoSound.trafficBlip(); // C-7: soft data blips while the cursor roams the streets
       last = { x: e.clientX, y: e.clientY };
       if (!raf)
         raf = requestAnimationFrame(() => {
@@ -677,7 +723,10 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
       } catch {
         return;
       }
+      worldHub.emit(evt); // C-9: profile plugins (launch countdown, guestbook, chat, ...) listen through useWorld()
       if (evt.type === "room.placed") void onPlaced(typeof evt.payload.slug === "string" ? evt.payload.slug : undefined);
+      // C-9: e.g. an admin hid/showed the fictional demo brands: reload the room list (no toast)
+      else if (evt.type === "world.refresh") void fetchWorld().then((fresh) => fresh && setAll(fresh));
       else if (evt.type === "room.approved")
         void fetchWorld().then((fresh) => {
           if (!fresh) return;
@@ -692,7 +741,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
       } else if (evt.type === "toast" && typeof evt.payload.text === "string") toast(evt.payload.text, { tone: TONES[String(evt.payload.tone)] ?? "plain" });
     });
     return () => es?.close();
-  }, [applyNet, countOnline, fetchWorld, onPlaced, setAll, toast]);
+  }, [applyNet, countOnline, fetchWorld, onPlaced, setAll, toast, worldHub]);
   useEffect(() => {
     fetch("/api/auth/me", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : { user: null }))
@@ -750,6 +799,31 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
     return out;
   }, [rooms, engine, vpSize, overlayTick]);
 
+  /* ------------------------------ C-9: plugin profile tabs + actions (useWorld) ------------------------------ */
+  const worldApi = useHoloWorldApi({
+    rooms,
+    viewer,
+    enteredSlug: roomView,
+    profileSlug: profile?.slug ?? null,
+    hub: worldHub,
+    enterRoom: (slug) => void enterRoom(slug),
+    exitRoom: () => void exitRoom(),
+    openProfile: (slug, tab) => openProfile(slug, tab ?? null, null),
+    closeProfile,
+    toast,
+    highlight: setHighlighted,
+    refresh: async () => {
+      const fresh = await fetchWorld();
+      if (fresh) setAll(fresh);
+    },
+    flyToCell: (x, y) => {
+      const m = mapRef.current;
+      if (m) void m.camera3.flyTo(m.cellToWorld(x, y), { distance: FLY_DIST, ms: 1000 });
+    },
+  });
+  const profileExtensions = useProfileExtensions(ready || !!profile);
+  useWelcomeBack(rooms, ready && entry === "map", toast); // C-9: "N new neighbours since your last visit"
+
   /* ------------------------------------------------ render ------------------------------------------------ */
   if (failed)
     return (
@@ -797,6 +871,11 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
           }}
         />
       )}
+
+      {/* C-9: "come back for a launch": the next launch in the district, click = its profile on the Launch tab */}
+      {entry === "map" && ready && !roomView && !profile && <NextLaunchChip onOpen={(slug, tab) => openProfile(slug, tab, null)} subscribe={worldHub.subscribe} />}
+      {/* C-10: DAY / DUSK / NIGHT / AUTO (+ cycle) */}
+      {entry === "map" && <DayNightToggle dn={dn} />}
 
       {/* H-3's DOM layer: hover chip, room-view HUD (Back to map), the room art in the hologram panel */}
       <BlocksOverlay
@@ -846,7 +925,8 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
       {entry === "howto" && <HowTo onEnter={howtoDone} />}
 
       {profileRoom && (
-        <ProfilePanel
+        <HoloWorldProvider api={worldApi}>
+          <ProfilePanel
           key={profileRoom.slug}
           room={profileRoom}
           origin={profile?.origin ?? null}
@@ -856,8 +936,9 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
           onClose={closeProfile}
           onToast={(t) => toast(t)}
           onVoted={(slug, net) => applyNet((r) => r.slug === slug, net)}
-          extensions={[]}
+          extensions={profileExtensions}
         />
+        </HoloWorldProvider>
       )}
     </div>
   );

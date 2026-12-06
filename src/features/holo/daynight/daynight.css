@@ -1,0 +1,141 @@
+/* C-10 — day / night HUD switch (brief palette: Canvas panel, Outline lines + text, Signs gold for the active sun
+   states, Active teal for night / auto). Right edge, vertically centred; no blur (it sits over an animated canvas). */
+.dn-toggle {
+  position: absolute;
+  z-index: 6;
+  right: calc(var(--holo-frame-inset, 30px) + 14px + var(--holo-safe-r, 0px));
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: 8px 6px;
+  background: rgba(16, 21, 29, 0.72);
+  --holo-hair-color: rgba(244, 241, 233, 0.18);
+  font-family: var(--holo-font-mono);
+  pointer-events: auto;
+  transition: opacity 0.5s var(--holo-ease), visibility 0.5s;
+}
+.hw-root.is-room .dn-toggle,
+.hw-root.has-profile .dn-toggle,
+.hw-root.is-entry .dn-toggle {
+  opacity: 0;
+  visibility: hidden;
+}
+.dn-clock {
+  display: block;
+  text-align: center;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: #8593a1;
+  padding: 2px 0 6px;
+  border-bottom: 1px solid rgba(244, 241, 233, 0.12);
+  margin-bottom: 4px;
+}
+.dn-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: rgba(244, 241, 233, 0.62);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 10px 0 8px;
+  font: inherit;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  position: relative;
+  transition: color 0.25s, background 0.25s;
+}
+.dn-btn svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+.dn-btn:hover {
+  color: #f4f1e9;
+  background: rgba(244, 241, 233, 0.06);
+}
+.dn-btn:focus-visible {
+  outline: 1px solid #72c6bd;
+  outline-offset: -1px;
+}
+.dn-btn.is-on {
+  color: #f2c06b;
+  background: rgba(242, 192, 107, 0.1);
+}
+.dn-btn.is-on::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  background: currentColor;
+}
+.dn-toggle[data-mode="night"] .dn-btn.is-on,
+.dn-toggle[data-mode="auto"] .dn-btn.is-on,
+.dn-cycle.is-on {
+  color: #72c6bd;
+  background: rgba(114, 198, 189, 0.1);
+}
+.dn-cycle {
+  margin-top: 4px;
+  border-top: 1px solid rgba(244, 241, 233, 0.12);
+}
+.dn-cycle.is-on svg {
+  animation: dn-spin 3s linear infinite;
+}
+@keyframes dn-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dn-cycle.is-on svg {
+    animation: none;
+  }
+}
+/* phones: icons only, a slim column under the top bar on the right */
+@media (max-width: 640px) {
+  .dn-toggle {
+    top: calc(var(--holo-frame-inset, 12px) + 74px + var(--holo-safe-t, 0px));
+    transform: none;
+    right: calc(var(--holo-frame-inset, 12px) + 6px + var(--holo-safe-r, 0px));
+    padding: 6px 3px;
+  }
+  .dn-label,
+  .dn-clock {
+    display: none;
+  }
+  .dn-btn {
+    padding: 0 8px;
+    height: 30px;
+  }
+}
+
+/* by day the city is pale: the HUD's Canvas edge scrims get a little denser so the cream HUD text keeps its contrast
+   (html[data-holo-time] is set by the day/night layer: day | dusk | night) */
+html[data-holo-time="day"] .holo-hud:not(.is-in-room) {
+  background:
+    linear-gradient(180deg, rgba(16, 21, 29, 0.7), rgba(16, 21, 29, 0) 170px),
+    linear-gradient(0deg, rgba(16, 21, 29, 0.74), rgba(16, 21, 29, 0) 190px),
+    linear-gradient(90deg, rgba(16, 21, 29, 0.84), rgba(16, 21, 29, 0.5) 190px, rgba(16, 21, 29, 0) 330px);
+}
+
+/* C-2's DOM vignette: a soft hole where the sun / moon sits (vars set by the day/night layer; off-screen when unset)
+   so the disc never turns grey under the dark corner, and a much lighter vignette by day (clear air) */
+.city-vignette {
+  -webkit-mask-image: radial-gradient(circle at var(--dn-sun-x, -999px) var(--dn-sun-y, -999px), transparent 0, transparent 30px, #000 130px);
+  mask-image: radial-gradient(circle at var(--dn-sun-x, -999px) var(--dn-sun-y, -999px), transparent 0, transparent 30px, #000 130px);
+}
+html[data-holo-time="day"] .city-vignette {
+  background: radial-gradient(ellipse 80% 74% at 50% 52%, rgba(7, 9, 13, 0) 64%, rgba(7, 9, 13, 0.16) 88%, rgba(7, 9, 13, 0.34) 100%);
+}

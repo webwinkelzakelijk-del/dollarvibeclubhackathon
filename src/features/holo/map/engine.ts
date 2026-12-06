@@ -12,6 +12,7 @@ import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import type { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
+import type { Pass } from "three/examples/jsm/postprocessing/Pass.js";
 import { createKineticPass } from "./kinetic";
 import { createGrainOutputPass, GRAIN_AMOUNT, markGlGrain, type GrainOutputPass } from "@/features/holo/grain";
 import type { LiveRoom } from "@/lib/rooms";
@@ -19,12 +20,13 @@ import type { HoloCameraState, HoloMap, HoloMapOptions, P3, Tier } from "@/compo
 import { CITY_HEX, CITY_CSS } from "./palette";
 import { createCity } from "./city";
 import { createTraffic } from "./traffic";
+import { holoSound } from "@/features/holo/ui/sound";
 import { createSlab } from "./slab";
 import { CELL, CORE_R, MAP_HALF, generateDistrict, type District } from "./district";
 import { bakeData, bakeMinimap } from "./bake";
 import { HoloCamera, DEFAULT_DIST, MAX_DIST, MIN_DIST, type CamState } from "./camera";
 import { fitHome } from "./home";
-import { brandLayout } from "../blocks/layout";
+import { brandLayout, brandSectors, sectorBounds } from "../blocks/layout";
 import { ROAD_FRAG, ROAD_VERT, TERRAIN_FRAG, TERRAIN_VERT, TILE, createSharedUniforms, type SharedUniforms, HOLO_COMMON } from "./shaders";
 
 type TierCfg = { dpr: number; bloom: boolean; ambientFps: number; lanes: boolean; dataRes: number; msaa: boolean; sweep: number };
@@ -74,6 +76,12 @@ export type HoloMapExtra = Omit<HoloMap, "reveal"> & {
   setGroundReflection: (tex: THREE.Texture | null, matrix: THREE.Matrix4 | null, strength: number) => void;
   /** the terrain mesh (e.g. to hide it from a mirror pass) */
   terrain: THREE.Mesh;
+  /**
+   * C-10: add a post pass after the bloom (before the kinetic pass + output), kept across tier changes. Tiers 0-1 have
+   * no composer: the pass is simply not used there. While any pass is added the composer targets carry a scene
+   * DepthTexture (readBuffer.depthTexture inside Pass.render). Returns the remover.
+   */
+  addPostPass: (pass: Pass) => () => void;
   district: District;
 };
 
@@ -225,6 +233,10 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
       uReflectTex: { value: null as THREE.Texture | null },
       uReflectMatrix: { value: new THREE.Matrix4() },
       uWet: { value: 0 },
+      uSectors: { value: Array.from({ length: 24 }, () => new THREE.Vector4()) },
+      uSectorN: { value: 0 },
+      uClusterR: { value: 0 },
+      uTints: { value: [new THREE.Color(CITY_HEX.active), new THREE.Color(CITY_HEX.outline), new THREE.Color(CITY_HEX.signs), new THREE.Color(CITY_HEX.shadows).multiplyScalar(1.6)] },
     },
     vertexShader: TERRAIN_VERT,
     fragmentShader: TERRAIN_FRAG.replace(/}\s*$/, "  #include <colorspace_fragment>\n}\n"),
@@ -306,6 +318,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
   let composer: EffectComposer | null = null;
   let bloom: UnrealBloomPass | null = null;
   let kineticPass: ShaderPass | null = null;
+  const extraPasses: Pass[] = [];
   // H-TV: film grain merged into the output pass; the home TV presenter
   let outPass: GrainOutputPass | null = null;
   let grainOn = false;
@@ -326,7 +339,11 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
       markGlGrain(false);
       return;
     }
-    const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: cfg.msaa ? 4 : 0 });
+    const rt = new THREE.WebGLRenderTarget(1, 1, {
+      type: THREE.HalfFloatType,
+      samples: cfg.msaa ? 4 : 0,
+      depthTexture: extraPasses.length ? new THREE.DepthTexture(1, 1) : null,
+    });
     composer = new EffectComposer(renderer, rt);
     composer.addPass(new RenderPass(scene, cam.cam));
     bloom = new UnrealBloomPass(new THREE.Vector2(W, H), 0.7, 0.5, 0.18);
@@ -338,6 +355,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     );
     hp.needsUpdate = true;
     composer.addPass(bloom);
+    for (const p of extraPasses) composer.addPass(p); // C-10 sun flare / grade
     if (kineticOn()) {
       kineticPass = createKineticPass();
       kineticPass.uniforms.uOctaves.value = tier >= 3 ? 2 : 1;
@@ -366,7 +384,26 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
 
   // ---------- rooms / minimap ----------
   let rooms: LiveRoom[] = opts.rooms ?? [];
-  /** C-2: brand plots on the category ring (the filler city keeps them clear) */
+  queueMicrotask(() => applySectors(rooms));
+  /** C-2: category sectors of the brand cluster -> terrain tint uniforms */
+  const applySectors = (rs: LiveRoom[]) => {
+    const { sectors, rings } = brandSectors(rs, CELL);
+    const b = sectorBounds(sectors);
+    const arr = terrainMat.uniforms.uSectors.value as THREE.Vector4[];
+    const n = Math.min(24, b.length);
+    for (let i = 0; i < n; i++) {
+      let s0 = b[i].start;
+      let s1 = b[i].end;
+      if (s0 < 0) {
+        s0 += Math.PI * 2;
+        s1 += Math.PI * 2;
+      }
+      arr[i].set(s0, s1, i % 4, 0);
+    }
+    terrainMat.uniforms.uSectorN.value = n;
+    terrainMat.uniforms.uClusterR.value = (rings + 1) * CELL;
+  };
+  /** C-2: brand plots in the contiguous cluster (the filler city keeps them clear) */
   const plotsOf = (rs: LiveRoom[]) => {
     const lay = brandLayout(rs, CELL);
     return rs.map((r) => {
@@ -658,6 +695,12 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
       bloom.strength = (0.22 + 0.48 * far) * (1 - 0.7 * flyW);
       bloom.radius = 0.3 + 0.2 * far;
       bloom.threshold = 0.32 - 0.14 * far;
+      // C-10: by day the lit city is bright on its own: only real emissives may bloom (no white blow-out)
+      const day = shared.uDayLight.value.x;
+      if (day > 0) {
+        bloom.strength *= 1 - 0.6 * day;
+        bloom.threshold += 0.5 * day;
+      }
     }
     roadMat.uniforms.uWidthScale.value = 0.38 + 0.62 * sstep(Math.log(200), Math.log(1400), Math.log(cam.cur.dist));
     terrainMat.uniforms.uDetail.value = 1 - sstep(Math.log(450), Math.log(1500), Math.log(cam.cur.dist));
@@ -874,6 +917,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
   /** GSAP-timed kinetic pulse (0 -> strength -> 0) for transitions; radial > 0 = fly-in, < 0 = pull-out */
   const kineticPulse = (strength = 1, duration = 0.9, radial = 0.6) => {
     if (!kineticPass) return;
+    holoSound.play("glitch", { gain: 0.5 + 0.5 * Math.min(1, strength) }); // C-7: a quiet glitch burst on every RGB pulse
     pulseTl?.kill();
     requestRender();
     pulseTl = gsap
@@ -1099,6 +1143,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     setRooms: (r) => {
       rooms = r;
       city?.setRooms(plotsOf(r));
+      applySectors(r);
       requestRender();
       frameHome();
       drawMinimap();
@@ -1111,6 +1156,20 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
       requestRender();
     },
     terrain,
+    addPostPass: (p) => {
+      extraPasses.push(p);
+      setupPost();
+      setSize(W, H);
+      return () => {
+        const i = extraPasses.indexOf(p);
+        if (i < 0) return;
+        extraPasses.splice(i, 1);
+        if (!disposed) {
+          setupPost();
+          setSize(W, H);
+        }
+      };
+    },
     setFilter: (slugs) => {
       filter = slugs ? new Set(slugs) : null;
       drawMinimap();

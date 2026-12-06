@@ -78,12 +78,18 @@ void main() { vP = position.xy; gl_Position = vec4(position.xy, uDepth, 1.0); }`
 
 const VEIL_FRAG = /* glsl */ `
 uniform vec3 uCanvas; uniform vec2 uCenter; uniform float uRadius; uniform float uAspect; uniform float uAmt;
+uniform sampler2D uBack; uniform float uHasBack;
 varying vec2 vP;
 void main() {
   vec2 d = (vP - uCenter) * vec2(uAspect, 1.0);
   float r = length(d) / max(0.05, uRadius);
   float a = uAmt * mix(0.74, 0.93, smoothstep(0.6, 2.2, r));
-  gl_FragColor = vec4(uCanvas, a);
+  if (uHasBack > 0.5) {
+    // settled inside a room: the city is a still, half-res backdrop captured once (the live city is not drawn)
+    vec3 back = texture2D(uBack, vP * 0.5 + 0.5).rgb;
+    gl_FragColor = vec4(mix(back, uCanvas, a), 1.0);
+  } else gl_FragColor = vec4(uCanvas, a);
+  #include <colorspace_fragment>
 }`;
 
 export type ShellDims = {
@@ -207,6 +213,8 @@ export function makeVeil(): THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial
       uAspect: { value: 1 },
       uAmt: { value: 0 },
       uDepth: { value: 0.99 },
+      uBack: { value: null },
+      uHasBack: { value: 0 },
     },
   });
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat);

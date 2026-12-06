@@ -272,7 +272,9 @@ export function HoloBoot({ short, progress, onDone, rooms }: Props) {
       dirty = true;
     };
     startRef.current = () => {
-      if (state.prompt) exit();
+      if (!state.prompt) return;
+      holoSound.enter(); // C-7: ENTER is the gesture that turns sound on (unless the visitor chose OFF)
+      exit();
     };
     // C-6: "Skip intro" / any key: leave at once, whatever the bar says (the home stage does not need the map)
     skipRef.current = () => {

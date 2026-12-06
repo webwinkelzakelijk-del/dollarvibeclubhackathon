@@ -230,6 +230,12 @@
   letter-spacing: 0.08em;
   font-size: 12px;
 }
+/* C-9: fictional demo brands are labelled DEMO (Signs gold, brief palette) */
+:root .vt-profile .vt-profile-inner .vt-chip.vt-chip-demo {
+  color: #f2c06b;
+  border-color: rgba(242, 192, 107, 0.55);
+  background: rgba(242, 192, 107, 0.1);
+}
 
 /* ---------------- C-6: Follow / More in the brief palette (chamfered; cream primary, teal live; gold stays for
    brand / premium only) ---------------- */

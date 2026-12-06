@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from "react";
 import type { RoomProps, WorldExtension } from "@/extensions/types";
+import { NextDoor } from "@/features/engage/NextDoor";
 import type { LiveRoom, VoteState } from "./types";
 import { towerTiles, VOTES_PER_TILE } from "./iso";
 import { SlotBoundary } from "./SlotBoundary";
@@ -283,6 +284,11 @@ export function ProfilePanel({
                 {p.ownerName}
                 {place && <> · {place}</>}
                 <span className="vt-chip">{p.category}</span>
+                {room.isDemo && (
+                  <span className="vt-chip vt-chip-demo" title="A fictional business that shows what a room in Vibe Tribe can look like">
+                    DEMO
+                  </span>
+                )}
               </p>
               <p className="vt-hero-tagline">{p.tagline}</p>
               {p.metric && (
@@ -491,6 +497,8 @@ export function ProfilePanel({
                 <p className="vt-empty">No updates yet.</p>
               ))}
           </section>
+          {/* C-9: explore one more room (brief p.4) */}
+          <NextDoor room={room} />
         </div>
       </div>
     </div>
