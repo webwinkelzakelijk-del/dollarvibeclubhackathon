@@ -34,7 +34,7 @@ export type FlagsMap = {
   onFrame: (cb: (dt: number, t: number) => void) => () => void;
   onCamera: (cb: (s: { settled: boolean; zoom: number }) => void) => () => void;
   cellSize: number;
-  camera3?: { flyTo: (target: P3, o?: { distance?: number; tilt?: number; ms?: number }) => Promise<void> };
+  camera3?: { flyTo: (target: P3, o?: { distance?: number; tilt?: number; ms?: number }) => Promise<void>; setState?: (s: unknown, o?: { ms?: number }) => Promise<void> };
 };
 /** what the flags need from the blocks layer (C-2) */
 export type FlagsBlocks = {
@@ -74,6 +74,8 @@ export type FlagsHandle = {
   audit: () => FlagAudit;
   /** e2e / dev: fly the camera to a brand's flag (distance in metres) */
   look: (slug: string, distance?: number) => Promise<void>;
+  /** e2e: put the camera at an exact pose (ground target x/z, distance, heading in degrees) */
+  pose: (s: { x: number; z: number; dist: number; heading?: number }) => Promise<void>;
   stats: () => { flags: number; visible: number; faded: number; sim: number; drawCalls: number };
   dispose: () => void;
 };
@@ -764,6 +766,9 @@ export function mountFlags(layerRoot: THREE.Object3D, opts: FlagsOptions): Flags
       place();
     },
     relayout: () => place(),
+    async pose(p) {
+      await map.camera3?.setState?.({ x: p.x, z: p.z, dist: p.dist, heading: p.heading ?? 0 }, { ms: 0 });
+    },
     async look(slug, distance = 260) {
       const f = bySlug.get(slug);
       const i = blocks.info(slug);
