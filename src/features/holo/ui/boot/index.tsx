@@ -324,7 +324,7 @@ export function HoloBoot({ short, progress, onDone, rooms, toHome }: Props) {
       const t = (now - t0) / 1000;
       if (st.powered && !st.exiting) {
         const target = Math.min(1, Math.max(0, progressRef.current));
-        const rate = shortRef.current ? 2.2 : 0.8; // bar can never outrun the real progress (~1.3 s when loaded)
+        const rate = shortRef.current ? 1.0 : 0.34; // bar can never outrun the real progress (~3 s when loaded, ~1 s short: slow enough to watch the district plot)
         st.shown = Math.min(target, st.shown + rate * dt);
         state.progress = st.shown;
         // boot log: next line starts once the current one is fully typed and its threshold is reached
