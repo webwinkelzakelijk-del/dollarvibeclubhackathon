@@ -116,6 +116,10 @@ export default async function OverviewPage() {
     grow,
     shareUrl: live && room ? `${origin}/p/${room.slug}?ref=share` : null,
     plan: plan.plan,
+    templates:
+      room && latest && hasRoute("dashboard/space/room")
+        ? { category: (liveVersion ?? latest).profile.category, style: (liveVersion ?? latest).profile.building?.style ?? null }
+        : null,
   };
   return <OverviewClient data={data} />;
 }
