@@ -363,7 +363,7 @@ export class HoloCamera {
     const kp = 1 - Math.exp(-(amp > 0 ? 3.2 : 6) * dt);
     const px = p.x + (p.tx * amp - p.x) * kp;
     const py = p.y + (p.ty * amp - p.y) * kp;
-    const parMoving = Math.abs(px - p.x) + Math.abs(py - p.y) > 1e-4;
+    const parMoving = Math.abs(px - p.x) + Math.abs(py - p.y) > 6e-4; // (sub-pixel drift does not keep the HUD waiting)
     p.x = Math.abs(px) < 1e-4 && amp === 0 ? 0 : px;
     p.y = Math.abs(py) < 1e-4 && amp === 0 ? 0 : py;
     if (p.x !== 0 || p.y !== 0) {

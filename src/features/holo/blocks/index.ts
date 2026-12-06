@@ -28,9 +28,9 @@ import {
   SIGN_VERT,
 } from "./shaders";
 import { drawSignAtlas, signGrid } from "./signs";
-import { createDistricts, districtsOf } from "./districts";
+import { createDistricts, districtsOf, PLATE_W } from "./districts";
 import { createStreams, type StreamKind } from "./streams";
-import { CELL, CROWN_H, DEFAULT_SPONSORED, brandLayout, HUB_FOOT, HUB_H, HUB_ID, blockHeight, buildingStyle, clamp01, defaultCellToWorld, expoOut, floorBand, floorsFor, seedOf } from "./layout";
+import { ARCH, CELL, CROWN_H, DEFAULT_SPONSORED, brandLayout, brandSectors, HUB_FOOT, HUB_ID, blockHeight, buildingStyle, clamp01, defaultCellToWorld, expoOut, floorBand, floorsFor, seedOf } from "./layout";
 
 export type * from "./types";
 export { floorsFor, blockHeight, CELL, HUB_ID } from "./layout";
@@ -54,7 +54,7 @@ const COLORS = {
   activeHi: new THREE.Color("#9FD8D1"),
 };
 /** zoom LOD in metres-per-CSS-px x 1000 at the focus: rooftop signs below SIGN_NEAR, all names up to MID_FAR, premium only beyond */
-const SIGN_NEAR = 430;
+const SIGN_NEAR = 250;
 const MID_FAR = 1100;
 
 /** silhouette: 0 plain, 1 setback crown, 2 antenna, 3 crown + antenna (sponsors always 3) */
@@ -77,6 +77,11 @@ type Block = {
   buildT0: number; // <0 = not building
   hover: number;
   hoverTo: number;
+  /** declutter: 1 = its name / sign may show (screen-space collision + occlusion), 0 = hidden this view */
+  lbl: number;
+  /** x-ray: this block stands in front of another brand from the current camera -> ghost shell, no clicks */
+  ghost: number;
+  ghostTo: number;
   flash: number;
   dim: number;
   dimTo: number;
@@ -153,13 +158,16 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
   const labelTex = labelCanvas ? new THREE.CanvasTexture(labelCanvas) : null;
   if (labelTex) {
     labelTex.colorSpace = THREE.SRGBColorSpace;
-    labelTex.anisotropy = 4;
+    // names are drawn at a constant screen size: no mip chain needed (saves a third of the atlas memory)
+    labelTex.generateMipmaps = false;
+    labelTex.minFilter = THREE.LinearFilter;
   }
   const labelMat = new THREE.ShaderMaterial({
     vertexShader: LABEL_VERT,
     fragmentShader: LABEL_FRAG,
     transparent: true,
     depthWrite: false,
+    depthTest: false, // whole names only: occlusion is decided on the CPU (declutter), never a half-cut label
     uniforms: {
       uMap: { value: labelTex },
       uRows: { value: 1 },
@@ -222,6 +230,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
   let signMesh: THREE.InstancedMesh | null = null;
   let aState!: THREE.InstancedBufferAttribute;
   let aBrand!: THREE.InstancedBufferAttribute;
+  let aGhost!: THREE.InstancedBufferAttribute;
   let aLab2!: THREE.InstancedBufferAttribute;
   let aSign!: THREE.InstancedBufferAttribute;
   let aMeta!: THREE.InstancedBufferAttribute;
@@ -258,6 +267,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     signMesh = mk(signGeo, signMat, cap, "holo-blocks:signs", 4);
     aState = attr(cap * 3);
     aBrand = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3 * 3), 3);
+    aGhost = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 1);
     aLab2 = attr(cap);
     aSign = attr(cap);
     aMeta = attr(cap * 3);
@@ -269,6 +279,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     labelMesh.geometry.setAttribute("aLab", aLab);
     labelMesh.geometry.setAttribute("aLab2", aLab2);
     partMesh.geometry.setAttribute("aBrand", aBrand);
+    partMesh.geometry.setAttribute("aGhost", aGhost);
     signMesh.geometry.setAttribute("aSign", aSign);
     labelMesh.visible = !!labelTex;
     signMesh.visible = !!signTex;
@@ -283,7 +294,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     const z = (a.z + b.z) / 2;
     return { x, y: groundY(x, z), z };
   })();
-  const hubH = HUB_H * cell;
+  const hubH = ARCH.h * cell;
   const beamH = cell * 6;
   const ringMat = new THREE.ShaderMaterial({
     vertexShader: RING_VERT,
@@ -371,6 +382,8 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     if (!partMesh || !poolMesh || !labelMesh || !signMesh) return;
     const i = b.idx;
     writeBrand(i, b.brand);
+    const gh = aGhost.array as Float32Array;
+    gh[i] = gh[i + cap] = gh[i + 2 * cap] = b.ghost;
     const bodyBuild = clamp01(b.build / 0.82);
     const topBuild = clamp01((b.build - 0.82) / 0.18);
     writeMatrix(partMesh, i, b.base.x, b.base.y, b.base.z, b.w, Math.max(0.001, b.h), b.d);
@@ -399,19 +412,19 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     const l = aLab.array as Float32Array;
     writeMatrix(labelMesh, i, b.base.x, b.base.y, b.base.z, 1, 1, 1);
     const cutHide = cutSlug === b.slug && cutAmt > 0 ? 1 : 0;
-    l[o] = i; l[o + 1] = b.hover; l[o + 2] = focusedSlug || cutHide ? 1 : Math.max(b.dim, 1 - topBuild); l[o + 3] = topOf(b) + signH(b) + cell * 0.08;
+    l[o] = i; l[o + 1] = b.hover; l[o + 2] = focusedSlug || cutHide || !b.lbl ? 1 : Math.max(b.dim, 1 - topBuild); l[o + 3] = topOf(b) + signH(b) + cell * 0.08;
     const l2 = aLab2.array as Float32Array;
     l2[o] = b.gold; l2[o + 1] = b.goldIdx; l2[o + 2] = 0; l2[o + 3] = 0;
     // rooftop sign: on the roof (crown included), as wide as the building
     writeMatrix(signMesh, i, b.base.x, b.base.y + b.hover * LIFT * cell, b.base.z, 1, 1, 1);
     const sg = aSign.array as Float32Array;
-    sg[o] = i; sg[o + 1] = signW(b); sg[o + 2] = topOf(b) + cell * 0.03; sg[o + 3] = cutHide || focusedSlug === b.slug ? 0 : topBuild * (1 - b.dim * 0.7);
+    sg[o] = i; sg[o + 1] = signW(b); sg[o + 2] = topOf(b) + cell * 0.03; sg[o + 3] = cutHide || focusedSlug === b.slug || !b.lbl ? 0 : topBuild * (1 - b.dim * 0.7);
     // data stream above the sign while the brand is live / has people in it
     const sk = streamOf.get(b.slug);
     const kind = !sk || focusedSlug || cutHide || b.dim > 0.5 || topBuild < 0.99 ? 0 : sk === "launch" ? 2 : 1;
     streams.write(i, kind, b.base.x, b.base.y, b.base.z, topOf(b) + signH(b) + cell * 0.05, b.seed);
   }
-  const signW = (b: Block) => Math.max(b.w, b.d) * 1.2;
+  const signW = (b: Block) => Math.max(b.w, b.d) * 1.0;
   const signH = (b: Block) => signW(b) * 0.25 + cell * 0.03;
 
   function clearSlot(i: number) {
@@ -433,12 +446,22 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     (aSign.array as Float32Array)[SLOT_HUB * 4 + 3] = 0;
     (aSign.array as Float32Array)[SLOT_PILLAR * 4 + 3] = 0;
     const dim = focusedSlug ? 1 : 0;
-    writeMatrix(partMesh, SLOT_HUB, hubBase.x, hubBase.y, hubBase.z, w, hubH, w);
-    writePart(SLOT_HUB, hubHover, 1, 0, dim, hubH / 2, 1, 0, 0.37);
-    // hub crown: a slimmer bright tier on top
-    writeMatrix(partMesh, SLOT_HUB + cap, hubBase.x, hubBase.y + hubH, hubBase.z, w * 0.55, hubH * 0.35, w * 0.55);
-    writePart(SLOT_HUB + cap, hubHover, 1, 0, dim, hubH, 1, 0, 0.61);
-    writeMatrix(partMesh, SLOT_HUB + 2 * cap, 0, -1e4, 0, 0, 0, 0);
+    // THE ARCH (brief p.4: "the arch is the first landmark"): two pillars + a lintel across the 2x2 plaza,
+    // facing south (the default view looks north through it). Three instances of the same box mesh.
+    const lift = hubHover * LIFT * cell * 0.5;
+    const pw = ARCH.pillar * cell;
+    const span = ARCH.span * cell;
+    const ah = ARCH.h * cell;
+    const lt = ARCH.lintel * cell;
+    const ad = ARCH.depth * cell;
+    for (const side of [-1, 1]) {
+      const slot = side < 0 ? SLOT_HUB : SLOT_HUB + cap;
+      writeMatrix(partMesh, slot, hubBase.x + side * (span / 2 - pw / 2), hubBase.y + lift, hubBase.z, pw, ah - lt, ad);
+      writePart(slot, hubHover, 1, 0, dim, ah, 1, 0, side < 0 ? 0.37 : 0.61);
+    }
+    writeMatrix(partMesh, SLOT_HUB + 2 * cap, hubBase.x, hubBase.y + ah - lt + lift, hubBase.z, span + pw * 0.5, lt, ad * 1.15);
+    writePart(SLOT_HUB + 2 * cap, hubHover, 1, 0, dim, lt * 3, 1, 0, 0.83);
+    void w;
     const p = aPool.array as Float32Array;
     const r = HUB_FOOT * cell * 3.4;
     writeMatrix(poolMesh, SLOT_HUB, hubBase.x, hubBase.y + 0.03 * cell, hubBase.z, r, 1, r);
@@ -471,6 +494,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     labelMesh.instanceMatrix.needsUpdate = true;
     signMesh.instanceMatrix.needsUpdate = true;
     aBrand.needsUpdate = true;
+    aGhost.needsUpdate = true;
     aLab2.needsUpdate = true;
     aSign.needsUpdate = true;
     streams.flush(count);
@@ -561,12 +585,13 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     const gold = sponsored.has(room.slug) ? 1 : 0;
     return {
       slug: room.slug, room, idx, base, ...styleFor(room.slug, gold), floors, h, hFrom: h, hTo: h, growT0: -1,
-      build: 1, buildT0: -1, hover: 0, hoverTo: 0, flash: 0, dim: 0, dimTo: 0, gold, goldIdx: 0, brand: brandColor(room), seed: seedOf(room.slug),
+      build: 1, buildT0: -1, hover: 0, hoverTo: 0, lbl: 1, ghost: 0, ghostTo: 0, flash: 0, dim: 0, dimTo: 0, gold, goldIdx: 0, brand: brandColor(room), seed: seedOf(room.slug),
     };
   }
 
   function update(rooms: LiveRoom[]) {
     layout = brandLayout(rooms, cell);
+    declutterDirty = true;
     const seen = new Set<string>();
     for (const room of rooms) {
       seen.add(room.slug);
@@ -603,7 +628,10 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     indexGold();
     drawLabels();
     drawSigns();
-    districts.update(districtsOf(blocks.map((b) => ({ slug: b.slug, x: b.base.x, z: b.base.z, category: b.room.profile.category }))));
+    {
+      const sec = brandSectors(rooms, cell);
+      districts.update(districtsOf(sec.sectors, sec.rings, cell));
+    }
     writeAll();
     syncFocusUniform();
     requestRender();
@@ -669,6 +697,10 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
         b.dim = approach(b.dim, b.dimTo, kDim);
         dirty = true;
       }
+      if (b.ghost !== b.ghostTo) {
+        b.ghost = approach(b.ghost, b.ghostTo, kEase);
+        dirty = true;
+      }
       if (dirty) {
         writeBlock(b);
         busy = true;
@@ -710,6 +742,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
   if (opts.onFrame)
     unsubFrame = opts.onFrame((dt) => {
       updateFocusDist();
+      declutter();
       step(dt);
     });
 
@@ -728,6 +761,240 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       raf = animating ? requestAnimationFrame(tick) : 0;
     };
     raf = requestAnimationFrame(tick);
+  }
+
+  /* ------------------------------------------------------------------ declutter (names + signs never overlap) */
+  // Runs only when the camera moved: every visible name / sign gets a screen rect; greedy by priority
+  // (hovered > premium > nearer), a rect that overlaps an accepted one, or whose anchor is hidden behind another
+  // building, is switched off. No allocations: scratch arrays sized to the block capacity.
+  const lastCam = new Float32Array(17);
+  let rects = new Float32Array(0);
+  let order: number[] = [];
+  const rayO = new THREE.Vector3();
+  const rayD = new THREE.Vector3();
+  const pa = new THREE.Vector3();
+  const camRight = new THREE.Vector3();
+  let declutterDirty = true;
+  const sp1 = { x: 0, y: 0 };
+  const sp2 = { x: 0, y: 0 };
+  const dv = new THREE.Vector3();
+  /** allocation-free projection into `out` (false when behind the camera) */
+  function projInto(x: number, y: number, z: number, out: { x: number; y: number }, w: number, h: number): boolean {
+    dv.set(x, y, z).project(opts.camera());
+    if (dv.z > 1 || dv.z < -1) return false;
+    out.x = (dv.x * 0.5 + 0.5) * w;
+    out.y = (-dv.y * 0.5 + 0.5) * h;
+    return true;
+  }
+  /** does the segment camera -> (px, py, pz) pass through block o's box? */
+  function hitsBox(o: Block, px: number, py: number, pz: number): boolean {
+    // the real silhouette: the body, then the narrower setback crown on top of it
+    if (hitsAabb(o.base.x, o.base.z, o.w / 2, o.d / 2, o.base.y, o.base.y + o.h, px, py, pz)) return true;
+    return !!(o.style & 1) && hitsAabb(o.base.x, o.base.z, o.w * 0.31, o.d * 0.31, o.base.y + o.h, o.base.y + topOf(o), px, py, pz);
+  }
+  function hitsAabb(cx: number, cz: number, hx: number, hz: number, y0: number, y1: number, px: number, py: number, pz: number): boolean {
+    rayD.set(px - rayO.x, py - rayO.y, pz - rayO.z);
+    const len = rayD.length();
+    rayD.divideScalar(len || 1);
+    const x0 = cx - hx, x1 = cx + hx;
+    const z0 = cz - hz, z1 = cz + hz;
+    let tmin = 0, tmax = len - 1;
+    for (let ax = 0; ax < 3; ax++) {
+      const oo = ax === 0 ? rayO.x : ax === 1 ? rayO.y : rayO.z;
+      const dd = ax === 0 ? rayD.x : ax === 1 ? rayD.y : rayD.z;
+      const lo = ax === 0 ? x0 : ax === 1 ? y0 : z0;
+      const hi = ax === 0 ? x1 : ax === 1 ? y1 : z1;
+      if (Math.abs(dd) < 1e-6) {
+        if (oo < lo || oo > hi) return false;
+      } else {
+        let t1 = (lo - oo) / dd, t2 = (hi - oo) / dd;
+        if (t1 > t2) { const t = t1; t1 = t2; t2 = t; }
+        if (t1 > tmin) tmin = t1;
+        if (t2 < tmax) tmax = t2;
+        if (tmin > tmax) return false;
+      }
+    }
+    return true;
+  }
+  function occluded(b: Block, px: number, py: number, pz: number): boolean {
+    rayD.set(px - rayO.x, py - rayO.y, pz - rayO.z);
+    const len = rayD.length();
+    rayD.divideScalar(len || 1);
+    for (let k = 0; k < blocks.length; k++) {
+      const o = blocks[k];
+      if (o === b || o.build < 0.5 || o.ghostTo > 0.5) continue;
+      const x0 = o.base.x - o.w / 2, x1 = o.base.x + o.w / 2;
+      const z0 = o.base.z - o.d / 2, z1 = o.base.z + o.d / 2;
+      const y0 = o.base.y, y1 = o.base.y + topOf(o);
+      // slab test
+      let tmin = 0, tmax = len - 2;
+      for (let ax = 0; ax < 3; ax++) {
+        const oo = ax === 0 ? rayO.x : ax === 1 ? rayO.y : rayO.z;
+        const dd = ax === 0 ? rayD.x : ax === 1 ? rayD.y : rayD.z;
+        const lo = ax === 0 ? x0 : ax === 1 ? y0 : z0;
+        const hi = ax === 0 ? x1 : ax === 1 ? y1 : z1;
+        if (Math.abs(dd) < 1e-6) {
+          if (oo < lo || oo > hi) { tmin = 1; tmax = 0; break; }
+        } else {
+          let t1 = (lo - oo) / dd, t2 = (hi - oo) / dd;
+          if (t1 > t2) { const t = t1; t1 = t2; t2 = t; }
+          if (t1 > tmin) tmin = t1;
+          if (t2 < tmax) tmax = t2;
+          if (tmin > tmax) break;
+        }
+      }
+      if (tmin <= tmax) return true;
+    }
+    return false;
+  }
+  function declutter() {
+    const cam = opts.camera();
+    const m = cam.matrixWorld.elements;
+    const vp = opts.viewport?.() ?? { width: window.innerWidth, height: window.innerHeight };
+    let same = !declutterDirty && lastCam[16] === vp.width;
+    for (let i = 0; i < 16 && same; i++) if (Math.abs(lastCam[i] - m[i]) > 1e-4) same = false;
+    if (same) return;
+    for (let i = 0; i < 16; i++) lastCam[i] = m[i];
+    lastCam[16] = vp.width;
+    declutterDirty = false;
+    // x-ray: any brand standing between the camera and another brand's roof / body centre turns into a ghost
+    rayO.setFromMatrixPosition(cam.matrixWorld);
+    let ghostChanged = false;
+    for (let i = 0; i < blocks.length; i++) {
+      const o = blocks[i];
+      let blocks1 = false;
+      for (let j = 0; j < blocks.length && !blocks1; j++) {
+        const t = blocks[j];
+        if (t === o || t.build < 0.5) continue;
+        // the roof and the top band of the face that looks at the camera: when either is hidden behind o, o turns
+        // into a shell (a normal street of equal-height blocks never triggers it; a tower in front of a room does)
+        for (let k = 0; k < 2 && !blocks1; k++) {
+          let tx = t.base.x;
+          let tz = t.base.z;
+          let ty = t.base.y + topOf(t) - 0.5;
+          if (k === 1) {
+            const dx = rayO.x - tx;
+            const dz = rayO.z - tz;
+            if (Math.abs(dx) * t.d > Math.abs(dz) * t.w) tx += Math.sign(dx) * (t.w / 2 + 0.3);
+            else tz += Math.sign(dz) * (t.d / 2 + 0.3);
+            ty = t.base.y + t.h * 0.85;
+          }
+          if (hitsBox(o, tx, ty, tz)) blocks1 = true;
+        }
+      }
+      const to = blocks1 && !focusedSlug ? 1 : 0;
+      if (o.ghostTo !== to) {
+        o.ghostTo = to;
+        ghostChanged = true;
+      }
+    }
+    if (ghostChanged) kick();
+    const mpp = labelMat.uniforms.uFocusDist.value as number;
+    const mode = mpp < SIGN_NEAR * 1.02 ? 0 : mpp < MID_FAR ? 1 : 2; // 0 signs, 1 names, 2 premium names
+    const px = labelMat.uniforms.uPx.value as number;
+    if (rects.length < blocks.length * 4) rects = new Float32Array(blocks.length * 4 + 64);
+    order.length = 0;
+    for (let i = 0; i < blocks.length; i++) order.push(i);
+    rayO.setFromMatrixPosition(cam.matrixWorld);
+    camRight.setFromMatrixColumn(cam.matrixWorld, 0).setY(0).normalize();
+    const dist = (b: Block) => (b.base.x - rayO.x) ** 2 + (b.base.z - rayO.z) ** 2;
+    order.sort((a, c) => {
+      const A = blocks[a], C = blocks[c];
+      const ha = A.slug === hoverSlug ? 1 : 0, hc = C.slug === hoverSlug ? 1 : 0;
+      return hc - ha || C.gold - A.gold || dist(A) - dist(C);
+    });
+    let accepted = 0;
+    let changed = false;
+    for (const i of order) {
+      const b = blocks[i];
+      let vis = b.ghostTo > 0.5 ? 0 : 1;
+      const isHover = b.slug === hoverSlug;
+      if (mode === 2 && !b.gold && !isHover) vis = 0;
+      let x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+      if (vis) {
+        if (mode === 0) {
+          const cy = b.base.y + topOf(b) + cell * 0.03 + signW(b) * 0.125;
+          pa.set(b.base.x, cy, b.base.z);
+          const c = projInto(pa.x, pa.y, pa.z, sp1, vp.width, vp.height) ? sp1 : null;
+          const e = projInto(pa.x + camRight.x * signW(b) * 0.5, cy, pa.z + camRight.z * signW(b) * 0.5, sp2, vp.width, vp.height) ? sp2 : null;
+          if (!c || !e) vis = 0;
+          else {
+            const hw = Math.abs(e.x - c.x) + 2;
+            x0 = c.x - hw; x1 = c.x + hw; y0 = c.y - hw * 0.25; y1 = c.y + hw * 0.25;
+          }
+        } else {
+          pa.set(b.base.x, b.base.y + topOf(b) + signH(b) + cell * 0.08, b.base.z);
+          const c = projInto(pa.x, pa.y, pa.z, sp1, vp.width, vp.height) ? sp1 : null;
+          if (!c) vis = 0;
+          else {
+            const w = px * (mode === 2 ? 0.92 : 1);
+            const h = w / 8;
+            let cx = c.x;
+            if (mode === 2) cx += ((b.goldIdx % 2 === 0 ? 1 : -1) * (w * 0.5 - 6));
+            x0 = cx - w * 0.42; x1 = cx + w * 0.42; // the spaced caps fill ~84 % of the slot
+            y1 = c.y - 4; y0 = y1 - h * 1.1;
+          }
+        }
+        if (vis && !isHover && occluded(b, pa.x, pa.y, pa.z)) vis = 0;
+        // never a wall of text: at most a dozen names / signs on screen (fewer on phones)
+        if (vis && !isHover && accepted >= (vp.width < 640 ? 7 : 13)) vis = 0;
+        if (vis && !isHover)
+          for (let k = 0; k < accepted; k++) {
+            const o = k * 4;
+            if (x0 < rects[o + 2] + 4 && x1 > rects[o] - 4 && y0 < rects[o + 3] + 3 && y1 > rects[o + 1] - 3) {
+              vis = 0;
+              break;
+            }
+          }
+        if (vis) {
+          const o = accepted++ * 4;
+          rects[o] = x0; rects[o + 1] = y0; rects[o + 2] = x1; rects[o + 3] = y1;
+        }
+      }
+      if (b.lbl !== vis) {
+        b.lbl = vis;
+        writeBlock(b);
+        changed = true;
+      }
+    }
+    if (changed) flush();
+    // sector labels on the ground: lowest priority, never under a brand name / sign
+    let dch = false;
+    const dl = districts.list;
+    if (rects.length < (accepted + dl.length) * 4) {
+      const grown = new Float32Array((accepted + dl.length) * 4 + 64);
+      grown.set(rects.subarray(0, accepted * 4));
+      rects = grown;
+    }
+    for (let i = 0; i < dl.length; i++) {
+      const d = dl[i];
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      let ok = true;
+      for (let k = 0; k < 4 && ok; k++) {
+        if (!projInto(d.x + (k & 1 ? 0.5 : -0.5) * PLATE_W, 0.5, d.z + (k & 2 ? 0.125 : -0.125) * PLATE_W, sp1, vp.width, vp.height)) ok = false;
+        else {
+          x0 = Math.min(x0, sp1.x); x1 = Math.max(x1, sp1.x); y0 = Math.min(y0, sp1.y); y1 = Math.max(y1, sp1.y);
+        }
+      }
+      let vis = ok ? 1 : 0;
+      if (vis)
+        for (let k = 0; k < accepted; k++) {
+          const o = k * 4;
+          if (x0 < rects[o + 2] + 6 && x1 > rects[o] - 6 && y0 < rects[o + 3] + 6 && y1 > rects[o + 1] - 6) {
+            vis = 0;
+            break;
+          }
+        }
+      if (vis) {
+        const o = accepted++ * 4;
+        rects[o] = x0; rects[o + 1] = y0; rects[o + 2] = x1; rects[o + 3] = y1;
+      }
+      if (districts.setVisible(i, vis)) dch = true;
+    }
+    if (dch) {
+      districts.flushVisible();
+      requestRender();
+    }
   }
 
   /* ------------------------------------------------------------------ phone tuning */
@@ -752,10 +1019,26 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
   function raycast(ray: THREE.Ray, margin = 0): { slug: string; distance: number } | null {
     let best: string | null = null;
     let bestD = Infinity;
+    let ghostBest: string | null = null;
+    let ghostD = Infinity;
     const lift = LIFT * cell;
     for (let i = 0; i < blocks.length; i++) {
       const b = blocks[i];
       if (b.build < 0.05) continue;
+      if (b.ghostTo > 0.5) {
+        // an x-rayed block in front of another brand only catches the click when nothing is behind it
+        const yg = b.base.y + b.hover * lift;
+        box.min.set(b.base.x - b.w / 2 - margin, yg, b.base.z - b.d / 2 - margin);
+        box.max.set(b.base.x + b.w / 2 + margin, yg + topOf(b) + margin, b.base.z + b.d / 2 + margin);
+        if (!box.containsPoint(ray.origin) && ray.intersectBox(box, hit)) {
+          const d = hit.distanceTo(ray.origin);
+          if (d < ghostD) {
+            ghostD = d;
+            ghostBest = b.slug;
+          }
+        }
+        continue;
+      }
       const y0 = b.base.y + b.hover * lift;
       box.min.set(b.base.x - b.w / 2 - margin, y0, b.base.z - b.d / 2 - margin);
       box.max.set(b.base.x + b.w / 2 + margin, y0 + topOf(b) + margin, b.base.z + b.d / 2 + margin);
@@ -767,14 +1050,16 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
         }
       }
     }
-    const hh = (HUB_FOOT * cell) / 2;
-    box.min.set(hubBase.x - hh, hubBase.y, hubBase.z - hh);
-    box.max.set(hubBase.x + hh, hubBase.y + hubH, hubBase.z + hh);
+    const hh = (ARCH.span * cell) / 2;
+    const hd = (ARCH.depth * cell) / 2;
+    box.min.set(hubBase.x - hh, hubBase.y, hubBase.z - hd);
+    box.max.set(hubBase.x + hh, hubBase.y + hubH, hubBase.z + hd);
     // the hub is translucent glass and only a landmark: a room block behind it still wins the click
     if (!best && !box.containsPoint(ray.origin) && ray.intersectBox(box, hit)) {
       bestD = hit.distanceTo(ray.origin);
       best = HUB_ID;
     }
+    if (!best && ghostBest) return { slug: ghostBest, distance: ghostD };
     return best ? { slug: best, distance: bestD } : null;
   }
 
@@ -801,6 +1086,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       if (b) b.hoverTo = 0;
     }
     hoverSlug = slug;
+    declutterDirty = true;
     if (slug === HUB_ID) hubHoverTo = 1;
     else if (slug) {
       const b = bySlug.get(slug);
@@ -1098,8 +1384,8 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     if (slug === HUB_ID) {
       return {
         slug, name: "Tribe Center", category: "Vibe Tribe hub", floors: 1, netVotes: 0, gold: false,
-        base: { ...hubBase }, top: { x: hubBase.x, y: hubBase.y + hubH * 1.35 + hubHover * LIFT * cell, z: hubBase.z },
-        w: HUB_FOOT * cell, d: HUB_FOOT * cell, h: hubH,
+        base: { ...hubBase }, top: { x: hubBase.x, y: hubBase.y + hubH + hubHover * LIFT * cell * 0.5, z: hubBase.z },
+        w: ARCH.span * cell, d: ARCH.depth * cell, h: hubH,
       };
     }
     const b = bySlug.get(slug);
@@ -1138,9 +1424,22 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     for (const b of [...blocks].sort((a, c) => a.base.x - c.base.x || a.base.z - c.base.z)) b.goldIdx = b.gold ? k++ : 0;
   }
   let signKey = "";
+  let logoTimer = 0;
   const logos = new Map<string, HTMLImageElement | null>();
+  // the sign atlas (big canvas + upload) is only needed when zoomed in: never on the first frame's critical path
+  let signsReady = false;
+  if (typeof window !== "undefined") {
+    const ric = (window as unknown as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+    const go = () => {
+      signsReady = true;
+      drawSigns();
+      requestRender();
+    };
+    if (ric) ric(go, { timeout: 1500 });
+    else setTimeout(go, 400);
+  }
   function drawSigns() {
-    if (!signCanvas || !signTex) return;
+    if (!signCanvas || !signTex || !signsReady) return;
     const key = cap + "|" + blocks.map((b) => `${b.idx}:${b.room.profile.name}:${b.gold}:${logos.get(b.slug) ? 1 : 0}`).join(",");
     if (key === signKey) return;
     signKey = key;
@@ -1161,8 +1460,13 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       const img = new Image();
       img.onload = () => {
         logos.set(b.slug, img);
-        drawSigns();
-        requestRender();
+        // many logos decode at once: one atlas redraw + upload for the whole batch
+        if (!logoTimer)
+          logoTimer = setTimeout(() => {
+            logoTimer = 0;
+            drawSigns();
+            requestRender();
+          }, 250) as unknown as number;
       };
       img.src = src;
     }

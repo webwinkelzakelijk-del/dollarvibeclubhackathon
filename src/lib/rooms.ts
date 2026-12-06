@@ -9,6 +9,15 @@ import { artHashOf, artUrls, ensureArtHashes, warmThumbs } from "./art";
 import { MainframeSchema, ProfileSchema, type Mainframe, type Profile } from "./profile";
 import { PLAZA_CELLS } from "./room-template";
 import { sanitizeSvg, SvgRejected } from "./svg-sanitize";
+import { DEMO_BRAND_SLUGS } from "@/features/demo/brands";
+
+/** C-9: the fictional demo brands (src/features/demo) are seeded lazily and can be hidden (env flag / admin toggle). */
+async function demoState(): Promise<{ hidden: boolean }> {
+  const m = await import("@/features/demo/brands-seed");
+  await m.ensureDemoBrands();
+  return { hidden: await m.demoBrandsHidden() };
+}
+const isFictionalDemo = (r: { slug: string; isSeed: boolean }) => r.isSeed && DEMO_BRAND_SLUGS.has(r.slug);
 
 /**
  * CORE ROOM LIFECYCLE — every route (MCP, REST API, PNG upload, web) goes through here.
@@ -157,13 +166,20 @@ const NEIGHBOURS = [
   [0, -1],
 ] as const;
 
-/** Open cells that share an edge with the plaza or with an already-placed room (brief p.4). */
-export async function openSlots(): Promise<[number, number][]> {
+/**
+ * Open cells that share an edge with the plaza or with an already-placed room (brief p.4).
+ * C-9: while the fictional demo brands are hidden they neither block nor anchor cells (the visible city decides);
+ * the demo seeder passes includeHiddenDemo so it always grows from every placed room.
+ */
+export async function openSlots(opts: { includeHiddenDemo?: boolean } = {}): Promise<[number, number][]> {
   const db = await getDb();
-  const placed = await db
-    .select({ x: schema.rooms.gridX, y: schema.rooms.gridY })
-    .from(schema.rooms)
-    .where(isNotNull(schema.rooms.gridX));
+  const hideDemo = !opts.includeHiddenDemo && (await import("@/features/demo/brands-seed").then((m) => m.demoBrandsHidden()));
+  const placed = (
+    await db
+      .select({ x: schema.rooms.gridX, y: schema.rooms.gridY, slug: schema.rooms.slug, isSeed: schema.rooms.isSeed })
+      .from(schema.rooms)
+      .where(isNotNull(schema.rooms.gridX))
+  ).filter((p) => !(hideDemo && isFictionalDemo(p)));
   const occupied = new Set<string>(PLAZA_CELLS.map(([x, y]) => key(x, y)));
   for (const p of placed) occupied.add(key(p.x!, p.y!));
   const anchors: [number, number][] = [...PLAZA_CELLS.map(([x, y]) => [x, y] as [number, number]), ...placed.map((p) => [p.x!, p.y!] as [number, number])];
@@ -256,10 +272,13 @@ export type LiveRoom = {
   netVotes: number;
   placedAt: string | null;
   isSeed: boolean;
+  /** C-9: a FICTIONAL demo business (not one of the brief's ten): label it "DEMO" wherever the room is shown. */
+  isDemo?: boolean;
 };
 
 export async function listLiveRooms(): Promise<LiveRoom[]> {
   const db = await getDb();
+  const demo = await demoState();
   await ensureArtHashes();
   // Never select the art bytes here — the map only needs URLs (perf).
   const v = schema.roomVersions;
@@ -270,7 +289,12 @@ export async function listLiveRooms(): Promise<LiveRoom[]> {
     })
     .from(schema.rooms)
     .innerJoin(v, eq(v.id, schema.rooms.approvedVersionId))
-    .where(isNotNull(schema.rooms.gridX));
+    .where(isNotNull(schema.rooms.gridX))
+    .then((all) => {
+      // hidden: drop the fictional demo rooms; shown: a member room placed on a demo cell while hidden wins the cell
+      const taken = new Set(all.filter((r) => !isFictionalDemo(r.room)).map((r) => `${r.room.gridX},${r.room.gridY}`));
+      return all.filter((r) => !isFictionalDemo(r.room) || (!demo.hidden && !taken.has(`${r.room.gridX},${r.room.gridY}`)));
+    });
   const ids = rows.map((r) => r.room.id);
   const tallies = ids.length
     ? await db
@@ -294,6 +318,7 @@ export async function listLiveRooms(): Promise<LiveRoom[]> {
     netVotes: net.get(room.id) ?? 0,
     placedAt: room.placedAt?.toISOString() ?? null,
     isSeed: room.isSeed,
+    isDemo: isFictionalDemo(room),
   }));
 }
 

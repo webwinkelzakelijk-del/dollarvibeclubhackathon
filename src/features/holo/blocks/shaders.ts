@@ -15,6 +15,7 @@ export const BLOCK_VERT = /* glsl */ `
 attribute vec4 aState;
 attribute vec4 aMeta;
 attribute vec3 aBrand;     // brand primary colour (accent stripe)
+attribute float aGhost;    // x-ray 0..1: this block stands in front of another brand
 uniform float uTime;
 uniform float uCutIdx;     // C-3 room cut: instance index (-1 none)
 uniform float uReveal;     // map entry reveal 0..1: brands build last (0.6 .. 0.95, staggered)
@@ -31,7 +32,9 @@ varying float vFocus;
 varying float vCut;
 varying float vWorldY;
 varying vec3 vBrand;
+varying float vGhost;
 void main() {
+  vGhost = aGhost;
   vec3 size = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
   vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
   // hover lift (+ a slow idle bob on the hub and the mainframe pillar)
@@ -84,6 +87,7 @@ varying float vFocus;
 varying float vCut;
 varying float vWorldY;
 varying vec3 vBrand;
+varying float vGhost;
 
 void main() {
   float hover = vState.x;
@@ -198,6 +202,13 @@ void main() {
 
   col = mix(col, uActive * 1.1, cutLine);
   alpha = max(alpha, cutLine);
+
+  // x-ray: a block in front of another brand keeps only its edges (and writes no depth where it is see-through)
+  if (vGhost > 0.01) {
+    if (edge < 0.25 && vGhost > 0.5) discard;
+    col = mix(col, edgeCol * edge * 0.8, vGhost);
+    alpha = mix(alpha, edge * 0.45, vGhost);
+  }
 
   // filters / search: everything else dims
   col *= mix(1.0, 0.22, dim);

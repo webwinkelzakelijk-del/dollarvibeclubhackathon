@@ -70,65 +70,136 @@ export function buildingStyle(slug: string, gold: boolean, cell: number): { w: n
 }
 
 /* ------------------------------------------------------------------------------------------------------------
- * C-2 BRAND LAYOUT: the brands are spread over a zigzag ring around the Tribe Center, grouped by category (each
- * category's brands side by side, so its district plate sits outward of them), every brand on its own grid plot
- * with at least one empty plot to any other brand and to the plaza. Neighbours alternate between an inner and an
- * outer radius, so at mid zoom their names sit at different heights on screen and never collide. Pure +
- * deterministic for a room list; the server's grid cell (room.x, room.y) only breaks ties.
+ * C-2 BRAND LAYOUT (brief p.4: one contiguous cluster growing out from the plaza). The rooms fill the rings of
+ * plots around the 2x2 Tribe Center plaza from the inside out, so every room shares an edge with the plaza or with
+ * another room. Categories are SECTORS of that cluster: rooms are ordered by category and laid out by angle around
+ * the plaza, so each category owns one direction (gently tinted ground + a sector label outside the cluster).
+ * Pure + deterministic for a room list.
  * ------------------------------------------------------------------------------------------------------------ */
 export type LayoutRoom = { slug: string; x: number; y: number; profile: { category: string } };
 export type BrandSlot = { slug: string; gx: number; gy: number; x: number; z: number };
+export type Sector = { category: string; a0: number; a1: number; count: number; slugs: string[] };
 
-/** ring radii in cells (150 m / 200 m on the 40 m map grid) */
-const R_IN = 3.75;
-const R_OUT = 5;
-let lastLayout: { key: string; cell: number; map: Map<string, BrandSlot> } | null = null;
+let lastLayout: { key: string; cell: number; map: Map<string, BrandSlot>; sectors: Sector[]; rings: number } | null = null;
 
-export function brandLayout(rooms: readonly LayoutRoom[], cell = 40): Map<string, BrandSlot> {
-  const key = rooms.map((r) => `${r.slug}:${r.profile.category}`).sort().join("|");
-  if (lastLayout && lastLayout.key === key && lastLayout.cell === cell) return lastLayout.map;
+/** cells of ring k (Chebyshev distance k from the plaza block [0,1]^2), corners flagged */
+function ringCells(k: number): { gx: number; gy: number; corner: boolean }[] {
+  const out: { gx: number; gy: number; corner: boolean }[] = [];
+  for (let gy = -k; gy <= 1 + k; gy++)
+    for (let gx = -k; gx <= 1 + k; gx++) {
+      const edgeX = gx === -k || gx === 1 + k;
+      const edgeY = gy === -k || gy === 1 + k;
+      if (edgeX || edgeY) out.push({ gx, gy, corner: edgeX && edgeY });
+    }
+  return out;
+}
+const angleOf = (gx: number, gy: number) => Math.atan2(gy - 0.5, gx - 0.5);
+/** angle measured from north (-z), clockwise, 0..2pi: sector order starts at the top of the screen */
+const fromNorth = (a: number) => {
+  let t = a + Math.PI / 2;
+  while (t < 0) t += Math.PI * 2;
+  while (t >= Math.PI * 2) t -= Math.PI * 2;
+  return t;
+};
+
+function compute(rooms: readonly LayoutRoom[], cell: number) {
   const sorted = [...rooms].sort((a, b) => {
     const ca = a.profile.category.trim().toLowerCase();
     const cb = b.profile.category.trim().toLowerCase();
     return ca < cb ? -1 : ca > cb ? 1 : a.y - b.y || a.x - b.x || (a.slug < b.slug ? -1 : 1);
   });
   const n = sorted.length;
-  // the ring grows with the brand count (about 100 m of ring per brand)
-  const grow = Math.max(1, (n * 2.5) / (2 * Math.PI) / R_IN);
-  const used: [number, number][] = [];
-  const free = (gx: number, gy: number) => {
-    if (gx >= -1 && gx <= 2 && gy >= -1 && gy <= 2) return false; // plaza + its ring
-    for (const [ux, uy] of used) if (Math.max(Math.abs(ux - gx), Math.abs(uy - gy)) < 2) return false;
-    return true;
-  };
-  const out = new Map<string, BrandSlot>();
+  // pick the plots: full inner rings, then the open edge cells of the next ring (corners last: they only touch
+  // their ring neighbours), spread evenly around it
+  const cells: { gx: number; gy: number }[] = [];
+  let k = 1;
+  while (cells.length < n) {
+    const ring = ringCells(k);
+    const need = n - cells.length;
+    if (need >= ring.length) cells.push(...ring);
+    else {
+      const edges = ring.filter((c) => !c.corner).sort((p, q) => fromNorth(angleOf(p.gx, p.gy)) - fromNorth(angleOf(q.gx, q.gy)));
+      const corners = ring.filter((c) => c.corner);
+      if (need <= edges.length) for (let i = 0; i < need; i++) cells.push(edges[Math.floor((i * edges.length) / need)]);
+      else cells.push(...edges, ...corners.slice(0, need - edges.length));
+    }
+    k++;
+  }
+  const rings = k - 1;
+  // assign by angle: category order = clockwise from north, so each category gets one contiguous direction
+  cells.sort((p, q) => fromNorth(angleOf(p.gx, p.gy)) - fromNorth(angleOf(q.gx, q.gy)) || Math.max(Math.abs(p.gx - 0.5), Math.abs(p.gy - 0.5)) - Math.max(Math.abs(q.gx - 0.5), Math.abs(q.gy - 0.5)));
+  const map = new Map<string, BrandSlot>();
+  const sectors: Sector[] = [];
   sorted.forEach((r, i) => {
-    const a = -Math.PI / 2 + (i / Math.max(1, n)) * Math.PI * 2;
-    const R = (i % 2 === 0 ? R_IN : R_OUT) * grow * cell;
-    const tx = Math.cos(a) * R;
-    const tz = Math.sin(a) * R;
-    const cx = Math.round(tx / cell + 0.5);
-    const cy = Math.round(tz / cell + 0.5);
-    let best: [number, number] | null = null;
-    let bd = Infinity;
-    for (let rad = 0; rad < 12 && !best; rad++)
-      for (let dy = -rad; dy <= rad; dy++)
-        for (let dx = -rad; dx <= rad; dx++) {
-          if (Math.max(Math.abs(dx), Math.abs(dy)) !== rad) continue;
-          const gx = cx + dx;
-          const gy = cy + dy;
-          if (!free(gx, gy)) continue;
-          const d = ((gx - 0.5) * cell - tx) ** 2 + ((gy - 0.5) * cell - tz) ** 2;
-          if (d < bd) {
-            bd = d;
-            best = [gx, gy];
-          }
-        }
-    const [gx, gy] = best ?? [cx, cy];
-    used.push([gx, gy]);
-    out.set(r.slug, { slug: r.slug, gx, gy, x: (gx - 0.5) * cell, z: (gy - 0.5) * cell });
+    const c = cells[i];
+    map.set(r.slug, { slug: r.slug, gx: c.gx, gy: c.gy, x: (c.gx - 0.5) * cell, z: (c.gy - 0.5) * cell });
+    const cat = r.profile.category.trim() || "Other";
+    const a = fromNorth(angleOf(c.gx, c.gy));
+    const last = sectors[sectors.length - 1];
+    if (last && last.category.toLowerCase() === cat.toLowerCase()) {
+      last.a1 = a;
+      last.count++;
+      last.slugs.push(r.slug);
+    } else sectors.push({ category: cat, a0: a, a1: a, count: 1, slugs: [r.slug] });
   });
-  lastLayout = { key, cell, map: out };
+  // many categories: merge neighbouring sectors (smallest pair first) down to MAX_SECTORS; the label keeps the
+  // biggest category's name + how many more ("WEB DESIGN +2")
+  type Acc = Sector & { names: { c: string; n: number }[] };
+  const acc: Acc[] = sectors.map((x) => ({ ...x, names: [{ c: x.category, n: x.count }] }));
+  while (acc.length > MAX_SECTORS) {
+    let bi = 0;
+    let bn = Infinity;
+    for (let i = 0; i < acc.length - 1; i++) {
+      const c = acc[i].count + acc[i + 1].count;
+      if (c < bn) {
+        bn = c;
+        bi = i;
+      }
+    }
+    const a = acc[bi];
+    const b = acc[bi + 1];
+    acc.splice(bi, 2, { category: "", a0: a.a0, a1: b.a1, count: a.count + b.count, slugs: [...a.slugs, ...b.slugs], names: [...a.names, ...b.names] });
+  }
+  const merged: Sector[] = acc.map((x) => {
+    const top = [...x.names].sort((p, q) => q.n - p.n)[0];
+    return { category: x.names.length > 1 ? `${top.c} +${x.names.length - 1}` : top.c, a0: x.a0, a1: x.a1, count: x.count, slugs: x.slugs };
+  });
+  return { map, sectors: merged, rings };
+}
+/** at most this many category sectors around the cluster (more categories merge with their neighbours) */
+const MAX_SECTORS = 8;
+
+function cached(rooms: readonly LayoutRoom[], cell: number) {
+  const key = rooms.map((r) => `${r.slug}:${r.profile.category}`).sort().join("|");
+  if (!lastLayout || lastLayout.key !== key || lastLayout.cell !== cell) lastLayout = { key, cell, ...compute(rooms, cell) };
+  return lastLayout;
+}
+
+export function brandLayout(rooms: readonly LayoutRoom[], cell = 40): Map<string, BrandSlot> {
+  return cached(rooms, cell).map;
+}
+
+/** category sectors of the cluster (angles clockwise from north, radians) + how many plot rings the cluster uses */
+export function brandSectors(rooms: readonly LayoutRoom[], cell = 40): { sectors: Sector[]; rings: number } {
+  const c = cached(rooms, cell);
+  return { sectors: c.sectors, rings: c.rings };
+}
+
+/** sector boundaries (clockwise from north, radians): [start, end, mid] per sector; start may be < 0 */
+export function sectorBounds(sectors: readonly Sector[]): { start: number; end: number; mid: number }[] {
+  const n = sectors.length;
+  if (!n) return [];
+  if (n === 1) return [{ start: 0, end: Math.PI * 2, mid: (sectors[0].a0 + sectors[0].a1) / 2 }];
+  const out: { start: number; end: number; mid: number }[] = [];
+  for (let i = 0; i < n; i++) {
+    const prev = sectors[(i - 1 + n) % n];
+    const next = sectors[(i + 1) % n];
+    const prevEnd = i === 0 ? prev.a1 - Math.PI * 2 : prev.a1;
+    const nextStart = i === n - 1 ? next.a0 + Math.PI * 2 : next.a0;
+    const start = (prevEnd + sectors[i].a0) / 2;
+    const end = (sectors[i].a1 + nextStart) / 2;
+    out.push({ start, end, mid: (start + end) / 2 });
+  }
   return out;
 }
 
@@ -156,8 +227,11 @@ export function buildingBox(
   return { x: p.x, z: p.z, w: st.w, d: st.d, h, top: h + (st.crown ? CROWN_H * cell : 0) };
 }
 
-/** C-2: the Tribe Center hub box (metres) at the map's cell size; top includes its crown tier */
+/** the Tribe Center ARCH, in cells: span (outer width), pillar width, height, lintel thickness, depth */
+export const ARCH = { span: 1.5, pillar: 0.26, h: 1.0, lintel: 0.24, depth: 0.32 } as const;
+
+/** C-2: the Tribe Center arch's bounding box (metres) at the map's cell size (two pillars + lintel, open in the middle) */
 export function hubBox(cell = 40) {
-  const h = HUB_H * cell;
-  return { x: 0, z: 0, w: HUB_FOOT * cell, d: HUB_FOOT * cell, h, top: h * 1.35 };
+  const h = ARCH.h * cell;
+  return { x: 0, z: 0, w: ARCH.span * cell, d: ARCH.depth * cell, h, top: h, pillar: ARCH.pillar * cell, lintel: ARCH.lintel * cell };
 }
