@@ -19,6 +19,7 @@ import { BlocksOverlay } from "@/features/holo/blocks/BlocksOverlay";
 import type { BlocksHandle } from "@/features/holo/blocks/types";
 import { prefersReducedMotion } from "@/features/holo/tokens";
 import { holoSound, useHoloSound } from "@/features/holo/ui/sound";
+import { HoloWorldProvider, useHoloWorldApi, useProfileExtensions, useWorldEventHub } from "@/features/holo-profile";
 import "../world.css";
 import "./holo-world.css";
 
@@ -82,6 +83,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
   const [viewer, setViewer] = useState<Viewer | undefined>(undefined);
   const [highlighted, setHighlighted] = useState<string[] | null>(null);
   const sound = useHoloSound();
+  const worldHub = useWorldEventHub(); // C-9: fans the ONE EventSource out to profile plugins
 
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -539,6 +541,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
       } catch {
         return;
       }
+      worldHub.emit(evt); // C-9: profile plugins (launch countdown, guestbook, chat, ...) listen through useWorld()
       if (evt.type === "room.placed") void onPlaced(typeof evt.payload.slug === "string" ? evt.payload.slug : undefined);
       // C-9: e.g. an admin hid/showed the fictional demo brands: reload the room list (no toast)
       else if (evt.type === "world.refresh") void fetchWorld().then((fresh) => fresh && setAll(fresh));
@@ -553,7 +556,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
       else if (evt.type === "toast" && typeof evt.payload.text === "string") toast(evt.payload.text, { tone: TONES[String(evt.payload.tone)] ?? "plain" });
     });
     return () => es?.close();
-  }, [applyNet, fetchWorld, onPlaced, setAll, toast]);
+  }, [applyNet, fetchWorld, onPlaced, setAll, toast, worldHub]);
   useEffect(() => {
     fetch("/api/auth/me", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : { user: null }))
@@ -610,6 +613,30 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
     }
     return out;
   }, [rooms, engine, vpSize, overlayTick]);
+
+  /* ------------------------------ C-9: plugin profile tabs + actions (useWorld) ------------------------------ */
+  const worldApi = useHoloWorldApi({
+    rooms,
+    viewer,
+    enteredSlug: roomView,
+    profileSlug: profile?.slug ?? null,
+    hub: worldHub,
+    enterRoom: (slug) => void enterRoom(slug),
+    exitRoom: () => void exitRoom(),
+    openProfile: (slug, tab) => openProfile(slug, tab ?? null, null),
+    closeProfile,
+    toast,
+    highlight: setHighlighted,
+    refresh: async () => {
+      const fresh = await fetchWorld();
+      if (fresh) setAll(fresh);
+    },
+    flyToCell: (x, y) => {
+      const m = mapRef.current;
+      if (m) void m.camera3.flyTo(m.cellToWorld(x, y), { distance: FLY_DIST, ms: 1000 });
+    },
+  });
+  const profileExtensions = useProfileExtensions(ready || !!profile);
 
   /* ------------------------------------------------ render ------------------------------------------------ */
   if (failed)
@@ -690,7 +717,8 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
       {entry === "howto" && <HowTo onEnter={howtoDone} />}
 
       {profileRoom && (
-        <ProfilePanel
+        <HoloWorldProvider api={worldApi}>
+          <ProfilePanel
           key={profileRoom.slug}
           room={profileRoom}
           origin={profile?.origin ?? null}
@@ -700,8 +728,9 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
           onClose={closeProfile}
           onToast={(t) => toast(t)}
           onVoted={(slug, net) => applyNet((r) => r.slug === slug, net)}
-          extensions={[]}
+          extensions={profileExtensions}
         />
+        </HoloWorldProvider>
       )}
     </div>
   );
