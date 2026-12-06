@@ -3,7 +3,7 @@
  *
  *   import { mountDayNight } from "@/features/holo/daynight";
  *   const dn = mountDayNight(map, { tier, reducedMotion });   // after createHoloMap (+ clouds, if any)
- *   dn.setMode("day" | "dusk" | "night" | "auto"); dn.setCycle(true); dn.setHour(17.25);
+ *   dn.setMode("day" | "dusk" | "night" | "auto"); dn.setCycle(true); dn.setHour(17.25);   (default: night)
  *   dn.setTier(t) next to map.setTier; dn.dispose() on unmount. HUD: <DayNightToggle dn={dn} /> (./DayNightToggle).
  *
  * One clock (hour 0..24) drives everything through UNIFORMS only (map/shaders.ts shared block): sun direction +
@@ -104,7 +104,8 @@ function readStart(o: DayNightOptions): { mode: DayMode; cycle: boolean; hour: n
     const s = JSON.parse(window.localStorage.getItem(KEY) || "null") as { mode?: DayMode; cycle?: boolean } | null;
     if (s && (s.mode === "day" || s.mode === "dusk" || s.mode === "night" || s.mode === "auto")) return { mode: s.mode, cycle: !!s.cycle, hour: null };
   } catch {}
-  return { mode: "auto", cycle: false, hour: null };
+  // default: NIGHT (the signature look); DAY / DUSK / AUTO / CYCLE are one tap away in the HUD
+  return { mode: "night", cycle: false, hour: null };
 }
 
 export function mountDayNight(map: DayNightMap, o: DayNightOptions): DayNightHandle {
@@ -225,6 +226,9 @@ export function mountDayNight(map: DayNightMap, o: DayNightOptions): DayNightHan
   };
   let W = 1;
   let H = 1;
+  let holeX = -1;
+  let holeY = -1;
+  const rootStyle = document.documentElement.style;
   const offFrame = map.onFrame(() => {
     const cam = map.camera() as THREE.PerspectiveCamera;
     const canvas = (map as unknown as { renderer?: THREE.WebGLRenderer }).renderer?.domElement;
@@ -247,6 +251,19 @@ export function mountDayNight(map: DayNightMap, o: DayNightOptions): DayNightHan
     const camY = e[13];
     const fy = -e[9];
     fu.uHazeD.value = Math.max(300, (fy < -0.05 ? camY / -fy : camY * 3) * 2.5);
+    // far views (above the clouds) get much less sun haze: no warm wash over the whole slab / cloud layer
+    (fu.uHaze.value as THREE.Vector4).w = look.hazeK * (1 - 0.65 * THREE.MathUtils.smoothstep(camY, 1300, 2800));
+    // a hole in the DOM vignette (.city-vignette) where the sun / moon sits, so the disc is never dimmed
+    const lx = sA >= mA ? sunNdc.x : moonNdc.x;
+    const ly = sA >= mA ? sunNdc.y : moonNdc.y;
+    const hx = Math.round((lx * 0.5 + 0.5) * W);
+    const hy = Math.round((0.5 - ly * 0.5) * H);
+    if (hx !== holeX || hy !== holeY) {
+      holeX = hx;
+      holeY = hy;
+      rootStyle.setProperty("--dn-sun-x", `${hx}px`);
+      rootStyle.setProperty("--dn-sun-y", `${hy}px`);
+    }
     const gradeOn = look.hazeK > 0.002 || look.exposure !== 1 || look.grade.r !== 1 || look.grade.g !== 1 || look.grade.b !== 1;
     flare.enabled = sA > 0.002 || mA > 0.002 || gradeOn;
     skyU.uSun.value.copy(sunNdc);
@@ -393,6 +410,8 @@ export function mountDayNight(map: DayNightMap, o: DayNightOptions): DayNightHan
       shared.uFogColor.value.set(CITY_HEX.void);
       shared.uRoomTint?.value.setRGB(1, 1, 1);
       delete document.documentElement.dataset.holoTime;
+      rootStyle.removeProperty("--dn-sun-x");
+      rootStyle.removeProperty("--dn-sun-y");
       listeners.clear();
     },
   };

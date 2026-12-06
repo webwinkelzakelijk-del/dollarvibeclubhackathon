@@ -302,7 +302,7 @@ void main() {
   col += uActive * crest * (rim * 0.9 + 0.12);
   // C-10 day: Shadows buildings under the sun (lit / shade faces, roofs lighter, facade grid as darker lines)
   if (uDayLight.x > 0.001) {
-    vec3 alb = uDayBody * (0.88 + 0.24 * vSeed) * (1.0 + isTop * 0.3) * (1.0 - line * 0.28 - vEdge * 0.2);
+    vec3 alb = uDayBody * (0.9 + 0.14 * vSeed) * (1.0 + isTop * 0.12) * (1.0 - line * 0.14 - vEdge * 0.3);
     vec3 dayc = holoSunlit(alb, n) * (0.9 + 0.1 * g01) * (0.72 + 0.28 * smoothstep(0.0, 7.0, y));
     dayc = mix(dayc, uFogColor, fres * 0.22 * (1.0 - isTop)); // glass catches the pale sky at grazing angles
     dayc += uOutline * rim * (0.03 + 0.06 * uDetail) + winCol * win * 0.38 * uGain + uActive * crest * (rim * 0.9 + 0.12);

@@ -129,6 +129,8 @@ float holoRise(float p) { float q = 1.0 - p; return 1.0 - q * q * q; }
 float holoAtmos(vec3 wp) {
   float r = length(wp.xz - uFocus.xz) / max(uViewR, 1.0);
   float vig = 1.0 - smoothstep(0.22, 1.05, r);
+  // C-10 day: clear air near the camera (a light edge falloff only); the distance fog keeps the horizon haze
+  vig = mix(vig, 1.0 - 0.3 * smoothstep(0.7, 1.5, r), uDayLight.x);
   float edge = 1.0 - step(uWorldR + 0.5, max(abs(wp.x), abs(wp.z))); // C-2: crisp slab rim, no edge fade
   float fd = distance(cameraPosition, wp);
   float fog = 1.0 - smoothstep(uFogNear, uFogFar, fd);
@@ -287,7 +289,7 @@ void main() {
   if (vSkirt > 0.001) col = uDeep * 0.35 + uGlow * 0.08 * (1.0 - vSkirt) * flash;
 
   // C-8: very soft drifting cloud shadows (off until the clouds mount; tiers 2+)
-  col *= 1.0 - holoCloudShadow(vWorld.xz) * (1.0 - water * 0.5);
+  col *= 1.0 - holoCloudShadow(vWorld.xz) * (1.0 - water * 0.5) * (1.0 - 0.45 * uDayLight.x); // C-10: softer by day
   col *= smoothstep(0.0, 0.55, vProg);
   float a = holoAtmos(vWorld);
   gl_FragColor = vec4(mix(uFogColor, col, a), 1.0);
