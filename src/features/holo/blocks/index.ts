@@ -172,6 +172,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       uTime: time,
       uGain: gain,
       uReveal: reveal,
+      uDayLight: dn.uDayLight ?? { value: new THREE.Vector4(0, 0, 1, 1) },
     },
   });
   // rooftop signs: logo + brand name in Signs gold on a dark plate (one atlas, one instanced mesh)
@@ -200,7 +201,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     },
   });
 
-  const districts = createDistricts(labelMat.uniforms.uFocusDist);
+  const districts = createDistricts(labelMat.uniforms.uFocusDist, labelMat.uniforms.uDayLight);
   const streams = createStreams(() => cap, time, gain, reveal);
   let streamOf = new Map<string, StreamKind>();
   root.add(districts.mesh);

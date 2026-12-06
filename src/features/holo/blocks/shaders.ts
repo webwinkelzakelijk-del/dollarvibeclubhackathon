@@ -161,7 +161,8 @@ void main() {
   // C-10 day: brand towers read as darker lit glass in the pale city; edges, gold and the brand stripe keep their light
   if (uDayLight.x > 0.001 && kind < 1.5) {
     vec3 alb = uDayBody * (kind > 0.5 ? 0.8 : 0.55) * (1.0 + isTop * 0.25) * (1.0 - grid * 0.25);
-    vec3 dayc = dnSunlit(alb, n) + lines * uGain * 0.9 + uGold * gold * 0.03 + uActive * hover * 0.06;
+    vec3 dayc = dnSunlit(alb, n) * (0.75 + 0.25 * smoothstep(0.0, 8.0, y)) + lines * uGain * 0.9 + uGold * gold * 0.03 + uActive * hover * 0.06;
+    dayc += uAmbCol * fres * 0.12 * isSide; // sky sheen on the glass
     dayc = mix(dayc, vBrand * (0.75 + 0.25 * uGain), stripe * 0.95);
     col = mix(col, dayc, uDayLight.x);
     alpha = mix(alpha, max(alpha, 0.93), uDayLight.x);
@@ -367,6 +368,7 @@ export const LABEL_FRAG = /* glsl */ `
 uniform sampler2D uMap;
 uniform float uGain;
 uniform float uTime;
+uniform vec4 uDayLight; // C-10: x = day -> the cream / gold names turn into dark ink on the pale city
 varying vec2 vUv;
 varying float vA;
 void main() {
@@ -374,7 +376,8 @@ void main() {
   vec4 t = texture2D(uMap, vUv);
   float a = t.a * vA;
   if (a < 0.01) discard;
-  gl_FragColor = vec4(t.rgb * (0.8 + 0.2 * uGain), a);
+  vec3 c = t.rgb * (0.8 + 0.2 * uGain);
+  gl_FragColor = vec4(mix(c, t.rgb * 0.05, uDayLight.x), a);
 }
 `;
 

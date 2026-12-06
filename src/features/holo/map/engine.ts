@@ -13,6 +13,7 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import type { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
+import type { Pass } from "three/examples/jsm/postprocessing/Pass.js";
 import { createKineticPass } from "./kinetic";
 import type { LiveRoom } from "@/lib/rooms";
 import type { HoloCameraState, HoloMap, HoloMapOptions, P3, Tier } from "@/components/world/holo/contract";
@@ -60,6 +61,12 @@ export type HoloMapExtra = Omit<HoloMap, "reveal"> & {
   setGroundReflection: (tex: THREE.Texture | null, matrix: THREE.Matrix4 | null, strength: number) => void;
   /** the terrain mesh (e.g. to hide it from a mirror pass) */
   terrain: THREE.Mesh;
+  /**
+   * C-10: add a post pass after the bloom (before the kinetic pass + output), kept across tier changes. Tiers 0-1 have
+   * no composer: the pass is simply not used there. While any pass is added the composer targets carry a scene
+   * DepthTexture (readBuffer.depthTexture inside Pass.render). Returns the remover.
+   */
+  addPostPass: (pass: Pass) => () => void;
   district: District;
 };
 
@@ -292,6 +299,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
   let composer: EffectComposer | null = null;
   let bloom: UnrealBloomPass | null = null;
   let kineticPass: ShaderPass | null = null;
+  const extraPasses: Pass[] = [];
   let flyW = 0;
   // RGB kinetic state: velocity-driven strength + GSAP pulses (transitions)
   const kin = { v: 0, pulse: 0, prad: 0, dirX: 1, dirY: 0, radial: 0, px: 0, pz: 0, pl: 0, k: 0 };
@@ -303,7 +311,11 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     composer = null;
     bloom = null;
     if (!cfg.bloom) return;
-    const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: cfg.msaa ? 4 : 0 });
+    const rt = new THREE.WebGLRenderTarget(1, 1, {
+      type: THREE.HalfFloatType,
+      samples: cfg.msaa ? 4 : 0,
+      depthTexture: extraPasses.length ? new THREE.DepthTexture(1, 1) : null,
+    });
     composer = new EffectComposer(renderer, rt);
     composer.addPass(new RenderPass(scene, cam.cam));
     bloom = new UnrealBloomPass(new THREE.Vector2(W, H), 0.7, 0.5, 0.18);
@@ -315,6 +327,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     );
     hp.needsUpdate = true;
     composer.addPass(bloom);
+    for (const p of extraPasses) composer.addPass(p); // C-10 sun flare / grade
     if (kineticOn()) {
       kineticPass = createKineticPass();
       kineticPass.uniforms.uOctaves.value = tier >= 3 ? 2 : 1;
@@ -625,6 +638,12 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
       bloom.strength = (0.22 + 0.48 * far) * (1 - 0.7 * flyW);
       bloom.radius = 0.3 + 0.2 * far;
       bloom.threshold = 0.32 - 0.14 * far;
+      // C-10: by day the lit city is bright on its own: only real emissives may bloom (no white blow-out)
+      const day = shared.uDayLight.value.x;
+      if (day > 0) {
+        bloom.strength *= 1 - 0.6 * day;
+        bloom.threshold += 0.5 * day;
+      }
     }
     roadMat.uniforms.uWidthScale.value = 0.38 + 0.62 * sstep(Math.log(200), Math.log(1400), Math.log(cam.cur.dist));
     terrainMat.uniforms.uDetail.value = 1 - sstep(Math.log(450), Math.log(1500), Math.log(cam.cur.dist));
@@ -1013,6 +1032,20 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
       requestRender();
     },
     terrain,
+    addPostPass: (p) => {
+      extraPasses.push(p);
+      setupPost();
+      setSize(W, H);
+      return () => {
+        const i = extraPasses.indexOf(p);
+        if (i < 0) return;
+        extraPasses.splice(i, 1);
+        if (!disposed) {
+          setupPost();
+          setSize(W, H);
+        }
+      };
+    },
     setFilter: (slugs) => {
       filter = slugs ? new Set(slugs) : null;
       drawMinimap();

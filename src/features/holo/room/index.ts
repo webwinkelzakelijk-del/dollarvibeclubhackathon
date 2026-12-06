@@ -256,6 +256,9 @@ export function withRoom<B extends RoomBlocks>(blocks: B, map: RoomMap, opts: Ro
         // toon light from the upper left of the iso view (and a little from the camera side)
         built.toon.uniforms.uL.value.set(0, 0.6, 0).addScaledVector(g.right, -0.55).addScaledVector(g.up, 0.45).addScaledVector(g.o, 0.35).normalize();
         if (map.timeUniform) built.glow.uniforms.uTime = built.screen.uniforms.uTime = map.timeUniform;
+        // C-10: the window light inside follows the time of day (the map's shared tint; 1,1,1 at night)
+        const roomTint = (map as { shared?: { uRoomTint?: THREE.IUniform } }).shared?.uRoomTint;
+        if (roomTint) built.toon.uniforms.uTint = roomTint;
         root.add(built.group);
         g.built = built;
       } catch (e) {

@@ -39,6 +39,8 @@ export type SharedUniforms = {
   /** C-10: albedos of the lit (day) model: slab ground, ordinary buildings */
   uDayGround: THREE.IUniform<THREE.Color>;
   uDayBody: THREE.IUniform<THREE.Color>;
+  /** C-10: soft window-light tint for room interiors (C-3 toon material multiplies by it; 1,1,1 = unchanged) */
+  uRoomTint: THREE.IUniform<THREE.Color>;
   /** C-8 cloud field (clouds/glsl.ts): noise texture, params (z = ground shadow strength, 0 = off), wind, slab */
   uCloudTex: THREE.IUniform<THREE.Texture | null>;
   uCloud: THREE.IUniform<THREE.Vector4>;
@@ -67,6 +69,7 @@ export function createSharedUniforms(): SharedUniforms {
     uAmbCol: { value: new THREE.Color(CITY_HEX.shadows) },
     uDayGround: { value: new THREE.Color(CITY_HEX.shadows) },
     uDayBody: { value: new THREE.Color(CITY_HEX.shadows) },
+    uRoomTint: { value: new THREE.Color(1, 1, 1) },
     uCloudTex: { value: null },
     uCloud: { value: new THREE.Vector4(1 / 2400, 0.5, 0, 1700) },
     uCloudWind: { value: new THREE.Vector4() },

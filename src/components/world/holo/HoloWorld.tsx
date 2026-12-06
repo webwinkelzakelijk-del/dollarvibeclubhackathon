@@ -19,6 +19,8 @@ import { Boot, HowTo, Hud, holoToast } from "./lanes-ui";
 import { BlocksOverlay } from "@/features/holo/blocks/BlocksOverlay";
 import type { BlocksHandle } from "@/features/holo/blocks/types";
 import type { BillboardsBlocks, BillboardsHandle, BillboardsMap } from "@/features/holo/billboards";
+import type { DayNightHandle, DayNightMap } from "@/features/holo/daynight";
+import { DayNightToggle } from "@/features/holo/daynight/DayNightToggle";
 import { prefersReducedMotion } from "@/features/holo/tokens";
 import { holoSound, useHoloSound } from "@/features/holo/ui/sound";
 import "../world.css";
@@ -100,6 +102,9 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
   const blocksRef = useRef<HostBlocks | null>(null);
   /** C-5 billboards + reflective streets */
   const bbRef = useRef<BillboardsHandle | null>(null);
+  /** C-10 day & night (time of day: sky, sun flare, light uniforms) */
+  const dnRef = useRef<DayNightHandle | null>(null);
+  const [dn, setDn] = useState<DayNightHandle | null>(null);
 
   /* ------------------------------------------------ toasts ------------------------------------------------ */
   const enterRoomRef = useRef<(slug: string) => void>(() => {});
@@ -296,6 +301,20 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
         } catch (e) {
           console.warn("[holo] billboards failed", e);
         }
+        // C-10: day & night (after the clouds: it drives their colours); sky + flare are its only draw calls
+        try {
+          const { mountDayNight } = await import("@/features/holo/daynight");
+          if (disposed) return;
+          const d = mountDayNight(map as unknown as DayNightMap, { tier: tierIdx(startTier), reducedMotion: prefersReducedMotion() });
+          dnRef.current = d;
+          setDn(d);
+          offs.push(() => {
+            d.dispose();
+            dnRef.current = null;
+          });
+        } catch (e) {
+          console.warn("[holo] day/night failed", e);
+        }
         // camera -> HUD (settled only, so React never renders per frame) + DOM anchors (every frame, no React)
         offs.push(
           map.onCamera((s) => {
@@ -325,6 +344,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
           ctx: { THREE: map.THREE, scene: map.scene, renderer: map.renderer, requestRender: map.requestRender, setAnimating: map.setAnimating },
           standins: STANDINS,
           clouds: () => cloudsRef.current,
+          daynight: () => dnRef.current,
           /** e2e: which building (slug, "__hub") or null is under a CSS-px screen point — the same pick a click uses */
           pick: (clientX: number, clientY: number) => {
             const r = canvas.getBoundingClientRect();
@@ -347,6 +367,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
               blocks.setTier?.(tierIdx(t));
               clouds.setTier(tierIdx(t));
               bbRef.current?.setTier(tierIdx(t));
+              dnRef.current?.setTier(tierIdx(t));
             },
           });
           offs.push(map.onDrawn((t, full) => gov.frame(t, full)), () => gov.dispose());
@@ -712,6 +733,9 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
           }}
         />
       )}
+
+      {/* C-10: DAY / DUSK / NIGHT / AUTO (+ cycle) */}
+      {entry === "map" && <DayNightToggle dn={dn} />}
 
       {/* H-3's DOM layer: hover chip, room-view HUD (Back to map), the room art in the hologram panel */}
       <BlocksOverlay
