@@ -312,11 +312,13 @@ void main() {
   vec3 wcol = uWater * (0.8 + 0.2 * smoothstep(0.6, 1.0, d.g)) + uGlow * sh * 0.035;
   col = mix(col, wcol, water);
 
-  // reveal tiles: per-tile tint, seams, landing flash
-  col *= 0.92 + vTileHash * 0.12;
+  // reveal tiles: per-tile tint, seams, landing flash (both calm down toward the district edge: no straight
+  // tile lines inside the soft edge fade)
+  float tileK = smoothstep(0.0, 0.6, holoEdge(vWorld));
+  col *= 1.0 + (vTileHash * 0.12 - 0.06) * tileK;
   float e = min(min(vLocal.x, 1.0 - vLocal.x), min(vLocal.y, 1.0 - vLocal.y)) * uTile;
   float efw = fwidth(e) * 1.5;
-  float seam = 1.0 - smoothstep(0.0, max(efw, 1.2), e);
+  float seam = (1.0 - smoothstep(0.0, max(efw, 1.2), e)) * max(tileK, 1.0 - vProg);
   col *= 1.0 - seam * 0.55;
   float flash = sin(vProg * 3.14159);
   col += uGlow * (seam * 0.6 + 0.04) * flash * flash;
@@ -326,12 +328,13 @@ void main() {
     float landM = 1.0 - water;
     vec3 alb = uDayGround * (1.0 - (grid * 0.16 + sub * 0.06 + line * 0.06 + seam * 0.25) * landM);
     alb = mix(alb, uDayGround * vec3(0.5, 0.56, 0.62), water);
-    alb *= 0.96 + vTileHash * 0.06;
+    alb *= 1.0 + (vTileHash * 0.06 - 0.03) * tileK;
     vec3 dayc = holoSunlit(alb, n) + uGlow * (d.b * d.b * 0.03 * uRoadGain + cur * 0.03 + sh * 0.02 * water + (seam * 0.6 + 0.04) * flash * flash);
     col = mix(col, dayc, uDayLight.x);
   }
 
-  // skirts (visible while tiles rise)
+  // skirts (visible while tiles rise). Landed: dropped, else they show through the alpha edge fade as bright bands
+  if (vSkirt > 0.001 && vProg > 0.999) discard;
   if (vSkirt > 0.001) col = uDeep * 0.35 + uGlow * 0.08 * (1.0 - vSkirt) * flash;
 
   // C-8: very soft drifting cloud shadows (off until the clouds mount; tiers 2+)
