@@ -29,11 +29,13 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", images: ["/api/og/world"] },
 };
 
+/**
+ * C-9 (a11y, WCAG 1.4.4): content pages can be pinch-zoomed. Only the world routes (/ and /p/<slug>) lock the
+ * page zoom, because the map handles pinch itself (see WORLD_VIEWPORT in those pages).
+ */
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
   themeColor: "#10151d",
 };
 

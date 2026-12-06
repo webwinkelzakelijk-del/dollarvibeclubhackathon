@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { World } from "@/components/world/World";
 import { engine3dHint, holoWorld, likelyDaylight, loadWorld, siteOrigin, worldBootScript } from "@/components/world/server";
 import { HoloWorld } from "@/components/world/holo/HoloWorld";
@@ -9,6 +9,9 @@ export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 /** Share links: rich previews for /p/<slug>. */
+/** The world canvas handles pinch/zoom itself: lock the page zoom here only (content pages stay zoomable). */
+export const viewport: Viewport = { width: "device-width", initialScale: 1, maximumScale: 1, userScalable: false, themeColor: "#10151d" };
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const room = (await listLiveRooms().catch(() => [])).find((r) => r.slug === slug);
