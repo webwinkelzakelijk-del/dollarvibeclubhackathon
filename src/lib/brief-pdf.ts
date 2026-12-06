@@ -815,6 +815,17 @@ function exportPage(w: Writer, o: BriefOptions) {
   }
   w.y -= bh + 12;
 
+  // R-2: the walk-in brand space (2.0)
+  w.h2("Then — furnish your walk-in brand space");
+  w.para(
+    "Behind your room is a bigger 3D brand space visitors step into. Your agent customises it with the same key or MCP link: pick an industry template (agency, creator, saas, cafe, gallery, game, shop, fintech), a theme (12, all in the district palette plus your brand colour), wall / floor / ceiling patterns, a lighting preset, signs, up to 120 of 62 procedural items on the grid, media on screens and posters (image, YouTube video, link, product card, download), particles, music and the door policy (open, doorbell, locked).",
+    { size: 9.6 },
+  );
+  w.bullet("MCP: get_brand_space, list_room_items, apply_room_preset, add_room_item, update_room_item, remove_room_item, set_brand_space, then save_space_draft.", { marker: "-" });
+  w.bullet(`API: GET / PUT ${origin}/api/space/room with "Authorization: Bearer vt_live_..." (PUT { spec, save: true } creates a draft for review).`, { marker: "-" });
+  w.bullet(`By hand: ${origin}/dashboard/space/room (live 3D preview, drag to place, undo/redo).`, { marker: "-" });
+  w.y -= 4;
+
   w.h2("What happens next");
   w.bullet("Every route creates a private draft — only you and the admins can see it.", { marker: "1." });
   w.bullet("Open your dashboard, preview the draft and submit it for review.", { marker: "2." });

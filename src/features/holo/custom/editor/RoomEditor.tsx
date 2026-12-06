@@ -91,7 +91,9 @@ export default function RoomEditor({ initial }: { initial: RoomEditorInitial }) 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const previewRef = useRef<Preview | null>(null);
   const specRef = useRef(spec);
-  specRef.current = spec;
+  useEffect(() => {
+    specRef.current = spec;
+  }, [spec]);
   const dragBase = useRef<BrandSpaceSpec | null>(null);
   const dragKind = useRef<string | null>(null);
   const firstSave = useRef(true);

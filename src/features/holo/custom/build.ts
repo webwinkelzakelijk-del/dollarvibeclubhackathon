@@ -269,7 +269,7 @@ function signPlanes(spec: BrandSpaceSpec, dims: { w: number; d: number; h: numbe
     const logo = s.kind === "logo" && (s.logoMedia || o.logo);
     const text = s.text || spec.name || o.name;
     const content: CellContent = { t: "sign", sign: { ...s, kind: logo ? "logo" : "text" }, text, logo: o.logo ?? null, brand: brandHex };
-    let cx = 0;
+    const cx = 0;
     let cy = 0;
     let cz = 0;
     let w = 0;
