@@ -160,7 +160,7 @@ function SaveBar({ extras, hasRoom, busy, msg, err, onSave }: { extras: Extras; 
           Live now: {extras.live.links.length} links · {extras.live.downloads.length} downloads · {extras.live.hours ? "hours" : "no hours"}. Visitors see changes after an admin approves them.
         </p>
         {msg && <p className="mt-1 text-[12.5px] text-[#72C6BD]" data-testid="links-msg">{msg}</p>}
-        {err && <p className="mt-1 text-[12.5px] text-[#F2C06B]" role="alert">{err}</p>}
+        {err && <p className="mt-1 text-[12.5px] text-[#F2C06B]" role="alert" data-testid="links-err">{err}</p>}
       </div>
       <div className="flex shrink-0 gap-2">
         <button type="button" className="ag-shelf-btn" disabled={busy || !hasRoom} onClick={() => onSave(false)}>Save draft</button>

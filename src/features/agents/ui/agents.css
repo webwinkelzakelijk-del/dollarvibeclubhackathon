@@ -412,7 +412,7 @@ select.ag-input {
 .ag-roomshelf {
   position: fixed;
   z-index: 42;
-  right: max(16px, env(safe-area-inset-right));
+  right: max(48px, env(safe-area-inset-right));
   bottom: max(150px, calc(env(safe-area-inset-bottom) + 130px));
   pointer-events: auto;
 }
