@@ -16,6 +16,7 @@ import * as THREE from "three";
 import type { LiveRoom } from "@/lib/rooms";
 import type { RoomApi, RoomFrame, RoomOptions, P3 } from "./types";
 import { RO_SHELL, buildShellGeometry, makeShellMaterial, makeVeil } from "./shell";
+import { buildRoom, specFor, type BuiltRoom } from "./kit/build";
 
 export type * from "./types";
 
@@ -34,6 +35,7 @@ export type RoomMap = {
     setInputLocked?: (locked: boolean) => void;
   };
   kineticPulse?: (strength?: number, duration?: number, radial?: number) => void;
+  timeUniform?: { value: number };
 };
 
 /** the subset of the blocks handle the room needs (C-2 adds w/d/h + setRoomCut; both feature-detected) */
@@ -44,6 +46,7 @@ export type RoomBlocks = {
   update: (rooms: LiveRoom[]) => void;
   setRoomCut?: (slug: string | null, cut: number) => void;
   focused?: string | null;
+  setTier?: (tier: 0 | 1 | 2 | 3 | 4) => void;
 };
 
 const FLY_MS = 1000;
@@ -98,7 +101,12 @@ type Geo = {
   name: string;
   artUrl: string;
   mf: { x: number; y: number; w: number; h: number };
+  /** the 3D toon room (null = the art diorama) */
+  built: BuiltRoom | null;
 };
+
+/** 3D toon rooms by default; ?room=art keeps the phase-1 art diorama */
+const want3d = () => typeof window === "undefined" || !/[?&]room=art\b/.test(window.location.search);
 
 export function withRoom<B extends RoomBlocks>(blocks: B, map: RoomMap, opts: RoomOptions): B & RoomApi {
   const cell = map.cellSize;
@@ -107,6 +115,9 @@ export function withRoom<B extends RoomBlocks>(blocks: B, map: RoomMap, opts: Ro
   const viewport = () => opts.viewport?.() ?? { width: window.innerWidth, height: window.innerHeight };
 
   const root = map.layer("room");
+  // a Group's renderOrder sorts everything under it (three's groupOrder): the room layer draws after every city
+  // layer (the map gives layers 2), whatever renderOrder their own meshes use (signs, labels)
+  root.renderOrder = 990;
   const veil = makeVeil();
   const shellMat = makeShellMaterial();
   const shell = new THREE.Mesh(new THREE.BufferGeometry(), shellMat);
@@ -131,6 +142,12 @@ export function withRoom<B extends RoomBlocks>(blocks: B, map: RoomMap, opts: Ro
   let openTimer = 0;
   let resolveOpen: (() => void) | null = null;
   let resolveClose: (() => void) | null = null;
+  let tier = opts.tier ?? 3;
+  // small orbit inside a 3D room (drag): yaw / pitch offsets from the iso pose, spring back on release
+  let yaw = 0;
+  let pitch = 0;
+  let yawTo = 0;
+  let pitchTo = 0;
 
   // scratch (zero per-frame allocations)
   const f = new THREE.Vector3();
@@ -177,7 +194,8 @@ export function withRoom<B extends RoomBlocks>(blocks: B, map: RoomMap, opts: Ro
     const k = (a * Math.SQRT2) / 512;
     // the art may rise to the canvas top: 256 px above the back corner = 256 k / sin(polar) world metres
     const artH = (256 * k) / Math.sin(ISO_POLAR);
-    const top = Math.max(artH * 0.6, Math.min(h - bottom, artH * 1.02));
+    const top3d = want3d();
+    const top = top3d ? (a / 10) * 6.0 : Math.max(artH * 0.6, Math.min(h - bottom, artH * 1.02));
     // iso heading: the nearest diagonal (45 + 90 n deg) to the visitor's current heading, so the turn is short
     const cam = map.camera();
     cam.getWorldDirection(f);
@@ -214,6 +232,7 @@ export function withRoom<B extends RoomBlocks>(blocks: B, map: RoomMap, opts: Ro
       name: room?.profile.name ?? i.name ?? slug,
       artUrl: room?.artUrl ?? "",
       mf: room?.mainframe ? { x: room.mainframe.x, y: room.mainframe.y, w: room.mainframe.w, h: room.mainframe.h } : { x: 330, y: 300, w: 80, h: 80 },
+      built: null,
     };
   }
 
@@ -227,6 +246,29 @@ export function withRoom<B extends RoomBlocks>(blocks: B, map: RoomMap, opts: Ro
     u.uBottom.value = g.bottom;
     u.uFloorH.value = g.top / 3;
     u.uBuild.value = 0;
+    if (want3d()) {
+      try {
+        const built = buildRoom(specFor(g.room, g.slug), tier);
+        built.group.position.copy(g.F);
+        built.group.rotation.y = g.H - Math.PI / 4;
+        built.group.scale.setScalar(g.a / 10);
+        built.group.updateMatrixWorld(true);
+        // toon light from the upper left of the iso view (and a little from the camera side)
+        built.toon.uniforms.uL.value.set(0, 0.6, 0).addScaledVector(g.right, -0.55).addScaledVector(g.up, 0.45).addScaledVector(g.o, 0.35).normalize();
+        if (map.timeUniform) built.glow.uniforms.uTime = built.screen.uniforms.uTime = map.timeUniform;
+        root.add(built.group);
+        g.built = built;
+      } catch (e) {
+        console.warn("[room] 3D room failed, art diorama instead", e);
+        g.built = null;
+      }
+    }
+  }
+  function dropBuilt(g: Geo | null) {
+    if (!g?.built) return;
+    root.remove(g.built.group);
+    g.built.dispose();
+    g.built = null;
   }
 
   /** half the visible height (world) at rest so the room fits the viewport (phones: fit the width) */
@@ -261,8 +303,8 @@ export function withRoom<B extends RoomBlocks>(blocks: B, map: RoomMap, opts: Ro
     T.copy(TL).lerp(g.C, w);
     // lift the room a little above the bottom HUD bar at rest
     T.addScaledVector(g.up, -SI * 0.07 * w);
-    const phi = lerp(phiL, ISO_POLAR, w);
-    const H = HL + angDiff(HL, g.H) * w;
+    const phi = lerp(phiL, ISO_POLAR + pitch, w);
+    const H = HL + angDiff(HL, g.H + yaw) * w;
     const fov = Math.exp(lerp(Math.log(fovL), Math.log(ISO_FOV), w));
     const S = Math.exp(lerp(Math.log(SL), Math.log(SI), w));
     const D = S / Math.tan(THREE.MathUtils.degToRad(fov) / 2);
@@ -338,7 +380,15 @@ export function withRoom<B extends RoomBlocks>(blocks: B, map: RoomMap, opts: Ro
     const veilA = smooth(seg(p, 0, 0.5));
     const cut = inOutCubic(seg(p, 0.02, 0.55));
     const build = outExpo(seg(p, 0.12, 0.72));
-    const art = smooth(seg(p, 0.7, 0.96));
+    const art = g.built ? 0 : smooth(seg(p, 0.7, 0.96));
+    if (g.built) {
+      const b3 = outExpo(seg(p, 0.28, 0.9));
+      g.built.toon.uniforms.uBuild.value = b3;
+      g.built.glow.uniforms.uBuild.value = b3;
+      g.built.edges.uniforms.uBuild.value = b3;
+      g.built.screen.uniforms.uBuild.value = b3;
+      g.built.group.visible = p > 0;
+    }
     const ui = smooth(seg(p, 0.86, 1));
     if (p > 0) poseCamera(g, w, ortho);
     else releaseCamera();
@@ -368,8 +418,17 @@ export function withRoom<B extends RoomBlocks>(blocks: B, map: RoomMap, opts: Ro
     if (p > 0) fillFrame(g);
   }
 
-  const offFrame = map.onFrame(() => {
+  const offFrame = map.onFrame((dt) => {
     if (!geo) return;
+    if (yaw !== yawTo || pitch !== pitchTo) {
+      const k = 1 - Math.exp(-(dragging ? 14 : 3.2) * dt);
+      yaw += (yawTo - yaw) * k;
+      pitch += (pitchTo - pitch) * k;
+      if (Math.abs(yaw - yawTo) < 1e-4 && Math.abs(pitch - pitchTo) < 1e-4) {
+        yaw = yawTo;
+        pitch = pitchTo;
+      }
+    }
     if (dir !== 0) {
       const t = now();
       if (t >= tFrom) {
@@ -388,14 +447,52 @@ export function withRoom<B extends RoomBlocks>(blocks: B, map: RoomMap, opts: Ro
       dir = 0;
       finishClose();
     }
+    if (geo && dir === 0) setAnim(yaw !== yawTo || pitch !== pitchTo);
   });
+
+  /* --------------------------------------------------------------- orbit (drag inside a 3D room) */
+  let dragging = false;
+  let dragX = 0;
+  let dragY = 0;
+  let yaw0 = 0;
+  let pitch0 = 0;
+  const canvas = opts.canvas ?? null;
+  const onDown = (e: PointerEvent) => {
+    if (!geo?.built || dir !== 0 || p < 1 || reduced()) return;
+    dragging = true;
+    dragX = e.clientX;
+    dragY = e.clientY;
+    yaw0 = yawTo;
+    pitch0 = pitchTo;
+  };
+  const onMove = (e: PointerEvent) => {
+    if (!dragging) return;
+    yawTo = Math.max(-0.5, Math.min(0.5, yaw0 - (e.clientX - dragX) * 0.005));
+    pitchTo = Math.max(-0.16, Math.min(0.12, pitch0 - (e.clientY - dragY) * 0.003));
+    setAnim(true);
+  };
+  const onUp = () => {
+    if (!dragging) return;
+    dragging = false;
+    // spring back to the brief's angle (a little parallax, never lost)
+    yawTo = 0;
+    pitchTo = 0;
+    setAnim(true);
+  };
+  canvas?.addEventListener("pointerdown", onDown);
+  window.addEventListener("pointermove", onMove);
+  window.addEventListener("pointerup", onUp);
+  window.addEventListener("pointercancel", onUp);
 
   function finishClose() {
     releaseCamera();
     blocks.setRoomCut?.(null, 0);
     lastCut = -1;
     veil.visible = shell.visible = false;
+    dropBuilt(geo);
     geo = null;
+    yaw = pitch = yawTo = pitchTo = 0;
+    dragging = false;
     setAnim(false);
     const r = resolveClose;
     resolveClose = null;
@@ -493,14 +590,15 @@ export function withRoom<B extends RoomBlocks>(blocks: B, map: RoomMap, opts: Ro
 
   /* --------------------------------------------------------------- the wrapped handle */
   function mainframeAnchor(): { x: number; y: number; width: number; height: number } | null {
-    if (!geo || dir === -1 || frame.ui < 0.4 || !frame.quadOk) return null;
+    if (!geo || dir === -1 || frame.ui < 0.4 || (!geo.built && !frame.quadOk)) return null;
     const m = geo.mf;
     let x0 = Infinity;
     let y0 = Infinity;
     let x1 = -Infinity;
     let y1 = -Infinity;
     for (let i = 0; i < 4; i++) {
-      artPoint(geo, i & 1 ? m.x + m.w : m.x, i & 2 ? m.y + m.h : m.y, W4);
+      if (geo.built) geo.built.group.localToWorld(W4.copy(geo.built.mf[i]));
+      else artPoint(geo, i & 1 ? m.x + m.w : m.x, i & 2 ? m.y + m.h : m.y, W4);
       if (!project(W4, pxScratch)) return null;
       x0 = Math.min(x0, pxScratch.x);
       y0 = Math.min(y0, pxScratch.y);
@@ -532,6 +630,11 @@ export function withRoom<B extends RoomBlocks>(blocks: B, map: RoomMap, opts: Ro
         geo.room = frame.room = r;
       }
     },
+    setTier: (t: 0 | 1 | 2 | 3 | 4) => {
+      tier = t;
+      blocks.setTier?.(t);
+      geo?.built?.setTier(t);
+    },
     click: (ndcX: number, ndcY: number) => {
       const a = mainframeAnchor();
       if (!a || !geo) return false;
@@ -544,6 +647,11 @@ export function withRoom<B extends RoomBlocks>(blocks: B, map: RoomMap, opts: Ro
     },
     dispose: () => {
       offFrame();
+      canvas?.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      dropBuilt(geo);
       window.clearTimeout(openTimer);
       releaseCamera();
       setAnim(false);

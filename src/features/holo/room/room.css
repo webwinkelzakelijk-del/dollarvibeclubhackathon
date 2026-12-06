@@ -184,6 +184,11 @@ html[data-holo-tier="1"] .hr-blur {
 .hw-root.is-room .hw-hotspot:not(.is-anchored) {
   filter: opacity(0);
 }
+.hw-root.is-room .hw-hotspot.is-anchored span {
+  /* under the mainframe (the brand sign hangs above it) */
+  bottom: auto;
+  top: calc(100% + 8px);
+}
 .hw-root .hw-hotspot.is-anchored span {
   background: rgba(16, 21, 29, 0.92);
   color: #f4f1e9;
