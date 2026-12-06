@@ -718,6 +718,9 @@ export function mountLifeScene(layerRoot: THREE.Object3D, opts: LifeSceneOptions
   /* ---------- per frame (only while something runs; the pulse rides the shared time) ---------- */
   const offFrame = map.onFrame((dt, t) => {
     placeChips();
+    // inside a room view the building is cut open: no pulse over it (or anywhere, the veil covers the city)
+    const showPulse = pulse.count > 0 && !blocks.focused;
+    if (pulse.visible !== showPulse) pulse.visible = showPulse;
     if (pendingTrails.length) {
       const A = trails.geo.getAttribute("aA") as THREE.InstancedBufferAttribute;
       const B = trails.geo.getAttribute("aB") as THREE.InstancedBufferAttribute;
