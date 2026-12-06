@@ -107,7 +107,7 @@ void main() {
   // keep the content clear of the hem (hem side mirrors with the flip)
   float col = mod(vSlot, uCols);
   float row = floor(vSlot / uCols);
-  vec2 inset = vec2(1.5 / 512.0, 1.5 / 320.0);
+  vec2 inset = vec2(1.5 / 320.0, 1.5 / 200.0);
   vec2 cuv = clamp(vec2(uc, v), inset, 1.0 - inset);
   vec3 base = texture2D(uMap, vec2((col + cuv.x) / uCols, 1.0 - (row + cuv.y) / uRows)).rgb;
   // cream hem (sleeve) at the pole and a thin gold trim on the free edges

@@ -1,7 +1,7 @@
 /**
  * FLAGS — the flag-face atlas (Canvas2D, redrawn only when flags or logos change).
  *
- * One cell per flag (FACE_W x FACE_H, 1.6:1), 4 columns. A face is calm on purpose: the flag colour, the owner's
+ * One cell per flag (FACE_W x FACE_H = 320 x 200, 1.6:1), 6 columns (1920 px wide; 36 brands = 1920 x 1200, ~12 MB with mips). A face is calm on purpose: the flag colour, the owner's
  * transparent logo centred at ~45 % of the flag height (an optional soft cream / canvas backing disc when the logo
  * lacks contrast), and an optional short banner line under it. No patterns. The cream hem at the pole and the
  * gold trim are drawn by the cloth shader (so they never flip on the back side). Mipmapped by the layer, so the
@@ -9,9 +9,9 @@
  */
 import { FLAG_CANVAS, FLAG_CREAM, backingFor, inkFor, luminanceRgb, type ResolvedFlag } from "./palette";
 
-export const FACE_W = 512;
-export const FACE_H = 320;
-export const ATLAS_COLS = 4;
+export const FACE_W = 320;
+export const FACE_H = 200;
+export const ATLAS_COLS = 6;
 /** the hem strip at the pole (u < HEM_U) is drawn by the shader: keep content out of it */
 export const HEM_U = 0.07;
 
