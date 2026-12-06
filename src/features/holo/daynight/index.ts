@@ -21,6 +21,9 @@ import { CITY_HEX } from "../map/palette";
 import { NIGHT, PRESET_HOUR, lightDir, lookAt, makeLook, sunAzimuth, sunElevation } from "./looks";
 import { createSky } from "./sky";
 import { FlarePass } from "./flare";
+/** Kevin: no sun flare ("so fake"): no sun disc, halo, streak, ghosts or god rays on any tier. The pass still does the
+ *  day grade / haze and the night moon; flip to true to bring the flare back. */
+const SUN_FLARE = false;
 
 export type DayMode = "day" | "dusk" | "night" | "auto";
 export type Tier = 0 | 1 | 2 | 3 | 4;
@@ -120,7 +123,7 @@ export function mountDayNight(map: DayNightMap, o: DayNightOptions): DayNightHan
   const skyU = sky.mat.uniforms;
 
   // ---------- flare / god rays / grade (1 post draw, tiers 2+) ----------
-  const flare = new FlarePass(shared, tier >= 3);
+  const flare = new FlarePass(shared, SUN_FLARE && tier >= 3);
   const fu = flare.mat.uniforms;
   const removePass = map.addPostPass?.(flare) ?? null;
 
@@ -240,9 +243,9 @@ export function mountDayNight(map: DayNightMap, o: DayNightOptions): DayNightHan
     const e = cam.matrixWorld.elements;
     const fs = place(sunAz, e, sunNdc, 0.56 + 0.56 * THREE.MathUtils.clamp(sunEl / 47, 0, 1));
     const fm = place(-38, e, moonNdc, 0.7);
-    const sA = flareAmt * fs;
+    const sA = SUN_FLARE ? flareAmt * fs : 0;
     const mA = moonAmt * fm;
-    fl.set(sA, mA, tier >= 3 ? 1 : 0, W / Math.max(1, H));
+    fl.set(sA, mA, SUN_FLARE && tier >= 3 ? 1 : 0, W / Math.max(1, H));
     (fu.uTap.value as THREE.Vector2).set(14 / Math.max(1, W), 14 / Math.max(1, H));
     (fu.uInvProj.value as THREE.Matrix4).copy(cam.projectionMatrixInverse);
     (fu.uCamWorld.value as THREE.Matrix4).copy(cam.matrixWorld);
@@ -268,7 +271,7 @@ export function mountDayNight(map: DayNightMap, o: DayNightOptions): DayNightHan
     flare.enabled = sA > 0.002 || mA > 0.002 || gradeOn;
     skyU.uSun.value.copy(sunNdc);
     skyU.uMoon.value.copy(moonNdc);
-    skyAmt.set(Math.min(1, look.flare * 1.4) * THREE.MathUtils.smoothstep(sunEl, -3, 4) * fs, mA, look.stars, skyAmt.w);
+    skyAmt.set(SUN_FLARE ? Math.min(1, look.flare * 1.4) * THREE.MathUtils.smoothstep(sunEl, -3, 4) * fs : 0, mA, look.stars, skyAmt.w);
     state.flare = sA;
     state.sunNdc[0] = sunNdc.x;
     state.sunNdc[1] = sunNdc.y;
@@ -385,7 +388,7 @@ export function mountDayNight(map: DayNightMap, o: DayNightOptions): DayNightHan
     setTier: (t) => {
       tier = t;
       sky.setLow(t <= 1);
-      flare.setRays(t >= 3);
+      flare.setRays(SUN_FLARE && t >= 3);
       map.requestRender();
     },
     snapshot: () => snap,
