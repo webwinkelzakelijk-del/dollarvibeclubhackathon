@@ -89,3 +89,90 @@
     animation: none;
   }
 }
+
+/* ---------- profile footer: Next door + Surprise me ---------- */
+.c9-nextdoor {
+  margin-top: 28px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(244, 241, 233, 0.14);
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px 16px;
+}
+.c9-nextdoor .c9-nd-label {
+  margin: 0;
+  font: 500 11px/1 var(--holo-font-mono, ui-monospace, monospace);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #72c6bd;
+}
+.c9-nextdoor ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+.c9-nextdoor li button {
+  display: grid;
+  grid-template-columns: 8px auto;
+  column-gap: 8px;
+  align-items: center;
+  padding: 8px 12px;
+  border: 1px solid rgba(244, 241, 233, 0.16);
+  background: rgba(16, 21, 29, 0.6);
+  color: #f4f1e9;
+  text-align: left;
+  cursor: pointer;
+}
+.c9-nextdoor li button:hover,
+.c9-nextdoor li button:focus-visible {
+  border-color: #72c6bd;
+  outline: none;
+}
+.c9-nextdoor li button:focus-visible,
+.c9-nextdoor .c9-nd-surprise:focus-visible {
+  box-shadow: 0 0 0 2px #72c6bd;
+}
+.c9-nd-dot {
+  grid-row: span 2;
+  width: 8px;
+  height: 8px;
+  background: var(--c9-brand, #72c6bd);
+}
+.c9-nd-name {
+  font-weight: 600;
+  font-size: 14px;
+}
+.c9-nd-cat {
+  grid-column: 2;
+  font: 400 10.5px/1.4 var(--holo-font-mono, ui-monospace, monospace);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #8593a1;
+}
+.c9-nextdoor .c9-nd-surprise {
+  padding: 10px 14px;
+  border: 1px solid rgba(242, 192, 107, 0.6);
+  background: transparent;
+  color: #f2c06b;
+  font: 600 11px/1 var(--holo-font-mono, ui-monospace, monospace);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.c9-nextdoor .c9-nd-surprise:hover {
+  background: rgba(242, 192, 107, 0.12);
+}
+@media (max-width: 640px) {
+  .c9-nextdoor {
+    grid-template-columns: 1fr;
+  }
+  .c9-nextdoor .c9-nd-surprise {
+    justify-self: start;
+  }
+}
