@@ -108,3 +108,12 @@ Owner key: **C-9** this lane (content/product, outside the 3D engine), **C-1** p
 
 2 (coordinator asked first) -> 1 -> 3 -> 5 -> 4 -> 8 -> 9 -> 10 -> 11 -> 13. Items 6, 7, 12, 14, 15 go to the 3D/UI
 lanes through the coordinator.
+
+## Status (C-9, 6 Dec, after merging city-integration 7aea433)
+
+Done on `webwinkelzakelijk-del/city-features`, each a separate commit: 2 fictional DEMO brands (ee675bc),
+1 plugin profile tabs + actions in holo/flat (bc638dc), 4 next-launch chip (35ec4a4), 3 Next door + Surprise me
+(b185ad2), 5 welcome back (13dc26d), 8 branded 404/error + /share/<slug> redirect (3b204cc), 9 sitemap, robots,
+default og:image, JSON-LD (3dd6e76), 10 zoomable content pages (2303cf2), 11 "You're live" share kit (494a9e2),
+13 admin demo-brand toggle (with 2). Verified: `npm run build` OK, judge e2e 23/23 on a fresh DB (35 rooms),
+`measure.mjs --world holo` HOLO GATE PASS. Assigned elsewhere: 6, 12, 15 (C-2); 7, 14 (C-6).
