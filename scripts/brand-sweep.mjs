@@ -25,10 +25,10 @@ let rooms = Array.isArray(world) ? world : world.rooms;
 if (ONLY) rooms = rooms.filter((r) => ONLY.split(",").includes(r.slug));
 const npx = process.platform === "win32" ? "npx.cmd" : "npx";
 const results = [];
-for (const r of rooms) {
+/** one playwright run for a room; [] when the runner itself crashed (no report) */
+function runRoom(r) {
   const report = path.join(ART, `sweep-${r.slug}.json`);
   rmSync(report, { force: true });
-  const t0 = Date.now();
   spawnSync(npx, ["--prefix", E2E, "playwright", "test", "share-link.spec.mjs", "-c", path.join(E2E, "playwright.config.mjs")], {
     cwd: E2E,
     env: { ...process.env, ENGINES: ENGINE, BASE_URL: BASE, ROOM_SLUG: r.slug, ROOM_NAME: r.profile?.name ?? "", PW_JSON_OUT: report },
@@ -39,12 +39,18 @@ for (const r of rooms) {
   try {
     rep = JSON.parse(readFileSync(report, "utf8"));
   } catch {}
-  const specs = (rep?.suites ?? []).flatMap((s) => s.specs ?? []);
-  const tests = specs.flatMap((s) => s.tests ?? []);
-  const per = tests.map((t) => {
+  const tests = (rep?.suites ?? []).flatMap((s) => s.specs ?? []).flatMap((s) => s.tests ?? []);
+  return tests.map((t) => {
     const res = t.results?.[t.results.length - 1];
     return { project: t.projectName, status: res?.status ?? "unknown", error: (res?.error?.message ?? "").split("\n")[0].slice(0, 160) };
   });
+}
+/** a crashed browser / runner (not a test verdict) is retried, up to 2 more times */
+const infra = (per) => per.length < 2 || per.some((p) => /worker process exited|browser has been closed|Target page, context or browser has been closed|unknown/.test(p.status + " " + p.error));
+for (const r of rooms) {
+  const t0 = Date.now();
+  let per = runRoom(r);
+  for (let i = 0; i < 2 && infra(per); i++) per = runRoom(r);
   const ok = per.length >= 2 && per.every((p) => p.status === "passed");
   results.push({ slug: r.slug, x: r.x, y: r.y, ok, ms: Date.now() - t0, per });
   console.log(`${ok ? "PASS" : "FAIL"} ${r.slug.padEnd(28)} (${r.x},${r.y}) ${per.map((p) => `${p.project}:${p.status}${p.error ? ` — ${p.error}` : ""}`).join("  ")}`);

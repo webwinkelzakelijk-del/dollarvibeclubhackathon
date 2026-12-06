@@ -10,6 +10,7 @@ import { createPoll, vote } from "@/features/community/server/polls";
 import { contribute } from "@/features/community/server/goal";
 import { signGuestbook } from "@/features/community/server/guestbook";
 import { liveRoomBySlug } from "@/features/community/server/util";
+import { seedDemoBrandsNow } from "./brands-seed";
 
 /**
  * DEMO SEED (demo lane) — clearly-marked, idempotent "the world feels alive" touches for the judging demo.
@@ -24,6 +25,7 @@ import { liveRoomBySlug } from "@/features/community/server/util";
  *  - DollarVibeClub visitor poll "What should Vibe Tribe add next?" + a few votes by the demo accounts
  *  - Tribe Center community goal partly funded with simulated tips from the demo accounts
  *  - a couple of guestbook signatures by the judge/demo accounts
+ *  - the FICTIONAL demo brands (./brands.ts, labelled DEMO), placed on open edges around the brief's ten (C-9)
  */
 
 const DEMO_ACCOUNTS = ["admin", "tommy", "judge1", "judge2", "judge3", "judge4", "judge5"];
@@ -149,6 +151,8 @@ export async function runDemoSeed(admin: User, opts: { launchAt?: Date | null; d
     const [now] = await db.select().from(Cm.goals).where(eq(Cm.goals.id, goal.id)).limit(1);
     return `${n} new contributions; "${now.title}" at ${now.raised}/${now.target} simulated tips`;
   });
+
+  await step("fictional demo brands", seedDemoBrandsNow);
 
   await step("guestbook", async () => {
     let n = 0;

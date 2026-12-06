@@ -86,6 +86,8 @@ export type HoloMap = {
   home?: () => void;
   /** H-2 RGB kinetic transition: radial > 0 fly-in, < 0 pull-out (no-op on low tiers / reduced motion) */
   kineticPulse?: (strength?: number, duration?: number, radial?: number) => void;
+  /** C-6: hold rendering while the boot / home screen cover the map (the first frame still draws, to warm shaders) */
+  setPaused?: (on: boolean) => void;
   /** minimap (round 2): a canvas the HUD can draw, plus world->minimap uv */
   minimap?: () => HTMLCanvasElement | null;
   setSize: (w: number, h: number) => void;

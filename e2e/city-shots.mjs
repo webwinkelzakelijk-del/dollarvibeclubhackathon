@@ -63,7 +63,7 @@ async function run(name, viewport, phone) {
     if (endAt && Date.now() > endAt) break;
     // like a visitor: let each entry screen play ~1.4 s, then press Enter / the "Enter the map" button
     if (state.entry && state.ready && ++readyFor % 4 === 0) {
-      const go = page.getByRole("button", { name: /enter the map/i }).first();
+      const go = page.getByRole("button", { name: /enter the map|enter the district/i }).first();
       if (await go.isVisible().catch(() => false)) await go.click().catch(() => {});
       else if (phone) await page.touchscreen.tap(vpw / 2, vph / 2).catch(() => {});
       else await page.keyboard.press("Enter");

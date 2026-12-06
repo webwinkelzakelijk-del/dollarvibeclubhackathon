@@ -32,6 +32,7 @@ export function HoloHowTo({ onEnter, onTour }: HowToProps) {
   const enter = (then: () => void = onEnter) => {
     if (leaving) return;
     setLeaving(true);
+    holoSound.enter(); // C-7: ENTER turns sound on unless the visitor chose OFF
     holoSound.play("whoosh");
     const el = ref.current;
     if (!el || prefersReducedMotion()) return then();
