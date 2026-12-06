@@ -1,7 +1,7 @@
 import { chromium } from "@playwright/test";
 const BASE = process.env.BASE_URL ?? "http://localhost:3345";
 const SLUG = process.env.SLUG ?? "breezedeploy";
-const browser = await chromium.launch({ channel: "chrome", args: ["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist"] });
+const browser = await chromium.launch({ channel: "chrome", args: process.env.NOGPU ? [] : ["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist"] });
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
 const u = new URL(BASE);
 await ctx.addCookies([{ name: "vt_world", value: "holo", domain: u.hostname, path: "/" }]);
@@ -15,9 +15,14 @@ for (let i = 0; i < 4; i++) {
   const back = page.getByRole("button", { name: /world map|back to map/i }).first();
   if (!(await back.isVisible().catch(() => false))) break;
   await back.click().catch(() => {});
-  await page.waitForTimeout(1200);
+  await page.waitForTimeout(900);
 }
-await page.waitForTimeout(1500);
+const tB = Date.now();
+for (let k = 0; k < 25; k++) {
+  const v = await page.evaluate(() => window.__vt3d?.pick?.(720, 450));
+  console.log("t+" + (Date.now() - tB), v);
+  await page.waitForTimeout(200);
+}
 await page.screenshot({ path: `e2e/artifacts/c2/dbg-${SLUG}.png` });
 const box = await page.locator(`.vt-tile-overlay[data-slug="${SLUG}"]`).boundingBox();
 console.log("overlay", JSON.stringify(box));

@@ -776,7 +776,8 @@ export function withRoom<B extends RoomBlocks>(blocks: B, map: RoomMap, opts: Ro
     /** the old hologram panel is gone: BlocksOverlay draws the room through roomFrame() */
     roomPanel: () => null,
     hover: (slug: string | null) => blocks.hover(geo ? null : slug),
-    pick: (x: number, y: number) => (geo ? null : blocks.pick(x, y)),
+    // C-2 (C-3 session gone): the map picks again as soon as the room starts closing (judge share-link timing)
+    pick: (x: number, y: number) => (geo && dir !== -1 ? null : blocks.pick(x, y)),
     update: (rooms: LiveRoom[]) => {
       bySlug.clear();
       for (const r of rooms) bySlug.set(r.slug, r);
