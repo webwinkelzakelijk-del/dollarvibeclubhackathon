@@ -789,6 +789,39 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     }
     requestRender();
   };
+  // Kevin: double-click / double-tap zooms in ONE step (same as "+") toward that point. A brand click opens its room
+  // (the camera locks), so the second click / the dblclick of a brand is ignored by the lock.
+  const ZOOM_STEP = 0.62;
+  const zoomStepAt = (x: number, y: number) => {
+    if (cam.locked) return;
+    cam.zoomAt(x, y, ZOOM_STEP);
+    requestRender();
+  };
+  const onDbl = (e: MouseEvent) => {
+    const p = rel(e as unknown as PointerEvent);
+    zoomStepAt(p.x, p.y);
+  };
+  const tap = { t: 0, x: 0, y: 0, dx: 0, dy: 0, id: -1 };
+  const onTapDown = (e: PointerEvent) => {
+    if (e.pointerType === "mouse") return;
+    tap.dx = e.clientX;
+    tap.dy = e.clientY;
+    tap.id = e.pointerId;
+  };
+  const onTapUp = (e: PointerEvent) => {
+    if (e.pointerType === "mouse" || e.pointerId !== tap.id || pointers.size > 0) return;
+    if (Math.hypot(e.clientX - tap.dx, e.clientY - tap.dy) > 10) return; // a drag, not a tap
+    const now = performance.now();
+    if (now - tap.t < 320 && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 36) {
+      tap.t = 0;
+      const p = rel(e);
+      zoomStepAt(p.x, p.y);
+      return;
+    }
+    tap.t = now;
+    tap.x = e.clientX;
+    tap.y = e.clientY;
+  };
   const onWheel = (e: WheelEvent) => {
     e.preventDefault();
     if (cam.locked) return;
@@ -834,6 +867,9 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
   canvas.addEventListener("pointerup", onUp);
   canvas.addEventListener("pointercancel", onUp);
   canvas.addEventListener("pointerleave", onHoverLeave);
+  canvas.addEventListener("dblclick", onDbl);
+  canvas.addEventListener("pointerdown", onTapDown);
+  canvas.addEventListener("pointerup", onTapUp);
   canvas.addEventListener("wheel", onWheel, { passive: false });
   window.addEventListener("keydown", onKey);
   window.addEventListener("keyup", onKey);
@@ -1009,6 +1045,9 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
       canvas.removeEventListener("pointerup", onUp);
       canvas.removeEventListener("pointercancel", onUp);
       canvas.removeEventListener("pointerleave", onHoverLeave);
+      canvas.removeEventListener("dblclick", onDbl);
+      canvas.removeEventListener("pointerdown", onTapDown);
+      canvas.removeEventListener("pointerup", onTapUp);
       canvas.removeEventListener("wheel", onWheel);
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keyup", onKey);
