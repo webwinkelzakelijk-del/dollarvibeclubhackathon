@@ -30,6 +30,7 @@ void main() {
 `;
 const FRAG = /* glsl */ `
 uniform sampler2D uMap;
+uniform vec4 uDayLight; // C-10: x = day -> dark ink on the pale city
 varying vec2 vUv;
 varying float vA;
 void main() {
@@ -37,7 +38,7 @@ void main() {
   vec4 t = texture2D(uMap, vUv);
   float a = t.a * vA;
   if (a < 0.01) discard;
-  gl_FragColor = vec4(t.rgb, a);
+  gl_FragColor = vec4(mix(t.rgb, t.rgb * 0.06, uDayLight.x), mix(a, min(1.0, a * 1.25), uDayLight.x));
 }
 `;
 
@@ -51,7 +52,7 @@ export function districtsOf(sectors: readonly Sector[], rings: number, cell: num
   });
 }
 
-export function createDistricts(focusDist: THREE.IUniform<number>) {
+export function createDistricts(focusDist: THREE.IUniform<number>, dayLight?: THREE.IUniform) {
   const canvas = typeof document !== "undefined" ? document.createElement("canvas") : null;
   const tex = canvas ? new THREE.CanvasTexture(canvas) : null;
   if (tex) {
@@ -67,7 +68,7 @@ export function createDistricts(focusDist: THREE.IUniform<number>) {
     fragmentShader: FRAG,
     transparent: true,
     depthWrite: false,
-    uniforms: { uMap: { value: tex }, uRows: { value: 1 }, uFocusDist: focusDist },
+    uniforms: { uMap: { value: tex }, uRows: { value: 1 }, uFocusDist: focusDist, uDayLight: dayLight ?? { value: new THREE.Vector4(0, 0, 1, 1) } },
   });
   const mesh = new THREE.InstancedMesh(geo, mat, MAX);
   mesh.name = "holo-blocks:districts";
