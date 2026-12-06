@@ -93,6 +93,8 @@ export type TopBarProps = {
   logoVariant?: "filled" | "outline";
   /** Called when MENU is pressed; default opens the built-in MenuOverlay. */
   onMenu?: () => void;
+  /** C-6: extra menu content (the map puts its districts here on narrow screens); gets the close callback */
+  menuExtra?: (close: () => void) => ReactNode;
 };
 
 export function TopBar({
@@ -102,6 +104,7 @@ export function TopBar({
   joinHref = "/signup",
   logoVariant = "filled",
   onMenu,
+  menuExtra,
 }: TopBarProps) {
   const [open, setOpen] = useState(false);
   return (
@@ -146,7 +149,11 @@ export function TopBar({
           </Button>
         </div>
       </div>
-      {!onMenu && <MenuOverlay open={open} onClose={() => setOpen(false)} links={links} user={user} loginHref={loginHref} joinHref={joinHref} />}
+      {!onMenu && (
+        <MenuOverlay open={open} onClose={() => setOpen(false)} links={links} user={user} loginHref={loginHref} joinHref={joinHref}>
+          {menuExtra?.(() => setOpen(false))}
+        </MenuOverlay>
+      )}
     </>
   );
 }
@@ -159,6 +166,7 @@ export function MenuOverlay({
   user,
   loginHref = "/login",
   joinHref = "/signup",
+  children,
 }: {
   open: boolean;
   onClose: () => void;
@@ -166,6 +174,7 @@ export function MenuOverlay({
   user?: TopBarProps["user"];
   loginHref?: string;
   joinHref?: string;
+  children?: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useHoloEntrance(ref, { enabled: open, deps: [open], stagger: 0.05 });
@@ -200,6 +209,7 @@ export function MenuOverlay({
           </Link>
         ))}
       </nav>
+      {children}
       <div className="holo-menu-foot" data-holo-in="fade">
         <SoundToggle className="holo-menu-sound" />
         {user ? (
@@ -677,7 +687,26 @@ export function HoloHud({
     <>
       <HudFrame
         className={cx(inRoom && "is-in-room", className)}
-        top={<TopBar {...topBar} user={topBar?.user ?? user} />}
+        top={
+          <TopBar
+            {...topBar}
+            user={topBar?.user ?? user}
+            // narrow screens: the districts list lives in the menu (it never sits over the 3D labels)
+            menuExtra={(close) => (
+              <div className="holo-menu-districts" data-holo-in="fade">
+                <RegionList
+                  items={regions}
+                  activeId={region}
+                  onSelect={(id) => {
+                    setRegion(id);
+                    close();
+                  }}
+                  title="Districts"
+                />
+              </div>
+            )}
+          />
+        }
         left={<RegionList items={regions} activeId={region} onSelect={setRegion} title="Districts" />}
         bottomLeft={
           <div className="holo-hud-bl-stack">

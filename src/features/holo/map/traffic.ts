@@ -71,7 +71,7 @@ void main() {
   // entry: traffic fades in after the buildings, outwards from the centre
   float rr = clamp(length(c.xz) / (uWorldR * 1.3), 0.0, 1.0);
   float fade = smoothstep(0.42 + 0.4 * rr, 0.56 + 0.4 * rr, uReveal);
-  vA = ends * gain * holoAtmos(c) * smoothstep(0.4, 1.0, prog) * fade;
+  vA = ends * gain * holoAtmos(c) * smoothstep(0.4, 1.0, prog) * fade * mix(1.0, uDayLight.w, 0.75); // C-10: day dims the light streams
   vCol = aLook.y < 0.5 ? uTeal : aLook.y < 1.5 ? uCream : uGold;
   gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0);
 }

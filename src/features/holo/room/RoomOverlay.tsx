@@ -7,7 +7,7 @@
  * while a room is open or closing; React renders only when the room changes.
  */
 import { useEffect, useRef, useState } from "react";
-import type { RoomApi, RoomFrame } from "./types";
+import type { RoomApi, RoomFrame, RoomSpotFrame } from "./types";
 import "./room.css";
 
 type Props = {
@@ -36,7 +36,27 @@ function quadMatrix(q: Float64Array, W: number, H: number): string {
   return `matrix3d(${m.map((n) => (Number.isFinite(n) ? n.toFixed(8) : "0")).join(",")})`;
 }
 
-type Shown = { slug: string; name: string; artUrl: string; owner: string; category: string; votes: number; floors: number; gold: boolean; mf: RoomFrame["mf"] };
+type Spot = Omit<RoomSpotFrame, "x" | "y" | "ok">;
+type Shown = { slug: string; name: string; artUrl: string; owner: string; category: string; votes: number; floors: number; gold: boolean; mf: RoomFrame["mf"]; spots: Spot[]; music: string | null };
+
+/** share the room link (native sheet on phones, else copy to the clipboard) */
+async function shareRoom(slug: string, name: string): Promise<string> {
+  const url = `${window.location.origin}/p/${encodeURIComponent(slug)}`;
+  try {
+    if (navigator.share) {
+      await navigator.share({ title: `${name} · Vibe Tribe`, url });
+      return "Shared";
+    }
+  } catch {
+    return "";
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    return "Link copied";
+  } catch {
+    return url;
+  }
+}
 
 export function RoomOverlay({ room, focused, onBack, onOpenProfile }: Props) {
   const [shown, setShown] = useState<Shown | null>(null);
@@ -46,6 +66,11 @@ export function RoomOverlay({ room, focused, onBack, onOpenProfile }: Props) {
   const sign = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const blur = useRef<HTMLDivElement>(null);
+  const spotEls = useRef<(HTMLButtonElement | null)[]>([]);
+  const [card, setCard] = useState<{ spot: Spot; x: number; y: number } | null>(null);
+  const [note, setNote] = useState<{ id: string; text: string } | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const audio = useRef<HTMLAudioElement | null>(null);
 
   // the rAF loop: runs while a room is open (focused) and until the closing transition has finished
   useEffect(() => {
@@ -89,6 +114,11 @@ export function RoomOverlay({ room, focused, onBack, onOpenProfile }: Props) {
             floors: fr.floors,
             gold: fr.gold,
             mf: { ...fr.mf },
+            spots: fr.spots.map(({ x, y, ok, ...rest }) => (void x, void y, void ok, rest)),
+            music: (() => {
+              const m = r?.profile.space?.ambient?.music;
+              return m && /^https?:\/\//i.test(m) ? m : null;
+            })(),
           });
         }
         const el = art.current;
@@ -113,6 +143,16 @@ export function RoomOverlay({ room, focused, onBack, onOpenProfile }: Props) {
           bar.current.style.opacity = String(fr.closing ? Math.min(fr.ui, 1) : Math.max(0.0, fr.ui));
           bar.current.style.transform = `translate(-50%, ${((1 - fr.ui) * 16).toFixed(1)}px)`;
         }
+        const live = fr.ui > 0.6 && !fr.closing;
+        for (let i = 0; i < fr.spots.length; i++) {
+          const el = spotEls.current[i];
+          if (!el) continue;
+          const sp = fr.spots[i];
+          const on = live && sp.ok;
+          el.style.opacity = on ? "1" : "0";
+          el.style.pointerEvents = on ? "auto" : "none";
+          el.style.transform = `translate3d(${sp.x.toFixed(1)}px, ${sp.y.toFixed(1)}px, 0)`;
+        }
         if (blur.current) {
           const s = blur.current.style;
           s.opacity = String(fr.veil);
@@ -133,15 +173,29 @@ export function RoomOverlay({ room, focused, onBack, onOpenProfile }: Props) {
     return () => cancelAnimationFrame(raf);
   }, [room, focused]);
 
+  // leaving the room: stop the ambient music, close an open hotspot card
+  const shownSlug = shown?.slug ?? null;
+  useEffect(() => {
+    if (focused && focused === shownSlug) return;
+    audio.current?.pause();
+    audio.current = null;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset per-room UI when the room changes
+    setPlaying(false);
+    setCard(null);
+  }, [focused, shownSlug]);
+  useEffect(() => () => audio.current?.pause(), []);
+
   // Escape = back to map (the host closes an open profile first)
   useEffect(() => {
     if (!focused) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onBack();
+      if (e.key !== "Escape") return;
+      if (card) setCard(null);
+      else onBack();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [focused, onBack]);
+  }, [focused, onBack, card]);
 
   if (!shown) return null;
   const leaving = !focused || focused !== shown.slug;
@@ -165,6 +219,57 @@ export function RoomOverlay({ room, focused, onBack, onOpenProfile }: Props) {
       <div ref={sign} className={`hr-sign${shown.gold ? " is-premium" : ""}`} aria-hidden>
         <span className="hr-sign-name">{shown.name}</span>
       </div>
+      {shown.spots.map((sp, i) => (
+        <button
+          key={sp.id}
+          ref={(el) => {
+            spotEls.current[i] = el;
+          }}
+          type="button"
+          className={`hr-spot hr-spot-${sp.kind}`}
+          aria-label={sp.label}
+          data-testid={`holo-room-spot-${sp.kind}`}
+          onClick={async (e) => {
+            if (leaving) return;
+            if (sp.kind === "door") return onBack();
+            if (sp.kind === "sign") {
+              const t = await shareRoom(shown.slug, shown.name);
+              if (t) setNote({ id: sp.id, text: t });
+              window.setTimeout(() => setNote((n) => (n?.id === sp.id ? null : n)), 2200);
+              return;
+            }
+            if (sp.kind === "screen" && !sp.href) return onOpenProfile(shown.slug);
+            if (sp.kind === "hotspot" && (sp.body || sp.price || !sp.href)) {
+              const r = e.currentTarget.getBoundingClientRect();
+              setCard((c) => (c?.spot.id === sp.id ? null : { spot: sp, x: r.left + r.width / 2, y: r.top }));
+              return;
+            }
+            if (sp.href) window.open(sp.href, "_blank", "noopener,noreferrer");
+          }}
+          style={{ opacity: 0, pointerEvents: "none" }}
+        >
+          <span className="hr-spot-dot" aria-hidden />
+          <span className="hr-spot-chip">{note?.id === sp.id ? note.text : sp.label}{sp.href && sp.kind !== "hotspot" ? " ↗" : ""}</span>
+        </button>
+      ))}
+      {card && !leaving && (
+        <div className="hr-card hr-spot-card" style={{ left: card.x, top: card.y }} role="dialog" aria-label={card.spot.label}>
+          <span className="hr-k">{card.spot.hsKind ?? "info"}</span>
+          <span className="hr-name">{card.spot.label}</span>
+          {card.spot.price && <span className="hr-owner-name">{card.spot.price}</span>}
+          {card.spot.body && <span className="hr-spot-body">{card.spot.body}</span>}
+          <span style={{ display: "flex", gap: 8, marginTop: 6 }}>
+            {card.spot.href && (
+              <a className="hr-spot-go" href={card.spot.href} target="_blank" rel="noopener noreferrer">
+                Open ↗
+              </a>
+            )}
+            <button type="button" className="hr-spot-go" onClick={() => setCard(null)}>
+              Close
+            </button>
+          </span>
+        </div>
+      )}
       <div ref={bar} className="hr-bar" data-testid="holo-room-view" style={leaving ? { visibility: "hidden" } : undefined}>
         <div className="hr-card" aria-label={`${shown.name} room`}>
           <span className="hr-k">Room · {shown.category || "Brand"}</span>
@@ -172,6 +277,24 @@ export function RoomOverlay({ room, focused, onBack, onOpenProfile }: Props) {
           {shown.owner && (
             <button type="button" className="hr-owner" onClick={() => onOpenProfile(shown.slug)} tabIndex={-1}>
               <span className="hr-k">Owner</span> <span className="hr-owner-name">{shown.owner}</span>
+            </button>
+          )}
+          {shown.music && (
+            <button
+              type="button"
+              className="hr-owner"
+              onClick={() => {
+                // never autoplays: the visitor presses play
+                if (!audio.current) {
+                  audio.current = new Audio(shown.music!);
+                  audio.current.loop = true;
+                }
+                if (playing) audio.current.pause();
+                else void audio.current.play().catch(() => setPlaying(false));
+                setPlaying(!playing);
+              }}
+            >
+              <span className="hr-k">Ambient</span> <span className="hr-owner-name">{playing ? "❚❚ pause" : "▶ play"}</span>
             </button>
           )}
           <span className="hr-k hr-num">
