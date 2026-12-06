@@ -1,4 +1,6 @@
-/* C-6 home screen. Brief palette only (tokens in src/styles/holo.css). The stage never scrolls. */
+/* HOME 3: the clean home. Brief palette only (tokens in src/styles/holo.css). The stage never scrolls.
+   The CRT glass, the film strip and the backdrop are drawn on the map canvas underneath (./strip.ts); this layer only
+   holds the top bar, the headline + its one line, the pager and the foot row, all inside the glass's bezel. */
 .vt-home {
   position: fixed;
   inset: 0;
@@ -6,481 +8,449 @@
   overflow: hidden;
   background: var(--holo-bg);
   color: var(--holo-ice);
-  touch-action: manipulation;
-  --holo-hud-z: 3;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  --bezel: 12px;
+  --pad: 30px;
+  --dive: 0;
+  cursor: grab;
 }
-.vt-home-gl {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
+.vt-home:active {
+  cursor: grabbing;
 }
-.vt-home-mark {
-  position: absolute;
-  left: 66%;
-  top: 50%;
-  width: min(420px, 40vw);
-  translate: -50% -50%;
-  color: var(--holo-ice);
-  filter: drop-shadow(0 0 18px rgba(114, 198, 189, 0.35));
+/* the strip draws the whole screen (backdrop + glass) once it is on */
+.vt-home.has-strip.is-on {
+  background: transparent;
 }
-/* edge vignette + a left scrim so the copy stays legible over the floor grid */
-.vt-home-vignette {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(ellipse 75% 70% at 66% 50%, transparent 40%, rgba(12, 16, 23, 0.78) 100%),
-    linear-gradient(90deg, rgba(16, 21, 29, 0.82), rgba(16, 21, 29, 0.35) 38%, rgba(16, 21, 29, 0) 56%);
-}
-/* the zoom-through flash from the CRT: a teal scan line racing off the glass, then gone */
-.vt-home-scan {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 50%;
-  height: 2px;
-  pointer-events: none;
-  background: linear-gradient(90deg, transparent, rgba(114, 198, 189, 0.85) 20%, rgba(244, 241, 233, 0.9) 50%, rgba(114, 198, 189, 0.85) 80%, transparent);
-  box-shadow: 0 0 24px rgba(114, 198, 189, 0.55);
-  animation: vt-home-scan 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-@keyframes vt-home-scan {
-  0% {
-    transform: scaleY(260);
-    opacity: 0.22;
-  }
-  35% {
-    transform: scaleY(1);
-    opacity: 1;
-  }
-  100% {
-    transform: scaleX(1.6) scaleY(0.5);
-    opacity: 0;
-  }
-}
-
-.vt-home-hud .holo-hud-frame {
-  --holo-hair-color: rgba(244, 241, 233, 0.12);
-}
-.vt-home .holo-hud {
-  background: linear-gradient(180deg, rgba(16, 21, 29, 0.55), rgba(16, 21, 29, 0) 140px);
-}
-
-/* ---------------- copy column */
-.vt-home-copy {
-  position: absolute;
-  z-index: 4;
-  left: calc(var(--holo-frame-inset) + 34px + var(--holo-safe-l));
-  top: 50%;
-  translate: 0 -50%;
-  width: min(600px, 46vw);
-  display: grid;
-  gap: 22px;
-}
-.vt-home-eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  color: var(--holo-ice);
-}
-.vt-home-live {
-  animation: vt-home-blink 1.6s steps(2, jump-none) infinite;
-}
-@keyframes vt-home-blink {
-  50% {
-    opacity: 0.25;
-  }
-}
-.vt-home-title {
-  margin: 0;
-  font-family: var(--holo-font-sans);
-  font-weight: 700;
-  font-size: clamp(44px, 5.6vw, 92px);
-  line-height: 0.98;
-  letter-spacing: -0.03em;
-  color: var(--holo-ice);
-  text-wrap: balance;
-}
-.vt-home-q {
-  color: var(--holo-gold);
-}
-.vt-home-intro {
-  margin: 0;
-  max-width: 470px;
-  font-size: clamp(15px, 1.15vw, 18px);
-  line-height: 1.5;
-  color: rgba(244, 241, 233, 0.78);
-}
-.vt-home-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, max-content));
-  gap: 10px;
-  margin-top: 6px;
-}
-.vt-home-actions .holo-btn {
-  text-decoration: none;
-  justify-content: flex-start;
-  min-width: 232px;
-}
-.vt-home-row1 {
-  grid-column: 1 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-.vt-home-actions .vt-home-tour { height: 54px; min-width: 0; }
-.vt-home-enter {
-  grid-column: 1 / -1;
-  justify-self: start;
-  min-width: 300px !important;
-  height: 54px !important;
-  font-size: 12px !important;
-}
-.vt-home-enter:focus-visible,
-.vt-home-opt:focus-visible {
-  outline: 1px solid var(--holo-teal);
-  outline-offset: 3px;
-}
-
-/* ---------------- stats */
-.vt-home-stats {
-  position: absolute;
-  z-index: 4;
-  margin: 0;
-  right: calc(var(--holo-frame-inset) + 30px + var(--holo-safe-r));
-  bottom: calc(var(--holo-frame-inset) + 62px + var(--holo-safe-b));
-  display: flex;
-  gap: 34px;
-}
-.vt-home-stats > div {
-  display: grid;
-  gap: 6px;
-  padding-left: 12px;
-  border-left: 1px solid rgba(244, 241, 233, 0.16);
-}
-.vt-home-stats dd {
-  margin: 0;
-}
-.vt-home-num {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-family: var(--holo-font-mono);
-  font-variant-numeric: tabular-nums;
-  font-size: 30px;
-  font-weight: 600;
-  line-height: 1;
-}
-.vt-home-pulse {
-  width: 7px;
-  height: 7px;
-  background: var(--holo-teal);
-  box-shadow: 0 0 0 0 rgba(114, 198, 189, 0.6);
-  animation: vt-home-ping 1.8s ease-out infinite;
-}
-@keyframes vt-home-ping {
-  to {
-    box-shadow: 0 0 0 9px rgba(114, 198, 189, 0);
-  }
-}
-
-/* ---------------- foot: skip intro + sound */
-.vt-home-foot {
-  position: absolute;
-  z-index: 4;
-  left: calc(var(--holo-frame-inset) + 22px + var(--holo-safe-l));
-  right: calc(var(--holo-frame-inset) + 22px + var(--holo-safe-r));
-  bottom: calc(var(--holo-frame-inset) + 14px + var(--holo-safe-b));
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-}
-.vt-home-skip {
-  all: unset;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--holo-dim);
-  font-family: var(--holo-font-mono);
-  font-size: 9.5px;
-  font-weight: 600;
-  letter-spacing: var(--holo-tracking);
-  text-transform: uppercase;
-  padding: 6px 0;
-}
-.vt-home-skip i {
-  width: 9px;
-  height: 9px;
-  box-shadow: inset 0 0 0 1px currentColor;
-}
-.vt-home-skip.is-on {
-  color: var(--holo-ice);
-}
-.vt-home-skip.is-on i {
-  background: var(--holo-teal);
-  box-shadow: inset 0 0 0 1px var(--holo-teal);
-}
-.vt-home-skip:hover {
-  color: var(--holo-ice);
-}
-.vt-home-skip:focus-visible {
-  outline: 1px solid var(--holo-teal);
-  outline-offset: 2px;
-}
-
-/* ---------------- latest launches panel */
-.vt-home-panel {
-  position: absolute;
-  z-index: 6;
-  left: calc(var(--holo-frame-inset) + 34px + var(--holo-safe-l));
-  bottom: calc(var(--holo-frame-inset) + 58px + var(--holo-safe-b));
-  width: min(460px, calc(100vw - 24px));
-  padding: 14px 14px 10px;
-  animation: vt-home-panel-in 0.45s var(--holo-ease) both;
-}
-@keyframes vt-home-panel-in {
-  from {
-    opacity: 0;
-    translate: 0 10px;
-  }
-}
-.vt-home-panel header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0 4px 10px;
-  border-bottom: 1px solid var(--holo-line);
-}
-.vt-home-panel header .holo-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.vt-home-x {
-  all: unset;
-  cursor: pointer;
-  font-family: var(--holo-font-mono);
-}
-.vt-home-x:hover {
-  color: var(--holo-ice);
-}
-.vt-home-panel ul {
-  list-style: none;
-  margin: 0;
-  padding: 6px 0 0;
-}
-.vt-home-panel li button {
-  all: unset;
-  box-sizing: border-box;
-  cursor: pointer;
-  width: 100%;
-  display: grid;
-  grid-template-columns: 34px 1fr auto;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 6px;
-  border-bottom: 1px solid rgba(244, 241, 233, 0.06);
-}
-.vt-home-panel li button:hover,
-.vt-home-panel li button:focus-visible {
-  background: rgba(114, 198, 189, 0.1);
-}
-.vt-home-panel li button:disabled {
-  cursor: default;
-  opacity: 0.6;
-}
-.vt-home-li {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-.vt-home-li strong {
-  font-size: 14px;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.vt-home-li span {
-  font-size: 12px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.vt-home-empty {
-  padding: 10px 6px;
-  font-size: 13px;
-}
-
 .vt-home.is-leaving {
   pointer-events: none;
-}
-
-/* ---------------- tablets / small laptops: copy below the monument */
-@media (max-width: 899px) {
-  .vt-home-vignette {
-    background:
-      radial-gradient(ellipse 90% 60% at 50% 34%, transparent 35%, rgba(12, 16, 23, 0.8) 100%),
-      linear-gradient(0deg, rgba(16, 21, 29, 0.92) 30%, rgba(16, 21, 29, 0) 62%);
-  }
-  .vt-home-mark {
-    left: 50%;
-    top: 30%;
-    width: min(300px, 70vw);
-  }
-  .vt-home-copy {
-    top: auto;
-    translate: none;
-    left: calc(16px + var(--holo-safe-l));
-    right: calc(16px + var(--holo-safe-r));
-    bottom: calc(112px + var(--holo-safe-b));
-    width: auto;
-    gap: 14px;
-  }
-  .vt-home-title {
-    font-size: clamp(36px, 9.6vw, 64px);
-  }
-  .vt-home-intro {
-    font-size: 14.5px;
-  }
-  .vt-home-actions {
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-  }
-  .vt-home-actions .holo-btn {
-    min-width: 0;
-    height: 44px;
-    padding: 0 12px;
-    font-size: 9.5px;
-  }
-  .vt-home-enter {
-    min-width: 0 !important;
-    width: 100%;
-    height: 50px !important;
-  }
-  .vt-home-stats {
-    left: calc(16px + var(--holo-safe-l));
-    right: calc(16px + var(--holo-safe-r));
-    bottom: calc(52px + var(--holo-safe-b));
-    justify-content: space-between;
-    gap: 10px;
-  }
-  .vt-home-stats > div {
-    padding-left: 8px;
-    gap: 4px;
-  }
-  .vt-home-num {
-    font-size: 20px;
-  }
-  .vt-home-foot {
-    left: calc(16px + var(--holo-safe-l));
-    right: calc(16px + var(--holo-safe-r));
-    bottom: calc(12px + var(--holo-safe-b));
-  }
-  .vt-home-panel {
-    left: 12px;
-    right: 12px;
-    width: auto;
-    bottom: calc(120px + var(--holo-safe-b));
-  }
-}
-@media (max-width: 899px) and (max-height: 720px) {
-  .vt-home-intro {
-    display: none;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .vt-home-scan,
-  .vt-home-live,
-  .vt-home-pulse {
-    animation: none;
-    opacity: 0;
-  }
-  .vt-home-live {
-    opacity: 1;
-  }
-}
-
-/* ---------------- H-TV: the TV is drawn on the map canvas under this layer (./tv.ts) */
-.vt-home.has-tv {
-  background: transparent;
-  --tv-p: 0;
-}
-/* before the map arrives the stage stays Canvas (the TV powers on when it is there) */
-.vt-home.has-tv:not(.is-tv-on) {
-  background: var(--holo-bg);
 }
 .vt-home-ui {
   position: absolute;
   inset: 0;
-}
-.vt-home.has-tv .vt-home-ui {
-  opacity: calc(1 - var(--tv-p) * 3.2);
-  transform: translate3d(0, calc(var(--tv-p) * -48px), 0);
-}
-.vt-home.has-tv .vt-home-vignette {
-  opacity: calc(1 - var(--tv-p) * 1.5);
-}
-.vt-home.has-tv .vt-home-scan {
-  display: none;
+  opacity: calc(1 - var(--dive) * 3.4);
+  transform: translate3d(0, calc(var(--dive) * -36px), 0);
 }
 .vt-home.is-diving .vt-home-ui {
   pointer-events: none;
 }
-/* desktop: the copy stays legible left, the TV gets the right; lighter scrim than the monument's */
-.vt-home.has-tv .vt-home-vignette {
-  background:
-    radial-gradient(ellipse 80% 75% at 68% 48%, transparent 45%, rgba(12, 16, 23, 0.7) 100%),
-    linear-gradient(90deg, rgba(16, 21, 29, 0.78), rgba(16, 21, 29, 0.3) 36%, rgba(16, 21, 29, 0) 52%);
+.vt-home-ui button,
+.vt-home-ui a {
+  cursor: pointer;
 }
-.vt-home-hint {
+
+/* ---------------- top bar: logo left, four links centred, one action right */
+.vt-home-bar {
   position: absolute;
-  left: 50%;
-  bottom: calc(20px + var(--holo-safe-b));
-  translate: -50% 0;
+  top: calc(var(--bezel) + var(--holo-safe-t));
+  left: calc(var(--bezel) + var(--holo-safe-l));
+  right: calc(var(--bezel) + var(--holo-safe-r));
+  height: 64px;
+  padding: 0 var(--pad);
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 24px;
+  border-bottom: 1px solid rgba(244, 241, 233, 0.08);
+  animation: vt-home-in 0.9s var(--holo-ease) 0.25s both;
+}
+.vt-home-logo {
+  justify-self: start;
+  display: inline-flex;
+  color: var(--holo-ice);
+}
+.vt-home-logo svg {
+  height: 17px;
+  width: auto;
+}
+.vt-home-nav {
+  display: flex;
+  gap: 34px;
+}
+.vt-home-nav a,
+.vt-home-nav button,
+.vt-home-act {
+  font: 500 14px/1 var(--holo-font-sans);
+  letter-spacing: 0.01em;
+  color: rgba(244, 241, 233, 0.82);
+  background: none;
+  border: 0;
+  padding: 6px 0;
+  text-decoration: none;
+  background-image: linear-gradient(currentColor, currentColor);
+  background-size: 0% 1px;
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+  transition:
+    color 0.2s,
+    background-size 0.35s var(--holo-ease);
+}
+.vt-home-nav a:hover,
+.vt-home-nav button:hover,
+.vt-home-nav a:focus-visible,
+.vt-home-nav button:focus-visible {
+  color: var(--holo-ice);
+  background-size: 100% 1px;
+  outline: none;
+}
+.vt-home-act {
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--holo-ice);
+  background-size: 100% 1px;
+}
+.vt-home-act::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  background: var(--holo-gold);
+}
+.vt-home-act:hover,
+.vt-home-act:focus-visible {
+  color: var(--holo-gold);
+  outline: none;
+}
+
+/* ---------------- the one headline + the one line */
+.vt-home-head {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--bezel) + 64px + clamp(18px, 5.2vh, 64px));
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 0 calc(var(--bezel) + 24px);
+  pointer-events: none;
+  text-align: center;
+}
+.vt-home-title {
   margin: 0;
+  max-width: 100%;
+  font-family: var(--font-holo-serif), "Playfair Display", Georgia, "Times New Roman", serif;
+  font-weight: 600;
+  font-size: calc(clamp(40px, 6.4vw, 104px) * var(--fit, 1));
+  line-height: 1.02;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--holo-ice);
+  text-shadow:
+    0 0 28px rgba(114, 198, 189, 0.16),
+    0 2px 0 rgba(16, 21, 29, 0.6);
+  padding-bottom: 0.06em;
+}
+.vt-home-title .vt-home-ch {
+  display: inline-block;
+  will-change: transform, opacity;
+}
+.vt-home-line {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: none;
+  border: 0;
+  padding: 4px 2px;
+  font: 500 15px/1.2 var(--holo-font-sans);
+  color: rgba(244, 241, 233, 0.78);
+}
+.vt-home-line i {
+  font-style: normal;
+  color: var(--holo-teal);
+}
+.vt-home-cta {
+  color: var(--holo-ice);
+  border-bottom: 1px solid rgba(244, 241, 233, 0.55);
+  padding-bottom: 2px;
+  transition:
+    color 0.2s,
+    border-color 0.2s;
+}
+.vt-home-line:hover .vt-home-cta,
+.vt-home-line:focus-visible .vt-home-cta {
+  color: var(--holo-teal);
+  border-color: var(--holo-teal);
+}
+.vt-home-line:focus-visible {
+  outline: none;
+}
+.vt-home-demo {
+  font: 700 10px/1 var(--holo-font-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--holo-gold);
+  border: 1px solid rgba(242, 192, 107, 0.6);
+  padding: 4px 6px 3px;
+}
+
+/* ---------------- pager: arrows bottom left / right, dots centred */
+.vt-home-pager {
+  position: absolute;
+  left: calc(var(--bezel) + var(--pad) + var(--holo-safe-l));
+  right: calc(var(--bezel) + var(--pad) + var(--holo-safe-r));
+  bottom: calc(var(--bezel) + 64px + var(--holo-safe-b));
   display: flex;
   align-items: center;
-  gap: 8px;
-  color: rgba(244, 241, 233, 0.62);
+  justify-content: space-between;
   pointer-events: none;
+  animation: vt-home-in 0.9s var(--holo-ease) 0.45s both;
 }
-.vt-home-hint i {
-  width: 1px;
-  height: 18px;
-  background: linear-gradient(180deg, transparent, var(--holo-teal));
-  animation: vt-home-hint 1.8s cubic-bezier(0.6, 0, 0.4, 1) infinite;
-  transform-origin: top;
+.vt-home-arrow {
+  pointer-events: auto;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  background: rgba(10, 13, 19, 0.88);
+  border: 1px solid rgba(244, 241, 233, 0.22);
+  color: var(--holo-ice);
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+  transition:
+    background 0.2s,
+    color 0.2s,
+    border-color 0.2s;
 }
-@keyframes vt-home-hint {
-  0% {
-    transform: scaleY(0);
-  }
-  50% {
-    transform: scaleY(1);
-  }
-  100% {
-    transform: scaleY(1) translateY(12px);
+.vt-home-arrow svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: square;
+}
+.vt-home-arrow:hover,
+.vt-home-arrow:focus-visible {
+  background: var(--holo-ice);
+  color: var(--holo-bg);
+  outline: none;
+}
+.vt-home-dots {
+  pointer-events: auto;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  gap: 2px;
+}
+.vt-home-dots button {
+  width: 18px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: none;
+  display: grid;
+  place-items: center;
+}
+.vt-home-dots button::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(244, 241, 233, 0.38);
+  transition:
+    background 0.25s,
+    box-shadow 0.25s,
+    transform 0.25s;
+}
+.vt-home-dots button:hover::before {
+  background: var(--holo-ice);
+}
+.vt-home-dots button.is-on::before {
+  background: var(--holo-ice);
+  box-shadow:
+    0 0 0 3px rgba(16, 21, 29, 0.9),
+    0 0 0 4px rgba(244, 241, 233, 0.7);
+}
+.vt-home-dots li:first-child button::before {
+  border-radius: 0;
+  background: var(--holo-teal);
+}
+
+/* ---------------- foot: skip intro (left), sound (right) */
+.vt-home-foot {
+  position: absolute;
+  left: calc(var(--bezel) + var(--pad) + var(--holo-safe-l));
+  right: calc(var(--bezel) + var(--pad) + var(--holo-safe-r));
+  bottom: calc(var(--bezel) + 20px + var(--holo-safe-b));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  animation: vt-home-in 0.9s var(--holo-ease) 0.6s both;
+}
+.vt-home-skip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  border: 0;
+  padding: 4px 0;
+  font: 500 10px/1 var(--holo-font-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(244, 241, 233, 0.5);
+  transition: color 0.2s;
+}
+.vt-home-skip:hover,
+.vt-home-skip.is-on {
+  color: var(--holo-ice);
+}
+.vt-home-skip i {
+  width: 9px;
+  height: 9px;
+  border: 1px solid currentColor;
+  position: relative;
+}
+.vt-home-skip.is-on i::after {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  background: var(--holo-teal);
+}
+.vt-home-foot .holo-sound {
+  opacity: 0.7;
+}
+.vt-home-foot .holo-sound:hover {
+  opacity: 1;
+}
+
+@keyframes vt-home-in {
+  from {
     opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
-@media (max-width: 899px) {
-  .vt-home.has-tv .vt-home-vignette {
-    background:
-      radial-gradient(ellipse 90% 60% at 50% 30%, transparent 40%, rgba(12, 16, 23, 0.72) 100%),
-      linear-gradient(0deg, rgba(16, 21, 29, 0.9) 34%, rgba(16, 21, 29, 0) 62%);
+
+/* ---------------- the flat reel (no presenter: an engine without setPresenter) */
+.vt-home-reel {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 56%;
+  height: min(34vw, 320px);
+  translate: 0 -50%;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.vt-home-reel li {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  height: 100%;
+  aspect-ratio: 10 / 7;
+  translate: calc(-50% + var(--d) * 104%) 0;
+  scale: calc(1 - min(1, abs(var(--d))) * 0.14);
+  opacity: calc(1 - min(2, abs(var(--d))) * 0.32);
+  transition:
+    translate 0.5s var(--holo-ease),
+    scale 0.5s var(--holo-ease);
+}
+.vt-home-reel button {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 1px solid rgba(244, 241, 233, 0.3);
+  background: radial-gradient(ellipse at 50% 65%, #1f2833, #0d1118);
+  display: grid;
+  place-items: center;
+}
+.vt-home-reel img {
+  max-width: 80%;
+  max-height: 90%;
+}
+.vt-home-reel-district {
+  font: 700 12px/1 var(--holo-font-mono);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--holo-teal);
+}
+.vt-home.is-flat::after {
+  /* the bezel + vignette without the GL glass */
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border: var(--bezel) solid #06080c;
+  border-radius: calc(var(--bezel) + 30px);
+  box-shadow: inset 0 0 160px rgba(6, 8, 12, 0.85);
+}
+
+/* ---------------- tablets: tighter */
+@media (max-width: 1023px) {
+  .vt-home {
+    --pad: 20px;
   }
-  .vt-home-hint {
+  .vt-home-nav {
+    gap: 22px;
+  }
+}
+
+/* ---------------- phone: logo + action, headline above a horizontal swipe strip, same dive */
+@media (max-width: 699px), (max-aspect-ratio: 9/10) {
+  .vt-home {
+    --bezel: 6px;
+    --pad: 14px;
+  }
+  .vt-home-bar {
+    height: 54px;
+    grid-template-columns: 1fr auto;
+  }
+  .vt-home-nav {
     display: none;
   }
+  .vt-home-logo svg {
+    height: 14px;
+  }
+  .vt-home-act {
+    font-size: 13px;
+  }
+  .vt-home-head {
+    top: calc(var(--bezel) + 54px + clamp(16px, 7vh, 72px));
+  }
+  .vt-home-title {
+    font-size: calc(clamp(32px, 10.5vw, 64px) * var(--fit, 1));
+  }
+  .vt-home-line {
+    font-size: 14px;
+  }
+  .vt-home-pager {
+    bottom: calc(var(--bezel) + 52px + var(--holo-safe-b));
+  }
+  .vt-home-arrow {
+    width: 42px;
+    height: 42px;
+  }
+  .vt-home-dots {
+    gap: 0;
+  }
+  .vt-home-dots button {
+    width: 13px;
+  }
+  .vt-home-dots button::before {
+    width: 5px;
+    height: 5px;
+  }
+  .vt-home-foot {
+    bottom: calc(var(--bezel) + 14px + var(--holo-safe-b));
+  }
+  .vt-home-reel {
+    height: 46vw;
+  }
 }
+
 @media (prefers-reduced-motion: reduce) {
-  .vt-home-hint i {
+  .vt-home-bar,
+  .vt-home-pager,
+  .vt-home-foot {
     animation: none;
   }
 }
