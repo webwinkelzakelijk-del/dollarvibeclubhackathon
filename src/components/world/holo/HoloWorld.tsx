@@ -1060,7 +1060,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
       {descending && entry === "map" && !roomView && (
         <div className="hw-descend" role="status" data-testid="holo-descend-hint">
           <span className="hw-descend-l">
-            <span className="hw-descend-m">Scroll</span>
+            <span className="hw-descend-m">Scroll up</span>
             <span className="hw-descend-t">Swipe up</span> to descend
           </span>
           <i className="hw-descend-a" aria-hidden />

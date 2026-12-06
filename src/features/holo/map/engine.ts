@@ -1011,7 +1011,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     }
     lastWheel = now;
     if (descent) {
-      if (!e.ctrlKey) return descendBy(dy);
+      if (!e.ctrlKey) return descendBy(-dy); // same direction as the normal map zoom: wheel-UP goes down / in (the inverted mapping felt reversed)
       endDescent(false); // trackpad pinch = a pinch
     }
     if (e.ctrlKey) dy *= 4; // trackpad pinch
