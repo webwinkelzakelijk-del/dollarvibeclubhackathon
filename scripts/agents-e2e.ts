@@ -242,10 +242,10 @@ async function main() {
     expect(anon.status === 401, `anon live ${anon.status}`);
     const sh = await http(member, "POST", "/api/agents/live");
     expect(sh.status === 201 && sh.json?.url, `share ${sh.status}`);
-    S.share = String(sh.json.url).split("/live/")[1];
+    S.share = String(sh.json.url).split("/watch-build/")[1];
     const viaShare = await http(null, "GET", `/api/agents/live?token=${S.share}`);
     expect(viaShare.status === 200 && viaShare.json?.via === "share", `share view ${viaShare.status}`);
-    const page = await http(null, "GET", `/live/${S.share}`);
+    const page = await http(null, "GET", `/watch-build/${S.share}`);
     expect(page.status === 200, `share page ${page.status}`);
     // SSE: open the stream, then make a call, expect the step within 8 s
     const ac = new AbortController();

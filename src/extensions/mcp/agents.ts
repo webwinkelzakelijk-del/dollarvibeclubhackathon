@@ -196,7 +196,7 @@ export const tools: McpToolExtension[] = [
       const out: Record<string, unknown> = { ownerView: `${origin}/dashboard/agent-live`, world: `${origin}/?live=1` };
       if (a.share) {
         const s = await createShare(user);
-        out.shareLink = `${origin}/live/${s.token}`;
+        out.shareLink = `${origin}/watch-build/${s.token}`;
         out.expiresAt = s.expiresAt;
         out.note = "Anyone with this link can watch the build log and the draft preview until it expires; minting a new link revokes the old one (dashboard -> Live build -> Stop sharing).";
       }

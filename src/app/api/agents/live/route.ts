@@ -23,7 +23,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   return withSession(req, async (user, origin) => {
     const s = await createShare(user);
-    return Response.json({ url: `${origin}/live/${s.token}`, expiresAt: s.expiresAt }, { status: 201 });
+    return Response.json({ url: `${origin}/watch-build/${s.token}`, expiresAt: s.expiresAt }, { status: 201 });
   });
 }
 
