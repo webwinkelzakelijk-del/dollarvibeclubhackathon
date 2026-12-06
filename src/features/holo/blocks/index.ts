@@ -779,12 +779,16 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
   }
   /** does the segment camera -> (px, py, pz) pass through block o's box? */
   function hitsBox(o: Block, px: number, py: number, pz: number): boolean {
+    // the real silhouette: the body, then the narrower setback crown on top of it
+    if (hitsAabb(o.base.x, o.base.z, o.w / 2, o.d / 2, o.base.y, o.base.y + o.h, px, py, pz)) return true;
+    return !!(o.style & 1) && hitsAabb(o.base.x, o.base.z, o.w * 0.31, o.d * 0.31, o.base.y + o.h, o.base.y + topOf(o), px, py, pz);
+  }
+  function hitsAabb(cx: number, cz: number, hx: number, hz: number, y0: number, y1: number, px: number, py: number, pz: number): boolean {
     rayD.set(px - rayO.x, py - rayO.y, pz - rayO.z);
     const len = rayD.length();
     rayD.divideScalar(len || 1);
-    const x0 = o.base.x - o.w / 2, x1 = o.base.x + o.w / 2;
-    const z0 = o.base.z - o.d / 2, z1 = o.base.z + o.d / 2;
-    const y0 = o.base.y, y1 = o.base.y + topOf(o);
+    const x0 = cx - hx, x1 = cx + hx;
+    const z0 = cz - hz, z1 = cz + hz;
     let tmin = 0, tmax = len - 1;
     for (let ax = 0; ax < 3; ax++) {
       const oo = ax === 0 ? rayO.x : ax === 1 ? rayO.y : rayO.z;
