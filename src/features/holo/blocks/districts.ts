@@ -89,11 +89,13 @@ export function createDistricts(focusDist: THREE.IUniform<number>) {
       const k = list.map((d) => `${d.category}:${d.count}:${d.x.toFixed(0)}:${d.z.toFixed(0)}`).join("|");
       if (k === key || !canvas || !tex) return;
       key = k;
-      canvas.width = SW;
-      canvas.height = SH * Math.max(1, list.length);
+      // drawn in 1024 x 256 slot units at half resolution (GPU memory: the plates are a quiet legend)
+      canvas.width = SW / 2;
+      canvas.height = (SH / 2) * Math.max(1, list.length);
       const g = canvas.getContext("2d");
       if (!g) return;
-      g.clearRect(0, 0, canvas.width, canvas.height);
+      g.setTransform(0.5, 0, 0, 0.5, 0, 0);
+      g.clearRect(0, 0, SW, SH * Math.max(1, list.length));
       const css = getComputedStyle(document.documentElement);
       const mono = (css.getPropertyValue("--font-holo-mono") || "").trim();
       const fam = `${mono ? mono + ", " : ""}"JetBrains Mono", ui-monospace, monospace`;

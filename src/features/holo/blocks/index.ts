@@ -150,7 +150,9 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
   const labelTex = labelCanvas ? new THREE.CanvasTexture(labelCanvas) : null;
   if (labelTex) {
     labelTex.colorSpace = THREE.SRGBColorSpace;
-    labelTex.anisotropy = 4;
+    // names are drawn at a constant screen size: no mip chain needed (saves a third of the atlas memory)
+    labelTex.generateMipmaps = false;
+    labelTex.minFilter = THREE.LinearFilter;
   }
   const labelMat = new THREE.ShaderMaterial({
     vertexShader: LABEL_VERT,
