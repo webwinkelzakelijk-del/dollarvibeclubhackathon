@@ -205,6 +205,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
     holoSound.play("whoosh", { gain: 0.6, pitch: 0.85, delay: 0.05 });
     setRoomView(null);
     await blocksRef.current?.focus(null);
+    setOverlayTick((n) => n + 1); // the map camera is back: refresh the per-room boxes
   }, [closeProfile]);
 
   /* ----------------------------------------------- engine ------------------------------------------------- */
@@ -212,6 +213,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
   useEffect(() => {
     const canvas = canvasRef.current!;
     let disposed = false;
+    let overlayTimer = 0;
     const offs: Array<() => void> = [];
     const t0 = performance.now();
     const size = (v: { width: number; height: number }) => ({ width: Math.max(1, v.width), height: Math.max(1, v.height) });
@@ -295,7 +297,12 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
               setCam({ ...s, target: { ...s.target } });
               setOverlayTick((n) => n + 1);
             }
+            // camera moves that end without a settled event (e.g. the room exit restoring a saved camera) still
+            // refresh the per-room boxes: one trailing update 250 ms after the last move
+            window.clearTimeout(overlayTimer);
+            overlayTimer = window.setTimeout(() => setOverlayTick((n) => n + 1), 250);
           }),
+          () => window.clearTimeout(overlayTimer),
         );
         // anchors also follow block / panel animation (frames only run while something moves)
         offs.push(map.onFrame(() => (roomViewRef.current || hoverRef.current) && placeAnchorsRef.current()));

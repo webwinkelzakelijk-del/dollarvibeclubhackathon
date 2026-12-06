@@ -145,6 +145,7 @@ test("share link -> profile -> map -> room -> mainframe -> profile", async ({ pa
       points.unshift(...seen);
     }
     let entered = false;
+    if (process.env.SPEC_DEBUG) console.log("[spec] points", JSON.stringify(points.map((p) => p.map(Math.round))), JSON.stringify(await tile.boundingBox()));
     for (const [cx, cy] of points) {
       const box = await tile.boundingBox();
       if (!box) throw new Error("room tile has no bounding box");
@@ -178,6 +179,13 @@ test("share link -> profile -> map -> room -> mainframe -> profile", async ({ pa
         await enter.click();
       }
       entered = await hotspot.waitFor({ state: "visible", timeout: 3500 }).then(() => true, () => false);
+      if (process.env.SPEC_DEBUG) {
+        const st = await page.evaluate(
+          ({ x, y }) => ({ pick: window.__vt3d?.pick?.(x, y), hot: document.querySelector("button.vt-hotspot")?.getAttribute("aria-label"), url: location.pathname, root: document.querySelector(".hw-root")?.className }),
+          { x, y },
+        );
+        console.log("[spec]", JSON.stringify({ cx: Math.round(cx), cy: Math.round(cy), x: Math.round(x), y: Math.round(y), entered, ...st }));
+      }
       if (entered) break;
       // wrong room or nothing: back to the map and try the next point
       await backToMap(page);
