@@ -134,7 +134,7 @@ void main() {
   vec3 c = base * band * vShade * (1.0 - ink);
   float night = 1.0 - day;
   // night: the flag is floodlit from the roof (warm, strongest low on the cloth), never glowing
-  c *= mix(0.74 + 0.16 * (1.0 - v) * 0.0 + 0.12 * v, 1.0, day);
+  c *= mix(0.6 + 0.14 * v, 1.0, day);
   c += base * uGold * 0.10 * night * (0.4 + 0.6 * v) * uDay.z;
   c *= uGain;
   gl_FragColor = vec4(c, vA);

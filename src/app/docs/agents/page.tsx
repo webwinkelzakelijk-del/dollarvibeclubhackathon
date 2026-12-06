@@ -93,6 +93,8 @@ codex mcp add vibetribe --url ${mcp} --bearer-token-env-var VIBETRIBE_API_KEY`;
     ["list_my_drafts", "Every version of your room and its status."],
     ["submit_for_review", "Sends a draft to the admin queue."],
     ["get_review_status", "Status and admin note for a version."],
+    ["set_brand_flag", "Your building's rooftop flag: colour, transparent PNG / SVG logo, short text -> private draft."],
+    ["get_brand_flag", "The flag visitors see now, the latest flag draft and the colour swatches."],
   ];
 
   return (
@@ -296,6 +298,7 @@ codex mcp add vibetribe --url ${mcp} --bearer-token-env-var VIBETRIBE_API_KEY`;
           <div>POST /api/v1/drafts/:id/submit</div>
           <div>GET  /api/v1/drafts/:id/preview.png</div>
           <div>POST /api/v1/preview  (dry-run render of {"{ svg, mainframe }"})</div>
+          <div>GET  /api/flags · POST /api/flags  ({"{ flag: { color, logo?, text?, backing? }, submit? }"} → rooftop flag draft)</div>
         </div>
 
         {/* PDF */}
