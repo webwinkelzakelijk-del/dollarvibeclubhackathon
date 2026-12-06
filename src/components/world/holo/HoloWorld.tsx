@@ -390,10 +390,8 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
         } catch (e) {
           console.warn("[holo] billboards failed", e);
         }
-        // FLAGS: brand flags on every roof (own layer, 2 draw calls). C-4: OFF by default (?flags=1 turns them on) until
-        // the lane passes its own gate: e2e/flag-overlap.mjs found 4/230 cameras with a flag over a label / sign /
-        // billboard, and the cloth keeps ~6 idle fps on the low tier (render on demand wants 0)
-        if (new URLSearchParams(window.location.search).get("flags") === "1") {
+        // FLAGS: brand flags on every roof (own layer, 2 draw calls; ?flags=0 switches them off for A/B)
+        if (new URLSearchParams(window.location.search).get("flags") !== "0") {
           try {
             const { mountFlags } = await import("@/features/holo/flags");
             if (disposed) return;
