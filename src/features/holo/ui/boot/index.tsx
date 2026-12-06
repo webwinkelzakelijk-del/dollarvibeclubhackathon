@@ -98,12 +98,17 @@ export function HoloBoot({ short, progress, onDone, rooms }: Props) {
     shortRef.current = short;
   });
   const startRef = useRef<() => void>(() => {});
+  const skipRef = useRef<() => void>(() => {});
   const [ready, setReady] = useState(false);
   const [pct, setPct] = useState(0);
+  /** the skip control works once hydrated (a server-rendered button would swallow early clicks) */
+  const [live, setLive] = useState(false);
 
   useEffect(() => {
     const root = rootRef.current!;
     const reduce = prefersReducedMotion();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one flip after hydration (mount-once effect)
+    setLive(true);
     const g = holoGsap();
     const touch = window.matchMedia?.("(pointer: coarse)").matches ?? false;
     let vw = window.innerWidth;
@@ -207,7 +212,7 @@ export function HoloBoot({ short, progress, onDone, rooms }: Props) {
       holoSound.play("whine");
       g.to(st, {
         on: 1,
-        duration: 1.15,
+        duration: 0.85,
         ease: "power2.out",
         onUpdate: () => {
           crt?.set({ on: st.on });
@@ -223,7 +228,7 @@ export function HoloBoot({ short, progress, onDone, rooms }: Props) {
 
     // ---------- exit: the camera pushes through the CRT glass; the plotted map grows into place and
     // match-cuts into the 3D city behind (the host reveals it at home as soon as onDone fires)
-    const exit = () => {
+    const exit = (fast = false) => {
       if (st.exiting) return;
       st.exiting = true;
       setReady(false);
@@ -246,7 +251,7 @@ export function HoloBoot({ short, progress, onDone, rooms }: Props) {
         if (!crt) fb.style.transform = `scale(${z.zoom})`;
         dirty = true;
       };
-      const k = shortRef.current ? 0.6 : 1; // returning visitors: same move, faster
+      const k = shortRef.current || fast ? 0.6 : 1; // returning visitors / skip: same move, faster
       g.timeline({ onUpdate: push })
         .to(z, { txt: 0, duration: 0.3 * k, ease: "power1.out" }, 0)
         .to(z, { zoom: MATCH_ZOOM, duration: 1.1 * k, ease: "power2.inOut" }, 0.05 * k)
@@ -269,6 +274,18 @@ export function HoloBoot({ short, progress, onDone, rooms }: Props) {
     startRef.current = () => {
       if (state.prompt) exit();
     };
+    // C-6: "Skip intro" / any key: leave at once, whatever the bar says (the home stage does not need the map)
+    skipRef.current = () => {
+      window.clearTimeout(pendingPowerOn);
+      if (!st.powered) {
+        g.killTweensOf(st);
+        st.on = 1;
+        st.powered = true;
+        crt?.set({ on: 1 });
+        fb.style.transform = "";
+      }
+      exit(true);
+    };
 
     // ---------- main loop (+ a tiny FPS governor: drop shader resolution if frames are slow)
     let slow = 0;
@@ -290,7 +307,7 @@ export function HoloBoot({ short, progress, onDone, rooms }: Props) {
       const t = (now - t0) / 1000;
       if (st.powered && !st.exiting) {
         const target = Math.min(1, Math.max(0, progressRef.current));
-        const rate = shortRef.current ? 2.2 : 0.42; // bar can never outrun the real progress
+        const rate = shortRef.current ? 2.2 : 0.8; // bar can never outrun the real progress (~1.3 s when loaded)
         st.shown = Math.min(target, st.shown + rate * dt);
         state.progress = st.shown;
         // boot log: next line starts once the current one is fully typed and its threshold is reached
@@ -305,7 +322,7 @@ export function HoloBoot({ short, progress, onDone, rooms }: Props) {
           const full = LOG[logIdx - 1].text;
           const shownLine = state.log[state.log.length - 1];
           if (shownLine.length < full.length) {
-            typing += dt * (shortRef.current ? 400 : 90);
+            typing += dt * (shortRef.current ? 400 : 170);
             const n = Math.min(full.length, Math.floor(typing));
             if (n !== shownLine.length) state.log = [...state.log.slice(0, -1), full.slice(0, n)];
           }
@@ -346,21 +363,26 @@ export function HoloBoot({ short, progress, onDone, rooms }: Props) {
       dirty = false;
     };
 
-    loadBootFonts().then(() => {
+    // C-6 (snappier first visit): the fonts load while the tube powers on (the power-on flash hides the fallback
+    // face for a moment; the text repaints when they arrive) instead of holding the whole boot for them
+    const fontsP = loadBootFonts(900).then(() => {
+      if (!disposed) content.refreshFonts();
+    });
+    glReady.then(() => {
       if (disposed) return;
-      content.refreshFonts();
-      glReady.then(() => {
-        if (disposed) return;
-        raf = requestAnimationFrame(frame);
-        if (!shortRef.current && !reduce) pendingPowerOn = window.setTimeout(powerOn, 150);
-      });
+      raf = requestAnimationFrame(frame);
+      if (!shortRef.current && !reduce)
+        void Promise.race([fontsP, new Promise((r) => setTimeout(r, 300))]).then(() => {
+          if (!disposed) pendingPowerOn = window.setTimeout(powerOn, 30);
+        });
     });
 
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        startRef.current();
-      }
+      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || ["Tab", "Shift", "Control", "Alt", "Meta", "CapsLock"].includes(e.key)) return;
+      if (e.key === "Enter" || e.key === " ") e.preventDefault();
+      // Enter / Space at the prompt = start; any key before that = skip the intro
+      if (state.prompt) startRef.current();
+      else skipRef.current();
     };
     window.addEventListener("keydown", onKey);
     return () => {
@@ -396,6 +418,18 @@ export function HoloBoot({ short, progress, onDone, rooms }: Props) {
       {ready && (
         <button type="button" className="holo-sr holo-sr-focusable" autoFocus onClick={() => startRef.current()}>
           Start
+        </button>
+      )}
+      {live && !ready && (
+        <button
+          type="button"
+          className="holo-boot-skip"
+          onClick={(e) => {
+            e.stopPropagation();
+            skipRef.current();
+          }}
+        >
+          Skip intro <span aria-hidden>›</span>
         </button>
       )}
       <div className="holo-boot-sound" onClick={(e) => e.stopPropagation()}>

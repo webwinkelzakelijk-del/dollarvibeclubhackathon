@@ -64,6 +64,8 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
   const [showMap, setShowMap] = useState(!!startSlug);
   const showMapRef = useRef(showMap);
   const [online, setOnline] = useState(1);
+  /** C-6: the home stage follows the boot (it does not need the map), so the boot's bar need not wait for the map */
+  const [homeNext, setHomeNext] = useState(false);
   const [shortBoot, setShortBoot] = useState(false);
   const [progress, setProgress] = useState(0.05);
   const [ready, setReady] = useState(false);
@@ -134,6 +136,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
     try {
       seen = !!localStorage.getItem(SEEN_KEY);
     } catch {}
+    setHomeNext(!homeSkipped());
     if (startSlug && !forced) setEntry("map");
     else {
       setEntry("boot");
@@ -757,7 +760,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
           <i className="hw-curtain-glass" />
         </div>
       )}
-      {entry === "boot" && <Boot short={shortBoot} progress={progress} onDone={bootDone} rooms={rooms} />}
+      {entry === "boot" && <Boot short={shortBoot} progress={homeNext ? 1 : progress} onDone={bootDone} rooms={rooms} />}
       {entry === "home" && <HoloHome rooms={rooms} online={online} onEnter={homeEnter} onGone={homeGone} />}
       {entry === "howto" && <HowTo onEnter={howtoDone} />}
 
