@@ -433,6 +433,13 @@ export function HoloFlatWorld({ initialRooms, initialSlug = null, initialTab = n
         return;
       }
       if (evt.type === "room.placed") void onPlaced(typeof evt.payload.slug === "string" ? evt.payload.slug : undefined);
+      // C-9: e.g. an admin hid/showed the fictional demo brands: reload the room list (no toast)
+      else if (evt.type === "world.refresh")
+        void fetchWorld().then((fresh) => {
+          if (!fresh) return;
+          roomsRef.current = fresh;
+          setRooms(fresh);
+        });
       else if (evt.type === "room.approved")
         void fetchWorld().then((fresh) => {
           if (!fresh) return;

@@ -265,6 +265,11 @@ export function ProfilePanel({
                 {p.ownerName}
                 {place && <> · {place}</>}
                 <span className="vt-chip">{p.category}</span>
+                {room.isDemo && (
+                  <span className="vt-chip vt-chip-demo" title="A fictional business that shows what a room in Vibe Tribe can look like">
+                    DEMO
+                  </span>
+                )}
               </p>
               <p className="vt-hero-tagline">{p.tagline}</p>
               {p.metric && (
