@@ -1,3 +1,4 @@
+import { qrSvg } from "@/features/share/qr";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { and, eq, sql } from "drizzle-orm";
@@ -115,7 +116,20 @@ export default async function OverviewPage() {
     steps,
     grow,
     shareUrl: live && room ? `${origin}/p/${room.slug}?ref=share` : null,
+    // C-9: the "you're live" share kit (QR as a data-URI SVG, made server-side; embed + poster links)
+    shareKit:
+      live && room
+        ? {
+            qr: `data:image/svg+xml;base64,${Buffer.from(qrSvg(`${origin}/p/${room.slug}?ref=qr`, { size: 160 })).toString("base64")}`,
+            embed: `<iframe src="${origin}/embed/${room.slug}" title="${(overviewRoom?.name ?? room.slug).replace(/"/g, "&quot;")} on Vibe Tribe" width="100%" height="420" style="border:0" loading="lazy"></iframe>`,
+            poster: `/share/${room.slug}/poster`,
+          }
+        : null,
     plan: plan.plan,
+    templates:
+      room && latest && hasRoute("dashboard/space/room")
+        ? { category: (liveVersion ?? latest).profile.category, style: (liveVersion ?? latest).profile.building?.style ?? null }
+        : null,
   };
   return <OverviewClient data={data} />;
 }

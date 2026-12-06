@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { cx } from "@/components/ui/cx";
 import { LogoMark } from "@/components/ui/Logo";
 
-export type NavFlags = { kits: boolean; launches: boolean; poll: boolean; upload: boolean; showcase?: boolean; space?: boolean; building?: boolean };
+export type NavFlags = { kits: boolean; launches: boolean; poll: boolean; upload: boolean; showcase?: boolean; space?: boolean; building?: boolean; live?: boolean };
 type Item = { href: string; label: string; icon: ReactNode; badge?: number; children?: { href: string; label: string }[] };
 
 const I = (d: ReactNode) => (
@@ -62,8 +62,11 @@ export function ConsoleNav({
       ],
     },
     ...(flags.space ? [{ href: "/dashboard/space", label: "Space editor", icon: ICON.room }] : []),
+    { href: "/dashboard/space/room", label: "Brand space 3D", icon: ICON.room },
     ...(flags.building ? [{ href: "/dashboard/building", label: "Building", icon: ICON.build }] : []),
+    { href: "/dashboard/flag", label: "Flag", icon: ICON.build }, // FLAGS lane: rooftop brand flag
     ...(flags.showcase ? [{ href: "/dashboard/showcase", label: "Showcase", icon: ICON.analytics }] : []),
+    ...(flags.live ? [{ href: "/dashboard/live", label: "Live & doorbell", icon: ICON.room }] : []),
     ...(flags.launches ? [{ href: "/dashboard/launches", label: "Launches", icon: ICON.launch }] : []),
     ...(flags.poll ? [{ href: "/dashboard/poll", label: "Polls", icon: ICON.poll }] : []),
     { href: "/dashboard/analytics", label: "Analytics", icon: ICON.analytics },

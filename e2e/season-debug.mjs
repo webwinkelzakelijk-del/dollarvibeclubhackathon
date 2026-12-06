@@ -1,0 +1,20 @@
+// quick look: season on locally (no admin), fly + shoot (run from the repo root).  node e2e/season-debug.mjs x z dist tilt name
+import { chromium } from "@playwright/test";
+const BASE = process.env.BASE_URL ?? "http://localhost:3503";
+const [x, z, d, t, name] = process.argv.slice(2);
+const browser = await chromium.launch({ channel: "chrome", args: ["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist"] });
+const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+const p = await ctx.newPage();
+p.on("pageerror", (e) => console.log("ERR", e.message));
+p.on("console", (m) => (m.type() === "error" || m.type() === "warning") && console.log(m.type(), m.text().slice(0, 300)));
+await p.addInitScript(() => localStorage.setItem("vt_holo_seen", "1"));
+await p.goto(`${BASE}/?world=holo&boot=0&quality=${process.env.QUALITY ?? "high"}`, { waitUntil: "domcontentloaded" });
+await p.waitForSelector(".hw-root.is-ready", { timeout: 120000 });
+await p.waitForTimeout(3000);
+await p.evaluate(() => window.__vtSeason.set("christmas"));
+await p.waitForFunction(() => window.__vtSeasonWorld?.stats?.().fade === 1, null, { timeout: 15000 });
+if (x !== undefined) await p.evaluate(([a, b, c, e]) => window.__vtSeasonWorld.fly(+a, +b, +c, +e), [x, z, d, t]);
+await p.waitForTimeout(2500);
+console.log(JSON.stringify(await p.evaluate(() => ({ s: window.__vtSeasonWorld.stats(), calls: window.__vt3d.stats.drawCalls }))));
+await p.screenshot({ path: `${process.env.OUT ?? "e2e/artifacts/season"}/dbg-${name ?? "x"}.png` });
+await browser.close();

@@ -1,0 +1,217 @@
+/*
+ * F-2 SEASONS — every seasonal rule hangs off ONE class on <html> (`season-christmas`). Remove the class and the
+ * site is exactly the normal site again (no seasonal trace). Brief palette + gold + a touch of red (season only).
+ * Motion is opacity-only (compositor), off with prefers-reduced-motion and on the low device tiers.
+ */
+:root {
+  --season-red: #d2504a;
+  --season-gold: #f2c06b;
+  --season-cream: #f4f1e9;
+  --season-hat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 8' shape-rendering='crispEdges'%3E%3Cpath fill='%23D2504A' d='M6 1h2v1h-2zM5 2h3v1h-3zM4 3h3v1h-3zM3 4h4v1h-4zM2 5h6v1h-6z'/%3E%3Cpath fill='%23F4F1E9' d='M8 0h2v1h-2zM8 1h2v1h-2zM1 6h9v1h-9zM1 7h9v1h-9z'/%3E%3Cpath fill='%23A63A36' d='M7 3h1v1h-1zM7 4h1v1h-1zM8 5h1v1h-1z'/%3E%3C/svg%3E");
+  --season-bow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 5' shape-rendering='crispEdges'%3E%3Cpath fill='%23F2C06B' d='M0 0h2v1h-2zM5 0h2v1h-2zM0 1h7v1h-7zM0 2h3v1h-3zM4 2h3v1h-3zM2 3h1v1h-1zM4 3h1v1h-1zM1 4h1v1h-1zM5 4h1v1h-1z'/%3E%3C/svg%3E");
+  --season-bow-red: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 5' shape-rendering='crispEdges'%3E%3Cpath fill='%23D2504A' d='M0 0h2v1h-2zM5 0h2v1h-2zM0 1h3v1h-3zM4 1h3v1h-3zM0 2h3v1h-3zM4 2h3v1h-3zM2 3h1v1h-1zM4 3h1v1h-1zM1 4h1v1h-1zM5 4h1v1h-1z'/%3E%3Cpath fill='%23F2C06B' d='M3 1h1v1h-1z'/%3E%3C/svg%3E");
+  /* tiny cream snow dots (two offset patterns twinkle against each other) */
+  --season-flakes-a: radial-gradient(1.2px 1.2px at 12% 18%, rgba(244, 241, 233, 0.9), transparent 70%),
+    radial-gradient(1px 1px at 47% 63%, rgba(244, 241, 233, 0.75), transparent 70%),
+    radial-gradient(1.4px 1.4px at 81% 31%, rgba(244, 241, 233, 0.85), transparent 70%),
+    radial-gradient(1px 1px at 29% 88%, rgba(242, 192, 107, 0.7), transparent 70%);
+  --season-flakes-b: radial-gradient(1px 1px at 66% 12%, rgba(244, 241, 233, 0.8), transparent 70%),
+    radial-gradient(1.3px 1.3px at 8% 52%, rgba(244, 241, 233, 0.85), transparent 70%),
+    radial-gradient(1px 1px at 91% 77%, rgba(244, 241, 233, 0.7), transparent 70%),
+    radial-gradient(1.2px 1.2px at 38% 36%, rgba(114, 198, 189, 0.6), transparent 70%);
+}
+
+@keyframes season-twinkle {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 1; }
+}
+@keyframes season-twinkle-b {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.2; }
+}
+@keyframes season-sway {
+  0%, 100% { transform: rotate(-8deg); }
+  50% { transform: rotate(-3deg); }
+}
+
+/* ------------------------------------------------------------------ HUD: snow sparkle on the frame */
+.season-christmas .holo-hud-frame::after,
+.season-christmas .holo-hud-inner::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-size: 190px 150px, 230px 170px, 170px 210px, 260px 190px;
+  /* only along the frame: the middle of the map stays clean */
+  -webkit-mask-image: linear-gradient(90deg, #000 0, transparent 120px, transparent calc(100% - 120px), #000 100%),
+    linear-gradient(180deg, #000 0, transparent 90px, transparent calc(100% - 90px), #000 100%);
+  mask-image: linear-gradient(90deg, #000 0, transparent 120px, transparent calc(100% - 120px), #000 100%),
+    linear-gradient(180deg, #000 0, transparent 90px, transparent calc(100% - 90px), #000 100%);
+  -webkit-mask-composite: source-over;
+  mask-composite: add;
+  will-change: opacity;
+}
+.season-christmas .holo-hud-frame::after {
+  background-image: var(--season-flakes-a);
+  animation: season-twinkle 3.8s ease-in-out infinite;
+}
+.season-christmas .holo-hud-inner::before {
+  background-image: var(--season-flakes-b);
+  background-position: 60px 40px, 20px 90px, 110px 10px, 0 0;
+  animation: season-twinkle-b 4.6s ease-in-out infinite;
+}
+/* frost on the frame's top edge */
+.season-christmas .holo-hud-frame {
+  --holo-hair-color: rgba(244, 241, 233, 0.26);
+}
+
+/* ------------------------------------------------------------------ logo: hat on the mark, gold ribbon */
+.season-christmas .holo-topbar-logo,
+.season-christmas .holo-menu-head,
+.season-christmas [data-vt-site-header] a[aria-label^="Vibe Tribe"] {
+  position: relative;
+}
+.season-christmas .holo-topbar-logo::before,
+.season-christmas .holo-menu-head::before,
+.season-christmas [data-vt-site-header] a[aria-label^="Vibe Tribe"]::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: -12px;
+  width: 22px;
+  height: 16px;
+  background: var(--season-hat) no-repeat center / 100% 100%;
+  image-rendering: pixelated;
+  transform: rotate(-8deg);
+  transform-origin: 30% 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+.season-christmas .holo-menu-head::before { top: -11px; }
+.season-christmas [data-vt-site-header] a[aria-label^="Vibe Tribe"]::before { left: -6px; top: -7px; width: 16px; height: 12px; }
+/* gold ribbon under the wordmark, tied with a bow at the end */
+.season-christmas .holo-topbar-logo::after {
+  content: "";
+  position: absolute;
+  left: 26px;
+  right: -10px;
+  bottom: -7px;
+  height: 10px;
+  background:
+    var(--season-bow) no-repeat right center / 14px 10px,
+    linear-gradient(var(--season-gold), var(--season-gold)) no-repeat left center / calc(100% - 12px) 2px;
+  image-rendering: pixelated;
+  opacity: 0.92;
+  pointer-events: none;
+}
+
+/* ------------------------------------------------------------------ menu */
+.season-christmas .holo-menu-links::before {
+  content: "Happy holidays from the Tribe";
+  display: block;
+  margin: 0 0 14px;
+  padding-left: 22px;
+  font-family: var(--holo-mono, ui-monospace, monospace);
+  font-size: 12px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--season-gold);
+  background: var(--season-bow-red) no-repeat left center / 14px 10px;
+  image-rendering: pixelated;
+}
+.season-christmas .holo-menu::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: var(--season-flakes-a), var(--season-flakes-b);
+  background-size: 190px 150px, 230px 170px, 170px 210px, 260px 190px, 210px 160px, 250px 180px, 180px 230px, 270px 200px;
+  opacity: 0.55;
+  animation: season-twinkle 5s ease-in-out infinite;
+}
+
+/* ------------------------------------------------------------------ home (how-to over the map) */
+.season-christmas .holo-howto-title::before {
+  content: "Season's greetings";
+  display: block;
+  margin: 0 auto 10px;
+  font-family: var(--holo-mono, ui-monospace, monospace);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--season-gold);
+}
+.season-christmas .holo-howto-enter { box-shadow: 0 0 0 1px rgba(242, 192, 107, 0.55), 0 0 22px rgba(242, 192, 107, 0.18); }
+
+/* ------------------------------------------------------------------ panels + pages */
+/* a string of warm lights along the site header's bottom edge */
+.season-christmas [data-vt-site-header]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -4px;
+  height: 7px;
+  pointer-events: none;
+  /* one 84 px tile: gold, red, gold, cream, gold, gold */
+  background-image:
+    radial-gradient(circle at 7px 50%, #f2c06b 0 1.6px, rgba(242, 192, 107, 0.25) 2.2px, transparent 3.5px),
+    radial-gradient(circle at 21px 50%, #d2504a 0 1.6px, rgba(210, 80, 74, 0.25) 2.2px, transparent 3.5px),
+    radial-gradient(circle at 35px 50%, #f2c06b 0 1.6px, rgba(242, 192, 107, 0.25) 2.2px, transparent 3.5px),
+    radial-gradient(circle at 49px 50%, #f4f1e9 0 1.4px, rgba(244, 241, 233, 0.2) 2px, transparent 3.2px),
+    radial-gradient(circle at 63px 50%, #f2c06b 0 1.6px, rgba(242, 192, 107, 0.25) 2.2px, transparent 3.5px),
+    radial-gradient(circle at 77px 50%, #d2504a 0 1.6px, rgba(210, 80, 74, 0.25) 2.2px, transparent 3.5px);
+  background-size: 84px 7px;
+  background-repeat: repeat-x;
+  animation: season-twinkle 3.2s ease-in-out infinite;
+}
+/* the profile panel and HOLO drawers get a gold ribbon corner with a bow */
+.season-christmas .vt-profile-bar,
+.season-christmas .holo-drawer-head {
+  position: relative;
+}
+.season-christmas .vt-profile-bar::after,
+.season-christmas .holo-drawer-head::after {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--season-gold) 12%, var(--season-gold) 88%, transparent);
+  opacity: 0.75;
+  pointer-events: none;
+}
+.season-christmas .vt-profile-bar-title::after {
+  content: "";
+  display: inline-block;
+  width: 14px;
+  height: 10px;
+  margin-left: 10px;
+  vertical-align: middle;
+  background: var(--season-bow-red) no-repeat center / 100% 100%;
+  image-rendering: pixelated;
+}
+/* content pages: a faint snow sparkle over the page (fixed, no pointer events) */
+.season-christmas .vt-page::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background-image: var(--season-flakes-a), var(--season-flakes-b);
+  background-size: 190px 150px, 230px 170px, 170px 210px, 260px 190px, 210px 160px, 250px 180px, 180px 230px, 270px 200px;
+  opacity: 0.35;
+}
+
+/* ------------------------------------------------------------------ quiet modes */
+@media (prefers-reduced-motion: reduce) {
+  .season-christmas .holo-hud-frame::after,
+  .season-christmas .holo-hud-inner::before,
+  .season-christmas .holo-menu::after,
+  .season-christmas [data-vt-site-header]::after { animation: none; }
+}
+.season-christmas[data-holo-tier="0"] .holo-hud-frame::after,
+.season-christmas[data-holo-tier="0"] .holo-hud-inner::before,
+.season-christmas[data-holo-tier="1"] .holo-hud-frame::after,
+.season-christmas[data-holo-tier="1"] .holo-hud-inner::before { animation: none; opacity: 0.6; }

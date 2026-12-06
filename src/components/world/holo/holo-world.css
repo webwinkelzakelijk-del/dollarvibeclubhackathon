@@ -375,3 +375,53 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ---------------- C-6 first frame: nothing of the map paints before the boot hands over ---------------- */
+/* the map canvas + its DOM anchors are held (no paint, no pointer) until the boot / home stage hand over */
+.hw-root.is-map-held .hw-canvas,
+.hw-root.is-map-held .hw-overlays,
+.hw-root.is-map-held .hw-label {
+  visibility: hidden;
+  opacity: 0;
+}
+/* the CRT power-off frame as CSS (server-rendered, so it is the very first paint): the same dark bezel, rounded glass
+   and faint inner bevel the boot's GL tube draws at power 0 (src/features/holo/ui/boot/crt.ts), at its screen rect */
+.hw-curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: #060709;
+  pointer-events: none;
+}
+.hw-curtain-glass {
+  position: absolute;
+  inset: max(14px, 3vh) max(14px, 2.2vw);
+  border-radius: 5vmin;
+  background: radial-gradient(ellipse at 50% 50%, #0b0e13 0%, #080a0e 60%, #07090c 100%);
+  outline: 1.5px solid rgba(255, 255, 255, 0.045);
+  outline-offset: 2px;
+  box-shadow: 0 0 40px rgba(114, 198, 189, 0.03);
+}
+@media (max-aspect-ratio: 105/100) {
+  .hw-curtain-glass {
+    inset: 10px;
+    border-radius: 3.4vmax;
+  }
+}
+/* the boot's own backdrop is see-through until its GL tube is up, so the CSS frame shows instead of black */
+.hw-root .holo-boot {
+  background: transparent;
+}
+
+/* H-TV: the home TV draws on the map canvas, so the canvas shows while the rest of the map stays held */
+.hw-root.is-map-held.is-tv .hw-canvas {
+  visibility: visible;
+  opacity: 1;
+}
+/* the map's own DOM chrome stays away while the home (TV) is up: it showed through once the home went transparent */
+.hw-root.is-entry .city-search,
+.hw-root.is-entry .city-ring,
+.hw-root.is-entry .city-card,
+.hw-root.is-entry [data-testid="holo-hub-label"] {
+  visibility: hidden;
+}

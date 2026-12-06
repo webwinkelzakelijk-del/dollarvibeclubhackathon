@@ -11,6 +11,7 @@ import { Toasts, useToasts } from "@/components/ui/Toast";
 import { track } from "@/lib/track";
 import { CheckoutModal } from "../CheckoutModal";
 import { useOwnerLive } from "./useOwnerLive";
+import { TemplatePicker } from "@/features/discover/client/TemplatePicker";
 
 export type OverviewStep = { key: string; title: string; desc: string; done: boolean; href?: string; action?: "pay"; cta: string };
 export type GrowCard = { key: string; title: string; desc: string; href: string; cta: string; done?: boolean };
@@ -33,7 +34,11 @@ export type OverviewDTO = {
   steps: OverviewStep[];
   grow: GrowCard[];
   shareUrl: string | null;
+  /** C-9: share kit once the room is live */
+  shareKit?: { qr: string; embed: string; poster: string } | null;
   plan: string | null;
+  /** F-3 #15: one-click industry templates for the walk-in space (only when R-2's editor is in this build) */
+  templates?: { category: string; style: string | null } | null;
 };
 
 function Kpi({ label, value, href }: { label: string; value: ReactNode; href?: string }) {
@@ -204,13 +209,49 @@ export function OverviewClient({ data }: { data: OverviewDTO }) {
         </div>
       </div>
 
+      {data.templates && <TemplatePicker category={data.templates.category} style={data.templates.style} />}
+
       {data.shareUrl && r && (
-        <section className="vt-ink mt-4 grid items-center gap-4 rounded-[3px] bg-[#171D26] p-4 sm:grid-cols-[1fr_minmax(0,1.4fr)] sm:p-5">
-          <div>
-            <h2 className="font-semibold">Share your room</h2>
-            <p className="text-[13px] text-[#F4F1E9]/55">Visits from this link show up as “share” in your analytics.</p>
+        <section className="vt-ink mt-4 rounded-[3px] bg-[#171D26] p-4 sm:p-5" aria-labelledby="share-kit-title" data-testid="share-kit">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="share-kit-title" className="font-semibold">
+              <span className="text-[#72C6BD]">You&apos;re live.</span> Bring your first visitors
+            </h2>
+            <p className="text-[13px] text-[#F4F1E9]/55">Visits from these links show up as “share” and “qr” in your analytics.</p>
           </div>
-          <CopyField value={data.shareUrl} onCopy={() => track("share", r.slug)} />
+          <div className="mt-4 grid gap-4 md:grid-cols-[minmax(0,1fr)_auto]">
+            <div className="flex min-w-0 flex-col gap-3">
+              <div>
+                <p className="mb-1 hp-label text-[#F4F1E9]/45">Your link</p>
+                <CopyField value={data.shareUrl} onCopy={() => track("share", r.slug)} />
+              </div>
+              {data.shareKit && (
+                <div>
+                  <p className="mb-1 hp-label text-[#F4F1E9]/45">Embed on your website</p>
+                  <CopyField value={data.shareKit.embed} />
+                </div>
+              )}
+              <div className="flex flex-wrap gap-2">
+                <ButtonLink href={`/p/${r.slug}`} size="sm" variant="teal">
+                  See it on the map
+                </ButtonLink>
+                {data.shareKit && (
+                  <ButtonLink href={data.shareKit.poster} size="sm" variant="outline">
+                    Print a poster
+                  </ButtonLink>
+                )}
+                <ButtonLink href="/dashboard/launches" size="sm" variant="ghost">
+                  Schedule a launch night
+                </ButtonLink>
+              </div>
+            </div>
+            {data.shareKit && (
+              <figure className="flex flex-col items-center gap-1 justify-self-start md:justify-self-end">
+                <img src={data.shareKit.qr} alt={`QR code that opens ${r.name} on Vibe Tribe`} width={132} height={132} className="h-[132px] w-[132px]" />
+                <figcaption className="text-[12px] text-[#F4F1E9]/50">Scan to visit</figcaption>
+              </figure>
+            )}
+          </div>
         </section>
       )}
 

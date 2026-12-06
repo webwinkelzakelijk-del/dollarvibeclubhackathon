@@ -12,6 +12,7 @@
 import { dnUniformsFrom } from "../daynight/glsl";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { seasonUniforms } from "../season/uniforms";
 import type { LiveRoom } from "@/lib/rooms";
 import type { BlockInfo, BlocksHandle, BlocksOptions, P3, Tier } from "./types";
 import {
@@ -126,6 +127,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     depthWrite: true,
     side: THREE.FrontSide,
     uniforms: {
+      ...seasonUniforms, // F-2 snow caps
       uTime: time,
       uGain: gain,
       uLift: { value: LIFT * cell },

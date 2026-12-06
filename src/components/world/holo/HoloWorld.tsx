@@ -17,12 +17,20 @@ import { CELL as CELL_M, MAP_HALF } from "@/features/holo/map/district";
 import { brandPosition } from "@/features/holo/blocks/layout";
 import { Boot, HowTo, Hud, holoToast } from "./lanes-ui";
 import { BlocksOverlay } from "@/features/holo/blocks/BlocksOverlay";
+import { attachSeason, seasonGreeting, type SeasonAttach } from "@/features/holo/season/host";
+import { applySeason } from "@/features/holo/season/state";
+import { SEASON_EVENT } from "@/features/holo/season/types";
 import type { BlocksHandle } from "@/features/holo/blocks/types";
 import type { BillboardsBlocks, BillboardsHandle, BillboardsMap } from "@/features/holo/billboards";
 import type { DayNightHandle, DayNightMap } from "@/features/holo/daynight";
 import { DayNightToggle } from "@/features/holo/daynight/DayNightToggle";
+import type { FlagsBlocks, FlagsHandle, FlagsMap } from "@/features/holo/flags";
 import { prefersReducedMotion } from "@/features/holo/tokens";
-import { holoSound, useHoloSound } from "@/features/holo/ui/sound";
+import { holoSound, useHoloAudioScene, useHoloSound } from "@/features/holo/ui/sound";
+import { NextLaunchChip } from "@/features/engage/NextLaunchChip";
+import { useWelcomeBack } from "@/features/engage/useWelcomeBack";
+import { HoloWorldProvider, useHoloWorldApi, useProfileExtensions, useWorldEventHub } from "@/features/holo-profile";
+import { HoloHome, homeSkipped, type HomeTvHost } from "@/features/holo/ui/home";
 import "../world.css";
 import "./holo-world.css";
 
@@ -33,8 +41,13 @@ const startAtOf = (r: LiveRoom, all: readonly LiveRoom[]) => {
   return { x: p.x, y: 0, z: p.z };
 };
 
+/** R-3: the brand-space door (open / ring the bell / locked) on the first room view; lazy, never on first paint */
+const RoomDoor = lazy(() => import("@/features/live/ui/RoomDoor").then((m) => ({ default: m.RoomDoor })));
+
 /** 2D fallback in HOLO style (H-3, no three.js): no WebGL2, software GPU, a failed start, or the 2D engine chosen */
 const HoloFlat = lazy(() => import("@/features/holo/flat").then((m) => ({ default: m.HoloFlatWorld })));
+/** F-3 discovery + return loops (guided tour, follow pins + alerts, Tribe Charts): DOM only, loaded after the engine */
+const DiscoverLayer = lazy(() => import("@/features/discover/client/DiscoverLayer").then((m) => ({ default: m.DiscoverLayer })));
 
 /** the visitor (or e2e) chose the 2D engine: ?engine=2d, or the persisted vt_engine choice */
 function chose2d(): boolean {
@@ -47,7 +60,8 @@ function chose2d(): boolean {
   }
 }
 
-type Entry = "boot" | "howto" | "map";
+/** C-6: boot (CRT) -> home (landing stage) -> howto -> map; the map canvas stays hidden + paused until the handover */
+type Entry = "boot" | "home" | "howto" | "map";
 type Props = { initialRooms: LiveRoom[]; initialSlug?: string | null; initialTab?: string | null };
 
 const SEEN_KEY = "vt_holo_seen";
@@ -66,6 +80,15 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
   const roomsRef = useRef(rooms);
   const bySlug = useMemo(() => new Map(rooms.map((r) => [r.slug, r])), [rooms]);
   const [entry, setEntry] = useState<Entry>(startSlug ? "map" : "boot");
+  /** C-6: the map canvas may paint (deep links: at once; otherwise when the boot / home hand over) */
+  const [showMap, setShowMap] = useState(!!startSlug);
+  const showMapRef = useRef(showMap);
+  const [online, setOnline] = useState(1);
+  /** C-6: the home stage follows the boot (it does not need the map), so the boot's bar need not wait for the map */
+  const [homeNext, setHomeNext] = useState(false);
+  /** H-TV: the home TV is drawing on the map canvas (the canvas shows while the map is otherwise held) */
+  const [tvLive, setTvLive] = useState(false);
+  const tvUsed = useRef(false);
   const [shortBoot, setShortBoot] = useState(false);
   const [progress, setProgress] = useState(0.05);
   const [ready, setReady] = useState(false);
@@ -92,7 +115,12 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
   const [overlayTick, setOverlayTick] = useState(0);
   const [viewer, setViewer] = useState<Viewer | undefined>(undefined);
   const [highlighted, setHighlighted] = useState<string[] | null>(null);
+  /** F-3: bumped by the how-to "Take the tour" button -> the discovery layer starts the guided tour */
+  const [tourNonce, setTourNonce] = useState(0);
   const sound = useHoloSound();
+  // C-7 ambient score: home bed (+ CRT hum) through the boot and how-to, the city bed on the map, the room bed inside
+  useHoloAudioScene(entry === "boot" ? "boot" : entry === "home" || entry === "howto" ? "home" : roomView ? "room" : "city");
+  const worldHub = useWorldEventHub(); // C-9: fans the ONE EventSource out to profile plugins
 
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -100,11 +128,15 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
   const hotspotRef = useRef<HTMLButtonElement>(null);
   const mapRef = useRef<HoloMap | null>(null);
   const blocksRef = useRef<HostBlocks | null>(null);
+  /** F-2 seasons (snow, lights, tree, wreaths; loads its three.js layer only when a season is on) */
+  const seasonRef = useRef<SeasonAttach | null>(null);
   /** C-5 billboards + reflective streets */
   const bbRef = useRef<BillboardsHandle | null>(null);
   /** D-1 day & night (maquette / neon sweep, sun shadow, light uniforms) */
   const dnRef = useRef<DayNightHandle | null>(null);
   const [dn, setDn] = useState<DayNightHandle | null>(null);
+  /** FLAGS lane: rooftop brand flags (cloth near the camera, shader waves far away; never cover signs / labels / screens) */
+  const flagsRef = useRef<FlagsHandle | null>(null);
 
   /* ------------------------------------------------ toasts ------------------------------------------------ */
   const enterRoomRef = useRef<(slug: string) => void>(() => {});
@@ -137,12 +169,14 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
     if (sp.get("boot") === "0") {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the URL once on mount
       setEntry("map");
+      setShowMap(true);
       return;
     }
     let seen = false;
     try {
       seen = !!localStorage.getItem(SEEN_KEY);
     } catch {}
+    setHomeNext(!homeSkipped());
     if (startSlug && !forced) setEntry("map");
     else {
       setEntry("boot");
@@ -157,6 +191,38 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
       seen = !!localStorage.getItem(SEEN_KEY);
     } catch {}
     const forced = new URLSearchParams(window.location.search).get("boot") === "1";
+    // C-6: the home stage comes next, unless the visitor ticked "Skip intro" (then straight on, as before)
+    if (!homeSkipped()) return setEntry("home");
+    setShowMap(true);
+    setEntry(seen && !forced ? "map" : "howto");
+  }, []);
+  /** C-6 home: ENTER (or a launch pick) is half-way through the dive -> the city shows under the home stage */
+  const homeEnter = useCallback(() => {
+    setShowMap(true);
+  }, []);
+  /** F-3: the home's "Take the tour" -> after the dive, straight to the map and the guided tour (no how-to) */
+  const tourAfterHome = useRef(false);
+  const homeGone = useCallback((slug: string | null) => {
+    if (tourAfterHome.current && !slug) {
+      tourAfterHome.current = false;
+      try {
+        localStorage.setItem(SEEN_KEY, "1");
+      } catch {}
+      setEntry("map");
+      setTourNonce((n) => n + 1);
+      return;
+    }
+    let seen = false;
+    try {
+      seen = !!localStorage.getItem(SEEN_KEY);
+    } catch {}
+    const forced = new URLSearchParams(window.location.search).get("boot") === "1";
+    if (slug) {
+      // a launch pick: straight into that room
+      setEntry("map");
+      window.setTimeout(() => enterRoomRef.current(slug), 350);
+      return;
+    }
     setEntry(seen && !forced ? "map" : "howto");
   }, []);
   const howtoDone = useCallback(() => {
@@ -169,22 +235,38 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
   // the tile reveal plays when the visitor actually reaches the map. After the CRT boot the intro match-cuts onto
   // the home view (C-1), so the map is revealed from the home view at the cut and the how-to sits over the finished city;
   // ?boot=0 and share links (no boot) keep the animated reveal.
+  // C-6: the map renders nothing on screen until showMap: then it un-pauses and reveals (from the home view after the
+  // boot / home stage, with the kinetic pulse when it comes out of the home dive)
   const revealed = useRef(false);
   useEffect(() => {
-    if (entry === "boot" || !ready || revealed.current) return;
-    const afterBoot = bootPlayed.current;
-    if (entry !== "map" && !afterBoot) return;
+    showMapRef.current = showMap;
+    const m = mapRef.current;
+    if (!m || !ready) return;
+    m.setPaused?.(!showMap && !tvLive);
+    if (tvLive) tvUsed.current = true;
+    if (!showMap || revealed.current) return;
     revealed.current = true;
-    void mapRef.current?.reveal(afterBoot ? { fromHome: true, ms: 500 } : undefined);
+    const afterBoot = bootPlayed.current;
+    void m.reveal(afterBoot ? { fromHome: true, ms: 500 } : undefined);
+    // H-TV: the TV dive plays its own pulse across the handover
+    if (afterBoot && entry === "home" && !tvUsed.current) m.kineticPulse?.(1, 0.95, 0.85);
+  }, [showMap, entry, ready, tvLive]);
+  // H-TV: film grain rides in the map's output pass on the map (the CSS grain covers boot / home / how-to)
+  useEffect(() => {
+    if (!ready) return;
+    mapRef.current?.setGrain?.(entry === "map");
   }, [entry, ready]);
 
   /* ----------------------------------------- room view / profile ------------------------------------------ */
   const enterRoom = useCallback(async (slug: string) => {
     const b = blocksRef.current;
     if (!b || !roomsRef.current.some((r) => r.slug === slug)) return;
+    // C-7: fly-to whoosh, a riser under the dive, the room "opens" (scan) on arrival
     holoSound.play("whoosh");
+    holoSound.play("riser", { delay: 0.35 });
     setRoomView(slug);
     await b.focus(slug);
+    if (roomViewRef.current === slug) holoSound.play("door", { gain: 0.8 });
   }, []);
   useEffect(() => {
     enterRoomRef.current = (slug: string) => void enterRoom(slug);
@@ -201,8 +283,11 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
   }, []);
   const exitRoom = useCallback(async () => {
     if (profileRef.current) closeProfile();
+    holoSound.play("back");
+    holoSound.play("whoosh", { gain: 0.6, pitch: 0.85, delay: 0.05 });
     setRoomView(null);
     await blocksRef.current?.focus(null);
+    setOverlayTick((n) => n + 1); // the map camera is back: refresh the per-room boxes
   }, [closeProfile]);
 
   /* ----------------------------------------------- engine ------------------------------------------------- */
@@ -210,6 +295,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
   useEffect(() => {
     const canvas = canvasRef.current!;
     let disposed = false;
+    let overlayTimer = 0;
     const offs: Array<() => void> = [];
     const t0 = performance.now();
     const size = (v: { width: number; height: number }) => ({ width: Math.max(1, v.width), height: Math.max(1, v.height) });
@@ -238,6 +324,8 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
         const map = await createMap(canvas, { rooms: roomsRef.current, tier: tierIdx(startTier), reducedMotion: prefersReducedMotion(), ...size(vp()), startAt: startRoom ? startAtOf(startRoom, roomsRef.current) : null });
         if (disposed) return map.dispose();
         mapRef.current = map;
+        // C-6: hidden behind the boot / home stage: draw one warm-up frame, then hold
+        map.setPaused?.(!showMapRef.current);
         setProgress(0.75);
         const rawBlocks = mountBlocks(map.layer("blocks"), {
           rooms: roomsRef.current,
@@ -302,6 +390,24 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
         } catch (e) {
           console.warn("[holo] billboards failed", e);
         }
+        // FLAGS: brand flags on every roof (own layer, 2 draw calls; ?flags=0 switches them off for A/B)
+        if (new URLSearchParams(window.location.search).get("flags") !== "0") {
+          try {
+            const { mountFlags } = await import("@/features/holo/flags");
+            if (disposed) return;
+            flagsRef.current = mountFlags(map.layer("flags"), {
+              rooms: roomsRef.current,
+              tier: tierIdx(startTier),
+              map: map as unknown as FlagsMap,
+              blocks: blocks as unknown as FlagsBlocks,
+              billboards: bbRef.current,
+              viewport: vp,
+              reducedMotion: prefersReducedMotion(),
+            });
+          } catch (e) {
+            console.warn("[holo] flags failed", e);
+          }
+        }
         // D-1: maquette by day / neon by night (after the clouds: it drives their colours); the sky is its one draw call, the sun shadow renders on demand
         try {
           const { mountDayNight } = await import("@/features/holo/daynight");
@@ -324,10 +430,22 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
               setCam({ ...s, target: { ...s.target } });
               setOverlayTick((n) => n + 1);
             }
+            // camera moves that end without a settled event (e.g. the room exit restoring a saved camera) still
+            // refresh the per-room boxes: one trailing update 250 ms after the last move
+            window.clearTimeout(overlayTimer);
+            overlayTimer = window.setTimeout(() => setOverlayTick((n) => n + 1), 250);
           }),
+          () => window.clearTimeout(overlayTimer),
         );
         // anchors also follow block / panel animation (frames only run while something moves)
         offs.push(map.onFrame(() => (roomViewRef.current || hoverRef.current) && placeAnchorsRef.current()));
+        // F-2 seasons: off = one listener; on = its own layer + the snow-cap uniform (live over SSE)
+        seasonRef.current = attachSeason(map, blocks, {
+          rooms: roomsRef.current,
+          tier: tierIdx(startTier),
+          reducedMotion: prefersReducedMotion(),
+          onSeason: (s) => bbRef.current?.setGreeting?.(seasonGreeting(s)),
+        });
         // perf probes (scripts/perf/measure.mjs, e2e): window.__vt3d
         const stats: HostStats = { frames: 0, lastFrameMs: 0, totalMs: 0, firstFrameAt: 0, detailAt: 0, drawCalls: 0, triangles: 0, ambientFps: 30 };
         const offDrawn = map.onDrawn?.((t) => {
@@ -349,7 +467,12 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
           /** e2e: which building (slug, "__hub") or null is under a CSS-px screen point — the same pick a click uses */
           pick: (clientX: number, clientY: number) => {
             const r = canvas.getBoundingClientRect();
-            return blocksRef.current?.pick(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1) ?? null;
+            const x = ((clientX - r.left) / r.width) * 2 - 1;
+            const y = -((clientY - r.top) / r.height) * 2 + 1;
+            // same order as the click handler: a billboard card with an action takes the click before the buildings
+            const bh = !blocksRef.current?.focused ? (bbRef.current?.pick(x, y) ?? null) : null;
+            if (bh && bh.kind !== "brand" && bh.action) return "__billboard";
+            return blocksRef.current?.pick(x, y) ?? null;
           },
         };
         // T-8 fps governor with hysteresis (drops / raises the tier from full-rate frames only)
@@ -361,6 +484,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
             max: dev.tier,
             onTier: (t, why) => {
               console.info(`[holo] governor: ${t} (${why})`);
+              seasonRef.current?.setTier(tierIdx(t));
               T.setActiveTier(t);
               stats.ambientFps = T.TIERS[t].ambientFps || 30;
               map.setTier(tierIdx(t));
@@ -369,6 +493,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
               clouds.setTier(tierIdx(t));
               bbRef.current?.setTier(tierIdx(t));
               dnRef.current?.setTier(tierIdx(t));
+              flagsRef.current?.setTier(tierIdx(t));
             },
           });
           offs.push(map.onDrawn((t, full) => gov.frame(t, full)), () => gov.dispose());
@@ -402,7 +527,11 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
       ro.disconnect();
       for (const off of offs) off();
       bbRef.current?.dispose();
+      seasonRef.current?.dispose();
+      seasonRef.current = null;
       bbRef.current = null;
+      flagsRef.current?.dispose();
+      flagsRef.current = null;
       blocksRef.current?.dispose();
       blocksRef.current = null;
       mapRef.current?.dispose();
@@ -454,6 +583,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
   }, [placeAnchors]);
   useEffect(() => {
     blocksRef.current?.hover(hover);
+    flagsRef.current?.hover(hover);
     placeAnchors();
   }, [hover, placeAnchors]);
   useEffect(() => placeAnchors(), [roomView, placeAnchors]);
@@ -476,6 +606,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
     const onMove = (e: PointerEvent) => {
       if (down && e.pointerId === down.id && Math.hypot(e.clientX - down.x, e.clientY - down.y) > DRAG_PX) moved = true;
       if (e.pointerType !== "mouse" || down) return;
+      if (e.target === canvas) holoSound.trafficBlip(); // C-7: soft data blips while the cursor roams the streets
       last = { x: e.clientX, y: e.clientY };
       if (!raf)
         raf = requestAnimationFrame(() => {
@@ -555,7 +686,9 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
     try {
       const r = await fetch("/api/world", { cache: "no-store" });
       if (!r.ok) return null;
-      return ((await r.json()) as { rooms: LiveRoom[] }).rooms;
+      const j = (await r.json()) as { rooms: LiveRoom[]; season?: unknown };
+      if (j.season !== undefined) applySeason(j.season); // F-2: also catches up after a dropped SSE connection
+      return j.rooms;
     } catch {
       return null;
     }
@@ -565,6 +698,8 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
     setRooms(next);
     blocksRef.current?.update(next);
     bbRef.current?.update(next);
+    flagsRef.current?.update(next);
+    seasonRef.current?.update(next);
     (mapRef.current as (HoloMap & { setRooms?: (r: LiveRoom[]) => void }) | null)?.setRooms?.(next);
   }, []);
   const applyNet = useCallback(
@@ -578,6 +713,8 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
       setRooms(next);
       blocksRef.current?.update(next); // animates the vote floors
       bbRef.current?.update(next);
+      flagsRef.current?.update(next);
+      seasonRef.current?.update(next);
       if (after > before) toast(`${net} net votes · ${after} floors high — ${r.profile.name} just grew.`, { tone: "gold", action: { label: "Visit", slug: r.slug } });
     },
     [toast],
@@ -602,8 +739,41 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
     },
     [fetchWorld, setAll, toast],
   );
+  // C-6: people online (home stats): our own heartbeat + distinct clients pinging in the last 35 s
+  const seenClientsRef = useRef(new Map<string, number>());
+  const countOnline = useCallback(() => {
+    const now = Date.now();
+    let n = 0;
+    for (const [id, at] of seenClientsRef.current) {
+      if (now - at > 35_000) seenClientsRef.current.delete(id);
+      else n++;
+    }
+    setOnline(Math.max(1, n));
+  }, []);
+  useEffect(() => {
+    let id = "";
+    try {
+      id = sessionStorage.getItem("vt_client") ?? "";
+      if (!id) {
+        id = `c${Math.random().toString(36).slice(2, 12)}`;
+        sessionStorage.setItem("vt_client", id);
+      }
+    } catch {
+      id = `c${Math.random().toString(36).slice(2, 12)}`;
+    }
+    seenClientsRef.current.set(id, Date.now());
+    const ping = () => {
+      seenClientsRef.current.set(id, Date.now());
+      void fetch("/api/presence", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ clientId: id }) }).catch(() => {});
+      countOnline();
+    };
+    ping();
+    const t = window.setInterval(ping, 20_000);
+    return () => window.clearInterval(t);
+  }, [countOnline]);
   // ONE EventSource for the world
   useEffect(() => {
+    const seenClients = seenClientsRef.current;
     let es: EventSource | null = null;
     try {
       es = new EventSource("/api/events");
@@ -617,6 +787,9 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
       } catch {
         return;
       }
+      worldHub.emit(evt); // C-9: profile plugins (launch countdown, guestbook, chat, ...) listen through useWorld()
+      // F-3 (and any DOM layer): the same event as a window CustomEvent, so nobody opens a second EventSource
+      window.dispatchEvent(new CustomEvent("vt:world", { detail: evt }));
       if (evt.type === "room.placed") void onPlaced(typeof evt.payload.slug === "string" ? evt.payload.slug : undefined);
       // C-9: e.g. an admin hid/showed the fictional demo brands: reload the room list (no toast)
       else if (evt.type === "world.refresh") void fetchWorld().then((fresh) => fresh && setAll(fresh));
@@ -628,10 +801,14 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
           if (r) toast(`${r.profile.name} just refreshed their room`, { tone: "teal", action: { label: "Visit", slug: r.slug } });
         });
       else if (evt.type === "room.voted" && evt.roomId) applyNet((r) => r.id === evt.roomId, Number(evt.payload.netVotes ?? 0));
+      else if (evt.type === "presence.ping" && typeof evt.payload.clientId === "string") {
+        seenClients.set(evt.payload.clientId, Date.now());
+        countOnline();
+      } else if (evt.type === SEASON_EVENT) applySeason(evt.payload.season); // F-2: live, no reload
       else if (evt.type === "toast" && typeof evt.payload.text === "string") toast(evt.payload.text, { tone: TONES[String(evt.payload.tone)] ?? "plain" });
     });
     return () => es?.close();
-  }, [applyNet, fetchWorld, onPlaced, setAll, toast]);
+  }, [applyNet, countOnline, fetchWorld, onPlaced, setAll, toast, worldHub]);
   useEffect(() => {
     fetch("/api/auth/me", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : { user: null }))
@@ -689,6 +866,31 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
     return out;
   }, [rooms, engine, vpSize, overlayTick]);
 
+  /* ------------------------------ C-9: plugin profile tabs + actions (useWorld) ------------------------------ */
+  const worldApi = useHoloWorldApi({
+    rooms,
+    viewer,
+    enteredSlug: roomView,
+    profileSlug: profile?.slug ?? null,
+    hub: worldHub,
+    enterRoom: (slug) => void enterRoom(slug),
+    exitRoom: () => void exitRoom(),
+    openProfile: (slug, tab) => openProfile(slug, tab ?? null, null),
+    closeProfile,
+    toast,
+    highlight: setHighlighted,
+    refresh: async () => {
+      const fresh = await fetchWorld();
+      if (fresh) setAll(fresh);
+    },
+    flyToCell: (x, y) => {
+      const m = mapRef.current;
+      if (m) void m.camera3.flyTo(m.cellToWorld(x, y), { distance: FLY_DIST, ms: 1000 });
+    },
+  });
+  const profileExtensions = useProfileExtensions(ready || !!profile);
+  useWelcomeBack(rooms, ready && entry === "map", toast); // C-9: "N new neighbours since your last visit"
+
   /* ------------------------------------------------ render ------------------------------------------------ */
   if (failed)
     return (
@@ -704,7 +906,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
   return (
     <div
       ref={rootRef}
-      className={`hw-root holo${ready ? " is-ready" : ""}${roomView ? " is-room" : ""}${profile ? " has-profile" : ""}${entry !== "map" ? " is-entry" : ""}`}
+      className={`hw-root holo${ready ? " is-ready" : ""}${roomView ? " is-room" : ""}${profile ? " has-profile" : ""}${entry !== "map" ? " is-entry" : ""}${showMap ? "" : " is-map-held"}${tvLive ? " is-tv" : ""}`}
       role="application"
       aria-label="World map"
     >
@@ -737,6 +939,8 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
         />
       )}
 
+      {/* C-9: "come back for a launch": the next launch in the district, click = its profile on the Launch tab */}
+      {entry === "map" && ready && !roomView && !profile && <NextLaunchChip onOpen={(slug, tab) => openProfile(slug, tab, null)} subscribe={worldHub.subscribe} />}
       {/* C-10: DAY / DUSK / NIGHT / AUTO (+ cycle) */}
       {entry === "map" && <DayNightToggle dn={dn} />}
 
@@ -767,11 +971,66 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
         </button>
       )}
 
-      {entry === "boot" && <Boot short={shortBoot} progress={progress} onDone={bootDone} rooms={rooms} />}
-      {entry === "howto" && <HowTo onEnter={howtoDone} />}
+      {roomViewRoom && entry === "map" && !profileRoom && (
+        <Suspense fallback={null}>
+          <RoomDoor slug={roomViewRoom.slug} />
+        </Suspense>
+      )}
+
+      {/* C-6: the CRT power-off frame in plain CSS, server-rendered: the very first paint, under the boot's GL tube */}
+      {entry === "boot" && (
+        <div className="hw-curtain" aria-hidden>
+          <i className="hw-curtain-glass" />
+        </div>
+      )}
+      {entry === "boot" && <Boot short={shortBoot} progress={homeNext ? 1 : progress} onDone={bootDone} rooms={rooms} />}
+      {entry === "home" && (
+        <HoloHome
+          rooms={rooms}
+          online={online}
+          onEnter={homeEnter}
+          onGone={homeGone}
+          // H-TV: the TV presents the live map (null: an engine without a presenter gets the old monument)
+          tv={ready && engine ? (engine.map.setPresenter && engine.map.aimCamera ? (engine.map as unknown as HomeTvHost) : null) : undefined}
+          onTvLive={setTvLive}
+          onTour={() => (tourAfterHome.current = true)}
+        />
+      )}
+      {entry === "howto" && (
+        <HowTo
+          onEnter={howtoDone}
+          onTour={() => {
+            howtoDone();
+            setTourNonce((n) => n + 1);
+          }}
+        />
+      )}
+
+      {engine && (
+        <Suspense fallback={null}>
+          <DiscoverLayer
+            host={{
+              rooms,
+              map: engine.map,
+              blocks: engine.blocks as HostBlocks & { flyToBrand?: (slug: string) => Promise<void> },
+              active: entry === "map" && ready,
+              roomView,
+              profileOpen: !!profile,
+              viewer,
+              enterRoom: (s) => void enterRoom(s),
+              setHover: (s) => {
+                hoverRef.current = s;
+                setHover(s);
+              },
+              tourNonce,
+            }}
+          />
+        </Suspense>
+      )}
 
       {profileRoom && (
-        <ProfilePanel
+        <HoloWorldProvider api={worldApi}>
+          <ProfilePanel
           key={profileRoom.slug}
           room={profileRoom}
           origin={profile?.origin ?? null}
@@ -781,8 +1040,9 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
           onClose={closeProfile}
           onToast={(t) => toast(t)}
           onVoted={(slug, net) => applyNet((r) => r.slug === slug, net)}
-          extensions={[]}
+          extensions={profileExtensions}
         />
+        </HoloWorldProvider>
       )}
     </div>
   );
