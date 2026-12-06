@@ -15,7 +15,7 @@ import { holoTag } from "@/features/holo/tokens";
 import { holoSound } from "@/features/holo/ui/sound";
 import { launchPhase, type WorldLaunches } from "@/features/launches/types";
 import type { BlocksHandle } from "./types";
-import { HUB_ID } from "./layout";
+import { DEFAULT_SPONSORED, HUB_ID } from "./layout";
 
 type Props = {
   blocks: BlocksHandle | null;
@@ -171,6 +171,30 @@ export function CityOverlay({ blocks, hovered, focused, onOpenRoom }: Props) {
     };
   }, [fine, blocks]);
 
+  /* ------------------------------------------------ business badges: Flagship = premium gold ---------------- */
+  const [badges, setBadges] = useState<Record<string, { plan?: string; flagship?: boolean } | undefined>>({});
+  useEffect(() => {
+    if (!blocks) return;
+    let stop = false;
+    const t = window.setTimeout(async () => {
+      try {
+        const r = await fetch("/api/business/badges", { cache: "no-store" });
+        if (!r.ok || stop) return;
+        const d = (await r.json()) as { badges?: Record<string, { plan?: string; flagship?: boolean }> };
+        const b = d.badges ?? {};
+        setBadges(b);
+        const gold = Object.entries(b)
+          .filter(([, v]) => v?.flagship || String(v?.plan ?? "").toLowerCase() === "flagship")
+          .map(([k]) => k);
+        blocks.setSponsored([...DEFAULT_SPONSORED, ...gold]);
+      } catch {}
+    }, 1200);
+    return () => {
+      stop = true;
+      window.clearTimeout(t);
+    };
+  }, [blocks]);
+
   /* ------------------------------------------------ data streams (live launches + people online in a room) ---- */
   useEffect(() => {
     if (!blocks) return;
@@ -320,6 +344,8 @@ export function CityOverlay({ blocks, hovered, focused, onOpenRoom }: Props) {
           <div className="city-card-name">
             <i className="city-card-sq" />
             {info.name}
+            {room?.isDemo && <span className="city-card-tag" title="Fictional demo brand">DEMO</span>}
+            {!room?.isDemo && badges[info.slug]?.plan && <span className="city-card-tag is-plan">{badges[info.slug]!.plan}</span>}
           </div>
           <div className="city-card-by">
             by <b>{room?.profile.ownerName ?? info.name}</b> · {info.category}
@@ -372,6 +398,9 @@ const CSS = `
   box-shadow: inset 0 0 0 1px rgba(244,241,233,0.35); font: 500 11px/1.35 var(--font-holo-mono), ui-monospace, monospace; letter-spacing: .06em; }
 .city-card.is-gold { box-shadow: inset 0 0 0 1px rgba(242,192,107,0.75); }
 .city-card-name { display: flex; align-items: center; gap: 8px; font: 800 14px/1.1 var(--font-holo-mono), ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; }
+.city-card-tag { margin-left: auto; padding: 2px 6px 1px; font: 700 9px/1.2 var(--font-holo-mono), ui-monospace, monospace; letter-spacing: .14em;
+  color: #10151D; background: #566675; }
+.city-card-tag.is-plan { background: none; color: #F2C06B; box-shadow: inset 0 0 0 1px rgba(242,192,107,0.7); text-transform: uppercase; }
 .city-card-sq { width: 8px; height: 8px; background: #72C6BD; flex: none; }
 .city-card.is-gold .city-card-sq { background: #F2C06B; }
 .city-card-by { color: #8593A1; text-transform: uppercase; font-size: 10px; }

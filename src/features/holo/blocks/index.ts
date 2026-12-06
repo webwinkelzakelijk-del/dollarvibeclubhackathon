@@ -910,6 +910,8 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
           }
         }
         if (vis && !isHover && occluded(b, pa.x, pa.y, pa.z)) vis = 0;
+        // never a wall of text: at most a dozen names / signs on screen (fewer on phones)
+        if (vis && !isHover && accepted >= (vp.width < 640 ? 7 : 13)) vis = 0;
         if (vis && !isHover)
           for (let k = 0; k < accepted; k++) {
             const o = k * 4;

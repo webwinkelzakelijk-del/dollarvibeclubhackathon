@@ -142,8 +142,32 @@ function compute(rooms: readonly LayoutRoom[], cell: number) {
       last.slugs.push(r.slug);
     } else sectors.push({ category: cat, a0: a, a1: a, count: 1, slugs: [r.slug] });
   });
-  return { map, sectors, rings };
+  // many categories: merge neighbouring sectors (smallest pair first) down to MAX_SECTORS; the label keeps the
+  // biggest category's name + how many more ("WEB DESIGN +2")
+  type Acc = Sector & { names: { c: string; n: number }[] };
+  const acc: Acc[] = sectors.map((x) => ({ ...x, names: [{ c: x.category, n: x.count }] }));
+  while (acc.length > MAX_SECTORS) {
+    let bi = 0;
+    let bn = Infinity;
+    for (let i = 0; i < acc.length - 1; i++) {
+      const c = acc[i].count + acc[i + 1].count;
+      if (c < bn) {
+        bn = c;
+        bi = i;
+      }
+    }
+    const a = acc[bi];
+    const b = acc[bi + 1];
+    acc.splice(bi, 2, { category: "", a0: a.a0, a1: b.a1, count: a.count + b.count, slugs: [...a.slugs, ...b.slugs], names: [...a.names, ...b.names] });
+  }
+  const merged: Sector[] = acc.map((x) => {
+    const top = [...x.names].sort((p, q) => q.n - p.n)[0];
+    return { category: x.names.length > 1 ? `${top.c} +${x.names.length - 1}` : top.c, a0: x.a0, a1: x.a1, count: x.count, slugs: x.slugs };
+  });
+  return { map, sectors: merged, rings };
 }
+/** at most this many category sectors around the cluster (more categories merge with their neighbours) */
+const MAX_SECTORS = 8;
 
 function cached(rooms: readonly LayoutRoom[], cell: number) {
   const key = rooms.map((r) => `${r.slug}:${r.profile.category}`).sort().join("|");
