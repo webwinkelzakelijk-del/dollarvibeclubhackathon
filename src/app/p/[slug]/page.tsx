@@ -34,6 +34,24 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
+/** C-9: schema.org Organization for search engines (real brands only; the fictional demo brands get none). */
+async function roomJsonLd(rooms: Awaited<ReturnType<typeof listLiveRooms>>, slug: string): Promise<string | null> {
+  const room = rooms.find((r) => r.slug === slug);
+  if (!room || room.isDemo) return null;
+  const p = room.profile;
+  const origin = (await siteOrigin()).origin;
+  const data = {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: p.name,
+    description: p.tagline,
+    url: `${origin}/p/${slug}`,
+    ...(p.website ? { sameAs: [p.website] } : {}),
+    ...(p.country ? { address: { "@type": "PostalAddress", addressCountry: p.country, ...(p.region ? { addressRegion: p.region } : {}) } } : {}),
+  };
+  return JSON.stringify(data).replace(/</g, "\\u003c");
+}
+
 /** Opens the world centred on this room with its public profile already open (no sign-in needed). */
 export default async function SharedProfile({ params, searchParams }: Props) {
   const { slug } = await params;
@@ -41,7 +59,14 @@ export default async function SharedProfile({ params, searchParams }: Props) {
   const tab = sp.tab;
   const { rooms, assets } = await loadWorld();
   const initialTab = typeof tab === "string" ? tab.slice(0, 40) : null;
-  if (await holoWorld(sp)) return <HoloWorld initialRooms={rooms} initialSlug={slug} initialTab={initialTab} />;
+  const ld = await roomJsonLd(rooms, slug);
+  if (await holoWorld(sp))
+    return (
+      <>
+        <HoloWorld initialRooms={rooms} initialSlug={slug} initialTab={initialTab} />
+        {ld && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ld }} />}
+      </>
+    );
   const engine3d = await engine3dHint(sp);
   return (
     <>
