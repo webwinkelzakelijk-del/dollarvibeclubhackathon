@@ -76,6 +76,9 @@ type Block = {
   growT0: number;
   build: number;
   buildT0: number; // <0 = not building
+  /** F-1: this build's duration (ms) and floor steps (0 = one smooth scan) */
+  buildMs: number;
+  buildSteps: number;
   hover: number;
   hoverTo: number;
   /** declutter: 1 = its name / sign may show (screen-space collision + occlusion), 0 = hidden this view */
@@ -591,7 +594,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     const gold = sponsored.has(room.slug) ? 1 : 0;
     return {
       slug: room.slug, room, idx, base, ...styleFor(room.slug, gold), floors, h, hFrom: h, hTo: h, growT0: -1,
-      build: 1, buildT0: -1, hover: 0, hoverTo: 0, lbl: 1, ghost: 0, ghostTo: 0, flash: 0, dim: 0, dimTo: 0, gold, goldIdx: 0, brand: brandColor(room), seed: seedOf(room.slug),
+      build: 1, buildT0: -1, buildMs: BUILD_MS, buildSteps: 0, hover: 0, hoverTo: 0, lbl: 1, ghost: 0, ghostTo: 0, flash: 0, dim: 0, dimTo: 0, gold, goldIdx: 0, brand: brandColor(room), seed: seedOf(room.slug),
     };
   }
 
@@ -672,8 +675,14 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       const b = blocks[i];
       let dirty = false;
       if (b.buildT0 >= 0) {
-        const u = clamp01((t - b.buildT0) / BUILD_MS);
-        b.build = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2; // power2.inOut
+        const u = clamp01((t - b.buildT0) / b.buildMs);
+        if (b.buildSteps > 1) {
+          // F-1: floor by floor (each floor eases in, then holds a beat)
+          const n = b.buildSteps;
+          const k = Math.min(n - 1, Math.floor(u * n));
+          const f = clamp01(((u * n - k) - 0.1) / 0.6);
+          b.build = u >= 1 ? 1 : (k + 1 - Math.pow(1 - f, 3)) / n;
+        } else b.build = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2; // power2.inOut
         if (u >= 1) {
           b.buildT0 = -1;
           b.build = 1;
@@ -1103,7 +1112,8 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
   }
 
   /* ------------------------------------------------------------------ construction + vote growth */
-  function construct(slugOrRoom: string | LiveRoom): number {
+  /** F-1 (living city): opts.ms = build duration, opts.steps = assemble in that many floor steps */
+  function construct(slugOrRoom: string | LiveRoom, opts?: { ms?: number; steps?: number }): number {
     let slug: string;
     if (typeof slugOrRoom === "string") slug = slugOrRoom;
     else {
@@ -1113,13 +1123,15 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     const b = bySlug.get(slug);
     if (!b) return 0;
     const t = now();
-    if (b.buildT0 >= 0) return Math.max(0, BUILD_MS - (t - b.buildT0));
+    if (b.buildT0 >= 0) return Math.max(0, b.buildMs - (t - b.buildT0));
     b.buildT0 = t;
+    b.buildMs = Math.max(400, opts?.ms ?? BUILD_MS);
+    b.buildSteps = Math.max(0, Math.round(opts?.steps ?? 0));
     b.build = 0;
     writeBlock(b);
     flush();
     kick();
-    return BUILD_MS;
+    return b.buildMs;
   }
 
   function grow(slug: string, floors: number) {

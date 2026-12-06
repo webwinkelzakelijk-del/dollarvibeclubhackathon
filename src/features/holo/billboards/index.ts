@@ -77,6 +77,8 @@ export type BillboardsHandle = {
    *  host's block pick then enters that building, as if the facade itself was clicked) */
   click: (ndcX: number, ndcY: number) => boolean;
   setTier: (t: Tier) => void;
+  /** F-1 screen takeover: every landmark, banner and pole screen shows "NEW NEIGHBOR MOVED IN: NAME" for `ms` */
+  takeover?: (slug: string, ms?: number) => void;
   /** slots as placed (dev / e2e) */
   slots: () => readonly Slot[];
   stats: () => { instances: number; cards: number; reflection: boolean; mirror: boolean };
@@ -325,6 +327,10 @@ export function mountBillboards(layerRoot: THREE.Object3D, opts: BillboardsOptio
   const cardIdsBySlot: number[][] = [];
   let cardCount = 0;
   let epochOff: number | null = null; // Date.now()/1000 - map time
+  /** F-1 screen takeover (new neighbour) */
+  let takeoverOf: string | null = null;
+  let takeoverUntil = 0;
+  let takeoverTimer: ReturnType<typeof setTimeout> | null = null;
 
   const boxOf = (slug: string) => {
     const i = blocks?.info(slug);
@@ -497,6 +503,14 @@ export function mountBillboards(layerRoot: THREE.Object3D, opts: BillboardsOptio
       } else if (greeting && s.kind === "banner" && i % 2 === 1) {
         p.cards = [{ key: `season:banner`, spec: { kind: "banner", text: greeting.banner, accent: "gold" } as CardSpec, action: null }];
         p.accent = COL.signs.clone();
+        }
+      // F-1: a new neighbour takes over every city screen (their own facade keeps its brand cards)
+      const tk = takeoverOf && Date.now() < takeoverUntil ? bySlug.get(takeoverOf) : null;
+      if (tk && s.kind !== "brand") {
+        p.cards = [neighborCard(tk)];
+        p.tag = "NEW";
+        p.accent = COL.active.clone();
+        p.countdownAt = null;
       }
       p.cards = p.cards.slice(0, 4);
       return p;
@@ -767,6 +781,16 @@ export function mountBillboards(layerRoot: THREE.Object3D, opts: BillboardsOptio
       tier = t;
       applyTier();
     },
+    takeover(slug, ms = 20_000) {
+      takeoverOf = slug;
+      takeoverUntil = Date.now() + ms;
+      rebuild();
+      if (takeoverTimer) clearTimeout(takeoverTimer);
+      takeoverTimer = setTimeout(() => {
+        takeoverOf = null;
+        if (!disposed) rebuild();
+      }, ms + 50);
+    },
     slots: () => slots,
     stats: () => ({ instances: slots.length, cards: cardCount, reflection: !!refl && refl.mesh.visible, mirror: screensMir.visible }),
     setGreeting(g) {
@@ -778,6 +802,7 @@ export function mountBillboards(layerRoot: THREE.Object3D, opts: BillboardsOptio
       disposed = true;
       offCharts?.();
       if (regrow) clearTimeout(regrow);
+      if (takeoverTimer) clearTimeout(takeoverTimer);
       offFrame();
       layerRoot.remove(root);
       screenGeo.dispose();
