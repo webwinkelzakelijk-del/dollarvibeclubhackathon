@@ -11,7 +11,7 @@ import type { SpaceApi, SpaceFrame } from "./types";
 import "./space.css";
 
 type Props = {
-  space: (Pick<SpaceApi, "spaceFrame" | "enterSpace" | "exitSpace" | "useSpot" | "stand" | "dismiss"> & { readonly inSpace: string | null }) | null;
+  space: (Pick<SpaceApi, "spaceFrame" | "enterSpace" | "exitSpace" | "useSpot" | "stand" | "dismiss"> & Partial<Pick<SpaceApi, "on">> & { readonly inSpace: string | null }) | null;
   /** the host's room view slug */
   focused: string | null;
   /** a profile dialog is open: Escape belongs to it */
@@ -27,7 +27,9 @@ type Snap = Pick<SpaceFrame, "phase" | "name" | "size" | "zone" | "seat" | "view
 const LiveSpace = lazy(() => import("@/features/live/ui/LiveSpace").then((m) => ({ default: m.LiveSpace })));
 type Door = { access: "open" | "ring" | "locked"; canManage: boolean; hasPass: boolean; blocked: boolean } | null;
 
-const ICON: Record<string, string> = { screen: "▣", seat: "◫", doorbell: "◉", plinth: "◆", mainframe: "▤", exit: "◂" };
+const ICON: Record<string, string> = { screen: "▣", seat: "◫", doorbell: "◉", plinth: "◆", mainframe: "▤", exit: "◂", downloads: "⇩" };
+/** F-4: the room's Downloads panel (approved files + links), opened from a Downloads shelf / brochure stand inside */
+const DownloadsShelf = lazy(() => import("@/features/agents/ui/ProfileExtras").then((m) => ({ default: m.DownloadsShelf })));
 const touchUI = () => typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches;
 
 export function SpaceOverlay({ space, focused, profileOpen = false }: Props) {
@@ -40,6 +42,19 @@ export function SpaceOverlay({ space, focused, profileOpen = false }: Props) {
   const tagRefs = useRef<Array<HTMLDivElement | null>>([]);
   const spotRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [touch] = useState(touchUI);
+  /** F-4: a Downloads shelf was used inside -> its panel (closed again on leaving the space) */
+  const [shelf, setShelf] = useState(false);
+  useEffect(() => {
+    if (!space?.on) return;
+    return space.on("interact", (e) => {
+      if (e.kind === "downloads") setShelf(true);
+    });
+  }, [space]);
+  const phaseNow = snap?.phase;
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the panel closes when the visitor leaves the space
+    if (phaseNow !== "inside") setShelf(false);
+  }, [phaseNow]);
   const [noLive] = useState(() => typeof window !== "undefined" && /[?&]live=0\b/.test(window.location.search));
   // a guest walks in at once: R-3's saved door name, else a generated one (members join with their profile name)
   const [guestName] = useState(() => {
@@ -241,6 +256,11 @@ export function SpaceOverlay({ space, focused, profileOpen = false }: Props) {
                 </a>
               )}
             </div>
+          )}
+          {inside && focused && shelf && (
+            <Suspense fallback={null}>
+              <DownloadsShelf key={focused} slug={focused} name={snap.name} open onClose={() => setShelf(false)} />
+            </Suspense>
           )}
           {inside && focused && !noLive && (
             <div className="sp-live">

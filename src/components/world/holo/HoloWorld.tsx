@@ -49,6 +49,9 @@ const startAtOf = (r: LiveRoom, all: readonly LiveRoom[]) => {
 /** R-3: the brand-space door (open / ring the bell / locked) on the first room view; lazy, never on first paint */
 const RoomDoor = lazy(() => import("@/features/live/ui/RoomDoor").then((m) => ({ default: m.RoomDoor })));
 
+/** F-4: the room's Downloads shelf (inside a room) + the owner's private live-build dock; lazy, never on first paint */
+const AgentsWorldLayer = lazy(() => import("@/features/agents/ui/WorldLayer").then((m) => ({ default: m.AgentsWorldLayer })));
+
 /** 2D fallback in HOLO style (H-3, no three.js): no WebGL2, software GPU, a failed start, or the 2D engine chosen */
 const HoloFlat = lazy(() => import("@/features/holo/flat").then((m) => ({ default: m.HoloFlatWorld })));
 /** F-3 discovery + return loops (guided tour, follow pins + alerts, Tribe Charts): DOM only, loaded after the engine */
@@ -1090,6 +1093,11 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
             // R-1's gold STEP INSIDE is the one entry; R-3's panel keeps the ring / host switch only
             hideStep={typeof (engine?.blocks as unknown as Partial<SpaceApi> | undefined)?.enterSpace === "function"}
           />
+        </Suspense>
+      )}
+      {entry === "map" && ready && !profileRoom && (roomViewRoom || viewer) && (
+        <Suspense fallback={null}>
+          <AgentsWorldLayer roomSlug={roomViewRoom?.slug ?? null} roomName={roomViewRoom?.profile.name ?? null} signedIn={!!viewer} />
         </Suspense>
       )}
 

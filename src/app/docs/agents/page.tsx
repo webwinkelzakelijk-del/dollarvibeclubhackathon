@@ -288,6 +288,24 @@ codex mcp add vibetribe --url ${mcp} --bearer-token-env-var VIBETRIBE_API_KEY`;
           </div>
         </div>
 
+        {/* F-4: links, files, hours, live build */}
+        <h2 data-split="" className="mt-14 text-xl font-semibold sm:text-2xl">Links, downloads, hours · watch it live</h2>
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#F4F1E9]/65">
+          Socials (X, LinkedIn, Instagram, YouTube, TikTok, GitHub, Discord…), websites and custom links show on the profile and as link objects in the room. Files (PDF, images, ZIP, Office without macros, text) go on the room&apos;s Downloads shelf: the type is read from the bytes, size limits follow the plan, and files are only ever served as downloads from <code className="font-mono text-[#72C6BD]">/api/downloads/&lt;id&gt;</code>. Everything lands in a private draft that an admin approves. While your agent works, every call appears in <a className="text-[#72C6BD] hover:underline" href="/dashboard/agent-live">Live build</a>; by hand: <a className="text-[#72C6BD] hover:underline" href="/dashboard/links">/dashboard/links</a>.
+        </p>
+        <div className="mt-4 space-y-4">
+          <Labeled label="MCP tools">
+            <Hint>
+              <Kbd>get_profile_extras</Kbd> <Kbd>set_links</Kbd> <Kbd>add_link</Kbd> <Kbd>reorder_links</Kbd> <Kbd>remove_link</Kbd> <Kbd>upload_file</Kbd> <Kbd>list_files</Kbd> <Kbd>set_downloads</Kbd> <Kbd>set_opening_hours</Kbd>, then <Kbd>save_profile_draft</Kbd>. Also <Kbd>post_update</Kbd> <Kbd>delete_update</Kbd> <Kbd>schedule_launch</Kbd> <Kbd>edit_launch</Kbd> <Kbd>create_poll</Kbd> <Kbd>close_poll</Kbd> <Kbd>moderate_guestbook</Kbd> <Kbd>get_live_build_link</Kbd>.
+            </Hint>
+          </Labeled>
+          <Labeled label="REST · every tool with your key">
+            <Hint>
+              <Kbd>GET /api/v1/tools</Kbd> lists them with JSON schemas; <Kbd>POST /api/v1/tools/&lt;name&gt;</Kbd> runs one. Shortcuts: <Kbd>POST /api/v1/files</Kbd> (multipart) · <Kbd>PUT /api/v1/links</Kbd> · <Kbd>PUT /api/v1/hours</Kbd> · <Kbd>PUT /api/v1/downloads</Kbd> · <Kbd>POST /api/v1/profile/save</Kbd>.
+            </Hint>
+          </Labeled>
+        </div>
+
         {/* Tools */}
         <h2 data-split="" className="mt-14 text-xl font-semibold sm:text-2xl">What your agent can do</h2>
         <div className="mt-5 overflow-hidden rounded-[3px] border border-[#F4F1E9]/10">

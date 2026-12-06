@@ -826,6 +826,17 @@ function exportPage(w: Writer, o: BriefOptions) {
   w.bullet(`By hand: ${origin}/dashboard/space/room (live 3D preview, drag to place, undo/redo).`, { marker: "-" });
   w.y -= 4;
 
+  // F-4: links, files, hours, live build
+  w.h2("Links, downloads and a live build");
+  w.para(
+    "Your agent can also add your socials, website and custom links (shown on your profile and as link objects in your room), upload files for the room's Downloads shelf (PDF, images, ZIP, Office files without macros, text; size limits per plan, served as downloads only) and set opening hours. While it works, watch every call land live in your dashboard (Live build); drafts stay private.",
+    { size: 9.6 },
+  );
+  w.bullet("MCP: get_profile_extras, set_links / add_link / reorder_links, upload_file, set_downloads, set_opening_hours, then save_profile_draft. Also post_update, schedule_launch, create_poll, moderate_guestbook, get_live_build_link.", { marker: "-" });
+  w.bullet(`API: GET ${origin}/api/v1/tools lists every tool; POST ${origin}/api/v1/tools/<name> runs it with your key (or POST /api/v1/files, PUT /api/v1/links, PUT /api/v1/hours, PUT /api/v1/downloads, POST /api/v1/profile/save).`, { marker: "-" });
+  w.bullet(`By hand: ${origin}/dashboard/links and ${origin}/dashboard/agent-live.`, { marker: "-" });
+  w.y -= 4;
+
   w.h2("What happens next");
   w.bullet("Every route creates a private draft — only you and the admins can see it.", { marker: "1." });
   w.bullet("Open your dashboard, preview the draft and submit it for review.", { marker: "2." });

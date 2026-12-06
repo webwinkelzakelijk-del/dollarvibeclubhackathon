@@ -57,6 +57,7 @@ export function ConsoleNav({
       children: [
         { href: "/dashboard/build#mcp", label: "MCP" },
         { href: "/dashboard/build#api", label: "API key" },
+        { href: "/dashboard/agent-live", label: "Live build" },
         ...(flags.kits ? [{ href: "/dashboard/kits", label: "Kits" }] : []),
         ...(flags.upload ? [{ href: "/dashboard/upload", label: "PDF + PNG" }] : []),
       ],
@@ -65,6 +66,7 @@ export function ConsoleNav({
     { href: "/dashboard/space/room", label: "Brand space 3D", icon: ICON.room },
     ...(flags.building ? [{ href: "/dashboard/building", label: "Building", icon: ICON.build }] : []),
     { href: "/dashboard/flag", label: "Flag", icon: ICON.build }, // FLAGS lane: rooftop brand flag
+    { href: "/dashboard/links", label: "Links & files", icon: ICON.launch }, // F-4: socials, downloads, hours
     ...(flags.showcase ? [{ href: "/dashboard/showcase", label: "Showcase", icon: ICON.analytics }] : []),
     ...(flags.live ? [{ href: "/dashboard/live", label: "Live & doorbell", icon: ICON.room }] : []),
     ...(flags.launches ? [{ href: "/dashboard/launches", label: "Launches", icon: ICON.launch }] : []),

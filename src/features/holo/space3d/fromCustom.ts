@@ -81,6 +81,8 @@ export function buildFromCustom(room: LiveRoom, u: SpaceUniforms, tier: number, 
     tier: tier as 0 | 1 | 2 | 3 | 4,
     onDirty,
     ceiling: false,
+    // F-4: the room's approved files on its Downloads shelves (a click on the shelf opens F-4's Downloads panel)
+    downloads: (p.downloads ?? []).map((d) => ({ title: d.title, url: `/api/downloads/${d.id}` })),
   });
   const { w: W, d: D } = cs.dims;
   const group = new THREE.Group();
@@ -156,9 +158,10 @@ export function buildFromCustom(room: LiveRoom, u: SpaceUniforms, tier: number, 
     // spots
     const fx = Math.sin(heading);
     const fz = Math.cos(heading);
-    if (md || it.kind === "reception") {
+    const isDl = it.kind === "downloads" || it.kind === "brochure-stand" || it.media?.kind === "download";
+    if (md || it.kind === "reception" || isDl) {
       const c = md?.center ?? P.clone().setY(1.2);
-      const kind = it.kind === "reception" ? "mainframe" : SCREEN_KINDS.has(it.kind) || it.kind === "monitor" || it.kind === "whiteboard" ? "screen" : "plinth";
+      const kind = it.kind === "reception" ? "mainframe" : isDl ? "downloads" : SCREEN_KINDS.has(it.kind) || it.kind === "monitor" || it.kind === "whiteboard" ? "screen" : "plinth";
       const media = it.media;
       spots.push({
         id: kind === "screen" ? `screen:${it.id}` : `${kind}:${it.id}`,

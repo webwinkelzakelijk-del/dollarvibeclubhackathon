@@ -14,6 +14,7 @@ import { EXAMPLE_BRAND, EXAMPLE_ROOM } from "./example-room";
 import { KIT_IDS, KIT_SAMPLE_NAMES, listKits, renderKit, suggestKit, type KitId } from "@/lib/room-kits";
 import { kitThumbnail } from "@/lib/room-kits/thumb";
 import { getBrandImport, runBrandImport } from "@/lib/brand-import/service";
+import { withBuildLog } from "@/features/agents/server/mcp-log";
 
 const SERVER_INSTRUCTIONS = `Vibe Tribe is a premium business district on an isometric map: every brand (a law firm, a bank, a florist, a creator, a SaaS) owns one square plot with its own pavilion. The district is neutral; the brand supplies the colour. You are building the room for the account you are linked to.
 Fastest path: get_status -> (if unpaid, ask the owner, then simulate_listing_payment) -> import_brand { url } if they have a website (confirm the proposal) -> get_room_brief -> interview the owner for the rest -> list_room_kits -> create_room_from_kit { importId, profile } -> show the owner -> submit_for_review.
@@ -81,6 +82,8 @@ export function createMcpServer(authUser: User, origin: string): McpServer {
     { name: "vibe-tribe", title: "Vibe Tribe", version: "1.0.0", websiteUrl: urls(origin).docs },
     { instructions: SERVER_INSTRUCTIONS, capabilities: { tools: {}, prompts: {} } },
   );
+  // F-4: every write tool call lands in the owner's private live build log (dashboard -> Live build)
+  withBuildLog(server, authUser.id);
   const u = urls(origin);
   const me = () => freshUser(authUser.id);
   const safe =

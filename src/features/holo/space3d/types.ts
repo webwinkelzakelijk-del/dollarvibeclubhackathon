@@ -47,7 +47,7 @@ export type SpaceZone = { id: string; kind: ZoneKind; label: string; x0: number;
 export type SpaceSeat = { id: string; zone: string; x: number; z: number; /** facing (rad, 0 = +z) */ heading: number; y: number };
 export type SpaceSlot = { id: string; zone: string; kind: ZoneKind; label: string; /** world-free metres */ w: number; h: number; x: number; y: number; z: number; /** facing (rad, 0 = +z) */ heading: number };
 
-export type SpaceSpotKind = "screen" | "seat" | "doorbell" | "plinth" | "mainframe" | "exit";
+export type SpaceSpotKind = "screen" | "seat" | "doorbell" | "plinth" | "mainframe" | "exit" | "downloads";
 export type SpaceSpot = {
   id: string;
   kind: SpaceSpotKind;
