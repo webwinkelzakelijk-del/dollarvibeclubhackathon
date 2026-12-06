@@ -19,6 +19,10 @@ import type { SponsorSlotDTO, SponsorsPayload } from "@/features/launches/sponso
 import { ATLAS, ID_CARDS, ID_TAGS, MAX_CARDS, TAGS, drawAtlas, type CardAction, type CardSpec, type TagName } from "./atlas";
 import { planSlots, type DistrictLike, type Slot } from "./layout";
 import { brandLayout, buildingBox } from "@/features/holo/blocks/layout";
+import { ARCH, archetypeOf } from "@/features/holo/blocks/storefront/archetypes";
+
+/** storefront archetypes with an LED facade screen (the brand card hangs there) */
+const hasScreen = (r: LiveRoom | undefined) => !!r && (archetypeOf(r) === ARCH.CREATOR || archetypeOf(r) === ARCH.ARCADE);
 import { FRAME_FRAG, FRAME_VERT, HOLO_COMMON_FALLBACK, SCREEN_FRAG, SCREEN_VERT } from "./shaders";
 import { createReflection, type Reflection } from "./reflection";
 import type { ChartsDTO } from "@/features/discover/types";
@@ -346,11 +350,12 @@ export function mountBillboards(layerRoot: THREE.Object3D, opts: BillboardsOptio
     const nowMs = Date.now();
     // the brands' plots as C-2 lays them out (zigzag ring around the plaza), for the clear zone
     const lay = brandLayout(rooms, 40);
+    const bySlugAll = new Map(rooms.map((r) => [r.slug, r]));
     const plots = rooms.map((r) => {
       const p = lay.get(r.slug);
       return { ...r, x: p ? p.gx : r.x, y: p ? p.gy : r.y };
     });
-    slots = planSlots(plots, boxOf, district, { maxBrand: 20 }).slice(0, MAX_SLOTS);
+    slots = planSlots(plots, boxOf, district, { maxBrand: 20, brandScreen: (slug) => hasScreen(bySlugAll.get(slug)) }).slice(0, MAX_SLOTS);
     const bySlug = new Map(rooms.map((r) => [r.slug, r]));
     // newest neighbour (placed most recently, not a seed)
     const newest = rooms

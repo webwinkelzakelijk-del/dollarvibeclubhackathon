@@ -31,7 +31,8 @@ import {
 import { drawSignAtlas, signGrid } from "./signs";
 import { createDistricts, districtsOf, PLATE_W } from "./districts";
 import { createStreams, type StreamKind } from "./streams";
-import { ARCH, CELL, CROWN_H, DEFAULT_SPONSORED, brandLayout, brandSectors, HUB_FOOT, HUB_ID, blockHeight, buildingStyle, clamp01, defaultCellToWorld, expoOut, floorBand, floorsFor, seedOf } from "./layout";
+import { ARCH, CELL, CROWN_H, DEFAULT_SPONSORED, brandLayout, frontYard, brandSectors, brandSpec, HUB_FOOT, HUB_ID, blockHeight, buildingStyle, clamp01, defaultCellToWorld, expoOut, floorsFor, seedOf } from "./layout";
+import { createStorefronts, type StoreSpec } from "./storefront";
 
 export type * from "./types";
 export { floorsFor, blockHeight, CELL, HUB_ID } from "./layout";
@@ -44,7 +45,6 @@ const FIRST = 2;
 export const BUILD_MS = 2600;
 export const GROW_MS = 1300;
 const LIFT = 0.12; // hover lift, fraction of a cell
-const ANTENNA_H = 0.42;
 
 /** the brief palette (p.8): Canvas #10151D, Outline #F4F1E9, Signs #F2C06B, Active #72C6BD, Shadows #566675 */
 const COLORS = {
@@ -57,6 +57,8 @@ const COLORS = {
 /** zoom LOD in metres-per-CSS-px x 1000 at the focus: rooftop signs below SIGN_NEAR, all names up to MID_FAR, premium only beyond */
 const SIGN_NEAR = 250;
 const MID_FAR = 1100;
+/** zoomed in closer than this (same unit), a building that hides a brand's fascia sign turns into an x-ray shell */
+const FASCIA_GHOST = 420;
 
 /** silhouette: 0 plain, 1 setback crown, 2 antenna, 3 crown + antenna (sponsors always 3) */
 type Style = 0 | 1 | 2 | 3;
@@ -95,10 +97,17 @@ type Block = {
   /** brand primary colour (accent stripe), null = none */
   brand: THREE.Color | null;
   seed: number;
+  /** storefront archetype + variation (./storefront) and what its parts were last written with */
+  spec: StoreSpec;
+  shapeSlot: number;
+  shapeH: number;
+  shapeX: number;
+  shapeZ: number;
+  shapeW: number;
+  shapeSpec: StoreSpec | null;
 };
 
 const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
-const frac = (x: number) => x - Math.floor(x);
 /** the map's bloom (medium+ tiers) roughly doubles perceived emission */
 const gainFor = (t: Tier) => (t >= 2 ? 0.72 : 1);
 
@@ -218,6 +227,30 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     },
   });
 
+  /* STOREFRONTS: every brand building is a storefront of its archetype (2 instanced calls for all of them) */
+  const stores = createStorefronts({
+    cell,
+    tier,
+    lod: { mid: MID_FAR * 0.8, near: SIGN_NEAR * 1.6 },
+    uniforms: {
+      uTime: time,
+      uGain: gain,
+      uReveal: reveal,
+      uLift: blockMat.uniforms.uLift,
+      uFocus: blockMat.uniforms.uFocus,
+      uCutIdx: blockMat.uniforms.uCutIdx,
+      uCutY: blockMat.uniforms.uCutY,
+      uFocusDist: labelMat.uniforms.uFocusDist,
+      uDayLight: blockMat.uniforms.uDayLight,
+      uSunDir: blockMat.uniforms.uSunDir,
+      uSunCol: blockMat.uniforms.uSunCol,
+      uAmbCol: blockMat.uniforms.uAmbCol,
+      uSign: signMat.uniforms.uMap,
+      season: seasonUniforms as unknown as Record<string, { value: unknown }>,
+    },
+  });
+  stores.onTexture(() => requestRender());
+
   const districts = createDistricts(labelMat.uniforms.uFocusDist, labelMat.uniforms.uDayLight);
   const streams = createStreams(() => cap, time, gain, reveal);
   let streamOf = new Map<string, StreamKind>();
@@ -292,7 +325,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     signMesh.geometry.setAttribute("aSign", aSign);
     labelMesh.visible = !!labelTex;
     signMesh.visible = !!signTex;
-    root.add(poolMesh, partMesh, signMesh, labelMesh, streams.ensure());
+    root.add(poolMesh, partMesh, signMesh, labelMesh, streams.ensure(), ...stores.ensure(cap));
   }
 
   /* ------------------------------------------------------------------ hub rings + beam (one mesh) */
@@ -393,23 +426,21 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     writeBrand(i, b.brand);
     const gh = aGhost.array as Float32Array;
     gh[i] = gh[i + cap] = gh[i + 2 * cap] = b.ghost;
-    const bodyBuild = clamp01(b.build / 0.82);
     const topBuild = clamp01((b.build - 0.82) / 0.18);
-    writeMatrix(partMesh, i, b.base.x, b.base.y, b.base.z, b.w, Math.max(0.001, b.h), b.d);
-    writePart(i, b.hover, bodyBuild, b.gold, b.dim, floorBand(cell), 0, b.flash, b.seed);
-    // setback crown
-    if (b.style & 1) {
-      writeMatrix(partMesh, i + cap, b.base.x, b.base.y + b.h, b.base.z, b.w * 0.62, crownH(), b.d * 0.62);
-      writePart(i + cap, b.hover, topBuild, b.gold, b.dim, crownH() * 2, 0, b.flash, b.seed);
-    } else writeMatrix(partMesh, i + cap, 0, -1e4, 0, 0, 0, 0);
-    // antenna (off-centre on the roof, pulses like the mainframe)
-    if (b.style & 2 && topBuild > 0.02) {
-      const ah = ANTENNA_H * cell * (b.gold ? 1.3 : 1);
-      const ox = (frac(b.seed * 3.7) - 0.5) * b.w * 0.3;
-      const oz = (frac(b.seed * 5.3) - 0.5) * b.d * 0.3;
-      writeMatrix(partMesh, i + 2 * cap, b.base.x + ox, b.base.y + topOf(b), b.base.z + oz, 0.035 * cell, ah * Math.max(0.001, topBuild), 0.035 * cell);
-      writePart(i + 2 * cap, b.hover, 1, b.gold, b.dim, ah, 3, 0, b.seed);
-    } else writeMatrix(partMesh, i + 2 * cap, 0, -1e4, 0, 0, 0, 0);
+    // the glass block is gone: the storefront layer draws the building (slots stay for the hub / pillar layout)
+    writeMatrix(partMesh, i, 0, -1e4, 0, 0, 0, 0);
+    writeMatrix(partMesh, i + cap, 0, -1e4, 0, 0, 0, 0);
+    writeMatrix(partMesh, i + 2 * cap, 0, -1e4, 0, 0, 0, 0);
+    if (b.shapeSlot !== i || b.shapeH !== b.h || b.shapeX !== b.base.x || b.shapeZ !== b.base.z || b.shapeW !== b.w || b.shapeSpec !== b.spec) {
+      b.shapeSlot = i;
+      b.shapeH = b.h;
+      b.shapeX = b.base.x;
+      b.shapeZ = b.base.z;
+      b.shapeW = b.w;
+      b.shapeSpec = b.spec;
+      stores.shape(i, b.spec, b.base.x, b.base.y, b.base.z, b.w, b.d, b.h, crownH());
+    }
+    stores.state(i, b.hover, b.build, b.gold, b.dim, b.ghost, b.flash, b.base.y, topOf(b));
     // pool: wider + brighter for taller blocks; while building it swells in with the scan line
     const p = aPool.array as Float32Array;
     const o = i * 4;
@@ -439,6 +470,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
   function clearSlot(i: number) {
     if (!partMesh || !poolMesh || !labelMesh) return;
     for (const k of [i, i + cap, i + 2 * cap]) writeMatrix(partMesh, k, 0, -1e4, 0, 0, 0, 0);
+    if (stores.capacity > i) stores.clear(i);
     writeMatrix(poolMesh, i, 0, -1e4, 0, 0, 0, 0);
     (aLab.array as Float32Array)[i * 4 + 2] = 1;
     if (signMesh) writeMatrix(signMesh, i, 0, -1e4, 0, 0, 0, 0);
@@ -507,6 +539,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     aLab2.needsUpdate = true;
     aSign.needsUpdate = true;
     streams.flush(count);
+    stores.flush();
     aState.needsUpdate = true;
     aMeta.needsUpdate = true;
     aPool.needsUpdate = true;
@@ -582,19 +615,33 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
   }
   /** C-2: brands stand on the category ring (brandLayout), not on their raw grid cell */
   let layout = brandLayout(opts.rooms, cell);
-  const posOf = (room: LiveRoom) => {
+  /** plot centre, moved back by the storefront's front yard (depth d) */
+  const posOf = (room: LiveRoom, d: number) => {
     const p = layout.get(room.slug);
-    return p ? { x: p.x, z: p.z } : cellToWorld(room.x, room.y);
+    const c = p ? { x: p.x, z: p.z } : cellToWorld(room.x, room.y);
+    return { x: c.x, z: c.z + frontYard(d, cell) };
   };
+  /** body height: vote floors + the storefront's base floors / flagship bonus */
+  const heightOf = (floors: number, spec: StoreSpec) => blockHeight(floors, cell) + spec.hBonus * cell;
+  /** restyle a block (kit / sponsor change): new spec, snap its height to the new base */
+  function restyle(b: Block) {
+    const spec = brandSpec(b.room, b.gold > 0.5);
+    if (spec === b.spec) return;
+    b.spec = spec;
+    if (b.growT0 < 0) b.h = b.hFrom = b.hTo = heightOf(b.floors, spec);
+  }
   function makeBlock(room: LiveRoom, idx: number): Block {
-    const c = posOf(room);
-    const base = { x: c.x, y: groundY(c.x, c.z), z: c.z };
     const floors = floorsFor(room.netVotes);
-    const h = blockHeight(floors, cell);
     const gold = sponsored.has(room.slug) ? 1 : 0;
+    const c = posOf(room, styleFor(room.slug, gold).d);
+    const base = { x: c.x, y: groundY(c.x, c.z), z: c.z };
+    const spec = brandSpec(room, gold > 0.5);
+    const h = heightOf(floors, spec);
+    stores.setArt(idx, room.thumbUrl || null);
     return {
       slug: room.slug, room, idx, base, ...styleFor(room.slug, gold), floors, h, hFrom: h, hTo: h, growT0: -1,
       build: 1, buildT0: -1, buildMs: BUILD_MS, buildSteps: 0, hover: 0, hoverTo: 0, lbl: 1, ghost: 0, ghostTo: 0, flash: 0, dim: 0, dimTo: 0, gold, goldIdx: 0, brand: brandColor(room), seed: seedOf(room.slug),
+      spec, shapeSlot: -1, shapeH: -1, shapeX: 0, shapeZ: 0, shapeW: 0, shapeSpec: null,
     };
   }
 
@@ -606,10 +653,11 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       seen.add(room.slug);
       const b = bySlug.get(room.slug);
       if (b) {
-        const c = posOf(room);
+        const c = posOf(room, b.d);
         if (c.x !== b.base.x || c.z !== b.base.z) b.base = { x: c.x, y: groundY(c.x, c.z), z: c.z };
         b.room = room;
         b.brand = brandColor(room);
+        restyle(b);
         const f = floorsFor(room.netVotes);
         if (f !== b.floors) grow(room.slug, f);
         continue;
@@ -628,6 +676,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       if (last !== b) {
         last.idx = b.idx;
         blocks[i] = last;
+        stores.setArt(last.idx, last.room.thumbUrl || null);
       }
       blocks.pop();
       count--;
@@ -749,6 +798,8 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     const vh = labelMat.uniforms.uViewportH.value as number;
     const fov = (cam as THREE.PerspectiveCamera).isPerspectiveCamera ? (cam as THREE.PerspectiveCamera).fov : 34;
     labelMat.uniforms.uFocusDist.value = ((fd * 2 * Math.tan(THREE.MathUtils.degToRad(fov) / 2)) / Math.max(1, vh)) * 1000;
+    // display-window art (room thumbnails) loads on the first zoom in to the storefronts
+    if ((labelMat.uniforms.uFocusDist.value as number) < MID_FAR * 0.8) stores.wantArt();
     // hub rings + beam fade out as the camera closes in on the hub (no additive blow-out up close)
     const dh = Math.hypot(cam.position.x - hubBase.x, Math.max(0, cam.position.y - hubBase.y - hubH), cam.position.z - hubBase.z);
     const t = Math.min(1, Math.max(0, (dh - cell * 1.5) / (cell * 5)));
@@ -790,6 +841,8 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
   const pa = new THREE.Vector3();
   const camRight = new THREE.Vector3();
   let declutterDirty = true;
+  /** the brand last flown to (search): its shopfront stays clear (see the x-ray pass) */
+  let spotSlug: string | null = null;
   const sp1 = { x: 0, y: 0 };
   const sp2 = { x: 0, y: 0 };
   const dv = new THREE.Vector3();
@@ -875,6 +928,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     // x-ray: any brand standing between the camera and another brand's roof / body centre turns into a ghost
     rayO.setFromMatrixPosition(cam.matrixWorld);
     let ghostChanged = false;
+    const shopGhost = (labelMat.uniforms.uFocusDist.value as number) < FASCIA_GHOST;
     for (let i = 0; i < blocks.length; i++) {
       const o = blocks[i];
       let blocks1 = false;
@@ -883,11 +937,18 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
         if (t === o || t.build < 0.5) continue;
         // the roof and the top band of the face that looks at the camera: when either is hidden behind o, o turns
         // into a shell (a normal street of equal-height blocks never triggers it; a tower in front of a room does)
-        for (let k = 0; k < 2 && !blocks1; k++) {
+        // storefronts, zoomed in: for the hovered / searched brand also its FASCIA sign (front face), so pointing at a
+        // brand (or flying to it) clears the view onto its shopfront without turning the whole street into shells
+        const kN = shopGhost && (t.slug === hoverSlug || t.slug === spotSlug) && rayO.z > t.base.z + t.d / 2 ? 3 : 2;
+        for (let k = 0; k < kN && !blocks1; k++) {
           let tx = t.base.x;
           let tz = t.base.z;
           let ty = t.base.y + topOf(t) - 0.5;
-          if (k === 1) {
+          if (k === 2) {
+            const kk = cell / 40;
+            tz += t.d / 2 + 1.4 * kk;
+            ty = t.base.y + 9 * kk + (t.w * 0.9) / 4.87 / 2;
+          } else if (k === 1) {
             const dx = rayO.x - tx;
             const dz = rayO.z - tz;
             if (Math.abs(dx) * t.d > Math.abs(dz) * t.w) tx += Math.sign(dx) * (t.w / 2 + 0.3);
@@ -897,7 +958,8 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
           if (hitsBox(o, tx, ty, tz)) blocks1 = true;
         }
       }
-      const to = blocks1 && !focusedSlug ? 1 : 0;
+      // the brand being pointed at / searched never turns into a shell itself
+      const to = blocks1 && !focusedSlug && o.slug !== hoverSlug && o.slug !== spotSlug ? 1 : 0;
       if (o.ghostTo !== to) {
         o.ghostTo = to;
         ghostChanged = true;
@@ -1101,6 +1163,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       if (b) b.hoverTo = 0;
     }
     hoverSlug = slug;
+    if (slug && slug !== spotSlug) spotSlug = null;
     declutterDirty = true;
     if (slug === HUB_ID) hubHoverTo = 1;
     else if (slug) {
@@ -1141,7 +1204,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     const up = f > b.floors;
     b.floors = f;
     b.hFrom = b.h;
-    b.hTo = blockHeight(f, cell);
+    b.hTo = heightOf(f, b.spec);
     b.growT0 = now();
     if (up) b.flash = 1;
     kick();
@@ -1321,6 +1384,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     });
     mat.depthTest = false;
     preloadArt(b.room);
+    stores.wantArt();
     const center = { x: b.base.x, y: b.base.y + Math.max(b.h * 0.5, cell * 0.45), z: b.base.z };
     if (cam3) await cam3.flyTo(center, { distance: cell * 3.1, tilt: 0.7, ms: 1150 });
     if (focusedSlug !== slug) {
@@ -1450,6 +1514,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     const ric = (window as unknown as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
     const go = () => {
       signsReady = true;
+      stores.warm();
       drawSigns();
       requestRender();
     };
@@ -1464,11 +1529,15 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     const grid = signGrid(cap);
     signMat.uniforms.uRows.value = grid.rows;
     signMat.uniforms.uCols.value = grid.cols;
+    stores.setSignAtlas(grid.cols, grid.rows, true);
+    const pw = signCanvas.width, ph = signCanvas.height;
     drawSignAtlas(
       signCanvas,
       grid,
       blocks.map((b) => ({ slot: b.idx, name: b.room.profile.building?.signText || b.room.profile.name, gold: b.gold > 0.5, logo: logos.get(b.slug) ?? null, brand: b.room.profile.brand?.primary ?? null })),
     );
+    // a resized canvas needs a fresh GPU texture (immutable storage); the storefront fascias sample it from frame 1
+    if (signCanvas.width !== pw || signCanvas.height !== ph) signTex.dispose();
     signTex.needsUpdate = true;
     // logos load async (data URIs): redraw once they are decoded
     for (const b of blocks) {
@@ -1544,6 +1613,9 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       for (const b of blocks) {
         b.gold = sponsored.has(b.slug) ? 1 : 0;
         Object.assign(b, styleFor(b.slug, b.gold));
+        const c = posOf(b.room, b.d);
+        b.base = { x: c.x, y: groundY(c.x, c.z), z: c.z };
+        restyle(b);
       }
       drawLabels();
       writeAll();
@@ -1553,6 +1625,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       tier = t;
       gain.value = gainFor(t);
       blockMat.uniforms.uDetail.value = t >= 2 ? 1 : 0;
+      stores.setTier(t);
       ringMesh.visible = t >= 1;
       requestRender();
     },
@@ -1594,6 +1667,8 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     flyToBrand(slug) {
       const b = bySlug.get(slug);
       if (!b || !opts.camera3) return Promise.resolve();
+      spotSlug = slug;
+      declutterDirty = true;
       return opts.camera3.flyTo({ x: b.base.x, y: b.base.y, z: b.base.z }, { distance: cell * 9, ms: 1200 });
     },
     step,
@@ -1615,6 +1690,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       districts.dispose();
       streams.dispose();
       signMat.dispose();
+      stores.dispose();
       signTex?.dispose();
       signMesh?.geometry.dispose();
       signMesh?.dispose();

@@ -554,6 +554,9 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
           standins: STANDINS,
           clouds: () => cloudsRef.current,
           daynight: () => dnRef.current,
+          /** e2e / shots: the blocks layer (flyToBrand, info, all) and the camera hooks (flyTo with distance / tilt) */
+          blocks: () => blocksRef.current,
+          camera3: map.camera3,
           /** e2e: which building (slug, "__hub") or null is under a CSS-px screen point — the same pick a click uses */
           pick: (clientX: number, clientY: number) => {
             const r = canvas.getBoundingClientRect();

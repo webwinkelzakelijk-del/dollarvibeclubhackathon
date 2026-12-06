@@ -21,6 +21,7 @@ import { Cloth, NP, NX, NY } from "./cloth";
 import { ATLAS_COLS, HEM_U, atlasRows, drawFlagAtlas, logoLuminance, type FaceItem } from "./atlas";
 import { resolveFlag, type ResolvedFlag } from "./palette";
 import { CROWN_H, buildingStyle } from "../blocks/layout";
+import { shopBand } from "../blocks/storefront/kit";
 import { behindSign, decide, emptyRect, grow, overlapArea, type Obstacle, type Rect } from "./declutter";
 
 export type Tier = 0 | 1 | 2 | 3 | 4;
@@ -453,6 +454,16 @@ export function mountFlags(layerRoot: THREE.Object3D, opts: FlagsOptions): Flags
         let ok = true;
         for (const s of [-0.5, 0.5]) for (const yy of [y0, y1]) ok = project(i.base.x + rx * s * signW, yy, i.base.z + rz * s * signW, r) && ok;
         if (ok) out.push({ kind: "sign", slug: f.slug, r: grow(r, 2), depth: depthOf(i.base.x, y0, i.base.z) });
+      }
+      // the storefront's FASCIA sign (front = south face, towards the home camera): a flag never covers it
+      if (cam.position.z > i.base.z + i.d / 2) {
+        const k = cell / 40;
+        const sb = shopBand(i.w, k);
+        const zf = i.base.z + i.d / 2 + 1.1 * k;
+        const r = emptyRect();
+        let ok = true;
+        for (const s of [-0.5, 0.5]) for (const yy of [i.base.y + sb.G, i.base.y + sb.G + sb.F + 0.7 * k]) ok = project(i.base.x + s * sb.FW, yy, zf, r) && ok;
+        if (ok) out.push({ kind: "sign", slug: f.slug, r: grow(r, 2), depth: depthOf(i.base.x, i.base.y + sb.G, zf) });
       }
       const prem = i.gold ? 1 : 0;
       if (Math.max(mid, far * prem) > 0.02) {
