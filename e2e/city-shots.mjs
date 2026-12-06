@@ -2,7 +2,7 @@
 // CRT intro -> match-cut into the map -> city far / mid / close -> hover owner card -> room transition strip ->
 // inside the room -> profile; then the same on a 390 px phone. Bursts of frames are taken during the intro and the
 // room transition and stitched into strips, so the script keeps working while the lanes change those sequences.
-//   BASE_URL=http://localhost:3304 OUT=e2e/artifacts/city node e2e/city-shots.mjs
+//   BASE_URL=http://localhost:3304 OUT=e2e/artifacts/city [REDUCED=1] [WEAK=1] node e2e/city-shots.mjs
 import { chromium } from "@playwright/test";
 import path from "node:path";
 import fs from "node:fs";
@@ -10,6 +10,9 @@ import sharp from "sharp";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3304";
 const OUT = process.env.OUT ?? "e2e/artifacts/city";
+/** REDUCED=1: prefers-reduced-motion; WEAK=1: 2-core device (boot CSS fallback) */
+const REDUCED = !!process.env.REDUCED;
+const WEAK = !!process.env.WEAK;
 fs.mkdirSync(OUT, { recursive: true });
 for (const f of fs.readdirSync(OUT)) if (f.endsWith(".png")) fs.rmSync(path.join(OUT, f));
 const browser = await chromium.launch({ channel: "chrome", args: ["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist"] });
@@ -31,7 +34,9 @@ async function strip(files, out, h = 300) {
 }
 
 async function run(name, viewport, phone) {
-  const ctx = await browser.newContext({ viewport, deviceScaleFactor: phone ? 2 : 1, hasTouch: phone, isMobile: phone });
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor: phone ? 2 : 1, hasTouch: phone, isMobile: phone, reducedMotion: REDUCED ? "reduce" : "no-preference" });
+  // WEAK=1: a 2-core device (the CRT boot's CSS fallback path, src/features/holo/ui/boot weakDevice())
+  if (WEAK) await ctx.addInitScript(() => Object.defineProperty(Navigator.prototype, "hardwareConcurrency", { get: () => 2 }));
   const page = await ctx.newPage();
   page.on("pageerror", (e) => errors.push(`${name}: pageerror ${e.message}`));
   page.on("console", (m) => m.type() === "error" && errors.push(`${name}: ${m.text()}`));
