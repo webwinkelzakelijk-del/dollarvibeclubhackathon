@@ -22,6 +22,7 @@ import { Hud } from "@/components/world/holo/lanes-ui";
 import { CELL } from "@/features/holo/map/district";
 import { holoTag, prefersReducedMotion } from "@/features/holo/tokens";
 import { holoSound, useHoloSound } from "@/features/holo/ui/sound";
+import { HoloWorldProvider, useHoloWorldApi, useProfileExtensions, useWorldEventHub } from "@/features/holo-profile";
 import { drawBackground, type View } from "./background";
 import "@/components/world/world.css";
 import "@/components/world/holo/holo-world.css";
@@ -65,6 +66,7 @@ export function HoloFlatWorld({ initialRooms, initialSlug = null, initialTab = n
   const [growing, setGrowing] = useState<Record<string, true>>({});
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [viewer, setViewer] = useState<Viewer | undefined>(undefined);
+  const worldHub = useWorldEventHub(); // C-9: fans the ONE EventSource out to profile plugins
   const [highlight, setHighlight] = useState<Set<string> | null>(null);
   const [phone, setPhone] = useState(false);
   const sound = useHoloSound();
@@ -432,7 +434,15 @@ export function HoloFlatWorld({ initialRooms, initialSlug = null, initialTab = n
       } catch {
         return;
       }
+      worldHub.emit(evt); // C-9: profile plugins listen through useWorld()
       if (evt.type === "room.placed") void onPlaced(typeof evt.payload.slug === "string" ? evt.payload.slug : undefined);
+      // C-9: e.g. an admin hid/showed the fictional demo brands: reload the room list (no toast)
+      else if (evt.type === "world.refresh")
+        void fetchWorld().then((fresh) => {
+          if (!fresh) return;
+          roomsRef.current = fresh;
+          setRooms(fresh);
+        });
       else if (evt.type === "room.approved")
         void fetchWorld().then((fresh) => {
           if (!fresh) return;
@@ -443,7 +453,7 @@ export function HoloFlatWorld({ initialRooms, initialSlug = null, initialTab = n
       else if (evt.type === "toast" && typeof evt.payload.text === "string") toast(evt.payload.text, { tone: TONES[String(evt.payload.tone)] ?? "plain" });
     });
     return () => es?.close();
-  }, [applyNet, fetchWorld, onPlaced, toast]);
+  }, [applyNet, fetchWorld, onPlaced, toast, worldHub]);
   useEffect(() => {
     fetch("/api/auth/me", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : { user: null }))
@@ -454,6 +464,35 @@ export function HoloFlatWorld({ initialRooms, initialSlug = null, initialTab = n
     const r = profile ? bySlug.get(profile.slug) : null;
     document.title = r ? `${r.profile.name} · Vibe Tribe` : "Vibe Tribe — World map";
   }, [profile, bySlug]);
+
+  /* ------------------------------ C-9: plugin profile tabs + actions (useWorld) ------------------------------ */
+  const worldApi = useHoloWorldApi({
+    rooms,
+    viewer,
+    enteredSlug: roomView,
+    profileSlug: profile?.slug ?? null,
+    hub: worldHub,
+    enterRoom,
+    exitRoom,
+    openProfile: (slug, tab) => {
+      holoSound.play("open");
+      setProfile((p) => ({ slug, tab: tab ?? null, nonce: (p?.nonce ?? 0) + 1, origin: null }));
+      syncUrl(slug);
+    },
+    closeProfile,
+    toast,
+    refresh: async () => {
+      const fresh = await fetchWorld();
+      if (!fresh) return;
+      roomsRef.current = fresh;
+      setRooms(fresh);
+    },
+    flyToCell: (x, y) => {
+      const r = roomsRef.current.find((q) => q.x === x && q.y === y);
+      if (r) enterRoom(r.slug);
+    },
+  });
+  const profileExtensions = useProfileExtensions(true);
 
   /* ------------------------------------------------ render ------------------------------------------------ */
   const rv = roomView ? bySlug.get(roomView) : null;
@@ -548,7 +587,8 @@ export function HoloFlatWorld({ initialRooms, initialSlug = null, initialTab = n
       )}
 
       {pr && (
-        <ProfilePanel
+        <HoloWorldProvider api={worldApi}>
+          <ProfilePanel
           key={pr.slug}
           room={pr}
           origin={profile?.origin ?? null}
@@ -558,8 +598,9 @@ export function HoloFlatWorld({ initialRooms, initialSlug = null, initialTab = n
           onClose={closeProfile}
           onToast={(t) => toast(t)}
           onVoted={(slug, net) => applyNet((r) => r.slug === slug, net)}
-          extensions={[]}
+          extensions={profileExtensions}
         />
+        </HoloWorldProvider>
       )}
     </div>
   );
