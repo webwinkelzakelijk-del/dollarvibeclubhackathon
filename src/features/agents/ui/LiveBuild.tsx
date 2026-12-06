@@ -57,7 +57,8 @@ export function useLiveBuild(opts: { token?: string; owner?: string; enabled?: b
 
   useEffect(() => {
     if (!enabled) return;
-    void load();
+    const t = window.setTimeout(() => void load(), 0);
+    return () => window.clearTimeout(t);
   }, [enabled, load]);
 
   useEffect(() => {
