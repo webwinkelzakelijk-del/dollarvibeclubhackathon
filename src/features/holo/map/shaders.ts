@@ -125,16 +125,30 @@ float holoTileProgress(vec2 xz) {
 }
 float holoRise(float p) { float q = 1.0 - p; return 1.0 - q * q * q; }
 
-/** 1 = fully visible, 0 = lost in the dark (vignette around the focus, district edge, distance fog). */
-float holoAtmos(vec3 wp) {
+/**
+ * 1 = inside the district, 0 = past its rim: a soft rounded-square fade over the outer ~25 % (superellipse, so the
+ * corners round off and no straight cut line shows from any angle). Every map layer fades through this.
+ */
+float holoEdge(vec3 wp) {
+  vec2 q = abs(wp.xz) / max(uWorldR, 1.0);
+  q *= q;
+  float m = sqrt(sqrt(dot(q, q)));                 // (x^4 + z^4)^(1/4)
+  float e = 1.0 - smoothstep(0.7, 0.97, m);
+  return e * e * (3.0 - 2.0 * e);                  // eased twice: a long soft tail into the dark
+}
+/** vignette around the focus + distance fog (no district edge) */
+float holoAtmosAir(vec3 wp) {
   float r = length(wp.xz - uFocus.xz) / max(uViewR, 1.0);
   float vig = 1.0 - smoothstep(0.22, 1.05, r);
   // C-10 day: clear air near the camera (a light edge falloff only); the distance fog keeps the horizon haze
   vig = mix(vig, 1.0 - 0.3 * smoothstep(0.7, 1.5, r), uDayLight.x);
-  float edge = 1.0 - step(uWorldR + 0.5, max(abs(wp.x), abs(wp.z))); // C-2: crisp slab rim, no edge fade
   float fd = distance(cameraPosition, wp);
   float fog = 1.0 - smoothstep(uFogNear, uFogFar, fd);
-  return vig * edge * fog;
+  return vig * fog;
+}
+/** 1 = fully visible, 0 = lost in the dark (vignette around the focus, district edge fade, distance fog). */
+float holoAtmos(vec3 wp) {
+  return holoAtmosAir(wp) * holoEdge(wp);
 }
 `;
 
@@ -323,8 +337,11 @@ void main() {
   // C-8: very soft drifting cloud shadows (off until the clouds mount; tiers 2+)
   col *= 1.0 - holoCloudShadow(vWorld.xz) * (1.0 - water * 0.5) * (1.0 - 0.45 * uDayLight.x); // C-10: softer by day
   col *= smoothstep(0.0, 0.55, vProg);
-  float a = holoAtmos(vWorld);
-  gl_FragColor = vec4(mix(uFogColor, col, a), 1.0);
+  // fog / vignette mix toward the haze; the district edge fades by alpha into whatever sky is behind (no slab cut)
+  float a = holoAtmosAir(vWorld);
+  float edge = holoEdge(vWorld);
+  if (edge < 0.004) discard;
+  gl_FragColor = vec4(mix(uFogColor, col, a * mix(0.6, 1.0, edge)), edge);
 }
 `;
 
