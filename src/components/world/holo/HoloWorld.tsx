@@ -12,8 +12,8 @@ import { ProfilePanel } from "../ProfilePanel";
 import { towerTiles } from "../iso";
 import { engineFailedThisSession, hasWebGL2, markEngineFailed } from "../engine3d/mode";
 import type { HoloCameraState, HoloMap, HostBlocks, Tier } from "./contract";
-import { loadBlocks, loadMap, loadRoom, STANDINS } from "./lanes";
-import { CELL as CELL_M } from "@/features/holo/map/district";
+import { loadBlocks, loadClouds, loadMap, loadRoom, STANDINS } from "./lanes";
+import { CELL as CELL_M, MAP_HALF } from "@/features/holo/map/district";
 import { brandPosition } from "@/features/holo/blocks/layout";
 import { Boot, HowTo, Hud, holoToast } from "./lanes-ui";
 import { BlocksOverlay } from "@/features/holo/blocks/BlocksOverlay";
@@ -86,6 +86,9 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
     profileRef.current = profile;
     roomViewRef.current = roomView;
   }, [profile, roomView]);
+  /** C-8 cloud layer (no clouds in a room view) */
+  const cloudsRef = useRef<{ setRoomView: (open: boolean) => void; setTier: (t: Tier) => void; dispose: () => void; state: unknown } | null>(null);
+  useEffect(() => cloudsRef.current?.setRoomView(!!roomView), [roomView]);
   /** the mounted engine, as state (render reads this, never the refs) */
   const [engine, setEngine] = useState<{ map: HoloMap; blocks: HostBlocks } | null>(null);
   const [vpSize, setVpSize] = useState({ w: 1440, h: 900 });
@@ -259,7 +262,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
         const tierIdx = (t: typeof startTier) => T.TIER_ORDER.indexOf(t) as Tier;
         setHtmlTier(tierIdx(startTier));
         setProgress(0.2);
-        const [createMap, mountBlocks, withRoom] = await Promise.all([loadMap(), loadBlocks(), loadRoom()]);
+        const [createMap, mountBlocks, withRoom, mountClouds] = await Promise.all([loadMap(), loadBlocks(), loadRoom(), loadClouds()]);
         const startRoom = startSlug ? roomsRef.current.find((r) => r.slug === startSlug) : null;
         if (disposed) return;
         setProgress(0.5);
@@ -300,6 +303,23 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
           onOpenProfile: (s) => openProfile(s, null, hotspotRef.current?.getBoundingClientRect() ?? null),
         });
         blocksRef.current = blocks;
+        // C-8: clouds between the far view and the home view (hidden in room views)
+        const mx = map as typeof map & { shared?: import("@/features/holo/map").SharedUniforms };
+        const clouds = mountClouds(map.scene, {
+          camera: map.camera,
+          tier: tierIdx(startTier),
+          timeUniform: map.timeUniform,
+          bounds: MAP_HALF,
+          requestRender: map.requestRender,
+          setAnimating: map.setAnimating,
+          shared: mx.shared,
+          onFrame: map.onFrame,
+        });
+        cloudsRef.current = clouds;
+        offs.push(() => {
+          clouds.dispose();
+          cloudsRef.current = null;
+        });
         // C-5: billboards + reflective streets (own layer; brand screens fly to the building, ads open the store / /pricing)
         try {
           const { mountBillboards } = await import("@/features/holo/billboards");
@@ -343,6 +363,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
           mountMs: () => stats.firstFrameAt - t0,
           ctx: { THREE: map.THREE, scene: map.scene, renderer: map.renderer, requestRender: map.requestRender, setAnimating: map.setAnimating },
           standins: STANDINS,
+          clouds: () => cloudsRef.current,
           /** e2e: which building (slug, "__hub") or null is under a CSS-px screen point — the same pick a click uses */
           pick: (clientX: number, clientY: number) => {
             const r = canvas.getBoundingClientRect();
@@ -363,6 +384,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
               map.setTier(tierIdx(t));
               setHtmlTier(tierIdx(t));
               blocks.setTier?.(tierIdx(t));
+              clouds.setTier(tierIdx(t));
               bbRef.current?.setTier(tierIdx(t));
             },
           });
