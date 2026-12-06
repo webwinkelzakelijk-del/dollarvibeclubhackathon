@@ -134,6 +134,12 @@ export type BlocksHandle = {
   setRoomCut: (slug: string | null, cut: number) => void;
   /** C-2 data streams: light beams with packets rising from these brands (launch = gold, online = teal) */
   setStreams: (list: { slug: string; kind: "online" | "launch" }[]) => void;
+  /**
+   * After the declutter: is this brand's floating name label / rooftop sign / storefront fascia (not hidden behind
+   * another building) on screen right now? (Reused object:
+   * read it immediately.) Other layers (flags) avoid only what is actually shown.
+   */
+  labelShown: (slug: string) => { label: boolean; sign: boolean; fascia: boolean };
   /** fly the camera to a brand's building (search) without entering it */
   flyToBrand: (slug: string) => Promise<void>;
   dispose: () => void;

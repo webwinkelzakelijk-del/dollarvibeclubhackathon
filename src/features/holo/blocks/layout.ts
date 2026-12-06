@@ -8,6 +8,7 @@
  */
 import { VOTES_PER_TILE, towerTiles } from "@/lib/room-template";
 import type { P3 } from "./types";
+import { storeSpec, type SpecRoom, type StoreSpec } from "./storefront/archetypes";
 
 export const CELL = 10;
 
@@ -63,10 +64,39 @@ export const DEFAULT_SPONSORED = ["breezedeploy", "tommyyipxyz"];
 export const CROWN_H = 0.2;
 const fracOf = (x: number) => x - Math.floor(x);
 
-/** C-2: a brand building's footprint + silhouette (pure; the blocks layer uses exactly this) */
+/**
+ * C-2: a brand building's footprint + silhouette (pure; the blocks layer uses exactly this). Storefronts: every
+ * building carries roof features (crown = the roof-feature band of CROWN_H), flagships (gold) are wider.
+ */
 export function buildingStyle(slug: string, gold: boolean, cell: number): { w: number; d: number; crown: boolean } {
   const s = seedOf(slug);
-  return { w: cell * (0.58 + 0.18 * fracOf(s * 7.31)), d: cell * (0.58 + 0.18 * fracOf(s * 13.7)), crown: gold || fracOf(s * 9.13) < 0.5 };
+  const g = gold ? 1.12 : 1;
+  return { w: cell * (0.6 + 0.16 * fracOf(s * 7.31)) * g, d: cell * (0.5 + 0.12 * fracOf(s * 13.7)) * g, crown: true };
+}
+
+/**
+ * Storefronts stand toward the BACK (north) of their plot, leaving a sidewalk in front of the shopfront (street
+ * furniture, awnings) and a clearer line of sight from the home camera to the next row's fascia signs. World z offset.
+ */
+export function frontYard(d: number, cell: number): number {
+  return -Math.max(0, 0.66 * cell - d) / 2;
+}
+
+/** storefront spec per brand (cached by slug + the profile fields it reads) */
+const specCache = new Map<string, { key: string; spec: StoreSpec }>();
+export function brandSpec(room: SpecRoom, gold: boolean): StoreSpec {
+  const p = room.profile;
+  const key = `${gold ? 1 : 0}|${p.category}|${p.brand?.primary}|${p.brand?.accent}|${JSON.stringify(p.building ?? null)}`;
+  const c = specCache.get(room.slug);
+  if (c && c.key === key) return c.spec;
+  const spec = storeSpec(room, gold);
+  specCache.set(room.slug, { key, spec });
+  return spec;
+}
+
+/** body height of a brand building: vote floors + the kit's base floors + flagship bonus (metres) */
+export function brandHeight(room: SpecRoom & { netVotes: number }, gold: boolean, cell: number): number {
+  return blockHeight(floorsFor(room.netVotes), cell) + brandSpec(room, gold).hBonus * cell;
 }
 
 /* ------------------------------------------------------------------------------------------------------------
@@ -216,15 +246,16 @@ export function brandPosition(room: LayoutRoom, rooms?: readonly LayoutRoom[], c
  * Pass `rooms` (the whole live list) to get the brand layout position; without it the last computed layout is used.
  */
 export function buildingBox(
-  room: LayoutRoom & { netVotes: number },
+  room: LayoutRoom & SpecRoom & { netVotes: number },
   cell = 40,
   sponsored: readonly string[] = DEFAULT_SPONSORED,
   rooms?: readonly LayoutRoom[],
 ) {
-  const st = buildingStyle(room.slug, sponsored.includes(room.slug), cell);
-  const h = blockHeight(floorsFor(room.netVotes), cell);
+  const gold = sponsored.includes(room.slug);
+  const st = buildingStyle(room.slug, gold, cell);
+  const h = brandHeight(room, gold, cell);
   const p = brandPosition(room, rooms, cell);
-  return { x: p.x, z: p.z, w: st.w, d: st.d, h, top: h + (st.crown ? CROWN_H * cell : 0) };
+  return { x: p.x, z: p.z + frontYard(st.d, cell), w: st.w, d: st.d, h, top: h + (st.crown ? CROWN_H * cell : 0) };
 }
 
 /** the Tribe Center ARCH, in cells: span (outer width), pillar width, height, lintel thickness, depth */

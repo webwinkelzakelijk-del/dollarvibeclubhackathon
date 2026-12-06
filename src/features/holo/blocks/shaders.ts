@@ -480,6 +480,9 @@ void main() {
   float row = floor(aSign.x / uCols);
   vUv = vec2((col + uv.x) / uCols, 1.0 - (row + 1.0 - uv.y) / uRows);
   vA = aSign.w * (1.0 - smoothstep(uSignNear * 0.95, uSignNear * 1.08, uFocusDist)) * lit;
+  // storefronts: the brand's FASCIA carries its name towards the front (south); the floating roof sign only shows
+  // when the camera looks at the building from behind / the side, where the fascia cannot be read
+  vA *= 1.0 - smoothstep(-0.3, 0.05, f.y);
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }
 `;

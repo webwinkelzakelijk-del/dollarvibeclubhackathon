@@ -61,9 +61,12 @@ export type HomeStrip = {
   dispose: () => void;
 };
 
-/** the map's above-the-clouds pose (C-8: cloud layer 1500-1850 m, mist to ~2230 m) */
-export const STRIP_MAP_START_DIST = 4600;
-export const STRIP_MAP_END_DIST = 3250;
+/**
+ * the map's above-the-clouds pose (C-8: cloud layer 1500-1850 m, mist to ~2230 m). The dive lands at END: at the far
+ * 34 deg tilt that is ~3.6 km up, clearly over the cloud layer, so the visitor sees the clouds drifting over the city.
+ */
+export const STRIP_MAP_START_DIST = 5400;
+export const STRIP_MAP_END_DIST = 4400;
 /** how far above a brand's building the map camera waits while a brand frame fills the screen */
 const BRAND_DIST = 1100;
 
