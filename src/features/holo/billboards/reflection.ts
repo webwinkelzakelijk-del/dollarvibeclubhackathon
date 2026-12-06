@@ -19,11 +19,19 @@ export type Reflection = {
   dispose: () => void;
 };
 
+/** C-2's ground-shader hook (HoloMapExtra.setGroundReflection + terrain): when present the mirror feeds the terrain
+ *  shader directly (masked to the roads, puddles, fresnel) and our own sheen plane is not drawn (one draw call less) */
+export type GroundHook = {
+  setGroundReflection: (tex: THREE.Texture | null, matrix: THREE.Matrix4 | null, strength: number) => void;
+  terrain: THREE.Mesh;
+};
+
 export function createReflection(
   renderer: THREE.WebGLRenderer,
   common: string,
   shared: Record<string, THREE.IUniform> | null,
   half: number,
+  ground: GroundHook | null = null,
 ): Reflection {
   const geo = new THREE.PlaneGeometry(half * 2, half * 2);
   const refl = new Reflector(geo, {
@@ -89,6 +97,40 @@ export function createReflection(
     orig.call(refl, r, scene, camera, geometry, material, group);
   };
   void renderer;
+
+  if (ground) {
+    // ground mode: the Reflector is never drawn itself; the mirror renders right before the terrain (drawn first,
+    // opaque), and its projective matrix goes straight into the terrain uniform every frame (no requestRender loop)
+    refl.updateMatrixWorld(true);
+    const invModel = refl.matrixWorld.clone().invert();
+    const texMat = (refl.material as THREE.ShaderMaterial).uniforms.textureMatrix.value as THREE.Matrix4;
+    const tu = (ground.terrain.material as THREE.ShaderMaterial).uniforms;
+    const worldMat = new THREE.Matrix4();
+    let on = false;
+    const prevBefore = ground.terrain.onBeforeRender;
+    ground.terrain.onBeforeRender = function (r, scene, camera, geometry, material, group) {
+      prevBefore.call(this, r, scene, camera, geometry, material, group);
+      if (!on) return;
+      refl.onBeforeRender(r, scene, camera, geometry, material, group);
+      worldMat.multiplyMatrices(texMat, invModel);
+      if (tu.uReflectMatrix) (tu.uReflectMatrix.value as THREE.Matrix4).copy(worldMat);
+    };
+    return {
+      mesh: new THREE.Object3D(),
+      setEnabled: (v, s) => {
+        on = v;
+        scale = s;
+        if (v) tagN = 0;
+        ground.setGroundReflection(v ? rt.texture : null, worldMat, v ? 1.0 : 0);
+      },
+      dispose: () => {
+        ground.terrain.onBeforeRender = prevBefore;
+        ground.setGroundReflection(null, null, 0);
+        refl.dispose();
+        geo.dispose();
+      },
+    };
+  }
 
   return {
     mesh: refl,
