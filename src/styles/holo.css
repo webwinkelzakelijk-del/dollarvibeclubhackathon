@@ -939,6 +939,19 @@
 .holo-howto-step { font-weight: 700; font-size: 17px; text-transform: uppercase; letter-spacing: 0.01em; }
 .holo-howto-body { color: var(--holo-dim); font-size: 12.5px; margin-top: 2px; }
 .holo-howto-enter { min-width: 140px; }
+/* F-3: "Take the tour" next to "Enter the map" */
+.holo-howto-ctas { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+.holo-howto-tour { position: relative; }
+.holo-howto-tour-tag {
+  margin-left: 10px;
+  padding: 3px 6px 2px;
+  background: var(--holo-gold);
+  color: var(--holo-bg);
+  font-family: var(--holo-font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
 
 .holo-howicon .holo-howicon-up { animation: holo-nudge-up 1.6s var(--holo-ease) infinite; }
 .holo-howicon .holo-howicon-down { animation: holo-nudge-down 1.6s var(--holo-ease) infinite; }
@@ -1013,6 +1026,31 @@
     repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.22) 0 1px, transparent 1px 3px),
     radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(0, 0, 0, 0.45) 100%);
 }
+/* C-6: visible "Skip intro" (any key skips too) */
+.holo-boot-skip {
+  position: absolute;
+  z-index: 2;
+  left: calc(18px + var(--holo-safe-l));
+  bottom: calc(10px + var(--holo-safe-b));
+  height: 28px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  color: var(--holo-ice);
+  opacity: 0.75;
+  font: 600 10px/1 var(--holo-font-mono);
+  letter-spacing: var(--holo-tracking);
+  text-transform: uppercase;
+  transition: opacity 0.3s;
+}
+.holo-boot-skip:hover,
+.holo-boot-skip:focus-visible {
+  opacity: 1;
+  outline: none;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
 .holo-boot-sound {
   position: absolute;
   right: calc(18px + var(--holo-safe-r));
@@ -1053,3 +1091,43 @@
     repeating-linear-gradient(-58deg, transparent 0 90px, rgba(114, 198, 189, 0.1) 90px 91px),
     radial-gradient(ellipse at 50% 40%, #10151d, #10151d 70%);
 }
+
+/* =====================================================================================
+ * C-6: the districts list never overlaps the 3D labels. Desktop: a Canvas backing panel (labels pass behind it,
+ * never through the text). Narrow screens (<= 1024 px): it leaves the map and lives in the MENU overlay.
+ * ===================================================================================== */
+.holo-hud-left .holo-regions {
+  padding: 12px 6px 10px 0;
+  background: rgba(16, 21, 29, 0.78);
+  box-shadow: inset 0 0 0 1px rgba(244, 241, 233, 0.08);
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+}
+.holo-hud-left .holo-regions-title { padding-top: 0; }
+.holo-menu-districts { display: none; }
+@media (max-width: 1024px) {
+  .holo-hud-left { display: none; }
+  .holo-menu { overflow-y: auto; }
+  .holo-menu-links { margin: 28px 0 auto; }
+  .holo-menu-districts {
+    display: block;
+    margin: 18px 0 22px;
+    padding-top: 14px;
+    border-top: 1px solid var(--holo-line);
+  }
+  .holo-menu-districts .holo-regions-title { padding-left: 0; }
+  .holo-menu-districts ul { display: flex; flex-wrap: wrap; gap: 6px; }
+  .holo-menu-districts .holo-region {
+    height: 32px;
+    padding: 0 12px;
+    color: var(--holo-ice);
+    box-shadow: inset 0 0 0 1px var(--holo-line);
+  }
+  .holo-menu-districts .holo-region.is-active { box-shadow: inset 0 0 0 1px var(--holo-teal); color: var(--holo-teal); }
+  .holo-menu-districts .holo-region-marker { margin-left: 0; }
+  .holo-menu-districts .holo-region .holo-label { padding-left: 0; }
+  .holo-menu-districts .holo-region-count { opacity: 0.6; }
+}
+@media (max-width: 760px) {
+  .holo-menu-link { font-size: clamp(30px, 9vw, 44px); }
+}
+

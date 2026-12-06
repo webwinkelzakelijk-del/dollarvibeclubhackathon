@@ -1,6 +1,6 @@
 /**
- * Home framing (shared by the engine and the CRT intro's match-cut): the brand ring around the Tribe Center
- * fills ~80 % of the width / ~66 % of the height (whichever is tighter). Measured, not estimated: a scratch camera with the real auto tilt is posed
+ * Home framing (shared by the engine and the CRT intro's match-cut): the brand cluster around the Tribe Center
+ * fills ~60 % of the short screen side. Measured, not estimated: a scratch camera with the real auto tilt is posed
  * and the distance binary-searched until the core's projected box (footprint + typical block height) fits.
  */
 import * as THREE from "three";
@@ -9,8 +9,7 @@ import { HoloCamera, MIN_DIST, FOV, type CamState } from "./camera";
 import { brandLayout, type LayoutRoom } from "../blocks/layout";
 
 export const HOME_FOV = FOV;
-const HOME_FILL_W = 0.8;
-const HOME_FILL_H = 0.66;
+const HOME_FILL = 0.68;
 const HOME_BLOCK_H = 24;
 const HOME_MIN_DIST = Math.max(MIN_DIST, 260);
 
@@ -51,8 +50,8 @@ export function fitHome(rooms: readonly R[], W: number, H: number, ctl: HoloCame
         }
     const pw = ((sx1 - sx0) / 2) * W;
     const ph = ((sy1 - sy0) / 2) * H;
-    // C-2: the brand ring fills the screen per axis (wide screens use their width; portrait phones their width too)
-    return Math.max(pw / (W * HOME_FILL_W), ph / (H * HOME_FILL_H));
+    // the brand cluster spans ~60 % of the short side, never overflowing either side
+    return Math.max(Math.max(pw, ph) / Math.min(W, H) / HOME_FILL, pw / (W * 0.92), ph / (H * 0.8));
   };
   let lo = HOME_MIN_DIST;
   let hi = 2400;

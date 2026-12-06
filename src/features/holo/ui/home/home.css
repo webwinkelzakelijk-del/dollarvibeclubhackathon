@@ -1,0 +1,486 @@
+/* C-6 home screen. Brief palette only (tokens in src/styles/holo.css). The stage never scrolls. */
+.vt-home {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: hidden;
+  background: var(--holo-bg);
+  color: var(--holo-ice);
+  touch-action: manipulation;
+  --holo-hud-z: 3;
+}
+.vt-home-gl {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.vt-home-mark {
+  position: absolute;
+  left: 66%;
+  top: 50%;
+  width: min(420px, 40vw);
+  translate: -50% -50%;
+  color: var(--holo-ice);
+  filter: drop-shadow(0 0 18px rgba(114, 198, 189, 0.35));
+}
+/* edge vignette + a left scrim so the copy stays legible over the floor grid */
+.vt-home-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 75% 70% at 66% 50%, transparent 40%, rgba(12, 16, 23, 0.78) 100%),
+    linear-gradient(90deg, rgba(16, 21, 29, 0.82), rgba(16, 21, 29, 0.35) 38%, rgba(16, 21, 29, 0) 56%);
+}
+/* the zoom-through flash from the CRT: a teal scan line racing off the glass, then gone */
+.vt-home-scan {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 2px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(114, 198, 189, 0.85) 20%, rgba(244, 241, 233, 0.9) 50%, rgba(114, 198, 189, 0.85) 80%, transparent);
+  box-shadow: 0 0 24px rgba(114, 198, 189, 0.55);
+  animation: vt-home-scan 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes vt-home-scan {
+  0% {
+    transform: scaleY(260);
+    opacity: 0.22;
+  }
+  35% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(1.6) scaleY(0.5);
+    opacity: 0;
+  }
+}
+
+.vt-home-hud .holo-hud-frame {
+  --holo-hair-color: rgba(244, 241, 233, 0.12);
+}
+.vt-home .holo-hud {
+  background: linear-gradient(180deg, rgba(16, 21, 29, 0.55), rgba(16, 21, 29, 0) 140px);
+}
+
+/* ---------------- copy column */
+.vt-home-copy {
+  position: absolute;
+  z-index: 4;
+  left: calc(var(--holo-frame-inset) + 34px + var(--holo-safe-l));
+  top: 50%;
+  translate: 0 -50%;
+  width: min(600px, 46vw);
+  display: grid;
+  gap: 22px;
+}
+.vt-home-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--holo-ice);
+}
+.vt-home-live {
+  animation: vt-home-blink 1.6s steps(2, jump-none) infinite;
+}
+@keyframes vt-home-blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+.vt-home-title {
+  margin: 0;
+  font-family: var(--holo-font-sans);
+  font-weight: 700;
+  font-size: clamp(44px, 5.6vw, 92px);
+  line-height: 0.98;
+  letter-spacing: -0.03em;
+  color: var(--holo-ice);
+  text-wrap: balance;
+}
+.vt-home-q {
+  color: var(--holo-gold);
+}
+.vt-home-intro {
+  margin: 0;
+  max-width: 470px;
+  font-size: clamp(15px, 1.15vw, 18px);
+  line-height: 1.5;
+  color: rgba(244, 241, 233, 0.78);
+}
+.vt-home-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, max-content));
+  gap: 10px;
+  margin-top: 6px;
+}
+.vt-home-actions .holo-btn {
+  text-decoration: none;
+  justify-content: flex-start;
+  min-width: 232px;
+}
+.vt-home-row1 {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.vt-home-actions .vt-home-tour { height: 54px; min-width: 0; }
+.vt-home-enter {
+  grid-column: 1 / -1;
+  justify-self: start;
+  min-width: 300px !important;
+  height: 54px !important;
+  font-size: 12px !important;
+}
+.vt-home-enter:focus-visible,
+.vt-home-opt:focus-visible {
+  outline: 1px solid var(--holo-teal);
+  outline-offset: 3px;
+}
+
+/* ---------------- stats */
+.vt-home-stats {
+  position: absolute;
+  z-index: 4;
+  margin: 0;
+  right: calc(var(--holo-frame-inset) + 30px + var(--holo-safe-r));
+  bottom: calc(var(--holo-frame-inset) + 62px + var(--holo-safe-b));
+  display: flex;
+  gap: 34px;
+}
+.vt-home-stats > div {
+  display: grid;
+  gap: 6px;
+  padding-left: 12px;
+  border-left: 1px solid rgba(244, 241, 233, 0.16);
+}
+.vt-home-stats dd {
+  margin: 0;
+}
+.vt-home-num {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--holo-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1;
+}
+.vt-home-pulse {
+  width: 7px;
+  height: 7px;
+  background: var(--holo-teal);
+  box-shadow: 0 0 0 0 rgba(114, 198, 189, 0.6);
+  animation: vt-home-ping 1.8s ease-out infinite;
+}
+@keyframes vt-home-ping {
+  to {
+    box-shadow: 0 0 0 9px rgba(114, 198, 189, 0);
+  }
+}
+
+/* ---------------- foot: skip intro + sound */
+.vt-home-foot {
+  position: absolute;
+  z-index: 4;
+  left: calc(var(--holo-frame-inset) + 22px + var(--holo-safe-l));
+  right: calc(var(--holo-frame-inset) + 22px + var(--holo-safe-r));
+  bottom: calc(var(--holo-frame-inset) + 14px + var(--holo-safe-b));
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+.vt-home-skip {
+  all: unset;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--holo-dim);
+  font-family: var(--holo-font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: var(--holo-tracking);
+  text-transform: uppercase;
+  padding: 6px 0;
+}
+.vt-home-skip i {
+  width: 9px;
+  height: 9px;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.vt-home-skip.is-on {
+  color: var(--holo-ice);
+}
+.vt-home-skip.is-on i {
+  background: var(--holo-teal);
+  box-shadow: inset 0 0 0 1px var(--holo-teal);
+}
+.vt-home-skip:hover {
+  color: var(--holo-ice);
+}
+.vt-home-skip:focus-visible {
+  outline: 1px solid var(--holo-teal);
+  outline-offset: 2px;
+}
+
+/* ---------------- latest launches panel */
+.vt-home-panel {
+  position: absolute;
+  z-index: 6;
+  left: calc(var(--holo-frame-inset) + 34px + var(--holo-safe-l));
+  bottom: calc(var(--holo-frame-inset) + 58px + var(--holo-safe-b));
+  width: min(460px, calc(100vw - 24px));
+  padding: 14px 14px 10px;
+  animation: vt-home-panel-in 0.45s var(--holo-ease) both;
+}
+@keyframes vt-home-panel-in {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
+.vt-home-panel header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 4px 10px;
+  border-bottom: 1px solid var(--holo-line);
+}
+.vt-home-panel header .holo-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.vt-home-x {
+  all: unset;
+  cursor: pointer;
+  font-family: var(--holo-font-mono);
+}
+.vt-home-x:hover {
+  color: var(--holo-ice);
+}
+.vt-home-panel ul {
+  list-style: none;
+  margin: 0;
+  padding: 6px 0 0;
+}
+.vt-home-panel li button {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  width: 100%;
+  display: grid;
+  grid-template-columns: 34px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 6px;
+  border-bottom: 1px solid rgba(244, 241, 233, 0.06);
+}
+.vt-home-panel li button:hover,
+.vt-home-panel li button:focus-visible {
+  background: rgba(114, 198, 189, 0.1);
+}
+.vt-home-panel li button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.vt-home-li {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.vt-home-li strong {
+  font-size: 14px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vt-home-li span {
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vt-home-empty {
+  padding: 10px 6px;
+  font-size: 13px;
+}
+
+.vt-home.is-leaving {
+  pointer-events: none;
+}
+
+/* ---------------- tablets / small laptops: copy below the monument */
+@media (max-width: 899px) {
+  .vt-home-vignette {
+    background:
+      radial-gradient(ellipse 90% 60% at 50% 34%, transparent 35%, rgba(12, 16, 23, 0.8) 100%),
+      linear-gradient(0deg, rgba(16, 21, 29, 0.92) 30%, rgba(16, 21, 29, 0) 62%);
+  }
+  .vt-home-mark {
+    left: 50%;
+    top: 30%;
+    width: min(300px, 70vw);
+  }
+  .vt-home-copy {
+    top: auto;
+    translate: none;
+    left: calc(16px + var(--holo-safe-l));
+    right: calc(16px + var(--holo-safe-r));
+    bottom: calc(112px + var(--holo-safe-b));
+    width: auto;
+    gap: 14px;
+  }
+  .vt-home-title {
+    font-size: clamp(36px, 9.6vw, 64px);
+  }
+  .vt-home-intro {
+    font-size: 14.5px;
+  }
+  .vt-home-actions {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .vt-home-actions .holo-btn {
+    min-width: 0;
+    height: 44px;
+    padding: 0 12px;
+    font-size: 9.5px;
+  }
+  .vt-home-enter {
+    min-width: 0 !important;
+    width: 100%;
+    height: 50px !important;
+  }
+  .vt-home-stats {
+    left: calc(16px + var(--holo-safe-l));
+    right: calc(16px + var(--holo-safe-r));
+    bottom: calc(52px + var(--holo-safe-b));
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .vt-home-stats > div {
+    padding-left: 8px;
+    gap: 4px;
+  }
+  .vt-home-num {
+    font-size: 20px;
+  }
+  .vt-home-foot {
+    left: calc(16px + var(--holo-safe-l));
+    right: calc(16px + var(--holo-safe-r));
+    bottom: calc(12px + var(--holo-safe-b));
+  }
+  .vt-home-panel {
+    left: 12px;
+    right: 12px;
+    width: auto;
+    bottom: calc(120px + var(--holo-safe-b));
+  }
+}
+@media (max-width: 899px) and (max-height: 720px) {
+  .vt-home-intro {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vt-home-scan,
+  .vt-home-live,
+  .vt-home-pulse {
+    animation: none;
+    opacity: 0;
+  }
+  .vt-home-live {
+    opacity: 1;
+  }
+}
+
+/* ---------------- H-TV: the TV is drawn on the map canvas under this layer (./tv.ts) */
+.vt-home.has-tv {
+  background: transparent;
+  --tv-p: 0;
+}
+/* before the map arrives the stage stays Canvas (the TV powers on when it is there) */
+.vt-home.has-tv:not(.is-tv-on) {
+  background: var(--holo-bg);
+}
+.vt-home-ui {
+  position: absolute;
+  inset: 0;
+}
+.vt-home.has-tv .vt-home-ui {
+  opacity: calc(1 - var(--tv-p) * 3.2);
+  transform: translate3d(0, calc(var(--tv-p) * -48px), 0);
+}
+.vt-home.has-tv .vt-home-vignette {
+  opacity: calc(1 - var(--tv-p) * 1.5);
+}
+.vt-home.has-tv .vt-home-scan {
+  display: none;
+}
+.vt-home.is-diving .vt-home-ui {
+  pointer-events: none;
+}
+/* desktop: the copy stays legible left, the TV gets the right; lighter scrim than the monument's */
+.vt-home.has-tv .vt-home-vignette {
+  background:
+    radial-gradient(ellipse 80% 75% at 68% 48%, transparent 45%, rgba(12, 16, 23, 0.7) 100%),
+    linear-gradient(90deg, rgba(16, 21, 29, 0.78), rgba(16, 21, 29, 0.3) 36%, rgba(16, 21, 29, 0) 52%);
+}
+.vt-home-hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(20px + var(--holo-safe-b));
+  translate: -50% 0;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: rgba(244, 241, 233, 0.62);
+  pointer-events: none;
+}
+.vt-home-hint i {
+  width: 1px;
+  height: 18px;
+  background: linear-gradient(180deg, transparent, var(--holo-teal));
+  animation: vt-home-hint 1.8s cubic-bezier(0.6, 0, 0.4, 1) infinite;
+  transform-origin: top;
+}
+@keyframes vt-home-hint {
+  0% {
+    transform: scaleY(0);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+  100% {
+    transform: scaleY(1) translateY(12px);
+    opacity: 0;
+  }
+}
+@media (max-width: 899px) {
+  .vt-home.has-tv .vt-home-vignette {
+    background:
+      radial-gradient(ellipse 90% 60% at 50% 30%, transparent 40%, rgba(12, 16, 23, 0.72) 100%),
+      linear-gradient(0deg, rgba(16, 21, 29, 0.9) 34%, rgba(16, 21, 29, 0) 62%);
+  }
+  .vt-home-hint {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vt-home-hint i {
+    animation: none;
+  }
+}

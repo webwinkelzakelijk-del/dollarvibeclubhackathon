@@ -145,13 +145,25 @@ test("share link -> profile -> map -> room -> mainframe -> profile", async ({ pa
       points.unshift(...seen);
     }
     let entered = false;
+    if (process.env.SPEC_DEBUG) console.log("[spec] points", JSON.stringify(points.map((p) => p.map(Math.round))), JSON.stringify(await tile.boundingBox()));
     for (const [cx, cy] of points) {
       const box = await tile.boundingBox();
       if (!box) throw new Error("room tile has no bounding box");
       const x = box.x + (cx / 512) * box.width;
       const y = box.y + (cy / 512) * box.height;
       if (x < 4 || y < 4 || x > vp.width - 4 || y > vp.height - 4) continue;
-      await page.mouse.click(x, y);
+      if (holo && info.project.use.hasTouch) {
+        // a phone taps (no hover, so no owner card in the way), exactly as a visitor's finger does
+        await page.touchscreen.tap(x, y);
+      } else if (holo) {
+        // desktop: the pointer arrives first (hover shows the owner card); only click if the building is still what is
+        // under the pointer, as a visitor would (otherwise try the next visible point)
+        await page.mouse.move(x, y);
+        await page.waitForTimeout(250);
+        const free = await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.matches?.("canvas"), { x, y });
+        if (!free) continue;
+        await page.mouse.click(x, y);
+      } else await page.mouse.click(x, y);
       // a badge on the storefront (guestbook / launch) opens the profile: close it and try the next point
       if (await profileDialog(page).isVisible().catch(() => false)) {
         await page.keyboard.press("Escape");
@@ -167,6 +179,13 @@ test("share link -> profile -> map -> room -> mainframe -> profile", async ({ pa
         await enter.click();
       }
       entered = await hotspot.waitFor({ state: "visible", timeout: 3500 }).then(() => true, () => false);
+      if (process.env.SPEC_DEBUG) {
+        const st = await page.evaluate(
+          ({ x, y }) => ({ pick: window.__vt3d?.pick?.(x, y), hot: document.querySelector("button.vt-hotspot")?.getAttribute("aria-label"), url: location.pathname, root: document.querySelector(".hw-root")?.className }),
+          { x, y },
+        );
+        console.log("[spec]", JSON.stringify({ cx: Math.round(cx), cy: Math.round(cy), x: Math.round(x), y: Math.round(y), entered, ...st }));
+      }
       if (entered) break;
       // wrong room or nothing: back to the map and try the next point
       await backToMap(page);

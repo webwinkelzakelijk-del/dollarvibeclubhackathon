@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType } from "react";
 import type { RoomProps, WorldExtension } from "@/extensions/types";
+import { NextDoor } from "@/features/engage/NextDoor";
 import type { LiveRoom, VoteState } from "./types";
 import { towerTiles, VOTES_PER_TILE } from "./iso";
 import { SlotBoundary } from "./SlotBoundary";
@@ -9,6 +10,14 @@ import { brandOf } from "./daylight";
 import { track } from "@/lib/track";
 
 type Tab = string;
+/** C-6: phones show this many tabs; the rest sit under a "More" tab (the bar never scrolls sideways at 390 px) */
+const PHONE_TABS = 3;
+const PHONE_MQ = "(max-width: 640px)";
+const subscribePhone = (cb: () => void) => {
+  const mq = window.matchMedia?.(PHONE_MQ);
+  mq?.addEventListener("change", cb);
+  return () => mq?.removeEventListener("change", cb);
+};
 type TabDef = { id: string; label: string; Component?: ComponentType<RoomProps>; owner?: string };
 /** Plugin ProfileActions shown inline next to CTA / Contact / vote; all others live in the "More" menu. */
 const INLINE_ACTIONS = new Set(["launches", "showcase"]);
@@ -85,6 +94,16 @@ export function ProfilePanel({
   const [vote, setVote] = useState<VoteState | null>(null);
   const [busy, setBusy] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const phone = useSyncExternalStore(subscribePhone, () => window.matchMedia?.(PHONE_MQ).matches ?? false, () => false);
+  const [tabMoreOpen, setTabMoreOpen] = useState(false);
+  // phones: the first tabs + the active one stay in the bar; the rest go under "More"
+  const { shownTabs, moreTabs } = useMemo(() => {
+    if (!phone || tabs.length <= PHONE_TABS + 1) return { shownTabs: tabs, moreTabs: [] as TabDef[] };
+    const head = tabs.slice(0, PHONE_TABS);
+    const act = tabs.find((t) => t.id === tab);
+    const shown = act && !head.includes(act) ? [...head.slice(0, PHONE_TABS - 1), act] : head;
+    return { shownTabs: shown, moreTabs: tabs.filter((t) => !shown.includes(t)) };
+  }, [phone, tabs, tab]);
   // the "More" menu closes on a tap/click outside it
   useEffect(() => {
     if (!moreOpen) return;
@@ -265,6 +284,11 @@ export function ProfilePanel({
                 {p.ownerName}
                 {place && <> · {place}</>}
                 <span className="vt-chip">{p.category}</span>
+                {room.isDemo && (
+                  <span className="vt-chip vt-chip-demo" title="A fictional business that shows what a room in Vibe Tribe can look like">
+                    DEMO
+                  </span>
+                )}
               </p>
               <p className="vt-hero-tagline">{p.tagline}</p>
               {p.metric && (
@@ -357,12 +381,36 @@ export function ProfilePanel({
             </div>
           </section>
 
-          <div className="vt-tabs" role="tablist">
-            {tabs.map((t) => (
+          <div className={`vt-tabs${moreTabs.length ? " has-more" : ""}`} role="tablist">
+            {shownTabs.map((t) => (
               <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? "is-on" : ""} onClick={() => setTab(t.id)}>
                 {t.label}
               </button>
             ))}
+            {moreTabs.length > 0 && (
+              <div className={`vt-tab-more${tabMoreOpen ? " is-open" : ""}`}>
+                <button type="button" className="vt-tab-more-btn" aria-haspopup="menu" aria-expanded={tabMoreOpen} onClick={() => setTabMoreOpen((o) => !o)}>
+                  More <span aria-hidden>{tabMoreOpen ? "▴" : "▾"}</span>
+                </button>
+                {tabMoreOpen && (
+                  <div className="vt-tab-more-menu" role="menu">
+                    {moreTabs.map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setTab(t.id);
+                          setTabMoreOpen(false);
+                        }}
+                      >
+                        {t.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           <section className="vt-tabpanel" role="tabpanel">
@@ -449,6 +497,8 @@ export function ProfilePanel({
                 <p className="vt-empty">No updates yet.</p>
               ))}
           </section>
+          {/* C-9: explore one more room (brief p.4) */}
+          <NextDoor room={room} />
         </div>
       </div>
     </div>

@@ -11,10 +11,13 @@
  * uGain scales the emissive output (the map's bloom on medium+ tiers needs ~half).
  */
 
+import { SEASON_GLSL } from "../season/uniforms";
+
 export const BLOCK_VERT = /* glsl */ `
 attribute vec4 aState;
 attribute vec4 aMeta;
 attribute vec3 aBrand;     // brand primary colour (accent stripe)
+attribute float aGhost;    // x-ray 0..1: this block stands in front of another brand
 uniform float uTime;
 uniform float uCutIdx;     // C-3 room cut: instance index (-1 none)
 uniform float uReveal;     // map entry reveal 0..1: brands build last (0.6 .. 0.95, staggered)
@@ -31,7 +34,9 @@ varying float vFocus;
 varying float vCut;
 varying float vWorldY;
 varying vec3 vBrand;
+varying float vGhost;
 void main() {
+  vGhost = aGhost;
   vec3 size = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
   vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
   // hover lift (+ a slow idle bob on the hub and the mainframe pillar)
@@ -56,6 +61,7 @@ void main() {
 `;
 
 export const BLOCK_FRAG = /* glsl */ `
+${SEASON_GLSL}
 uniform float uTime;
 uniform vec3 uBody;        // Shadows (glass body)
 uniform vec3 uOutline;     // Outline cream (edges)
@@ -64,6 +70,16 @@ uniform vec3 uActive;      // Active teal (hover, cut line)
 uniform float uDetail;     // 0 low tier (no scan bands), 1 full
 uniform float uGain;
 uniform float uCutY;       // C-3 room cut: world y above which the cut building is gone
+// C-10 day/night (the map's shared uniforms; night defaults = the original look)
+uniform vec4 uDayLight;
+uniform vec3 uSunDir;
+uniform vec3 uSunCol;
+uniform vec3 uAmbCol;
+uniform vec3 uDayBody;
+vec3 dnSunlit(vec3 albedo, vec3 n) {
+  float l = clamp(dot(n, uSunDir) * 0.85 + 0.15, 0.0, 1.0);
+  return albedo * (uAmbCol * (0.62 + 0.38 * n.y) + uSunCol * l);
+}
 varying vec3 vLocal;
 varying vec3 vSize;
 varying vec3 vNormalW;
@@ -74,6 +90,7 @@ varying float vFocus;
 varying float vCut;
 varying float vWorldY;
 varying vec3 vBrand;
+varying float vGhost;
 
 void main() {
   float hover = vState.x;
@@ -148,6 +165,20 @@ void main() {
   col = mix(col, vBrand * (0.75 + 0.25 * uGain), stripe * 0.95);
   float alpha = 0.62 + fres * 0.18 + edge * 0.38 + isTop * 0.06 + floorLine * 0.12 + hover * 0.06 + stripe * 0.3;
 
+  // C-10 day: brand towers read as darker lit glass in the pale city; edges, gold and the brand stripe keep their light
+  if (uDayLight.x > 0.001 && kind < 1.5) {
+    // a touch warmer + brighter than the fillers, inked edges with the cream / gold line on top (model-like)
+    vec3 alb = (kind > 0.5 ? uDayBody * 1.2 : uDayBody * 1.45 + uGold * (0.06 + gold * 0.05)) * (1.0 + isTop * 0.1) * (1.0 - grid * 0.14 - floorLine * 0.2);
+    vec3 dayc = dnSunlit(alb, n) * (0.78 + 0.22 * smoothstep(0.0, 8.0, y));
+    dayc += uAmbCol * fres * 0.1 * isSide; // sky sheen on the glass
+    dayc *= 1.0 - min(1.0, edgeGlow * 1.5) * 0.75;
+    dayc = mix(dayc, edgeCol * (0.9 + 0.1 * uGain), edge);
+    dayc += edgeCol * flash * (0.5 * topFloor * isSide + 0.1) + uActive * hover * (0.08 + edge * 0.5);
+    dayc = mix(dayc, vBrand * (0.75 + 0.25 * uGain), stripe * 0.95);
+    col = mix(col, dayc, uDayLight.x);
+    alpha = mix(alpha, max(alpha, 0.93), uDayLight.x);
+  }
+
   // mainframe pillar / antenna: small, pulsing
   if (kind > 1.5) {
     float p = 0.75 + 0.25 * sin(uTime * 3.2 + vMeta.w * 6.283);
@@ -175,11 +206,22 @@ void main() {
   col = mix(col, uActive * 1.1, cutLine);
   alpha = max(alpha, cutLine);
 
+  // x-ray: a block in front of another brand keeps only its edges (and writes no depth where it is see-through)
+  if (vGhost > 0.01) {
+    if (edge < 0.25 && vGhost > 0.5) discard;
+    col = mix(col, edgeCol * edge * 0.8, vGhost);
+    alpha = mix(alpha, edge * 0.45, vGhost);
+  }
+
   // filters / search: everything else dims
   col *= mix(1.0, 0.22, dim);
   alpha *= mix(1.0, 0.45, dim);
 
   gl_FragColor = vec4(col, alpha);
+  // F-2 snow caps: roofs of built blocks (not the antenna / pillar, not the open room shell), dimmed with filters
+  float snowCap = isTop * step(kind, 1.5) * step(0.999, build) * (1.0 - vFocus) * (1.0 - 0.8 * dim);
+  float snowLip = isSide * step(kind, 1.5) * smoothstep(h - min(1.6, h * 0.1), h - 0.05, y) * (1.0 - vFocus);
+  gl_FragColor = seasonSnowCap(gl_FragColor, snowCap, (snowLip + snowCap * edge) * (1.0 - 0.8 * dim), vLocal + vec3(vMeta.w * 97.0), 1.0, vec3(0.0));
 }
 `;
 
@@ -348,6 +390,7 @@ export const LABEL_FRAG = /* glsl */ `
 uniform sampler2D uMap;
 uniform float uGain;
 uniform float uTime;
+uniform vec4 uDayLight; // C-10: x = day -> the cream / gold names turn into dark ink on the pale city
 varying vec2 vUv;
 varying float vA;
 void main() {
@@ -355,7 +398,8 @@ void main() {
   vec4 t = texture2D(uMap, vUv);
   float a = t.a * vA;
   if (a < 0.01) discard;
-  gl_FragColor = vec4(t.rgb * (0.8 + 0.2 * uGain), a);
+  vec3 c = t.rgb * (0.8 + 0.2 * uGain);
+  gl_FragColor = vec4(mix(c, t.rgb * 0.05, uDayLight.x), a);
 }
 `;
 

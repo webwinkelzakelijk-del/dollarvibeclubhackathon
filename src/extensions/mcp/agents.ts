@@ -193,7 +193,7 @@ export const tools: McpToolExtension[] = [
       "The owner can watch you build in real time: every tool call you make appears in their Live build view (dashboard -> Live build, and as a hologram on their plot in the world). This returns that URL, plus (share=true, only if the owner asks) a private 24-hour link they can send to someone else to watch along. Drafts stay private; visitors of the world never see them.",
     inputShape: { share: z.boolean().optional() },
     handler: async ({ user, origin }, a) => {
-      const out: Record<string, unknown> = { ownerView: `${origin}/dashboard/live`, world: `${origin}/?live=1` };
+      const out: Record<string, unknown> = { ownerView: `${origin}/dashboard/agent-live`, world: `${origin}/?live=1` };
       if (a.share) {
         const s = await createShare(user);
         out.shareLink = `${origin}/live/${s.token}`;

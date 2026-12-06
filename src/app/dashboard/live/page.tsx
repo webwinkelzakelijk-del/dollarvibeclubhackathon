@@ -1,36 +1,26 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { headers } from "next/headers";
 import { getCurrentUser } from "@/lib/auth";
 import { PageHead } from "@/components/dashboard/console/PageHead";
-import { LiveBuild } from "@/features/agents/ui/LiveBuild";
-import { ShareControls } from "@/features/agents/ui/ShareControls";
-import { liveState } from "@/features/agents/server/live";
-import "@/features/agents/ui/agents.css";
+import { managedRooms } from "@/features/live/server/core";
+import { LiveSettings } from "@/features/live/ui/LiveSettings";
 
+export const metadata: Metadata = { title: "Live & doorbell · Vibe Tribe" };
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Live build · Vibe Tribe", robots: { index: false } };
 
-export default async function LiveBuildPage() {
+/** R-3: who may enter the brand space (OPEN / RING / LOCKED), who hosts it (co-owners / admins), the block list. */
+export default async function LiveDashboardPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login?next=/dashboard/live");
-  const state = await liveState(user, (v) => `/api/art/${v}`);
-  const h = await headers();
-  const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
+  const rooms = await managedRooms(user);
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 pb-20 pt-6 sm:px-8 sm:pt-10">
+    <main className="mx-auto max-w-3xl px-4 pb-24 pt-6 sm:px-8 sm:pt-10">
       <PageHead
-        eyebrow="Build with your agent · live"
-        title="Watch your agent build"
-        sub={
-          <>
-            Every MCP or API call your agent makes (room created, kit chosen, sign, colours, props, art, links, files) appears here the moment it happens.
-            Connect Claude Code, Codex or Gemini CLI to <code className="ag-mono text-[#72C6BD]">{origin}/api/mcp</code> and ask it to build your room.
-          </>
-        }
-        right={<ShareControls initialExpires={state.share?.expiresAt ?? null} />}
+        eyebrow="Brand space"
+        title="Live & doorbell"
+        sub="Visitors chat, talk and share screens in your brand space. Choose who gets in, who hosts with you, and who stays out. Nothing is ever recorded."
       />
-      <LiveBuild worldHref={state.room?.live ? `/p/${state.room.slug}` : "/?live=1"} />
+      <LiveSettings rooms={rooms} me={user.id} siteAdmin={user.role === "admin"} />
     </main>
   );
 }

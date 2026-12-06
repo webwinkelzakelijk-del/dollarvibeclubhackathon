@@ -1,0 +1,46 @@
+From 28715065f0a8cbcbddde40badced92a62f15e93e Mon Sep 17 00:00:00 2001
+From: webwinkelzakelijk-del <webwinkelzakelijk-del@users.noreply.github.com>
+Date: Sun, 6 Dec 2026 04:13:15 +0100
+Subject: [PATCH] trial: clouds uFrost (F-2 proposal for C-8)
+
+---
+ src/features/holo/clouds/index.ts   | 1 +
+ src/features/holo/clouds/shaders.ts | 3 +++
+ 2 files changed, 4 insertions(+)
+
+diff --git a/src/features/holo/clouds/index.ts b/src/features/holo/clouds/index.ts
+index 5fa4c5c..14d6bfa 100644
+--- a/src/features/holo/clouds/index.ts
++++ b/src/features/holo/clouds/index.ts
+@@ -112,6 +112,7 @@ export function mountClouds(scene: THREE.Scene, o: CloudsOptions): CloudsHandle
+       uUnder: { value: under },
+       uSun: { value: sun },
+       uCloudLook: { value: look },
++      uFrost: { value: 0 }, // F-2 seasons (the season layer eases it)
+     },
+     defines: defs(),
+     vertexShader: CLOUD_VERT,
+diff --git a/src/features/holo/clouds/shaders.ts b/src/features/holo/clouds/shaders.ts
+index 269d406..af91089 100644
+--- a/src/features/holo/clouds/shaders.ts
++++ b/src/features/holo/clouds/shaders.ts
+@@ -40,6 +40,7 @@ uniform vec3 uUnder;
+ uniform vec3 uSun;
+ /** x: extinction per m, y: near-fade distance (m), z: opacity, w: mist veil around the eye 0..1 */
+ uniform vec4 uCloudLook;
++uniform float uFrost; // F-2 seasons: 0 = unchanged, 1 = frosty (cool cream lift)
+ varying vec3 vDir;
+ 
+ float remapC(float x, float a, float b) { return clamp((x - a) / (b - a), 0.0, 1.0); }
+@@ -187,6 +188,8 @@ void main() {
+   float r = length(ro.xz + rd.xz * t0 - uFocus.xz) / max(uViewR * 1.35, 1.0);
+   float vig = 1.0 - smoothstep(0.45, 1.25, r);
+   float k = uCloudLook.z * mix(0.35, 1.0, vig);
++  // F-2 seasons: frosty clouds: a cool cream lift on the lit parts, kept under the 0.6 cap
++  acc = mix(acc, acc * vec3(0.94, 0.98, 1.05) + vec3(0.05, 0.052, 0.056) * alpha, uFrost);
+   gl_FragColor = vec4(min(acc, vec3(0.6)) * k, alpha * k);
+   #include <colorspace_fragment>
+ }
+-- 
+2.54.0.windows.1
+

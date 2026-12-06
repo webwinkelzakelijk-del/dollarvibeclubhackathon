@@ -12,6 +12,7 @@ import * as THREE from "three";
 import { CELL, MAP_HALF, mulberry32, fbm, type District, type Road } from "./district";
 import { HOLO_COMMON } from "./shaders";
 import { CITY_HEX } from "./palette";
+import { SEASON_GLSL, seasonUniforms } from "../season/uniforms";
 
 /** buildings drawn per device tier (prefix of the centre-first list) */
 export const CITY_COUNT = [3200, 5200, 9000, 12500, 16000] as const;
@@ -243,6 +244,7 @@ void main() {
 
 const CITY_FRAG = /* glsl */ `
 ${HOLO_COMMON}
+${SEASON_GLSL}
 uniform vec3 uShadow;
 uniform vec3 uOutline;
 uniform vec3 uActive;
@@ -282,6 +284,9 @@ void main() {
   vec2 cid = floor(g);
   float hsh = holoHash(cid + vec2(vSeed * 113.0, vSeed * 71.0));
   float win = step(0.955, hsh) * (1.0 - isTop) * step(0.8, y) * gridFade;
+  // C-10: windows switch on at dusk, staggered (whole buildings tend to go together, then window by window)
+  float wDelay = mix(holoHash(cid * 1.37 + vec2(vSeed * 31.0, 5.0)), vSeed, 0.55);
+  win *= step(wDelay, uDayLight.z * 1.02 - 0.01);
   vec2 wf = abs(fract(g) - 0.5);
   win *= step(wf.x, 0.33) * step(wf.y, 0.28);
   vec3 winCol = mix(uActive, uOutline, step(0.992, hsh));
@@ -297,10 +302,20 @@ void main() {
   // rising buildings: a teal crest on the roof line while they grow
   float crest = vGrow * (1.0 - vGrow) * 4.0;
   col += uActive * crest * (rim * 0.9 + 0.12);
+  // C-10 day: Shadows buildings under the sun (lit / shade faces, roofs lighter, facade grid as darker lines)
+  if (uDayLight.x > 0.001) {
+    vec3 alb = uDayBody * (0.9 + 0.14 * vSeed) * (1.0 + isTop * 0.12) * (1.0 - line * 0.14 - vEdge * 0.3);
+    vec3 dayc = holoSunlit(alb, n) * (0.9 + 0.1 * g01) * (0.72 + 0.28 * smoothstep(0.0, 7.0, y));
+    dayc = mix(dayc, uFogColor, fres * 0.22 * (1.0 - isTop)); // glass catches the pale sky at grazing angles
+    dayc += uOutline * rim * (0.03 + 0.06 * uDetail) + winCol * win * 0.38 * uGain + uActive * crest * (rim * 0.9 + 0.12);
+    col = mix(col, dayc, uDayLight.x);
+  }
   float a = holoAtmos(vWorld) * smoothstep(0.0, 0.25, vGrow) * smoothstep(0.2, 0.7, vProg);
   col = mix(uFogColor, col, a);
   float alpha = (0.8 + fres * 0.12 + rim * 0.1) * mix(0.4, 1.0, a);
+  alpha = mix(alpha, 0.96 * mix(0.4, 1.0, a), uDayLight.x); // C-10: solid by day (no washed-out glass)
   gl_FragColor = vec4(col, alpha);
+  gl_FragColor = seasonSnowCap(gl_FragColor, isTop * step(0.98, vGrow), rim * step(0.98, vGrow), vWorld, a, uFogColor); // F-2 snow on the roofs
 }
 `;
 
@@ -325,6 +340,8 @@ export function createCity(d: District, shared: Record<string, THREE.IUniform>, 
   geo.setAttribute("position", box.getAttribute("position"));
   geo.setAttribute("normal", box.getAttribute("normal"));
   const aA = new THREE.InstancedBufferAttribute(data.a, 4);
+  const origH = new Float32Array(data.count);
+  for (let i = 0; i < data.count; i++) origH[i] = data.a[i * 4 + 3];
   const aB = new THREE.InstancedBufferAttribute(data.b, 4);
   geo.setAttribute("aA", aA);
   geo.setAttribute("aB", aB);
@@ -338,6 +355,7 @@ export function createCity(d: District, shared: Record<string, THREE.IUniform>, 
       uSign: { value: new THREE.Color(CITY_HEX.signs) },
       uDetail: { value: 1 },
       uGain: { value: 1 },
+      ...seasonUniforms,
     },
     vertexShader: CITY_VERT,
     fragmentShader: CITY_FRAG.replace(/}\s*$/, "  #include <colorspace_fragment>\n}\n"),
@@ -357,21 +375,34 @@ export function createCity(d: District, shared: Record<string, THREE.IUniform>, 
       mat.uniforms.uGain.value = t >= 2 ? 0.8 : 1;
     },
     setRooms: (rooms) => {
-      const hide = new Set<number>();
-      // each brand stands in a small clearing (its plot + the eight around it)
-      for (const r of rooms) for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) hide.add(cellKey(r.x + dx, r.y + dy));
-      // the plaza's own ring (open plots next to the Tribe Center)
-      for (let gx = -1; gx <= 2; gx++) for (let gy = -1; gy <= 2; gy++) hide.add(cellKey(gx, gy));
-      let changed = false;
+      // The brand cluster is the downtown core and must read (and click) from every angle: no filler on the plots
+      // around a brand or the plaza, low fillers (<= 8 m) within 3 plots, <= 13 m within 5 plots.
+      const pts: [number, number][] = rooms.map((r) => [r.x, r.y]);
+      for (let gx = 0; gx <= 1; gx++) for (let gy = 0; gy <= 1; gy++) pts.push([gx, gy]);
+      let hideCh = false;
+      let hCh = false;
       for (let i = 0; i < data.count; i++) {
         if (data.cell[i] < 0) continue;
-        const v = hide.has(data.cell[i]) ? 1 : 0;
+        const gx = Math.floor(data.cell[i] / 4096) - 2048;
+        const gy = (data.cell[i] % 4096) - 2048;
+        let dmin = 99;
+        for (const [px, py] of pts) {
+          const d = Math.max(Math.abs(px - gx), Math.abs(py - gy));
+          if (d < dmin) dmin = d;
+        }
+        const v = dmin <= 1 ? 1 : 0;
         if (data.b[i * 4 + 3] !== v) {
           data.b[i * 4 + 3] = v;
-          changed = true;
+          hideCh = true;
+        }
+        const h = Math.min(origH[i], dmin <= 3 ? 8 : dmin <= 5 ? 13 : H_MAX);
+        if (data.a[i * 4 + 3] !== h) {
+          data.a[i * 4 + 3] = h;
+          hCh = true;
         }
       }
-      if (changed) aB.needsUpdate = true;
+      if (hideCh) aB.needsUpdate = true;
+      if (hCh) aA.needsUpdate = true;
     },
     setDetail: (x) => {
       mat.uniforms.uDetail.value = x;

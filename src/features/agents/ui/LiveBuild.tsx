@@ -5,7 +5,7 @@ import type { LiveState } from "../server/live";
 
 /**
  * F-4 LIVE BUILD view: a holographic construction preview of the owner's latest (private) draft + the
- * agent's step log, streamed over a private SSE (/api/agents/live/stream). Used by /dashboard/live (owner),
+ * agent's step log, streamed over a private SSE (/api/agents/live/stream). Used by /dashboard/agent-live (owner),
  * /live/<token> (someone the owner shared the link with) and the in-world dock (compact).
  */
 

@@ -86,6 +86,14 @@ export type HoloMap = {
   home?: () => void;
   /** H-2 RGB kinetic transition: radial > 0 fly-in, < 0 pull-out (no-op on low tiers / reduced motion) */
   kineticPulse?: (strength?: number, duration?: number, radial?: number) => void;
+  /** C-6: hold rendering while the boot / home screen cover the map (the first frame still draws, to warm shaders) */
+  setPaused?: (on: boolean) => void;
+  /** H-TV: the home TV presents the map through its glass (engine.ts HoloMapExtra.setPresenter) */
+  setPresenter?: (fn: ((renderer: THREE.WebGLRenderer, tex: THREE.Texture, dt: number, t: number) => void) | null) => void;
+  /** H-TV: film grain in the map's output pass (tiers 2+); the CSS grain steps aside while it is on */
+  setGrain?: (on: boolean) => void;
+  /** H-TV: aim the camera without a flight (eased, or instant) */
+  aimCamera?: (x: number, z: number, dist: number, heading: number, instant?: boolean) => void;
   /** minimap (round 2): a canvas the HUD can draw, plus world->minimap uv */
   minimap?: () => HTMLCanvasElement | null;
   setSize: (w: number, h: number) => void;
@@ -114,7 +122,8 @@ export type HudProps = {
 /** H-1: `<HoloBoot onDone short />` and `<HoloHowTo onEnter />`, both full-screen over the map. */
 /** rooms: the live blocks, so the CRT intro can plot the real city and match-cut onto the 3D home view (C-1) */
 export type BootProps = { short: boolean; progress: number; onDone: () => void; rooms?: LiveRoom[] };
-export type HowToProps = { onEnter: () => void };
+/** onTour (F-3): optional "Take the tour" button ("Start here") — enters the map and starts the guided city tour */
+export type HowToProps = { onEnter: () => void; onTour?: () => void };
 
 /** H-3: the part of BlocksHandle (src/features/holo/blocks/types.ts) the host uses. H-3's handle must satisfy it. */
 export type HostBlocks = {

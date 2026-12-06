@@ -16,7 +16,25 @@ import type { LiveRoom } from "@/lib/rooms";
 import { makeEdgeMaterial, makeGlowMaterial, makeScreenMaterial, makeToonMaterial } from "./toon";
 
 export type KitName = "studio" | "office" | "shop" | "tech" | "maker" | "lounge";
-export type RoomSpec = { kit: KitName; brand: THREE.Color; brand2: THREE.Color; name: string; sign: string; artUrl: string; seed: number };
+/** an owner screen from profile.space.screens (space editor), drawn on the left wall */
+export type SpecScreen = { id: string; kind: "image" | "text" | "youtube" | "product"; title: string; body: string; price: string; src: string; link: string | null };
+export type AmbientEffect = "none" | "sparkles" | "confetti" | "aurora" | "snow";
+export type RoomSpec = {
+  kit: KitName;
+  brand: THREE.Color;
+  brand2: THREE.Color;
+  name: string;
+  sign: string;
+  artUrl: string;
+  seed: number;
+  /** light strips: Active teal, or the owner's ambient light blended into it */
+  strip: THREE.Color;
+  stripDim: THREE.Color;
+  screens: SpecScreen[];
+  effect: AmbientEffect;
+};
+/** where an owner screen's image comes from: an uploaded media id or a same-origin path */
+export const mediaUrl = (src: string) => (!src ? "" : /^(\/|https?:)/.test(src) ? src : `/api/space/media/${encodeURIComponent(src)}`);
 
 export const ROOM_H = 6.2;
 
@@ -77,7 +95,32 @@ export function specFor(room: LiveRoom | null, slug: string): RoomSpec {
     sign: (room?.profile.building?.signText ?? room?.profile.name ?? slug).toUpperCase().slice(0, 24),
     artUrl: room?.artUrl ?? "",
     seed,
+    ...stripOf(room),
+    screens: screensOf(room),
+    effect: (room?.profile.space?.ambient?.effect ?? "none") as AmbientEffect,
   };
+}
+
+function stripOf(room: LiveRoom | null) {
+  const light = room?.profile.space?.ambient?.light;
+  // the owner's ambient light tints the strips, kept half teal so the room stays in the city's palette
+  const strip = light ? mix(hex(light), P.active, 0.5).multiplyScalar(0.92) : C.teal.clone();
+  return { strip, stripDim: strip.clone().multiplyScalar(0.55) };
+}
+
+/** up to 2 owner screens: the lobby slot first, then any other slot */
+function screensOf(room: LiveRoom | null): SpecScreen[] {
+  const all = room?.profile.space?.screens ?? [];
+  const sorted = [...all.filter((x) => x.slot === "lobby"), ...all.filter((x) => x.slot !== "lobby")];
+  return sorted.slice(0, 2).map((x) => ({
+    id: x.id,
+    kind: x.kind,
+    title: x.title ?? "",
+    body: x.body ?? "",
+    price: x.price ?? "",
+    src: x.src ?? "",
+    link: x.link ?? (x.kind === "youtube" && x.src && /^https?:/.test(x.src) ? x.src : null),
+  }));
 }
 
 /* ------------------------------------------------------------------------------------------------ builder */
@@ -230,7 +273,12 @@ function rack(b: Builder, x0: number, z0: number, x1: number, z1: number, h: num
 }
 
 /* ------------------------------------------------------------------------------------------------ rooms */
+/** an object visitors can click inside the room (room-local anchor) */
+export type RoomSpot = { id: string; kind: "screen" | "sign" | "door" | "owner-screen"; label: string; at: THREE.Vector3; screen?: SpecScreen };
 export type BuiltRoom = {
+  spots: RoomSpot[];
+  /** the ambient effect's material (uTime / uBuild), or null */
+  fx: THREE.ShaderMaterial | null;
   group: THREE.Group;
   toon: THREE.ShaderMaterial;
   glow: THREE.ShaderMaterial;
@@ -248,6 +296,7 @@ export function buildRoom(spec: RoomSpec, tier: number): BuiltRoom {
   const b = new Builder();
   let s = spec.seed || 1;
   const rnd = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
+  const busyWall = spec.screens.length > 0;
 
   /* ---------- shell of the room: floor, two walls, corner column, cornices + light strips, door */
   for (let i = 0; i < 4; i++)
@@ -262,8 +311,8 @@ export function buildRoom(spec: RoomSpec, tier: number): BuiltRoom {
   // skirting + floor light strip
   b.box(-5, 0, -5, -4.86, 0.45, 5, C.wallDark);
   b.box(-5, 0, -5, 5, 0.45, -4.86, C.wallDark);
-  b.box(-4.86, 0.0, -4.86, -4.8, 0.06, 5, C.tealDim, true);
-  b.box(-4.86, 0.0, -4.86, 5, 0.06, -4.8, C.tealDim, true);
+  b.box(-4.86, 0.0, -4.86, -4.8, 0.06, 5, spec.stripDim, true);
+  b.box(-4.86, 0.0, -4.86, 5, 0.06, -4.8, spec.stripDim, true);
   // panels: lower band + upper band
   const zs = [-4.6, -1.4, 1.8, 4.8];
   for (let k = 0; k < 3; k++) {
@@ -273,23 +322,23 @@ export function buildRoom(spec: RoomSpec, tier: number): BuiltRoom {
   // cornices with the teal light strip under them (the room's light)
   b.box(-5, 5.3, -5, -4.6, 5.7, 5, C.trim);
   b.box(-5, 5.3, -5, 5, 5.7, -4.6, C.trim);
-  b.box(-4.6, 5.22, -4.6, -4.5, 5.3, 5, C.teal, true);
-  b.box(-4.6, 5.22, -4.6, 5, 5.3, -4.5, C.teal, true);
+  b.box(-4.6, 5.22, -4.6, -4.5, 5.3, 5, spec.strip, true);
+  b.box(-4.6, 5.22, -4.6, 5, 5.3, -4.5, spec.strip, true);
   b.box(-5, 5.7, -5, -4.85, 6.0, 5, C.wallDark);
   b.box(-5, 5.7, -5, 5, 6.0, -4.85, C.wallDark);
   // back corner column
   b.box(-5.05, 0, -5.05, -4.45, 6, -4.45, C.trim);
-  b.box(-4.45, 1, -4.47, -4.42, 4.6, -4.45, C.teal, true);
+  b.box(-4.45, 1, -4.47, -4.42, 4.6, -4.45, spec.strip, true);
   // door on the left wall (front part)
   b.panelX(-5, 0.16, 2.0, 3.9, 0, 3.6, 0.35, C.wallDark);
   b.panelX(-4.84, 0.06, 2.25, 3.65, 0.25, 3.3, 0.28, C.furn);
-  b.box(-4.8, 3.7, 2.2, -4.74, 3.8, 3.7, C.teal, true);
+  b.box(-4.8, 3.7, 2.2, -4.74, 3.8, 3.7, spec.strip, true);
   b.box(-4.78, 1.6, 3.4, -4.7, 2.0, 3.5, C.gold, true);
 
   /* ---------- right wall: big art screen + brand accent wall with the gold sign; the MAINFRAME console */
   // big screen frame (the art quad goes in front of it)
   b.panelZ(-5, 0.22, -4.3, -0.5, 1.15, 4.95, 0.3, C.furnDark);
-  b.box(-4.3, 1.0, -4.78, -0.5, 1.08, -4.7, C.teal, true);
+  b.box(-4.3, 1.0, -4.78, -0.5, 1.08, -4.7, spec.strip, true);
   // brand accent wall
   b.panelZ(-5, 0.12, 0.1, 4.9, 0.6, 5.0, 0.3, spec.brand);
   b.panelZ(-4.88, 0.05, 0.5, 4.5, 4.05, 5.05, 0.2, C.wallDark); // sign plate (the sign texture sits on it)
@@ -307,10 +356,10 @@ export function buildRoom(spec: RoomSpec, tier: number): BuiltRoom {
   // keyboard + LEDs + vents
   b.box(mx - 0.7, 1.5, -3.75, mx + 0.7, 1.58, -3.38, C.wallDark);
   b.box(mx + 0.55, 0.95, -3.548, mx + 0.68, 1.05, -3.54, C.gold, true);
-  b.box(mx + 0.3, 0.95, -3.548, mx + 0.43, 1.05, -3.54, C.teal, true);
+  b.box(mx + 0.3, 0.95, -3.548, mx + 0.43, 1.05, -3.54, spec.strip, true);
   for (let k = 0; k < 4; k++) b.box(mx - 0.85, 0.3 + k * 0.14, -3.548, mx - 0.1, 0.36 + k * 0.14, -3.54, C.wallDark);
   b.box(mx - 0.95, 3.0, -4.6, mx - 0.85, 3.6, -4.5, C.furnLight); // antenna
-  b.box(mx - 0.97, 3.6, -4.62, mx - 0.83, 3.7, -4.48, C.teal, true);
+  b.box(mx - 0.97, 3.6, -4.62, mx - 0.83, 3.7, -4.48, spec.strip, true);
 
   /* ---------- the kit */
   const kit = spec.kit;
@@ -329,16 +378,20 @@ export function buildRoom(spec: RoomSpec, tier: number): BuiltRoom {
     b.cyl(tx - 0.55, 1.68, tz, 0.17, 0.17, 0.3, C.furnLight, 8);
     b.box(tx - 0.1, 1.75, tz + 0.28, tx + 0.15, 1.9, tz + 0.3, C.gold, true);
     b.cyl(-0.4, 0, -0.9, 0.05, 0.05, 2.4, C.furnDark, 6);
-    b.torusX(-0.4, 2.75, -0.9, 0.55, 0.06, C.teal, true);
-    // ON AIR light on the left wall
-    b.panelX(-5, 0.1, -1.2, 1.2, 4.0, 4.7, 0.15, C.wallDark);
-    b.box(-4.9, 4.12, -1.0, -4.86, 4.58, 1.0, C.gold, true);
+    b.torusX(-0.4, 2.75, -0.9, 0.55, 0.06, spec.strip, true);
+    // ON AIR light on the left wall (the owner's screens take that wall when they have any)
+    if (!busyWall) {
+      b.panelX(-5, 0.1, -1.2, 1.2, 4.0, 4.7, 0.15, C.wallDark);
+      b.box(-4.9, 4.12, -1.0, -4.86, 4.58, 1.0, C.gold, true);
+    }
     plant(b, 4.3, -2.6, 0.9);
   } else if (kit === "office") {
     shelves(b, -4.3, -2.2, 3, spec, rnd);
     // whiteboard on the left wall
-    b.panelX(-5, 0.08, -1.6, 1.4, 2.6, 4.6, 0.2, C.paper);
-    for (let k = 0; k < 3; k++) b.box(-4.92, 3.0 + k * 0.45, -1.2, -4.9, 3.06 + k * 0.45, -0.1 + k * 0.4, k === 1 ? spec.brand : C.furn);
+    if (!busyWall) {
+      b.panelX(-5, 0.08, -1.6, 1.4, 2.6, 4.6, 0.2, C.paper);
+      for (let k = 0; k < 3; k++) b.box(-4.92, 3.0 + k * 0.45, -1.2, -4.9, 3.06 + k * 0.45, -0.1 + k * 0.4, k === 1 ? spec.brand : C.furn);
+    }
     desk(b, -2.8, -0.6, -0.4, 1.0);
     monitor(b, -2.1, 1.15, 0.2, "x");
     chair(b, -0.1, 0.2, "x");
@@ -348,7 +401,7 @@ export function buildRoom(spec: RoomSpec, tier: number): BuiltRoom {
     plant(b, -4.1, 4.0, 1);
     plant(b, 4.2, -2.4, 0.8);
   } else if (kit === "shop") {
-    shelves(b, -4.5, -0.4, 4, spec, rnd);
+    shelves(b, -4.5, -0.4, busyWall ? 3 : 4, spec, rnd);
     // counter (L) with the register
     b.panelY(0, 1.2, -1.2, 2.2, 1.2, 2.3, 0.2, C.furn);
     b.box(-1.2, 1.2, 1.2, 2.2, 1.3, 2.3, C.furnLight);
@@ -360,15 +413,16 @@ export function buildRoom(spec: RoomSpec, tier: number): BuiltRoom {
     plant(b, 4.2, 3.9, 1.2);
     plant(b, -0.2, -4.0, 0.9);
   } else if (kit === "tech") {
-    rack(b, -4.95, -4.3, -4.0, -3.0, 4.2);
-    rack(b, -4.95, -2.8, -4.0, -1.5, 4.2);
-    rack(b, -4.95, -1.3, -4.0, 0.0, 4.2);
+    const rh = busyWall ? 3.0 : 4.2;
+    rack(b, -4.95, -4.3, -4.0, -3.0, rh);
+    rack(b, -4.95, -2.8, -4.0, -1.5, rh);
+    rack(b, -4.95, -1.3, -4.0, 0.0, rh);
     desk(b, -2.0, 0.6, 0.6, 2.0);
     monitor(b, -1.2, 1.15, 1.0, "z", 0.95);
     monitor(b, 0.0, 1.15, 1.0, "z", 0.95);
     chair(b, -0.6, 2.7, "z");
     // cable tray light on the floor
-    b.box(-3.9, 0.0, -4.2, -3.8, 0.04, 0.0, C.tealDim, true);
+    b.box(-3.9, 0.0, -4.2, -3.8, 0.04, 0.0, spec.stripDim, true);
     plant(b, 4.0, 3.6, 1);
   } else if (kit === "maker") {
     shelves(b, -4.4, -1.2, 3, spec, rnd);
@@ -376,12 +430,14 @@ export function buildRoom(spec: RoomSpec, tier: number): BuiltRoom {
     b.panelY(1.05, 0.15, -2.4, 1.2, 0.6, 2.0, 0.15, C.goldToon);
     desk(b, -2.4, 0.6, 1.2, 2.0, 1.05);
     b.box(-2.0, 1.2, 0.9, -1.2, 2.0, 1.7, C.furnDark);
-    b.box(-1.9, 1.3, 1.7, -1.3, 1.9, 1.72, C.tealDim, true);
+    b.box(-1.9, 1.3, 1.7, -1.3, 1.9, 1.72, spec.stripDim, true);
     b.box(-0.6, 1.2, 1.1, 0.4, 1.3, 1.5, spec.brand);
     b.cyl(0.8, 1.2, 1.3, 0.18, 0.12, 0.5, C.furnLight, 6);
     // pegboard on the left wall
-    b.panelX(-5, 0.08, -0.6, 1.6, 2.6, 4.5, 0.2, C.furn);
-    for (let k = 0; k < 5; k++) b.box(-4.9, 3.0 + (k % 2) * 0.6, -0.3 + k * 0.4, -4.75, 3.4 + (k % 2) * 0.6, -0.2 + k * 0.4, k % 2 ? C.goldToon : C.furnLight);
+    if (!busyWall) {
+      b.panelX(-5, 0.08, -0.6, 1.6, 2.6, 4.5, 0.2, C.furn);
+      for (let k = 0; k < 5; k++) b.box(-4.9, 3.0 + (k % 2) * 0.6, -0.3 + k * 0.4, -4.75, 3.4 + (k % 2) * 0.6, -0.2 + k * 0.4, k % 2 ? C.goldToon : C.furnLight);
+    }
     chair(b, -0.6, 2.8, "z");
     plant(b, 4.1, 3.8, 1.2);
     plant(b, -4.2, 4.2, 0.8);
@@ -399,6 +455,18 @@ export function buildRoom(spec: RoomSpec, tier: number): BuiltRoom {
     b.ico(1.1, 1.55, 3.1, 0.42, C.goldToon, 1.1);
     plant(b, -4.2, 4.1, 1.3);
     plant(b, 4.1, 3.4, 1.0);
+  }
+
+  /* ---------- the owner's screens (profile.space.screens) hang on the left wall's upper band */
+  const SCR = [
+    { z0: -4.4, z1: -1.6 },
+    { z0: -1.2, z1: 1.6 },
+  ].slice(0, spec.screens.length);
+  const SY0 = 3.35;
+  const SY1 = 4.95;
+  for (const r of SCR) {
+    b.panelX(-4.98, 0.22, r.z0 - 0.12, r.z1 + 0.12, SY0 - 0.12, SY1 + 0.12, 0.18, C.furnDark);
+    b.box(-4.76, SY0 - 0.2, r.z0, -4.7, SY0 - 0.14, r.z1, spec.strip, true);
   }
 
   /* ---------- merge */
@@ -432,8 +500,10 @@ export function buildRoom(spec: RoomSpec, tier: number): BuiltRoom {
   /* ---------- the textured quads: the owner's art on the big screen + the gold sign (one canvas atlas) */
   const cv = document.createElement("canvas");
   cv.width = 512;
-  cv.height = 640; // art 512 x 512 on top, the sign strip 512 x 128 below
+  // atlas rows: art 512 x 512, the sign strip 512 x 128, then two owner screens 512 x 320
+  cv.height = 1280;
   const ctx = cv.getContext("2d")!;
+  let disposed = false;
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
@@ -459,10 +529,79 @@ export function buildRoom(spec: RoomSpec, tier: number): BuiltRoom {
   ctx.fillStyle = "#0C1017";
   ctx.fillRect(0, 0, 512, 512);
   paintSign();
+  const wrap = (text: string, x: number, y: number, maxW: number, lh: number, maxLines: number) => {
+    const words = text.split(/\s+/);
+    let line = "";
+    let n = 0;
+    for (const w of words) {
+      const t = line ? line + " " + w : w;
+      if (ctx.measureText(t).width > maxW && line) {
+        ctx.fillText(line, x, y + n * lh);
+        line = w;
+        if (++n >= maxLines) return;
+      } else line = t;
+    }
+    if (line) ctx.fillText(line, x, y + n * lh);
+  };
+  const paintScreen = (k: number, sc: SpecScreen, img: HTMLImageElement | null) => {
+    const y0 = 640 + k * 320;
+    ctx.fillStyle = "#0C1017";
+    ctx.fillRect(0, y0, 512, 320);
+    const mono = getComputedStyle(document.documentElement).getPropertyValue("--font-holo-mono").trim() || "ui-monospace, monospace";
+    if (img) {
+      // cover
+      const r = Math.max(512 / img.naturalWidth, 320 / img.naturalHeight);
+      const w = img.naturalWidth * r;
+      const h = img.naturalHeight * r;
+      try {
+        ctx.drawImage(img, (512 - w) / 2, y0 + (320 - h) / 2, w, h);
+      } catch {}
+    }
+    if (sc.kind !== "image" || !img) {
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+      ctx.fillStyle = "#72C6BD";
+      ctx.font = `600 18px ${mono}`;
+      ctx.fillText(sc.kind === "youtube" ? "▶ VIDEO" : sc.kind === "product" ? "PRODUCT" : "NOW", 28, y0 + 26);
+      ctx.fillStyle = "#F4F1E9";
+      ctx.font = `600 38px ${mono}`;
+      wrap((sc.title || spec.name).toUpperCase(), 28, y0 + 64, 456, 44, 2);
+      ctx.fillStyle = "#8593A1";
+      ctx.font = `24px ${mono}`;
+      wrap(sc.body, 28, y0 + 168, 456, 30, 3);
+      if (sc.price) {
+        ctx.fillStyle = "#F2C06B";
+        ctx.font = `600 34px ${mono}`;
+        ctx.textAlign = "right";
+        ctx.fillText(sc.price, 484, y0 + 26);
+      }
+      if (sc.kind === "youtube") {
+        ctx.fillStyle = "#72C6BD";
+        ctx.beginPath();
+        ctx.moveTo(430, y0 + 220);
+        ctx.lineTo(430, y0 + 290);
+        ctx.lineTo(490, y0 + 255);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+    ctx.strokeStyle = "#72C6BD";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(4, y0 + 4, 504, 312);
+    tex.needsUpdate = true;
+  };
+  spec.screens.forEach((sc, k) => {
+    paintScreen(k, sc, null);
+    if (sc.kind === "image" && sc.src) {
+      const img = new Image();
+      img.decoding = "async";
+      img.onload = () => !disposed && paintScreen(k, sc, img);
+      img.src = mediaUrl(sc.src);
+    }
+  });
   tex.needsUpdate = true;
   screen.uniforms.uMap.value = tex;
   screen.uniforms.uHas.value = 1;
-  let disposed = false;
   if (spec.artUrl) {
     const img = new Image();
     img.decoding = "async";
@@ -478,7 +617,7 @@ export function buildRoom(spec: RoomSpec, tier: number): BuiltRoom {
     };
     img.src = spec.artUrl;
   }
-  // quads in room-local coords (art: 0..1 of the 640 high atlas -> v 0.2..1; sign: v 0..0.2)
+  // quads in room-local coords; atlas v (flipY): art 0.6..1, sign 0.5..0.6, owner screen k: 0.25*(1-k)..0.25*(2-k)
   const quads: number[] = [];
   const uvs: number[] = [];
   const quadZ = (x0: number, x1: number, y0: number, y1: number, z: number, v0: number, v1: number) => {
@@ -486,9 +625,17 @@ export function buildRoom(spec: RoomSpec, tier: number): BuiltRoom {
     uvs.push(0, v0, 1, v0, 1, v1, 0, v0, 1, v1, 0, v1);
   };
   // art screen: square, inside the frame (-4.3..-0.5, 1.15..4.95)
-  quadZ(-4.15, -0.65, 1.3, 4.8, -4.76, 0.2, 1);
+  quadZ(-4.15, -0.65, 1.3, 4.8, -4.76, 0.6, 1);
   // sign on the plate (0.5..4.5, 3.55..4.65)
-  quadZ(0.62, 4.38, 4.12, 4.98, -4.82, 0, 0.2);
+  quadZ(0.62, 4.38, 4.12, 4.98, -4.82, 0.5, 0.6);
+  // owner screens on the left wall, facing +x (screen-left = +z, so u runs from z1 to z0)
+  SCR.forEach((r, k) => {
+    const x = -4.74;
+    const v0 = 0.25 * (1 - k);
+    const v1 = v0 + 0.25;
+    quads.push(x, SY0, r.z1, x, SY0, r.z0, x, SY1, r.z0, x, SY0, r.z1, x, SY1, r.z0, x, SY1, r.z1);
+    uvs.push(0, v0, 1, v0, 1, v1, 0, v0, 1, v1, 0, v1);
+  });
   const qGeo = new THREE.BufferGeometry();
   qGeo.setAttribute("position", new THREE.Float32BufferAttribute(quads, 3));
   qGeo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
@@ -496,6 +643,75 @@ export function buildRoom(spec: RoomSpec, tier: number): BuiltRoom {
   quadMesh.renderOrder = 994;
 
   group.add(toonMesh, glowMesh, quadMesh, edgeMesh);
+
+  /* ---------- ambient effect (profile.space.ambient.effect): one Points draw call, animated from uTime */
+  let fx: THREE.Points | null = null;
+  let fxMat: THREE.ShaderMaterial | null = null;
+  const MODE: Record<AmbientEffect, number> = { none: 0, sparkles: 1, confetti: 2, aurora: 3, snow: 4 };
+  if (spec.effect !== "none") {
+    const N = spec.effect === "aurora" ? 70 : 110;
+    const seeds = new Float32Array(N * 3);
+    for (let i = 0; i < N * 3; i++) seeds[i] = rnd();
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(new Float32Array(N * 3), 3));
+    g.setAttribute("aSeed", new THREE.BufferAttribute(seeds, 3));
+    const cols: Record<AmbientEffect, THREE.Color[]> = {
+      none: [],
+      sparkles: [P.outline, P.signs, P.outline],
+      confetti: [P.signs, spec.strip, mix(spec.brand, P.outline, 0.3)],
+      aurora: [spec.strip, spec.strip.clone().multiplyScalar(0.8), mix(spec.strip, P.outline, 0.4)],
+      snow: [P.outline, P.outline, mix(P.outline, P.shadows, 0.3)],
+    };
+    const c = cols[spec.effect];
+    fxMat = new THREE.ShaderMaterial({
+      vertexShader: /* glsl */ `
+        attribute vec3 aSeed;
+        uniform float uTime; uniform float uMode; uniform float uSize; uniform float uPx; uniform float uH;
+        uniform vec3 uC1; uniform vec3 uC2; uniform vec3 uC3;
+        varying vec3 vC; varying float vA; varying float vH;
+        void main() {
+          vec3 p = vec3(-4.5 + aSeed.x * 9.0, 0.0, -4.5 + aSeed.z * 9.0);
+          float t = uTime;
+          if (uMode < 1.5) { p.y = 0.5 + aSeed.y * 4.8 + sin(t * 0.6 + aSeed.x * 20.0) * 0.15; vA = 0.2 + 0.8 * pow(0.5 + 0.5 * sin(t * 3.0 + aSeed.y * 40.0), 4.0); }
+          else if (uMode < 2.5) { p.y = 5.6 - mod(t * 0.9 + aSeed.y * 6.0, 5.6); p.x += sin(t * 2.0 + aSeed.z * 9.0) * 0.2; vA = 0.85; }
+          else if (uMode < 3.5) { p.y = 4.3 + aSeed.y * 1.2 + sin(t * 0.4 + aSeed.x * 6.0) * 0.2; vA = 0.3 + 0.3 * sin(t * 0.8 + aSeed.z * 12.0); }
+          else { p.y = 5.6 - mod(t * 0.35 + aSeed.y * 6.0, 5.6); p.x += sin(t + aSeed.z * 7.0) * 0.15; vA = 0.75; }
+          float pick = fract(aSeed.x * 7.31 + aSeed.z * 3.7);
+          vC = pick < 0.34 ? uC1 : (pick < 0.67 ? uC2 : uC3);
+          vH = p.y / uH;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+          gl_PointSize = uSize * uPx * (uMode > 2.5 && uMode < 3.5 ? 1.6 : 1.0);
+        }`,
+      fragmentShader: /* glsl */ `
+        uniform float uBuild; uniform float uMode;
+        varying vec3 vC; varying float vA; varying float vH;
+        void main() {
+          if (vH > uBuild * 1.02 + 0.001) discard;
+          vec2 q = gl_PointCoord - 0.5;
+          float d = length(q);
+          float a = (uMode > 1.5 && uMode < 2.5) ? 1.0 : 1.0 - smoothstep(0.2, 0.5, d);
+          if (a <= 0.01) discard;
+          gl_FragColor = vec4(vC, a * vA * 0.8);
+          #include <colorspace_fragment>
+        }`,
+      uniforms: {
+        uTime: { value: 0 },
+        uBuild: { value: 1 },
+        uH: { value: ROOM_H },
+        uMode: { value: MODE[spec.effect] },
+        uSize: { value: spec.effect === "snow" ? 4 : 3 },
+        uPx: { value: Math.min(2, typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1) },
+        uC1: { value: c[0] },
+        uC2: { value: c[1] },
+        uC3: { value: c[2] },
+      },
+      transparent: true,
+      depthWrite: false,
+    });
+    fx = new THREE.Points(g, fxMat);
+    fx.renderOrder = 996;
+    group.add(fx);
+  }
   for (const o of group.children) o.frustumCulled = false;
 
   const setTier = (t: number) => {
@@ -515,6 +731,19 @@ export function buildRoom(spec: RoomSpec, tier: number): BuiltRoom {
     screen,
     mf: [new THREE.Vector3(scr.x0, scr.y1, scr.z), new THREE.Vector3(scr.x1, scr.y1, scr.z), new THREE.Vector3(scr.x1, scr.y0, scr.z), new THREE.Vector3(scr.x0, scr.y0, scr.z)],
     signAt: new THREE.Vector3(-5, 6.4, -5),
+    spots: [
+      { id: "screen", kind: "screen", label: "Visit website", at: new THREE.Vector3(-2.4, 3.05, -4.74) },
+      { id: "sign", kind: "sign", label: "Share this room", at: new THREE.Vector3(2.5, 4.55, -4.8) },
+      { id: "door", kind: "door", label: "Exit to the city", at: new THREE.Vector3(-4.82, 1.8, 2.95) },
+      ...SCR.map((r, k) => ({
+        id: `scr:${spec.screens[k].id}`,
+        kind: "owner-screen" as const,
+        label: spec.screens[k].title || (spec.screens[k].kind === "youtube" ? "Watch" : "Open"),
+        at: new THREE.Vector3(-4.72, (SY0 + SY1) / 2, (r.z0 + r.z1) / 2),
+        screen: spec.screens[k],
+      })),
+    ],
+    fx: fxMat,
     setTier,
     dispose: () => {
       disposed = true;
@@ -527,6 +756,8 @@ export function buildRoom(spec: RoomSpec, tier: number): BuiltRoom {
       glow.dispose();
       edges.dispose();
       screen.dispose();
+      fx?.geometry.dispose();
+      fxMat?.dispose();
     },
   };
 }
