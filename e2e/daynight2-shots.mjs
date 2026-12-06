@@ -38,7 +38,7 @@ const wheel = async (page, vp, dy, n, wait = 1800) => {
   await page.waitForTimeout(wait);
 };
 async function shot(page, file) {
-  await page.screenshot({ path: path.join(OUT, file) });
+  await page.screenshot({ path: path.join(OUT, file), type: "jpeg", quality: 82 });
   report[file] = await probe(page);
 }
 
@@ -47,18 +47,18 @@ if (ONLY.includes("desk")) {
   const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1 });
   for (const time of ["day", "night"]) {
     const page = await open(ctx, `desk-${time}`, time);
-    await shot(page, `desk-${time}-home.png`);
+    await shot(page, `desk-${time}-home.jpg`);
     await wheel(page, vp, -400, 6, 2500);
-    await shot(page, `desk-${time}-close.png`);
+    await shot(page, `desk-${time}-close.jpg`);
     await wheel(page, vp, 400, 16, 2800);
-    await shot(page, `desk-${time}-far.png`);
+    await shot(page, `desk-${time}-far.jpg`);
     await page.close();
   }
   // time of day by shadow + light colour only: morning, noon, late afternoon
   for (const h of [8.5, 13, 17.5]) {
     const page = await open(ctx, `desk-h${h}`, String(h));
     await wheel(page, vp, -400, 5, 2500);
-    await shot(page, `desk-hour-${h}.png`);
+    await shot(page, `desk-hour-${h}.jpg`);
     await page.close();
   }
   await ctx.close();
@@ -70,21 +70,21 @@ if (ONLY.includes("sweep")) {
   const page = await open(ctx, "sweep", "day");
   // the DAY -> NIGHT tap: frames while the terminator crosses the map
   await page.click(".dn-btn[title='Night']");
-  for (let i = 0; i < 6; i++) {
-    await page.waitForTimeout(520);
-    await shot(page, `sweep-dusk-${i}.png`);
+  for (let i = 0; i < 10; i++) {
+    await page.waitForTimeout(300);
+    await shot(page, `sweep-dusk-${i}.jpg`);
   }
   await page.waitForTimeout(1200);
-  await shot(page, `sweep-dusk-end.png`);
+  await shot(page, `sweep-dusk-end.jpg`);
   // the scrubber: drag into the dusk sweep (19:15) -> half maquette, half neon, held
   await page.evaluate(() => window.__vt3d?.daynight?.()?.setHour(19.15, { instant: true }));
   await page.waitForTimeout(1500);
-  await shot(page, `scrub-19-15.png`);
+  await shot(page, `scrub-19-15.jpg`);
   const box = await page.locator(".dn-scrub").boundingBox();
-  if (box) await page.screenshot({ path: path.join(OUT, "scrub-hud.png"), clip: { x: Math.max(0, box.x - 20), y: Math.max(0, box.y - 260), width: box.width + 40, height: box.height + 280 } });
+  if (box) await page.screenshot({ path: path.join(OUT, "scrub-hud.jpg"), type: "jpeg", quality: 88, clip: { x: Math.max(0, box.x - 20), y: Math.max(0, box.y - 260), width: box.width + 40, height: box.height + 280 } });
   await page.evaluate(() => window.__vt3d?.daynight?.()?.setHour(6.5, { instant: true }));
   await page.waitForTimeout(1500);
-  await shot(page, `scrub-06-30-dawn.png`);
+  await shot(page, `scrub-06-30-dawn.jpg`);
   await page.close();
   await ctx.close();
 }
@@ -94,7 +94,7 @@ if (ONLY.includes("phone")) {
   const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   for (const time of ["day", "night", "19.2"]) {
     const page = await open(ctx, `phone-${time}`, time);
-    await shot(page, `phone-${time}.png`);
+    await shot(page, `phone-${time}.jpg`);
     await page.close();
   }
   await ctx.close();

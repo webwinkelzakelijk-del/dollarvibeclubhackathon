@@ -420,7 +420,12 @@ void main() {
   float a = t.a * vA;
   if (a < 0.01) discard;
   vec3 c = t.rgb * (0.8 + 0.2 * uGain);
-  gl_FragColor = vec4(mix(t.rgb * 0.05, c, vNt), mix(min(1.0, a * 1.2), a, vNt));
+  // by day the label inverts: the letters become ink (gold names a dark gold), the atlas' dark halo a cream paper
+  // tag behind them (a dark smear would muddy the white model)
+  float k = smoothstep(0.12, 0.45, dot(t.rgb, vec3(0.3, 0.59, 0.11)));
+  vec3 dayC = mix(vec3(0.905, 0.879, 0.815), t.rgb * 0.07, k);
+  float dayA = mix(a * 0.8, min(1.0, a * 1.15), k);
+  gl_FragColor = vec4(mix(dayC, c, vNt), mix(dayA, a, vNt));
 }
 `;
 

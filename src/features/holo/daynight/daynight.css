@@ -147,10 +147,10 @@
 .hw-root.has-profile .dn-scrub,
 .hw-root.is-entry .dn-scrub { opacity: 0; visibility: hidden; }
 
-/* phones: icons only, a slim column under the top bar on the right */
+/* phones: icons only, a slim column on the right, below the search bar + the launch ticker, above TOUR / CHARTS */
 @media (max-width: 640px) {
   .dn-toggle {
-    top: calc(var(--holo-frame-inset, 12px) + 74px + var(--holo-safe-t, 0px));
+    top: calc(var(--holo-frame-inset, 12px) + 150px + var(--holo-safe-t, 0px));
     transform: none;
     right: calc(var(--holo-frame-inset, 12px) + 6px + var(--holo-safe-r, 0px));
     padding: 6px 3px;
@@ -171,7 +171,7 @@
 html[data-holo-time="day"] .holo-hud:not(.is-in-room) {
   background:
     linear-gradient(180deg, rgba(16, 21, 29, 0.55), rgba(16, 21, 29, 0) 120px),
-    linear-gradient(0deg, rgba(16, 21, 29, 0.5), rgba(16, 21, 29, 0) 130px);
+    linear-gradient(0deg, rgba(16, 21, 29, 0.74), rgba(16, 21, 29, 0.3) 70px, rgba(16, 21, 29, 0) 150px);
 }
 html[data-holo-time="day"] .city-vignette {
   background: radial-gradient(ellipse 80% 74% at 50% 52%, rgba(86, 102, 117, 0) 66%, rgba(86, 102, 117, 0.14) 90%, rgba(86, 102, 117, 0.26) 100%);

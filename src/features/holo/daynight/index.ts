@@ -190,13 +190,40 @@ export function mountDayNight(map: DayNightMap, o: DayNightOptions): DayNightHan
   const tmpC = new THREE.Color();
   const lerpInto = (out: THREE.Color, a: THREE.Color, b: THREE.Color, t: number) => out.copy(a).lerp(b, t);
 
+  /** the band along DIR the camera sees: x centre, y half width (m); no allocations */
+  const band = new THREE.Vector2(0, REACH);
+  const vO = new THREE.Vector3();
+  const vD = new THREE.Vector3();
+  const viewBand = () => {
+    const cam = map.camera() as THREE.PerspectiveCamera;
+    cam.updateMatrixWorld();
+    vO.setFromMatrixPosition(cam.matrixWorld);
+    cam.getWorldDirection(vD);
+    // the ground point at the screen centre (y = 0), else the point below the camera
+    const t = vD.y < -0.02 ? -vO.y / vD.y : 0;
+    const gx = vO.x + vD.x * t;
+    const gz = vO.z + vD.z * t;
+    const dist = Math.hypot(vO.x - gx, vO.y, vO.z - gz);
+    const fov = ((cam.fov ?? 34) * Math.PI) / 180;
+    const half = Math.max(160, Math.min(REACH, dist * Math.tan(fov / 2) * (cam.aspect || 1.6) * 1.25));
+    band.set(Math.max(-REACH, Math.min(REACH, gx * DIR.x + gz * DIR.y)), half);
+  };
+
   /** hour + night share -> every uniform (no allocations) */
   const apply = () => {
     const h = norm(st.hour);
     if (!pFree) st.p = nightAt(h);
     const p = Math.min(1, Math.max(0, st.p));
-    // the terminator: front position along DIR (whole night = far behind the slab: exactly the neon look)
-    const front = p >= 1 ? SWEEP_NIGHT : -REACH + p * 2 * REACH;
+    // the terminator: front position along DIR (whole night = far behind the slab: exactly the neon look). The sweep
+    // spans the part of the slab the camera sees (a 7 km slab would cross a close view in a tenth of the sweep):
+    // whatever lies outside that band flips unseen at the very start / end
+    let front: number;
+    if (p >= 1) front = SWEEP_NIGHT;
+    else if (p <= 0) front = -REACH;
+    else {
+      viewBand();
+      front = band.x - band.y + p * 2 * band.y;
+    }
     shared.uTerm.value.set(DIR.x, DIR.y, front, 40);
     const warm = dayLight(h, shared.uSunCol.value, shared.uAmbCol.value);
     shared.uDayLight.value.set(p >= 1 ? 0 : Math.max(0.002, 1 - p), warm, 1, 1);
