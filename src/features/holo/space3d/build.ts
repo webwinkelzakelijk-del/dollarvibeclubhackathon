@@ -9,7 +9,8 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { NavGrid } from "./nav";
 import { PRESETS } from "./spec";
-import { PAL, makeAtlas, makeEdges, makeGlow, makeScreen, makeToon, type SpaceUniforms } from "./materials";
+import { PAL, makeAtlas, makeEdges, makeGlow, makeToon, type SpaceUniforms } from "./materials";
+import { createScreens } from "./screens";
 import type { BrandSpaceSpec, ScreenSource, SpaceSeat, SpaceSize, SpaceSlot, SpaceSpot, SpaceZone, ZoneKind } from "./types";
 
 const mix = (a: THREE.Color, b: THREE.Color, t: number) => a.clone().lerp(b, t);
@@ -735,9 +736,7 @@ export function buildSpace(spec: BrandSpaceSpec, size: SpaceSize, u: SpaceUnifor
     at.tex.needsUpdate = true;
   }
 
-  /* ---------- screen slots: one plane + one material each */
-  type Slot = { def: SpaceSlot; mesh: THREE.Mesh; mat: THREE.ShaderMaterial; tex: THREE.Texture | null; video: HTMLVideoElement | null; own: boolean; cv: HTMLCanvasElement | null };
-  const screenSlots = new Map<string, Slot>();
+  /* ---------- screen slots: one plane + one material each (./screens.ts) */
   const paintDefault = (def: SpaceSlot): HTMLCanvasElement => {
     const cv = document.createElement("canvas");
     cv.width = 512;
@@ -772,127 +771,12 @@ export function buildSpace(spec: BrandSpaceSpec, size: SpaceSize, u: SpaceUnifor
     c.fillText(sub.toUpperCase(), 256, cv.height / 2 + 26);
     return cv;
   };
-  const fitFor = (mat: THREE.ShaderMaterial, def: SpaceSlot, aw: number, ah: number) => {
-    const sa = def.w / def.h;
-    const ia = aw / Math.max(1, ah);
-    const f = mat.uniforms.uFit.value as THREE.Vector4;
-    if (!(ia > 0)) f.set(1, 1, 0, 0);
-    else if (ia > sa) f.set(1, sa / ia, 0, (1 - sa / ia) / 2);
-    else f.set(ia / sa, 1, (1 - ia / sa) / 2, 0);
-  };
-  for (const def of slots) {
-    const mat = makeScreen(u);
-    const g = new THREE.PlaneGeometry(def.w, def.h);
-    const mesh = new THREE.Mesh(g, mat);
-    mesh.position.set(def.x, def.y, def.z);
-    mesh.rotation.y = def.heading;
-    mesh.renderOrder = 1;
-    group.add(mesh);
-    const sl: Slot = { def, mesh, mat, tex: null, video: null, own: true, cv: null };
-    screenSlots.set(def.id, sl);
-  }
-  const clearSlot = (sl: Slot) => {
-    if (sl.own) sl.tex?.dispose();
-    if (sl.video && sl.own) {
-      sl.video.pause();
-      sl.video.removeAttribute("src");
-      sl.video.load();
-    }
-    sl.tex = null;
-    sl.video = null;
-    sl.mat.uniforms.uMap.value = null;
-    sl.mat.uniforms.uHas.value = 0;
-    sl.mat.uniforms.uLive.value = 0;
-  };
-  const setScreenSource = (slotId: string, src: ScreenSource, opts: { label?: string; mirror?: boolean } = {}) => {
-    const sl = screenSlots.get(slotId);
-    if (!sl) return;
-    clearSlot(sl);
-    const m = sl.mat.uniforms;
-    m.uMirror.value = opts.mirror ? 1 : 0;
-    if (src == null) {
-      // back to the owner media / default card
-      const cv = (sl.cv ??= paintDefault(sl.def));
-      const t = new THREE.CanvasTexture(cv);
-      t.colorSpace = THREE.SRGBColorSpace;
-      sl.tex = t;
-      sl.own = true;
-      m.uMap.value = t;
-      m.uHas.value = 1;
-      fitFor(sl.mat, sl.def, cv.width, cv.height);
-      const owner = spec.screens?.find((x) => x.slot === sl.def.kind || x.slot === sl.def.id) ?? (sl.def.kind === "lobby" ? spec.screens?.[0] : undefined);
-      const img = owner?.kind === "image" && owner.src ? (/^(https?:|data:|\/)/.test(owner.src) ? owner.src : `/api/space/media/${owner.src}`) : sl.def.kind === "lobby" ? fallbackArt : undefined;
-      if (img) setScreenImage(sl, img);
-      return;
-    }
-    if (typeof src === "string") {
-      if (/\.(mp4|webm|m3u8)(\?|$)/i.test(src)) {
-        const v = document.createElement("video");
-        v.muted = true;
-        v.loop = true;
-        v.playsInline = true;
-        v.crossOrigin = "anonymous";
-        v.src = src;
-        void v.play().catch(() => {});
-        attachVideo(sl, v, true);
-      } else setScreenImage(sl, src);
-      return;
-    }
-    if (src instanceof HTMLVideoElement) attachVideo(sl, src, false);
-    else if (src instanceof HTMLCanvasElement) {
-      const t = new THREE.CanvasTexture(src);
-      t.colorSpace = THREE.SRGBColorSpace;
-      sl.tex = t;
-      sl.own = true;
-      m.uMap.value = t;
-      m.uHas.value = 1;
-      m.uLive.value = 1;
-      fitFor(sl.mat, sl.def, src.width, src.height);
-    } else if (src instanceof HTMLImageElement) {
-      const t = new THREE.Texture(src);
-      t.colorSpace = THREE.SRGBColorSpace;
-      t.needsUpdate = true;
-      sl.tex = t;
-      sl.own = true;
-      m.uMap.value = t;
-      m.uHas.value = 1;
-      fitFor(sl.mat, sl.def, src.naturalWidth, src.naturalHeight);
-    }
-  };
-  function setScreenImage(sl: Slot, url: string) {
-    const img = new Image();
-    img.decoding = "async";
-    img.crossOrigin = "anonymous";
-    img.onload = () => {
-      if (disposed || !screenSlots.has(sl.def.id)) return;
-      if (sl.video) return; // a live feed took the slot meanwhile
-      const t = new THREE.Texture(img);
-      t.colorSpace = THREE.SRGBColorSpace;
-      t.needsUpdate = true;
-      if (sl.own) sl.tex?.dispose();
-      sl.tex = t;
-      sl.own = true;
-      sl.mat.uniforms.uMap.value = t;
-      sl.mat.uniforms.uHas.value = 1;
-      fitFor(sl.mat, sl.def, img.naturalWidth || 512, img.naturalHeight || 512);
-    };
-    img.src = url;
-  }
-  function attachVideo(sl: Slot, v: HTMLVideoElement, own: boolean) {
-    const t = new THREE.VideoTexture(v);
-    t.colorSpace = THREE.SRGBColorSpace;
-    sl.tex = t;
-    sl.video = v;
-    sl.own = own;
-    sl.mat.uniforms.uMap.value = t;
-    sl.mat.uniforms.uHas.value = 1;
-    sl.mat.uniforms.uLive.value = 1;
-    const fit = () => fitFor(sl.mat, sl.def, v.videoWidth || 16, v.videoHeight || 9);
-    fit();
-    v.addEventListener("loadedmetadata", fit, { once: true });
-    v.addEventListener("resize", fit);
-  }
-  for (const def of slots) setScreenSource(def.id, null);
+  const screens = createScreens(group, slots, u, (def) => {
+    const owner = spec.screens?.find((x) => x.slot === def.kind || x.slot === def.id) ?? (def.kind === "lobby" ? spec.screens?.[0] : undefined);
+    const img = owner?.kind === "image" && owner.src ? (/^(https?:|data:|\/)/.test(owner.src) ? owner.src : `/api/space/media/${owner.src}`) : def.kind === "lobby" ? fallbackArt : undefined;
+    return { canvas: () => paintDefault(def), image: img };
+  });
+  const setScreenSource = screens.set;
 
   for (const o of group.children) o.frustumCulled = false;
   const setTier = (t: number) => {
@@ -922,18 +806,11 @@ export function buildSpace(spec: BrandSpaceSpec, size: SpaceSize, u: SpaceUnifor
     spawn,
     door: new THREE.Vector3(doorX, 1.5, Z0 + D),
     setScreenSource,
-    liveVideo: () => {
-      for (const sl of screenSlots.values()) if (sl.video && !sl.video.paused) return true;
-      return false;
-    },
+    liveVideo: screens.liveVideo,
     setTier,
     dispose: () => {
       disposed = true;
-      for (const sl of screenSlots.values()) {
-        clearSlot(sl);
-        sl.mesh.geometry.dispose();
-        sl.mat.dispose();
-      }
+      screens.dispose();
       toonGeo.dispose();
       glowGeo.dispose();
       edgeGeo.dispose();

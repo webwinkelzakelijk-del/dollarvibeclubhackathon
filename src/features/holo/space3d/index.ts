@@ -16,6 +16,7 @@ import * as THREE from "three";
 import type { LiveRoom } from "@/lib/rooms";
 import { Avatars, HEAD_Y, type Av } from "./avatars";
 import { buildSpace, type BuiltSpace } from "./build";
+import { buildFromCustom } from "./fromCustom";
 import { spaceBus } from "./bus";
 import { makeRing, makeUniforms, PAL } from "./materials";
 import { mergeSpec, resolveSize, specFromRoom } from "./spec";
@@ -106,6 +107,9 @@ export function withSpace<B extends SpaceBlocks>(blocks: B, map: SpaceMap, opts:
   let built: BuiltSpace | null = null;
   let spec: BrandSpaceSpec | null = null;
   let specOverride: BrandSpaceSpec | null = null;
+  /** R-2's space handle when it renders the space (tick, cutaway when R-2 ships it) */
+  type CustomHooks = { tick: (t: number) => void; setCutaway?: (x: number, z: number, on?: boolean) => void; setCeiling: (v: boolean) => void };
+  let custom: CustomHooks | null = null;
   let tStart = 0;
   let resolveT: (() => void) | null = null;
   let swapped = false;
@@ -185,9 +189,25 @@ export function withSpace<B extends SpaceBlocks>(blocks: B, map: SpaceMap, opts:
     dropBuilt();
     const room = bySlug.get(s) ?? null;
     spec = mergeSpec(specFromRoom(room, s), specOverride);
-    const size = resolveSize(spec, !!blocks.info(s)?.gold);
+    let size = resolveSize(spec, !!blocks.info(s)?.gold);
     const t0 = performance.now();
-    built = buildSpace(spec, size, U, tier, room?.artUrl);
+    // R-2's customisation library is the look (what owners edit); ?space=classic keeps R-1's procedural space
+    if (room && !specOverride && !/[?&]space=classic/.test(window.location.search)) {
+      try {
+        const b = buildFromCustom(room, U, tier, () => map.requestRender());
+        custom = b.custom as unknown as CustomHooks;
+        built = b;
+        size = b.size;
+      } catch (e) {
+        console.warn("[space] R-2 space failed, procedural space instead", e);
+        built = null;
+        custom = null;
+      }
+    }
+    if (!built) {
+      custom = null;
+      built = buildSpace(spec, size, U, tier, room?.artUrl);
+    }
     try {
       performance.measure("holo:space-build", { start: t0, end: performance.now() });
     } catch {}
@@ -206,7 +226,7 @@ export function withSpace<B extends SpaceBlocks>(blocks: B, map: SpaceMap, opts:
     frame.card = null;
     lastZone = null;
     const portrait = cam().aspect < 0.8;
-    const base = size === "L" ? 16 : size === "M" ? 14 : 12.5;
+    const base = Math.max(10, Math.max(built.width, built.depth) * 0.72);
     camG.dist = camS.dist = base * (portrait ? 1.3 : 1);
     camG.yaw = camS.yaw = Math.PI / 4;
     camG.el = camS.el = 0.74;
@@ -214,6 +234,7 @@ export function withSpace<B extends SpaceBlocks>(blocks: B, map: SpaceMap, opts:
     camS.tz = self.z;
   }
   function dropBuilt() {
+    custom = null;
     if (!built) return;
     root.remove(built.group);
     built.dispose();
@@ -322,6 +343,7 @@ export function withSpace<B extends SpaceBlocks>(blocks: B, map: SpaceMap, opts:
     V.copy(tgt).sub(pos);
     const l = Math.hypot(V.x, V.z) || 1;
     U.uView.value.set(V.x / l, V.z / l);
+    custom?.setCutaway?.(V.x / l, V.z / l, true);
   }
   /** look at a screen slot: in front of it, fitting its width */
   function screenPose(out: THREE.Vector3, tgt: THREE.Vector3): boolean {
@@ -736,7 +758,9 @@ export function withSpace<B extends SpaceBlocks>(blocks: B, map: SpaceMap, opts:
       }
       busy = busy || path.length > 0 || keys.size > 0 || self.speed > 0 || avatars.moving() || built.liveVideo();
     }
-    avatars.update(dt, map.timeUniform?.value ?? now / 1000);
+    const tSec = map.timeUniform?.value ?? now / 1000;
+    custom?.tick(tSec);
+    avatars.update(dt, tSec);
     selfRing.position.set(self.x, 0.025, self.z);
     selfRing.visible = !self.seat;
     if ((phase as Phase) !== "off") {
