@@ -116,7 +116,8 @@ export type HudProps = {
 /** H-1: `<HoloBoot onDone short />` and `<HoloHowTo onEnter />`, both full-screen over the map. */
 /** rooms: the live blocks, so the CRT intro can plot the real city and match-cut onto the 3D home view (C-1) */
 export type BootProps = { short: boolean; progress: number; onDone: () => void; rooms?: LiveRoom[] };
-export type HowToProps = { onEnter: () => void };
+/** onTour (F-3): optional "Take the tour" button ("Start here") — enters the map and starts the guided city tour */
+export type HowToProps = { onEnter: () => void; onTour?: () => void };
 
 /** H-3: the part of BlocksHandle (src/features/holo/blocks/types.ts) the host uses. H-3's handle must satisfy it. */
 export type HostBlocks = {

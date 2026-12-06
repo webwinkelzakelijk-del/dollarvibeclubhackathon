@@ -43,6 +43,8 @@ const RoomDoor = lazy(() => import("@/features/live/ui/RoomDoor").then((m) => ({
 
 /** 2D fallback in HOLO style (H-3, no three.js): no WebGL2, software GPU, a failed start, or the 2D engine chosen */
 const HoloFlat = lazy(() => import("@/features/holo/flat").then((m) => ({ default: m.HoloFlatWorld })));
+/** F-3 discovery + return loops (guided tour, follow pins + alerts, Tribe Charts): DOM only, loaded after the engine */
+const DiscoverLayer = lazy(() => import("@/features/discover/client/DiscoverLayer").then((m) => ({ default: m.DiscoverLayer })));
 
 /** the visitor (or e2e) chose the 2D engine: ?engine=2d, or the persisted vt_engine choice */
 function chose2d(): boolean {
@@ -107,6 +109,8 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
   const [overlayTick, setOverlayTick] = useState(0);
   const [viewer, setViewer] = useState<Viewer | undefined>(undefined);
   const [highlighted, setHighlighted] = useState<string[] | null>(null);
+  /** F-3: bumped by the how-to "Take the tour" button -> the discovery layer starts the guided tour */
+  const [tourNonce, setTourNonce] = useState(0);
   const sound = useHoloSound();
   // C-7 ambient score: home bed (+ CRT hum) through the boot and how-to, the city bed on the map, the room bed inside
   useHoloAudioScene(entry === "boot" ? "boot" : entry === "home" || entry === "howto" ? "home" : roomView ? "room" : "city");
@@ -744,6 +748,8 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
         return;
       }
       worldHub.emit(evt); // C-9: profile plugins (launch countdown, guestbook, chat, ...) listen through useWorld()
+      // F-3 (and any DOM layer): the same event as a window CustomEvent, so nobody opens a second EventSource
+      window.dispatchEvent(new CustomEvent("vt:world", { detail: evt }));
       if (evt.type === "room.placed") void onPlaced(typeof evt.payload.slug === "string" ? evt.payload.slug : undefined);
       // C-9: e.g. an admin hid/showed the fictional demo brands: reload the room list (no toast)
       else if (evt.type === "world.refresh") void fetchWorld().then((fresh) => fresh && setAll(fresh));
@@ -938,7 +944,37 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
       )}
       {entry === "boot" && <Boot short={shortBoot} progress={homeNext ? 1 : progress} onDone={bootDone} rooms={rooms} />}
       {entry === "home" && <HoloHome rooms={rooms} online={online} onEnter={homeEnter} onGone={homeGone} />}
-      {entry === "howto" && <HowTo onEnter={howtoDone} />}
+      {entry === "howto" && (
+        <HowTo
+          onEnter={howtoDone}
+          onTour={() => {
+            howtoDone();
+            setTourNonce((n) => n + 1);
+          }}
+        />
+      )}
+
+      {engine && (
+        <Suspense fallback={null}>
+          <DiscoverLayer
+            host={{
+              rooms,
+              map: engine.map,
+              blocks: engine.blocks as HostBlocks & { flyToBrand?: (slug: string) => Promise<void> },
+              active: entry === "map" && ready,
+              roomView,
+              profileOpen: !!profile,
+              viewer,
+              enterRoom: (s) => void enterRoom(s),
+              setHover: (s) => {
+                hoverRef.current = s;
+                setHover(s);
+              },
+              tourNonce,
+            }}
+          />
+        </Suspense>
+      )}
 
       {profileRoom && (
         <HoloWorldProvider api={worldApi}>

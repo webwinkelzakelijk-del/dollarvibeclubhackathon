@@ -11,6 +11,7 @@ import { Toasts, useToasts } from "@/components/ui/Toast";
 import { track } from "@/lib/track";
 import { CheckoutModal } from "../CheckoutModal";
 import { useOwnerLive } from "./useOwnerLive";
+import { TemplatePicker } from "@/features/discover/client/TemplatePicker";
 
 export type OverviewStep = { key: string; title: string; desc: string; done: boolean; href?: string; action?: "pay"; cta: string };
 export type GrowCard = { key: string; title: string; desc: string; href: string; cta: string; done?: boolean };
@@ -36,6 +37,8 @@ export type OverviewDTO = {
   /** C-9: share kit once the room is live */
   shareKit?: { qr: string; embed: string; poster: string } | null;
   plan: string | null;
+  /** F-3 #15: one-click industry templates for the walk-in space (only when R-2's editor is in this build) */
+  templates?: { category: string; style: string | null } | null;
 };
 
 function Kpi({ label, value, href }: { label: string; value: ReactNode; href?: string }) {
@@ -205,6 +208,8 @@ export function OverviewClient({ data }: { data: OverviewDTO }) {
           </section>
         </div>
       </div>
+
+      {data.templates && <TemplatePicker category={data.templates.category} style={data.templates.style} />}
 
       {data.shareUrl && r && (
         <section className="vt-ink mt-4 rounded-[3px] bg-[#171D26] p-4 sm:p-5" aria-labelledby="share-kit-title" data-testid="share-kit">
