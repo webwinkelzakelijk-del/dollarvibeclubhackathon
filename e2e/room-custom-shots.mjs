@@ -21,10 +21,11 @@ if (ONLY !== "editor") {
   watch(page, "rooms");
   for (const slug of SLUGS) {
     for (const view of ["overview", "inside"]) {
-      await page.goto(`${BASE}/dev/brand-space?slug=${slug}&view=${view}`, { waitUntil: "domcontentloaded" });
-      await page.waitForFunction((s) => document.documentElement.dataset.brandSpaceReady === s, slug, { timeout: 120000 });
+      const [s0, preset] = slug.split(":");
+      await page.goto(`${BASE}/dev/brand-space?slug=${s0}&view=${view}${preset ? `&preset=${preset}` : ""}`, { waitUntil: "domcontentloaded" });
+      await page.waitForFunction((s) => document.documentElement.dataset.brandSpaceReady === s, s0, { timeout: 120000 });
       await page.waitForTimeout(1800);
-      await page.screenshot({ path: path.join(OUT, `room-${slug}-${view}.png`) });
+      await page.screenshot({ path: path.join(OUT, `room-${slug.replace(":", "-")}-${view}.png`) });
       console.log("shot", slug, view);
     }
   }
