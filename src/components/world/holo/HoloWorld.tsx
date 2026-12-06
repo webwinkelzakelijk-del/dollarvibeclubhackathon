@@ -17,13 +17,13 @@ import { CELL as CELL_M } from "@/features/holo/map/district";
 import { brandPosition } from "@/features/holo/blocks/layout";
 import { Boot, HowTo, Hud, holoToast } from "./lanes-ui";
 import { BlocksOverlay } from "@/features/holo/blocks/BlocksOverlay";
+import { attachSeason, seasonGreeting, type SeasonAttach } from "@/features/holo/season/host";
+import { applySeason } from "@/features/holo/season/state";
+import { SEASON_EVENT } from "@/features/holo/season/types";
 import type { BlocksHandle } from "@/features/holo/blocks/types";
 import type { BillboardsBlocks, BillboardsHandle, BillboardsMap } from "@/features/holo/billboards";
 import { prefersReducedMotion } from "@/features/holo/tokens";
 import { holoSound, useHoloSound } from "@/features/holo/ui/sound";
-import { attachSeason, seasonGreeting, type SeasonAttach } from "@/features/holo/season/host";
-import { applySeason } from "@/features/holo/season/state";
-import { SEASON_EVENT } from "@/features/holo/season/types";
 import "../world.css";
 import "./holo-world.css";
 
@@ -98,10 +98,10 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
   const hotspotRef = useRef<HTMLButtonElement>(null);
   const mapRef = useRef<HoloMap | null>(null);
   const blocksRef = useRef<HostBlocks | null>(null);
-  /** C-5 billboards + reflective streets */
-  const bbRef = useRef<BillboardsHandle | null>(null);
   /** F-2 seasons (snow, lights, tree, wreaths; loads its three.js layer only when a season is on) */
   const seasonRef = useRef<SeasonAttach | null>(null);
+  /** C-5 billboards + reflective streets */
+  const bbRef = useRef<BillboardsHandle | null>(null);
 
   /* ------------------------------------------------ toasts ------------------------------------------------ */
   const enterRoomRef = useRef<(slug: string) => void>(() => {});
@@ -281,13 +281,6 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
         } catch (e) {
           console.warn("[holo] billboards failed", e);
         }
-        // F-2 seasons: off = one listener; on = its own layer + the snow-cap uniform (live over SSE)
-        seasonRef.current = attachSeason(map, blocks, {
-          rooms: roomsRef.current,
-          tier: tierIdx(startTier),
-          reducedMotion: prefersReducedMotion(),
-          onSeason: (s) => bbRef.current?.setGreeting?.(seasonGreeting(s)),
-        });
         // camera -> HUD (settled only, so React never renders per frame) + DOM anchors (every frame, no React)
         offs.push(
           map.onCamera((s) => {
@@ -300,6 +293,13 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
         );
         // anchors also follow block / panel animation (frames only run while something moves)
         offs.push(map.onFrame(() => (roomViewRef.current || hoverRef.current) && placeAnchorsRef.current()));
+        // F-2 seasons: off = one listener; on = its own layer + the snow-cap uniform (live over SSE)
+        seasonRef.current = attachSeason(map, blocks, {
+          rooms: roomsRef.current,
+          tier: tierIdx(startTier),
+          reducedMotion: prefersReducedMotion(),
+          onSeason: (s) => bbRef.current?.setGreeting?.(seasonGreeting(s)),
+        });
         // perf probes (scripts/perf/measure.mjs, e2e): window.__vt3d
         const stats: HostStats = { frames: 0, lastFrameMs: 0, totalMs: 0, firstFrameAt: 0, detailAt: 0, drawCalls: 0, triangles: 0, ambientFps: 30 };
         const offDrawn = map.onDrawn?.((t) => {
@@ -331,13 +331,13 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
             max: dev.tier,
             onTier: (t, why) => {
               console.info(`[holo] governor: ${t} (${why})`);
+              seasonRef.current?.setTier(tierIdx(t));
               T.setActiveTier(t);
               stats.ambientFps = T.TIERS[t].ambientFps || 30;
               map.setTier(tierIdx(t));
               setHtmlTier(tierIdx(t));
               blocks.setTier?.(tierIdx(t));
               bbRef.current?.setTier(tierIdx(t));
-              seasonRef.current?.setTier(tierIdx(t));
             },
           });
           offs.push(map.onDrawn((t, full) => gov.frame(t, full)), () => gov.dispose());

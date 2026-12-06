@@ -11,6 +11,7 @@
  */
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { seasonUniforms } from "../season/uniforms";
 import type { LiveRoom } from "@/lib/rooms";
 import type { BlockInfo, BlocksHandle, BlocksOptions, P3, Tier } from "./types";
 import {
@@ -28,7 +29,6 @@ import {
   SIGN_VERT,
 } from "./shaders";
 import { drawSignAtlas, signGrid } from "./signs";
-import { seasonUniforms } from "../season/uniforms";
 import { createDistricts, districtsOf } from "./districts";
 import { createStreams, type StreamKind } from "./streams";
 import { CELL, CROWN_H, DEFAULT_SPONSORED, brandLayout, HUB_FOOT, HUB_H, HUB_ID, blockHeight, buildingStyle, clamp01, defaultCellToWorld, expoOut, floorBand, floorsFor, seedOf } from "./layout";
@@ -119,6 +119,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     depthWrite: true,
     side: THREE.FrontSide,
     uniforms: {
+      ...seasonUniforms, // F-2 snow caps
       uTime: time,
       uGain: gain,
       uLift: { value: LIFT * cell },
@@ -132,7 +133,6 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       uCutIdx: { value: -1 },
       uCutY: { value: 1e6 },
       uReveal: reveal,
-      ...seasonUniforms, // F-2 snow caps
     },
   });
   const poolMat = new THREE.ShaderMaterial({
