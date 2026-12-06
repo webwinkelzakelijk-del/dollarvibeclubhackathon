@@ -927,6 +927,10 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     cam.cur.x = cam.goal.x = opts.startAt.x;
     cam.cur.z = cam.goal.z = opts.startAt.z;
     cam.cur.dist = cam.goal.dist = 420;
+    // a share link looks down more steeply (~32 deg from vertical): the neighbours in front never hide the
+    // room's facade, so the room reads (and clicks) whole; the first drag / wheel releases the tilt
+    cam.tiltOverride = THREE.MathUtils.degToRad(32);
+    cam.tiltW = 1;
   }
 
   const setTier = (t: Tier) => {
