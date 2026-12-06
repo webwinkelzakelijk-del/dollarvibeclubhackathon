@@ -25,6 +25,8 @@ export type LightUniforms = {
   /** cutaway: (view dir x, view dir z, on 0..1) and the skirting height walls fold down to */
   uCut: { value: THREE.Vector3 };
   uCutH: { value: number };
+  /** max linear luminance of lit surfaces: keeps walls / floors / furniture under the map's bloom threshold */
+  uMaxLum: { value: number };
 };
 
 export function makeLightUniforms(): LightUniforms {
@@ -41,6 +43,7 @@ export function makeLightUniforms(): LightUniforms {
     uRim: { value: new THREE.Color("#F4F1E9") },
     uCut: { value: new THREE.Vector3(0, -1, 0) },
     uCutH: { value: 0.35 },
+    uMaxLum: { value: 0.28 },
   };
 }
 
@@ -54,14 +57,16 @@ vec3 cutPos(vec3 p, vec2 n) {
 }`;
 
 const LIGHT_GLSL = /* glsl */ `
-uniform vec3 uL; uniform vec3 uKey; uniform vec3 uAmb; uniform vec3 uRamp; uniform float uLevel; uniform float uFlat; uniform vec3 uRim;
+uniform vec3 uL; uniform vec3 uKey; uniform vec3 uAmb; uniform vec3 uRamp; uniform float uLevel; uniform float uFlat; uniform vec3 uRim; uniform float uMaxLum;
+// soft luminance cap (keeps the hue): light themes stay below the bloom threshold, never blow out
+vec3 capLum(vec3 c) { float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return c * min(1.0, uMaxLum / max(l, 1e-4)); }
 vec3 toonLight(vec3 base, vec3 n, vec3 v) {
   float d = dot(n, uL);
   float t = uFlat > 0.5 ? uRamp.y : (d > 0.45 ? uRamp.x : (d > 0.0 ? uRamp.y : uRamp.z));
   vec3 col = base * (uAmb + uKey * t) * uLevel;
   float rim = uFlat > 0.5 ? 0.0 : smoothstep(0.6, 0.95, 1.0 - max(dot(n, v), 0.0)) * step(0.2, d);
   col = mix(col, uRim * 0.7, rim * 0.12);
-  return min(col, vec3(0.92)); // never blow out (Kevin: no white blow-out)
+  return capLum(col); // never blow out (Kevin: no white blow-out)
 }`;
 
 /* ------------------------------------------------------------------ surface ------------------------------------------------------------------ */
@@ -167,6 +172,7 @@ export function makeSurfaceMaterial(L: LightUniforms): THREE.ShaderMaterial & { 
           col *= 0.82 + 0.18 * smoothstep(0.0, 0.9, vY);
           col *= 1.0 + uWallGrad * (clamp(vY / 5.0, 0.0, 1.0) - 0.5);
         }
+        col = capLum(col);
         col = mix(col, uLine * 0.5 * uGlow, pat.a * 0.38);
         gl_FragColor = vec4(min(col, vec3(0.92)), 1.0);
         #include <colorspace_fragment>

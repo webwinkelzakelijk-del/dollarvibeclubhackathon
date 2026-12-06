@@ -29,6 +29,8 @@ export type BrandSpaceOptions = {
   mediaUrl?: (id: string) => string;
   /** YouTube URL -> thumbnail url (default /api/space/yt/<id>) */
   ytThumb?: (url: string) => string | null;
+  /** max linear luminance of lit surfaces (default 0.28 = under the map's bloom threshold; raise it without bloom) */
+  maxLuminance?: number;
   /** called when an async texture arrived (render on demand: request a frame) */
   onDirty?: () => void;
   /** hide the ceiling (third-person / editor views from above) */
@@ -38,6 +40,9 @@ export type BrandSpaceOptions = {
   /** draw the template's zone outlines on the floor (editor: true; walk-in: false by default) */
   zones?: boolean;
 };
+
+/** a media plane: corners BL, BR, TR, TL (front side faces `normal`), size in local units */
+export type MediaSlot = { id: string; kind: string; media?: Media; center: THREE.Vector3; corners: THREE.Vector3[]; w: number; h: number; normal: THREE.Vector3 };
 
 export type SpaceHit = { id: string; kind: string; media?: Media; point: THREE.Vector3; distance: number };
 
@@ -51,8 +56,8 @@ export type BrandSpace = {
   /** nearest item under a ray (editor selection; R-1: click a screen / poster / plinth) */
   pick(ray: THREE.Ray): SpaceHit | null;
   itemBox(id: string): THREE.Box3 | null;
-  /** media slots in world space (R-1 / R-3: click targets, DOM overlays) */
-  mediaSlots(): { id: string; kind: string; media?: Media; center: THREE.Vector3 }[];
+  /** media slots in space-local units (R-1 / R-3: click targets, live-video planes, DOM overlays) */
+  mediaSlots(): MediaSlot[];
   /** the template's named zones in local units (R-1 / R-3: meeting spots, spatial audio areas) */
   zones(): { id: string; kind: string; label?: string; box: THREE.Box3 }[];
   /** inside the door, looking at the back wall */
@@ -373,6 +378,7 @@ export function buildBrandSpace(initial: BrandSpaceSpec, opts: BrandSpaceOptions
   group.name = "brand-space";
   const L = makeLightUniforms();
   L.uFlat.value = tier === 0 ? 1 : 0;
+  if (opts.maxLuminance) L.uMaxLum.value = opts.maxLuminance;
   const surfaceMat = makeSurfaceMaterial(L);
   const toonMat = makeToonMaterial(L);
   const glowMat = makeGlowMaterial(L);
@@ -404,7 +410,7 @@ export function buildBrandSpace(initial: BrandSpaceSpec, opts: BrandSpaceOptions
   let spec = initial;
   let dims = { ...dimsOf(spec) };
   const boxes = new Map<string, { box: THREE.Box3; kind: string; media?: Media }>();
-  let slots: { id: string; kind: string; media?: Media; center: THREE.Vector3 }[] = [];
+  let slots: MediaSlot[] = [];
   let zoneList: { id: string; kind: string; label?: string; box: THREE.Box3 }[] = [];
   const spawn = { position: new THREE.Vector3(), lookAt: new THREE.Vector3() };
   const door = { x: 0, w: DOOR_W, h: DOOR_H, z: 0 };
@@ -479,7 +485,8 @@ export function buildBrandSpace(initial: BrandSpaceSpec, opts: BrandSpaceOptions
         const z = 0.006;
         const corners = [new THREE.Vector3(-sl.w / 2, -sl.h / 2, z), new THREE.Vector3(sl.w / 2, -sl.h / 2, z), new THREE.Vector3(sl.w / 2, sl.h / 2, z), new THREE.Vector3(-sl.w / 2, sl.h / 2, z)].map((v) => v.applyMatrix4(S));
         planes.push({ n: wallN, corners, aspect: sl.w / sl.h, content: { t: "media", media: it.media, name: spec.name || opts.name, brand: brandHex, kind: it.kind, downloads: opts.downloads }, itemId: it.id });
-        slots.push({ id: it.id, kind: it.kind, media: it.media, center: corners[0].clone().add(corners[2]).multiplyScalar(0.5) });
+        const normal = new THREE.Vector3().subVectors(corners[1], corners[0]).cross(new THREE.Vector3().subVectors(corners[3], corners[0])).normalize();
+        slots.push({ id: it.id, kind: it.kind, media: it.media, center: corners[0].clone().add(corners[2]).multiplyScalar(0.5), corners, w: sl.w, h: sl.h, normal });
       }
     }
     zoneList = spec.zones.map((zn) => {
