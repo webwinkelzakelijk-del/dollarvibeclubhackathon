@@ -88,6 +88,12 @@ export type HoloMap = {
   kineticPulse?: (strength?: number, duration?: number, radial?: number) => void;
   /** C-6: hold rendering while the boot / home screen cover the map (the first frame still draws, to warm shaders) */
   setPaused?: (on: boolean) => void;
+  /** H-TV: the home TV presents the map through its glass (engine.ts HoloMapExtra.setPresenter) */
+  setPresenter?: (fn: ((renderer: THREE.WebGLRenderer, tex: THREE.Texture, dt: number, t: number) => void) | null) => void;
+  /** H-TV: film grain in the map's output pass (tiers 2+); the CSS grain steps aside while it is on */
+  setGrain?: (on: boolean) => void;
+  /** H-TV: aim the camera without a flight (eased, or instant) */
+  aimCamera?: (x: number, z: number, dist: number, heading: number, instant?: boolean) => void;
   /** minimap (round 2): a canvas the HUD can draw, plus world->minimap uv */
   minimap?: () => HTMLCanvasElement | null;
   setSize: (w: number, h: number) => void;

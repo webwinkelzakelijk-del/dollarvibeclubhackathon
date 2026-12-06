@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import "@/styles/holo.css";
 import "@/components/ui/holo-profile.css";
+import "@/features/holo/grain/grain.css";
 import { holoFontVars } from "@/features/holo/fonts";
 import { LiveInboxMount } from "@/features/live/ui/LiveInboxMount";
 
@@ -53,6 +54,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {children}
         {/* R-3: doorbell pop-ups for room owners / co-owners, anywhere on the site */}
         <LiveInboxMount />
+        {/* H-TV: site-wide film grain (CSS only; the map carries it in its own output pass instead) */}
+        <div className="vt-grain" aria-hidden />
       </body>
     </html>
   );

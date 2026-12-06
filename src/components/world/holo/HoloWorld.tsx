@@ -27,7 +27,7 @@ import { holoSound, useHoloAudioScene, useHoloSound } from "@/features/holo/ui/s
 import { NextLaunchChip } from "@/features/engage/NextLaunchChip";
 import { useWelcomeBack } from "@/features/engage/useWelcomeBack";
 import { HoloWorldProvider, useHoloWorldApi, useProfileExtensions, useWorldEventHub } from "@/features/holo-profile";
-import { HoloHome, homeSkipped } from "@/features/holo/ui/home";
+import { HoloHome, homeSkipped, type HomeTvHost } from "@/features/holo/ui/home";
 import "../world.css";
 import "./holo-world.css";
 
@@ -83,6 +83,9 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
   const [online, setOnline] = useState(1);
   /** C-6: the home stage follows the boot (it does not need the map), so the boot's bar need not wait for the map */
   const [homeNext, setHomeNext] = useState(false);
+  /** H-TV: the home TV is drawing on the map canvas (the canvas shows while the map is otherwise held) */
+  const [tvLive, setTvLive] = useState(false);
+  const tvUsed = useRef(false);
   const [shortBoot, setShortBoot] = useState(false);
   const [progress, setProgress] = useState(0.05);
   const [ready, setReady] = useState(false);
@@ -234,13 +237,20 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
     showMapRef.current = showMap;
     const m = mapRef.current;
     if (!m || !ready) return;
-    m.setPaused?.(!showMap);
+    m.setPaused?.(!showMap && !tvLive);
+    if (tvLive) tvUsed.current = true;
     if (!showMap || revealed.current) return;
     revealed.current = true;
     const afterBoot = bootPlayed.current;
     void m.reveal(afterBoot ? { fromHome: true, ms: 500 } : undefined);
-    if (afterBoot && entry === "home") m.kineticPulse?.(1, 0.95, 0.85);
-  }, [showMap, entry, ready]);
+    // H-TV: the TV dive plays its own pulse across the handover
+    if (afterBoot && entry === "home" && !tvUsed.current) m.kineticPulse?.(1, 0.95, 0.85);
+  }, [showMap, entry, ready, tvLive]);
+  // H-TV: film grain rides in the map's output pass on the map (the CSS grain covers boot / home / how-to)
+  useEffect(() => {
+    if (!ready) return;
+    mapRef.current?.setGrain?.(entry === "map");
+  }, [entry, ready]);
 
   /* ----------------------------------------- room view / profile ------------------------------------------ */
   const enterRoom = useCallback(async (slug: string) => {
@@ -878,7 +888,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
   return (
     <div
       ref={rootRef}
-      className={`hw-root holo${ready ? " is-ready" : ""}${roomView ? " is-room" : ""}${profile ? " has-profile" : ""}${entry !== "map" ? " is-entry" : ""}${showMap ? "" : " is-map-held"}`}
+      className={`hw-root holo${ready ? " is-ready" : ""}${roomView ? " is-room" : ""}${profile ? " has-profile" : ""}${entry !== "map" ? " is-entry" : ""}${showMap ? "" : " is-map-held"}${tvLive ? " is-tv" : ""}`}
       role="application"
       aria-label="World map"
     >
@@ -956,7 +966,18 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
         </div>
       )}
       {entry === "boot" && <Boot short={shortBoot} progress={homeNext ? 1 : progress} onDone={bootDone} rooms={rooms} />}
-      {entry === "home" && <HoloHome rooms={rooms} online={online} onEnter={homeEnter} onGone={homeGone} onTour={() => (tourAfterHome.current = true)} />}
+      {entry === "home" && (
+        <HoloHome
+          rooms={rooms}
+          online={online}
+          onEnter={homeEnter}
+          onGone={homeGone}
+          // H-TV: the TV presents the live map (null: an engine without a presenter gets the old monument)
+          tv={ready && engine ? (engine.map.setPresenter && engine.map.aimCamera ? (engine.map as unknown as HomeTvHost) : null) : undefined}
+          onTvLive={setTvLive}
+          onTour={() => (tourAfterHome.current = true)}
+        />
+      )}
       {entry === "howto" && (
         <HowTo
           onEnter={howtoDone}

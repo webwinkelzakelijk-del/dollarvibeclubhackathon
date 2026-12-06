@@ -11,10 +11,10 @@ import gsap from "gsap";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
-import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import type { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import type { Pass } from "three/examples/jsm/postprocessing/Pass.js";
 import { createKineticPass } from "./kinetic";
+import { createGrainOutputPass, GRAIN_AMOUNT, markGlGrain, type GrainOutputPass } from "@/features/holo/grain";
 import type { LiveRoom } from "@/lib/rooms";
 import type { HoloCameraState, HoloMap, HoloMapOptions, P3, Tier } from "@/components/world/holo/contract";
 import { CITY_HEX, CITY_CSS } from "./palette";
@@ -45,6 +45,18 @@ export type HoloMapExtra = Omit<HoloMap, "reveal"> & {
   setPaused: (on: boolean) => void;
   /** RGB kinetic transition pulse (tiers 2+, not with reduced motion): strength 0..1, seconds, radial (+ in / - out) */
   kineticPulse: (strength?: number, duration?: number, radial?: number) => void;
+  /**
+   * H-TV: present the map through a host-drawn frame (the home TV). While set, every frame renders the map exactly as
+   * usual (composer + all passes) into an offscreen target and calls present() instead of drawing to the canvas; the
+   * presenter draws its own scene to the canvas with the same renderer (texture = this frame's final map image, same
+   * size as the canvas, display-space colours). null = back to the canvas (the handover: pixel-identical).
+   * The presenter's owner keeps frames coming with setAnimating(true).
+   */
+  setPresenter: (fn: ((renderer: THREE.WebGLRenderer, tex: THREE.Texture, dt: number, t: number) => void) | null) => void;
+  /** H-TV: film grain in the output pass (tiers 2+); mirrors to <html data-grain="gl"> so the CSS grain steps aside */
+  setGrain: (on: boolean) => void;
+  /** H-TV: aim the camera (no flight, no allocation): eases there, or jumps with instant */
+  aimCamera: (x: number, z: number, dist: number, heading: number, instant?: boolean) => void;
   /** shared map uniforms + GLSL (reveal, vignette, fog) for lane shaders */
   shared: SharedUniforms;
   holoCommonGlsl: string;
@@ -318,6 +330,11 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
   let bloom: UnrealBloomPass | null = null;
   let kineticPass: ShaderPass | null = null;
   const extraPasses: Pass[] = [];
+  // H-TV: film grain merged into the output pass; the home TV presenter
+  let outPass: GrainOutputPass | null = null;
+  let grainOn = false;
+  let presenter: ((r: THREE.WebGLRenderer, tex: THREE.Texture, dt: number, t: number) => void) | null = null;
+  let presentRT: THREE.WebGLRenderTarget | null = null;
   let flyW = 0;
   // RGB kinetic state: velocity-driven strength + GSAP pulses (transitions)
   const kin = { v: 0, pulse: 0, prad: 0, dirX: 1, dirY: 0, radial: 0, px: 0, pz: 0, pl: 0, k: 0 };
@@ -328,7 +345,11 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     composer?.dispose();
     composer = null;
     bloom = null;
-    if (!cfg.bloom) return;
+    outPass = null;
+    if (!cfg.bloom) {
+      markGlGrain(false);
+      return;
+    }
     const rt = new THREE.WebGLRenderTarget(1, 1, {
       type: THREE.HalfFloatType,
       samples: cfg.msaa ? 4 : 0,
@@ -351,7 +372,11 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
       kineticPass.uniforms.uOctaves.value = tier >= 3 ? 2 : 1;
       composer.addPass(kineticPass);
     } else kineticPass = null;
-    composer.addPass(new OutputPass());
+    // H-TV: the output pass carries the film grain (no extra fullscreen draw)
+    outPass = createGrainOutputPass({ frozen: reduced });
+    outPass.setAmount(grainOn ? GRAIN_AMOUNT : 0);
+    composer.addPass(outPass);
+    markGlGrain(grainOn);
     composer.setPixelRatio(renderer.getPixelRatio());
     composer.setSize(W, H);
   };
@@ -696,8 +721,33 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     renderer.info.reset();
     const r0 = performance.now();
     if (stats.frames === 0) performance.mark("holo:first-render-start");
-    if (composer) composer.render(dt);
-    else renderer.render(scene, cam.cam);
+    outPass?.tick(t);
+    if (presenter) {
+      // H-TV: the map renders as always, into a target; the home TV draws it on its screen
+      let tex: THREE.Texture;
+      if (composer) {
+        composer.renderToScreen = false;
+        composer.render(dt);
+        tex = composer.readBuffer.texture;
+      } else {
+        const pr = renderer.getPixelRatio();
+        const tw = Math.max(1, Math.round(W * pr));
+        const th = Math.max(1, Math.round(H * pr));
+        if (!presentRT) {
+          presentRT = new THREE.WebGLRenderTarget(tw, th, { type: THREE.HalfFloatType });
+          // render targets hold linear colour (three encodes only on the canvas): the presenter applies the sRGB transfer
+          presentRT.texture.userData.linear = true;
+        } else if (presentRT.width !== tw || presentRT.height !== th) presentRT.setSize(tw, th);
+        renderer.setRenderTarget(presentRT);
+        renderer.render(scene, cam.cam);
+        renderer.setRenderTarget(null);
+        tex = presentRT.texture;
+      }
+      presenter(renderer, tex, dt, t);
+    } else if (composer) {
+      composer.renderToScreen = true;
+      composer.render(dt);
+    } else renderer.render(scene, cam.cam);
     stats.totalMs += performance.now() - r0;
     if (stats.frames === 0) performance.mark("holo:first-frame");
     stats.frames++;
@@ -1067,6 +1117,36 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
         requestRender();
       }
     },
+    setPresenter: (fn) => {
+      presenter = fn;
+      if (!fn && presentRT) {
+        presentRT.dispose();
+        presentRT = null;
+      }
+      requestRender();
+    },
+    setGrain: (on) => {
+      grainOn = on;
+      outPass?.setAmount(on ? GRAIN_AMOUNT : 0);
+      markGlGrain(on && !!outPass);
+      requestRender();
+    },
+    aimCamera: (x, z, dist, heading, instant) => {
+      cam.cancelFlight();
+      cam.vx = cam.vz = 0;
+      cam.goal.x = x;
+      cam.goal.z = z;
+      cam.goal.dist = dist;
+      cam.goal.heading = heading;
+      if (instant) {
+        cam.cur.x = x;
+        cam.cur.z = z;
+        cam.cur.dist = dist;
+        cam.cur.heading = heading;
+        cam.apply(cam.cam, cam.cur);
+      }
+      requestRender();
+    },
     home: () => void flyTo({ x: home.x, y: 0, z: home.z }, { distance: home.dist, ms: 1200 }),
     minimap,
     setSize,
@@ -1105,6 +1185,8 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
       city?.dispose();
       traffic?.dispose();
       composer?.dispose();
+      presentRT?.dispose();
+      markGlGrain(false);
       renderer.dispose();
     },
     // extras

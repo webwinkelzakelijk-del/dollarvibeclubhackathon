@@ -1,0 +1,44 @@
+/*
+ * H-TV film grain, DOM layer (see ./index.ts). One fixed element over everything: an SVG-turbulence tile (rasterised
+ * once by the browser), overlay-blended so the grain sits in the midtones and fades out in pure blacks / whites,
+ * jumped around in 24 fps steps by a transform-only animation (compositor thread, no paint, no layout).
+ */
+.vt-grain {
+  position: fixed;
+  inset: -160px;
+  z-index: 2147483000;
+  pointer-events: none;
+  opacity: 0.85;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='192' height='192'%3E%3Cfilter id='g' x='0' y='0'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.86' numOctaves='2' stitchTiles='stitch' seed='7'/%3E%3CfeColorMatrix values='0.33 0.33 0.33 0 0 0.33 0.33 0.33 0 0 0.33 0.33 0.33 0 0 0 0 0 0 1'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='2.4' intercept='-0.7'/%3E%3CfeFuncG type='linear' slope='2.4' intercept='-0.7'/%3E%3CfeFuncB type='linear' slope='2.4' intercept='-0.7'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='192' height='192' filter='url(%23g)'/%3E%3C/svg%3E");
+  background-size: 192px 192px;
+  will-change: transform;
+  animation: vt-grain 0.375s steps(1, end) infinite;
+}
+/* 9 random jumps per cycle at 24 fps (0.375 s / 9 = 1/24 s), slight scale jitter = size variation */
+@keyframes vt-grain {
+  0% { transform: translate3d(0, 0, 0); }
+  11.1% { transform: translate3d(-37px, 23px, 0) scale(1.06); }
+  22.2% { transform: translate3d(61px, -71px, 0); }
+  33.3% { transform: translate3d(-89px, -17px, 0) scale(0.96); }
+  44.4% { transform: translate3d(13px, 97px, 0); }
+  55.5% { transform: translate3d(103px, 41px, 0) scale(1.1); }
+  66.6% { transform: translate3d(-53px, -113px, 0); }
+  77.7% { transform: translate3d(79px, -29px, 0) scale(0.94); }
+  88.8% { transform: translate3d(-121px, 67px, 0); }
+}
+html[data-grain="gl"] .vt-grain,
+html[data-holo-tier="0"] .vt-grain,
+html[data-grain="off"] .vt-grain {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vt-grain {
+    animation: none;
+  }
+}
+@media print {
+  .vt-grain {
+    display: none;
+  }
+}
