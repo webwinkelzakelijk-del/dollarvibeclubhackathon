@@ -35,6 +35,9 @@ export type RoomMap = {
     setInputLocked?: (locked: boolean) => void;
   };
   kineticPulse?: (strength?: number, duration?: number, radial?: number) => void;
+  /** for the still city backdrop while settled inside a room (optional: without them the city stays live) */
+  renderer?: THREE.WebGLRenderer;
+  scene?: THREE.Scene;
   timeUniform?: { value: number };
 };
 
@@ -551,6 +554,7 @@ export function withRoom<B extends RoomBlocks>(blocks: B, map: RoomMap, opts: Ro
       finishClose();
     }
     if (geo && dir === 0) setAnim(yaw !== yawTo || pitch !== pitchTo);
+    syncBackdrop();
   });
 
   /* --------------------------------------------------------------- orbit (drag inside a 3D room) */
@@ -586,6 +590,55 @@ export function withRoom<B extends RoomBlocks>(blocks: B, map: RoomMap, opts: Ro
   window.addEventListener("pointermove", onMove);
   window.addEventListener("pointerup", onUp);
   window.addEventListener("pointercancel", onUp);
+
+  /* --------------------------------------------------------------- still city backdrop (perf, settled inside) */
+  // Inside a room the city is veiled and does not move: render it ONCE into a half-res target the veil draws, and
+  // hide the live city until the camera moves again (orbit, closing, resize). Every frame then draws only the
+  // room + one full-screen quad, instead of the whole instanced city.
+  let backRT: THREE.WebGLRenderTarget | null = null;
+  let backKey = "";
+  const hidden: THREE.Object3D[] = [];
+  const v2 = new THREE.Vector2();
+  function showCity() {
+    for (const o of hidden) o.visible = true;
+    hidden.length = 0;
+    veil.material.uniforms.uHasBack.value = 0;
+  }
+  function syncBackdrop() {
+    const renderer = map.renderer;
+    const scene = map.scene;
+    const want = !!(renderer && scene && geo && p >= 1 && dir === 0 && !dragging && yaw === 0 && pitch === 0 && yawTo === 0 && pitchTo === 0);
+    if (!want || !renderer || !scene) {
+      if (hidden.length) showCity();
+      backKey = "";
+      return;
+    }
+    renderer.getDrawingBufferSize(v2);
+    const key = `${v2.x}x${v2.y}:${geo!.slug}`;
+    if (key === backKey && hidden.length) return;
+    // (re)capture with the live city visible and the room layer hidden
+    showCity();
+    const w = Math.max(2, Math.round(v2.x / 2));
+    const h = Math.max(2, Math.round(v2.y / 2));
+    if (!backRT) backRT = new THREE.WebGLRenderTarget(w, h, { depthBuffer: true, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    else if (backRT.width !== w || backRT.height !== h) backRT.setSize(w, h);
+    const prev = renderer.getRenderTarget();
+    root.visible = false;
+    renderer.setRenderTarget(backRT);
+    renderer.clear();
+    renderer.render(scene, map.camera());
+    renderer.setRenderTarget(prev);
+    root.visible = true;
+    for (const o of scene.children) {
+      if (o === root || !o.visible || (o as THREE.Light).isLight) continue;
+      o.visible = false;
+      hidden.push(o);
+    }
+    veil.material.uniforms.uBack.value = backRT.texture;
+    veil.material.uniforms.uHasBack.value = 1;
+    backKey = key;
+    map.requestRender();
+  }
 
   function finishClose() {
     releaseCamera();
@@ -750,6 +803,8 @@ export function withRoom<B extends RoomBlocks>(blocks: B, map: RoomMap, opts: Ro
       return true;
     },
     dispose: () => {
+      showCity();
+      backRT?.dispose();
       offFrame();
       canvas?.removeEventListener("pointerdown", onDown);
       window.removeEventListener("pointermove", onMove);
