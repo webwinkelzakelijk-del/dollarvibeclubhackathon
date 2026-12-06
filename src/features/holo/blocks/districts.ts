@@ -11,8 +11,8 @@ export type DistrictInfo = { category: string; x: number; z: number; count: numb
 const SW = 1024;
 const SH = 256;
 const MAX = 24;
-const RADIUS = 330; // m from the Tribe Center
-const PLATE_W = 190;
+const RADIUS = 340; // m from the Tribe Center (just outside the brand ring)
+const PLATE_W = 150;
 
 const VERT = /* glsl */ `
 attribute vec4 aD; // slot, visible, 0, 0
@@ -41,14 +41,15 @@ void main() {
 }
 `;
 
-export function districtsOf(rooms: { slug: string; x: number; y: number; profile: { category: string } }[], cell: number): DistrictInfo[] {
+/** rooms at their WORLD positions (x, z in metres) */
+export function districtsOf(rooms: { slug: string; x: number; z: number; category: string }[]): DistrictInfo[] {
   const by = new Map<string, DistrictInfo>();
   for (const r of rooms) {
-    const key = r.profile.category.trim() || "Other";
+    const key = r.category.trim() || "Other";
     let d = by.get(key.toLowerCase());
     if (!d) by.set(key.toLowerCase(), (d = { category: key, x: 0, z: 0, count: 0, slugs: [] }));
-    d.x += (r.x - 0.5) * cell;
-    d.z += (r.y - 0.5) * cell;
+    d.x += r.x;
+    d.z += r.z;
     d.count++;
     d.slugs.push(r.slug);
   }
@@ -138,7 +139,7 @@ export function createDistricts(focusDist: THREE.IUniform<number>) {
         while (g.measureText(name).width > SW - 120 && size > 30) g.font = `800 ${(size -= 4)}px ${fam}`;
         g.textAlign = "center";
         g.textBaseline = "middle";
-        g.fillStyle = "rgba(244,241,233,0.62)";
+        g.fillStyle = "rgba(244,241,233,0.42)";
         g.fillText(name, SW / 2, y + SH * 0.44);
         g.font = `600 34px ${fam}`;
         g.fillStyle = "rgba(114,198,189,0.85)";

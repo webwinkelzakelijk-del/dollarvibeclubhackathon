@@ -136,6 +136,10 @@ uniform float uContours;
 uniform float uDetail;
 uniform float uCell;
 uniform float uCoreR;
+// C-5 wet streets hook: a planar reflection (three Reflector style: texture + textureMatrix), 0 = off
+uniform sampler2D uReflectTex;
+uniform mat4 uReflectMatrix;
+uniform float uWet;
 varying vec3 vWorld;
 varying vec2 vLocal;
 varying float vProg;
@@ -207,6 +211,16 @@ void main() {
 
   // light pools from the road network
   col += uGlow * d.b * d.b * 0.03 * uRoadGain;
+
+  // C-5 wet streets: reflection strongest on the roads (baked road glow), with puddle noise and fresnel
+  if (uWet > 0.001) {
+    vec4 ruv = uReflectMatrix * vec4(vWorld, 1.0);
+    vec3 refl = texture2DProj(uReflectTex, ruv).rgb;
+    float roadW = smoothstep(0.05, 0.6, d.b);
+    float puddle = smoothstep(0.45, 0.75, vn(vWorld.xz * 0.045 + 13.0));
+    float fres = pow(1.0 - clamp(normalize(cameraPosition - vWorld).y, 0.0, 1.0), 3.0);
+    col += refl * uWet * (0.15 + 0.85 * fres) * (0.25 * roadW + 0.55 * roadW * puddle + 0.08);
+  }
 
   // water: darker, slow shimmer streaks
   float sh = sin(vWorld.x * 0.045 + vWorld.z * 0.012 + uTime * 0.9 + sin(vWorld.z * 0.02 + uTime * 0.4) * 3.0);

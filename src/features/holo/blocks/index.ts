@@ -29,7 +29,8 @@ import {
 } from "./shaders";
 import { drawSignAtlas, signGrid } from "./signs";
 import { createDistricts, districtsOf } from "./districts";
-import { CELL, CROWN_H, DEFAULT_SPONSORED, HUB_FOOT, HUB_H, HUB_ID, blockHeight, buildingStyle, clamp01, defaultCellToWorld, expoOut, floorBand, floorsFor, seedOf } from "./layout";
+import { createStreams, type StreamKind } from "./streams";
+import { CELL, CROWN_H, DEFAULT_SPONSORED, brandLayout, HUB_FOOT, HUB_H, HUB_ID, blockHeight, buildingStyle, clamp01, defaultCellToWorld, expoOut, floorBand, floorsFor, seedOf } from "./layout";
 
 export type * from "./types";
 export { floorsFor, blockHeight, CELL, HUB_ID } from "./layout";
@@ -53,8 +54,8 @@ const COLORS = {
   activeHi: new THREE.Color("#9FD8D1"),
 };
 /** zoom LOD in metres-per-CSS-px x 1000 at the focus: rooftop signs below SIGN_NEAR, all names up to MID_FAR, premium only beyond */
-const SIGN_NEAR = 500;
-const MID_FAR = 580;
+const SIGN_NEAR = 430;
+const MID_FAR = 1100;
 
 /** silhouette: 0 plain, 1 setback crown, 2 antenna, 3 crown + antenna (sponsors always 3) */
 type Style = 0 | 1 | 2 | 3;
@@ -101,6 +102,8 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
   const time = opts.timeUniform ?? { value: 0 };
   const ownsTime = !opts.timeUniform;
   const gain = { value: gainFor(tier) };
+  /** the map's entry reveal (shared uniform on the layer root); 1 = everything built when there is none */
+  const reveal: { value: number } = (layerRoot.userData?.holoShared as { uReveal?: { value: number } } | undefined)?.uReveal ?? { value: 1 };
   const requestRender = () => opts.requestRender?.();
 
   const root = new THREE.Group();
@@ -127,6 +130,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       uActive: { value: COLORS.active },
       uCutIdx: { value: -1 },
       uCutY: { value: 1e6 },
+      uReveal: reveal,
     },
   });
   const poolMat = new THREE.ShaderMaterial({
@@ -159,6 +163,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       uFocusDist: { value: 1e6 },
       uTime: time,
       uGain: gain,
+      uReveal: reveal,
     },
   });
   // rooftop signs: logo + brand name in Signs gold on a dark plate (one atlas, one instanced mesh)
@@ -182,10 +187,14 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       uFocusDist: labelMat.uniforms.uFocusDist,
       uLift: { value: LIFT * cell },
       uGain: gain,
+      uReveal: reveal,
+      uTime: time,
     },
   });
 
   const districts = createDistricts(labelMat.uniforms.uFocusDist);
+  const streams = createStreams(() => cap, time, gain, reveal);
+  let streamOf = new Map<string, StreamKind>();
   root.add(districts.mesh);
 
   /* ------------------------------------------------------------------ instanced meshes */
@@ -254,7 +263,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     signMesh.geometry.setAttribute("aSign", aSign);
     labelMesh.visible = !!labelTex;
     signMesh.visible = !!signTex;
-    root.add(poolMesh, partMesh, signMesh, labelMesh);
+    root.add(poolMesh, partMesh, signMesh, labelMesh, streams.ensure());
   }
 
   /* ------------------------------------------------------------------ hub rings + beam (one mesh) */
@@ -388,6 +397,10 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     writeMatrix(signMesh, i, b.base.x, b.base.y + b.hover * LIFT * cell, b.base.z, 1, 1, 1);
     const sg = aSign.array as Float32Array;
     sg[o] = i; sg[o + 1] = signW(b); sg[o + 2] = topOf(b) + cell * 0.03; sg[o + 3] = cutHide || focusedSlug === b.slug ? 0 : topBuild * (1 - b.dim * 0.7);
+    // data stream above the sign while the brand is live / has people in it
+    const sk = streamOf.get(b.slug);
+    const kind = !sk || focusedSlug || cutHide || b.dim > 0.5 || topBuild < 0.99 ? 0 : sk === "launch" ? 2 : 1;
+    streams.write(i, kind, b.base.x, b.base.y, b.base.z, topOf(b) + signH(b) + cell * 0.05, b.seed);
   }
   const signW = (b: Block) => Math.max(b.w, b.d) * 1.2;
   const signH = (b: Block) => signW(b) * 0.25 + cell * 0.03;
@@ -451,6 +464,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     aBrand.needsUpdate = true;
     aLab2.needsUpdate = true;
     aSign.needsUpdate = true;
+    streams.flush(count);
     aState.needsUpdate = true;
     aMeta.needsUpdate = true;
     aPool.needsUpdate = true;
@@ -524,8 +538,14 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     const hex = room.profile.brand?.primary;
     return hex && /^#[0-9a-f]{6}$/i.test(hex) ? new THREE.Color(hex) : null;
   }
+  /** C-2: brands stand on the category ring (brandLayout), not on their raw grid cell */
+  let layout = brandLayout(opts.rooms, cell);
+  const posOf = (room: LiveRoom) => {
+    const p = layout.get(room.slug);
+    return p ? { x: p.x, z: p.z } : cellToWorld(room.x, room.y);
+  };
   function makeBlock(room: LiveRoom, idx: number): Block {
-    const c = cellToWorld(room.x, room.y);
+    const c = posOf(room);
     const base = { x: c.x, y: groundY(c.x, c.z), z: c.z };
     const floors = floorsFor(room.netVotes);
     const h = blockHeight(floors, cell);
@@ -537,15 +557,14 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
   }
 
   function update(rooms: LiveRoom[]) {
+    layout = brandLayout(rooms, cell);
     const seen = new Set<string>();
     for (const room of rooms) {
       seen.add(room.slug);
       const b = bySlug.get(room.slug);
       if (b) {
-        if (room.x !== b.room.x || room.y !== b.room.y) {
-          const c = cellToWorld(room.x, room.y);
-          b.base = { x: c.x, y: groundY(c.x, c.z), z: c.z };
-        }
+        const c = posOf(room);
+        if (c.x !== b.base.x || c.z !== b.base.z) b.base = { x: c.x, y: groundY(c.x, c.z), z: c.z };
         b.room = room;
         b.brand = brandColor(room);
         const f = floorsFor(room.netVotes);
@@ -575,7 +594,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     indexGold();
     drawLabels();
     drawSigns();
-    districts.update(districtsOf(blocks.map((b) => b.room), cell));
+    districts.update(districtsOf(blocks.map((b) => ({ slug: b.slug, x: b.base.x, z: b.base.z, category: b.room.profile.category }))));
     writeAll();
     syncFocusUniform();
     requestRender();
@@ -710,6 +729,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
     const phone = vw < 640;
     labelMat.uniforms.uPx.value = phone ? 150 : 180;
     labelMat.uniforms.uViewportH.value = opts.viewport?.().height ?? (typeof window !== "undefined" ? window.innerHeight : 900);
+    streams.setViewportH(labelMat.uniforms.uViewportH.value as number);
   }
 
   /* ------------------------------------------------------------------ picking */
@@ -1230,6 +1250,16 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       flush();
       requestRender();
     },
+    setStreams(list) {
+      const next = new Map<string, StreamKind>();
+      for (const it of list) if (it.kind === "launch" || !next.has(it.slug)) next.set(it.slug, it.kind);
+      const key = (m: Map<string, StreamKind>) => [...m].map(([k, v]) => k + v).sort().join();
+      if (key(next) === key(streamOf)) return;
+      streamOf = next;
+      for (const b of blocks) writeBlock(b);
+      flush();
+      requestRender();
+    },
     flyToBrand(slug) {
       const b = bySlug.get(slug);
       if (!b || !opts.camera3) return Promise.resolve();
@@ -1252,6 +1282,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       labelGeo.dispose();
       signGeo.dispose();
       districts.dispose();
+      streams.dispose();
       signMat.dispose();
       signTex?.dispose();
       signMesh?.geometry.dispose();
