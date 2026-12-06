@@ -132,6 +132,8 @@ export type BlocksHandle = {
   highlight: (slugs: string[] | null) => void;
   /** C-3 room cut: slice away the top `cut` (0..1) of a building (teal line on the cut, its sign + name hidden); null resets */
   setRoomCut: (slug: string | null, cut: number) => void;
+  /** C-2 data streams: light beams with packets rising from these brands (launch = gold, online = teal) */
+  setStreams: (list: { slug: string; kind: "online" | "launch" }[]) => void;
   /** fly the camera to a brand's building (search) without entering it */
   flyToBrand: (slug: string) => Promise<void>;
   dispose: () => void;

@@ -17,6 +17,7 @@ attribute vec4 aMeta;
 attribute vec3 aBrand;     // brand primary colour (accent stripe)
 uniform float uTime;
 uniform float uCutIdx;     // C-3 room cut: instance index (-1 none)
+uniform float uReveal;     // map entry reveal 0..1: brands build last (0.6 .. 0.95, staggered)
 uniform float uLift;
 uniform float uFocus;      // instance index of the room in room view (-1 = none)
 uniform float uCap;
@@ -41,6 +42,10 @@ void main() {
   vNormalW = normalize(mat3(modelMatrix) * normal);
   vViewDir = cameraPosition - wp.xyz;
   vState = aState;
+  // entry reveal: the hub first, then each brand builds with the scan line (stagger by slot)
+  float slot = mod(float(gl_InstanceID), uCap);
+  float st = aMeta.y > 0.5 && aMeta.y < 1.5 ? 0.5 : 0.6 + 0.2 * fract(slot * 0.618);
+  vState.y = min(aState.y, clamp((uReveal - st) / 0.13, 0.0, 1.0));
   vMeta = aMeta;
   vFocus = float(abs(mod(float(gl_InstanceID), uCap) - uFocus) < 0.5);
   vCut = float(abs(mod(float(gl_InstanceID), uCap) - uCutIdx) < 0.5);
@@ -316,10 +321,12 @@ uniform float uSignNear;
 uniform float uMidFar;
 uniform float uFocusDist;
 uniform float uTime;
+uniform float uReveal;
 varying vec2 vUv;
 varying float vA;
 void main() {
   vec4 c = viewMatrix * modelMatrix * vec4(instanceMatrix[3].xyz + vec3(0.0, aLab.w + aLab.y * uLift, 0.0), 1.0);
+  float built = smoothstep(0.85, 1.0, clamp((uReveal - (0.6 + 0.2 * fract(aLab.x * 0.618))) / 0.13, 0.0, 1.0));
   float wpp = -c.z * 2.0 / (projectionMatrix[1][1] * uViewportH);
   float prem = aLab2.x;
   float mid = smoothstep(uSignNear * 0.92, uSignNear * 1.05, uFocusDist) * (1.0 - smoothstep(uMidFar * 0.95, uMidFar * 1.08, uFocusDist));
@@ -332,7 +339,7 @@ void main() {
   float col = mod(aLab.x, 2.0);
   float row = floor(aLab.x / 2.0);
   vUv = vec2((col + uv.x) / 2.0, 1.0 - (row + 1.0 - uv.y) / uRows);
-  vA = max(mid, far * prem) * (1.0 - aLab.z) * step(0.0, -c.z);
+  vA = max(mid, far * prem) * (1.0 - aLab.z) * step(0.0, -c.z) * built;
   gl_Position = projectionMatrix * c;
 }
 `;
@@ -362,10 +369,17 @@ uniform float uCols;
 uniform float uSignNear;
 uniform float uFocusDist;
 uniform float uLift;
+uniform float uReveal;
+uniform float uTime;
 varying vec2 vUv;
 varying float vA;
 void main() {
   vec3 base = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz + vec3(0.0, aSign.z, 0.0);
+  // entry: the gold sign flickers on (neon start) just after its building completes
+  float done = (uReveal - (0.6 + 0.2 * fract(aSign.x * 0.618))) / 0.13;
+  float on = clamp((done - 1.0) * 6.0, 0.0, 1.0);
+  float flick = step(0.45, fract(sin(floor(uTime * 24.0) * 12.9898 + aSign.x * 78.233) * 43758.5453));
+  float lit = on >= 1.0 ? 1.0 : on * flick;
   vec2 f = cameraPosition.xz - base.xz;
   float fl = length(f);
   f = fl > 1e-3 ? f / fl : vec2(0.0, 1.0);
@@ -375,7 +389,7 @@ void main() {
   float col = mod(aSign.x, uCols);
   float row = floor(aSign.x / uCols);
   vUv = vec2((col + uv.x) / uCols, 1.0 - (row + 1.0 - uv.y) / uRows);
-  vA = aSign.w * (1.0 - smoothstep(uSignNear * 0.95, uSignNear * 1.08, uFocusDist));
+  vA = aSign.w * (1.0 - smoothstep(uSignNear * 0.95, uSignNear * 1.08, uFocusDist)) * lit;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }
 `;
