@@ -4,16 +4,44 @@ import { errorResponse, HttpError } from "@/lib/auth";
 import { CORS_HEADERS, getOrigin } from "@/lib/oauth";
 import { PngRejected, validateTransparentPng } from "@/lib/png-validate";
 import { bearerUser, hasBearer, unauthorized } from "./http";
+import { apiToolName, recordStep } from "@/features/agents/server/steps";
 
 /** Run a /api/v1 handler with the Bearer user (API key or OAuth token) and JSON errors. */
 export async function withApiUser(req: Request, fn: (user: User, origin: string) => Promise<Response>): Promise<Response> {
   const user = await bearerUser(req);
   if (!user) return unauthorized(req, hasBearer(req));
+  // F-4: writes are logged to the owner's private live build log (dashboard -> Live build)
+  const tool = req.method !== "GET" && req.method !== "HEAD" && req.method !== "OPTIONS" ? apiToolName(req.method, new URL(req.url).pathname) : null;
+  const bodyP: Promise<Record<string, unknown>> | null =
+    tool && /json/i.test(req.headers.get("content-type") ?? "") && Number(req.headers.get("content-length") ?? 0) < 4_000_000
+      ? req
+          .clone()
+          .json()
+          .then((j) => (j && typeof j === "object" ? (j as Record<string, unknown>) : {}))
+          .catch(() => ({}))
+      : null;
   try {
-    return cors(await fn(user, getOrigin(req)));
+    const res = await fn(user, getOrigin(req));
+    if (tool && tool !== "-") await logApi(user.id, tool, bodyP, res);
+    return cors(res);
   } catch (e) {
+    if (tool && tool !== "-") await recordStep(user.id, "api", tool, (await bodyP) ?? {}, null, false);
     return cors(errorResponse(e));
   }
+}
+
+async function logApi(ownerId: string, tool: string, bodyP: Promise<Record<string, unknown>> | null, res: Response) {
+  let result: Record<string, unknown> | null = null;
+  if (res.ok && /json/i.test(res.headers.get("content-type") ?? "")) {
+    try {
+      const j = await res.clone().json();
+      const vid = j?.versionId ?? j?.draft?.versionId ?? j?.version?.versionId;
+      if (typeof vid === "string") result = { versionId: vid };
+    } catch {
+      /* not json */
+    }
+  }
+  await recordStep(ownerId, "api", tool, (await bodyP) ?? {}, result, res.ok);
 }
 
 export function cors(res: Response): Response {

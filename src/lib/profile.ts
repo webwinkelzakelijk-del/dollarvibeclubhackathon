@@ -118,6 +118,43 @@ export const SpaceSchema = z.object({
 });
 export type Space = z.infer<typeof SpaceSchema>;
 
+/* ---------------- F-4: owner links, opening hours, downloads (all optional, reviewed with the room) ---------------- */
+
+export const LINK_KINDS = ["website", "x", "linkedin", "instagram", "youtube", "tiktok", "github", "discord", "facebook", "threads", "bluesky", "mastodon", "twitch", "spotify", "whatsapp", "telegram", "pinterest", "dribbble", "behance", "substack", "medium", "calendar", "shop", "podcast", "email", "custom"] as const;
+export type LinkKind = (typeof LINK_KINDS)[number];
+
+/** One social profile / website / custom link, shown in order on the profile and as objects in the room. */
+export const LinkSchema = z.object({
+  kind: z.enum(LINK_KINDS).describe("Icon + type: website, x, linkedin, instagram, youtube, tiktok, github, discord, ..., custom"),
+  label: z.string().min(1).max(40).describe("Text on the button, e.g. 'Instagram' or 'Book a table'"),
+  url: z
+    .string()
+    .max(2000)
+    .refine((u) => /^https?:\/\/[^\s]+$/i.test(u.trim()) || /^mailto:[^\s@]+@[^\s@]+\.[^\s@]+$/i.test(u.trim()), "Use an http(s):// link (or mailto: for kind email)"),
+});
+export type ProfileLink = z.infer<typeof LinkSchema>;
+
+const HHMM = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$|^24:00$/, "Use HH:MM (24 h)");
+const DaySlots = z.array(z.object({ open: HHMM, close: HHMM })).max(3).default([]);
+export const DAY_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
+
+/** Weekly opening hours. An empty day = closed. */
+export const HoursSchema = z.object({
+  timezone: z.string().min(1).max(60).regex(/^[A-Za-z_]+(?:\/[A-Za-z0-9_+-]+){0,2}$|^UTC$/, "Use an IANA timezone like Europe/Amsterdam").default("UTC"),
+  days: z.object({ mon: DaySlots, tue: DaySlots, wed: DaySlots, thu: DaySlots, fri: DaySlots, sat: DaySlots, sun: DaySlots }).partial().default({}),
+  note: z.string().max(140).optional().describe("e.g. 'Closed on public holidays' or 'By appointment'"),
+  byAppointment: z.boolean().default(false),
+});
+export type OpeningHours = z.infer<typeof HoursSchema>;
+
+/** A downloadable file (uploaded with upload_file / POST /api/v1/files) offered on the profile and on the room's Downloads shelf. */
+export const DownloadRefSchema = z.object({
+  id: z.string().regex(/^file_[0-9a-z]{16}$/, "A file id from upload_file (file_...)"),
+  title: z.string().min(1).max(60),
+  description: z.string().max(140).optional(),
+});
+export type DownloadRef = z.infer<typeof DownloadRefSchema>;
+
 export const ProfileSchema = z.object({
   name: z.string().min(1).max(60).describe("Business or project name, e.g. 'CoLateral'"),
   tagline: z.string().min(1).max(120).describe("One sentence: what it is"),
@@ -154,6 +191,9 @@ export const ProfileSchema = z.object({
   brand: BrandSchema.optional().describe("Brand kit: the world stays neutral; these colours + logo style the room's sign, glow, plinth edge and profile card"),
   building: BuildingSchema.optional().describe("The brand's building on the city map (exterior). The room art is its interior."),
   space: SpaceSchema.optional().describe("Everything the brand customises in the space it paid for: placed objects, screens, interior hotspots, atmosphere, custom 3D model."),
+  links: z.array(LinkSchema).max(16).optional().describe("Social profiles, websites and custom links in display order (profile + clickable objects in the room)"),
+  hours: HoursSchema.optional().describe("Weekly opening hours"),
+  downloads: z.array(DownloadRefSchema).max(50).optional().describe("Downloadable files (brochure, menu, press kit, price list) shown on the profile and the room's Downloads shelf"),
 });
 export type Profile = z.infer<typeof ProfileSchema>;
 
