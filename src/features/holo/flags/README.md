@@ -14,6 +14,7 @@ const flags = mountFlags(map.layer("flags"), { rooms, tier, map, blocks, billboa
   wind on the normal + drag, gusts, turbulence, structural + shear + bend constraints, column 0 pinned) at a fixed
   30 Hz step with interpolation; positions + normals go to the GPU as one small float texture. Every other flag is a
   vertex-shader wave (amplitude grows from the pole, sag, gusts). Tiers 0-1 and reduced motion: still flags.
+* **Memory**: face atlas cells are 320 x 200, 6 per row (34 brands = 1920 x 1200 + mips, ~12 MB; `stats().texMB`).
 * **Draw calls**: 2 for all flags (instanced cloth + instanced poles, one atlas for every face). Zero per-frame
   allocations; frames come from the map's ambient loop (no own timers while idle).
 * **Never blocks** (Kevin): the pole stands on the back roof corner on the downwind side and the cloth blows sideways
@@ -22,9 +23,10 @@ const flags = mountFlags(map.layer("flags"), { rooms, tier, map, blocks, billboa
   billboard screen or other flag; none free: fade to 25 % (small overlap) or hide. A flag fully BEHIND an opaque sign
   plate is covered by it, not covering it. Hidden in room views and near the camera; never pickable (raycast no-op);
   drawn before signs (renderOrder 3).
-* **Render on demand**: placement re-runs only when the camera pose has really changed and held still ~150 ms
-  (pose watcher on the camera's own frames + settled events; no settle -> render -> settle loop), and asks for a
-  frame only when a placement changed. Tiers 0-1 / reduced motion: no simulation, wind and fades snap (one frame),
+* **Render on demand**: placement runs INSIDE frames the map draws anyway, on a frame where the camera stands still
+  (sub-pixel easing tails count as still) and its pose differs from the last placement (also every ~300 ms during
+  the entry reveal), so it shows in that same frame; a timer is only the fallback for a camera that stopped on its
+  last frame. No timed re-checks, no settle -> render -> settle loop. Tiers 0-1 / reduced motion: no simulation, wind and fades snap (one frame),
   so idle = 0 fps (`node e2e/flag-idle.mjs`). Sign / label LOD thresholds and label width are read live from C-2's
   label material (`holo-blocks:labels` uSignNear / uMidFar / uPx).
 * **Data**: `profile.flag` (`schema.ts`, optional) = `{ color, logo: "brand" | "none" | data URI, text?, backing }`.
