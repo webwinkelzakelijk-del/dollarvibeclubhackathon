@@ -58,6 +58,11 @@ export type HoloMapExtra = Omit<HoloMap, "reveal"> & {
    * three's Reflector builds them (world -> projective uv); strength 0 turns it off. Call requestRender after updates.
    */
   setGroundReflection: (tex: THREE.Texture | null, matrix: THREE.Matrix4 | null, strength: number) => void;
+  /**
+   * Add a full-screen pass at the end of the post chain (before the colour output). Only tiers that already run a
+   * composer (bloom, tiers 2+) draw it; returns a remover. The pass survives tier changes.
+   */
+  addPostPass: (pass: import("three/examples/jsm/postprocessing/Pass.js").Pass) => () => void;
   /** the terrain mesh (e.g. to hide it from a mirror pass) */
   terrain: THREE.Mesh;
   district: District;
@@ -313,6 +318,8 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
   const kineticOn = () => !reduced && tier >= 2;
   let W = Math.max(1, opts.width);
   let H = Math.max(1, opts.height);
+  /** lane post passes (e.g. H-TV film grain), added before the output pass on tiers with a composer */
+  const extraPasses: import("three/examples/jsm/postprocessing/Pass.js").Pass[] = [];
   const setupPost = () => {
     composer?.dispose();
     composer = null;
@@ -335,6 +342,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
       kineticPass.uniforms.uOctaves.value = tier >= 3 ? 2 : 1;
       composer.addPass(kineticPass);
     } else kineticPass = null;
+    for (const p of extraPasses) composer.addPass(p);
     composer.addPass(new OutputPass());
     composer.setPixelRatio(renderer.getPixelRatio());
     composer.setSize(W, H);
@@ -1092,6 +1100,17 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
       requestRender();
       frameHome();
       drawMinimap();
+    },
+    addPostPass: (pass) => {
+      extraPasses.push(pass);
+      setupPost();
+      setSize(W, H);
+      return () => {
+        const i = extraPasses.indexOf(pass);
+        if (i >= 0) extraPasses.splice(i, 1);
+        setupPost();
+        setSize(W, H);
+      };
     },
     setGroundReflection: (tex, matrix, strength) => {
       const u = terrainMat.uniforms;
