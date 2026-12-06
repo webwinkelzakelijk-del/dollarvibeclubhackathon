@@ -10,4 +10,4 @@ export * from "./spec";
 export * from "./catalog";
 export * from "./themes";
 export * from "./presets";
-export { buildBrandSpace, itemMatrix, clampItem, DOOR_W, DOOR_H, type BrandSpace, type BrandSpaceOptions, type SpaceHit } from "./build";
+export { buildBrandSpace, itemMatrix, clampItem, DOOR_W, DOOR_H, type BrandSpace, type BrandSpaceOptions, type SpaceHit, type MediaSlot } from "./build";

@@ -76,7 +76,7 @@ export const THEME_DEFS: Record<ThemeId, ThemeDef> = {
   slate: {
     id: "slate",
     label: "Slate",
-    colours: base({ wall: cs(0.7), floor: cs(0.42), ceiling: cs(0.35), furn: cs(0.32), trim: cs(0.95) }),
+    colours: base({ wall: cs(0.7), floor: cs(0.34), ceiling: cs(0.35), furn: cs(0.32), trim: cs(0.95) }),
     suggest: { walls: "plain", floor: "concrete", ceiling: "plain", lighting: "daylight", strips: "cream" },
   },
   graphite: {
@@ -101,10 +101,10 @@ export const THEME_DEFS: Record<ThemeId, ThemeDef> = {
     id: "cream-gallery",
     label: "Cream gallery",
     colours: base({
-      wall: mixRgb(PAL.shadows, PAL.outline, 0.62),
-      floor: mixRgb(cs(0.6), PAL.outline, 0.25),
-      ceiling: mixRgb(PAL.shadows, PAL.outline, 0.5),
-      trim: mixRgb(PAL.shadows, PAL.outline, 0.85),
+      wall: mixRgb(PAL.shadows, PAL.outline, 0.4),
+      floor: mixRgb(cs(0.42), PAL.outline, 0.06),
+      ceiling: mixRgb(PAL.shadows, PAL.outline, 0.3),
+      trim: mixRgb(PAL.shadows, PAL.outline, 0.6),
       furn: cs(0.35),
       furnLight: mixRgb(PAL.shadows, PAL.outline, 0.7),
     }),
@@ -126,13 +126,13 @@ export const THEME_DEFS: Record<ThemeId, ThemeDef> = {
   concrete: {
     id: "concrete",
     label: "Concrete",
-    colours: base({ wall: cs(0.62), floor: cs(0.5), ceiling: cs(0.45), furn: cs(0.3), wood: mixRgb(cs(0.5), PAL.signs, 0.28) }),
+    colours: base({ wall: cs(0.62), floor: cs(0.38), ceiling: cs(0.45), furn: cs(0.3), wood: mixRgb(cs(0.5), PAL.signs, 0.28) }),
     suggest: { walls: "concrete", floor: "concrete", ceiling: "concrete", lighting: "daylight", strips: "cream" },
   },
   "warm-wood": {
     id: "warm-wood",
     label: "Warm wood",
-    colours: base({ wall: mixRgb(cs(0.5), PAL.signs, 0.16), floor: mixRgb(cs(0.48), PAL.signs, 0.3), ceiling: mixRgb(cs(0.3), PAL.signs, 0.12), wood: mixRgb(cs(0.55), PAL.signs, 0.42), furn: mixRgb(cs(0.5), PAL.signs, 0.18) }),
+    colours: base({ wall: mixRgb(cs(0.5), PAL.signs, 0.16), floor: mixRgb(cs(0.4), PAL.signs, 0.26), ceiling: mixRgb(cs(0.3), PAL.signs, 0.12), wood: mixRgb(cs(0.55), PAL.signs, 0.42), furn: mixRgb(cs(0.5), PAL.signs, 0.18) }),
     suggest: { walls: "wood", floor: "wood", ceiling: "plain", lighting: "warm-lounge", strips: "gold" },
   },
   "neon-arcade": {
@@ -145,11 +145,11 @@ export const THEME_DEFS: Record<ThemeId, ThemeDef> = {
     id: "paper",
     label: "Paper",
     colours: base({
-      wall: mixRgb(PAL.shadows, PAL.outline, 0.78),
-      floor: mixRgb(PAL.shadows, PAL.outline, 0.45),
-      ceiling: mixRgb(PAL.shadows, PAL.outline, 0.7),
-      trim: mixRgb(PAL.shadows, PAL.outline, 0.95),
-      furn: mixRgb(PAL.shadows, PAL.outline, 0.3),
+      wall: mixRgb(PAL.shadows, PAL.outline, 0.48),
+      floor: mixRgb(cs(0.45), PAL.signs, 0.08),
+      ceiling: mixRgb(PAL.shadows, PAL.outline, 0.4),
+      trim: mixRgb(PAL.shadows, PAL.outline, 0.7),
+      furn: mixRgb(PAL.shadows, PAL.outline, 0.2),
       furnDark: cs(0.6),
       wood: mixRgb(mixRgb(PAL.shadows, PAL.outline, 0.5), PAL.signs, 0.3),
     }),
