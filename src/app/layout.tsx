@@ -37,11 +37,17 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   themeColor: "#10151d",
+  colorScheme: "dark",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} ${holoFontVars} h-full antialiased`}>
+    <html
+      lang="en"
+      className={`${geistSans.variable} ${geistMono.variable} ${holoFontVars} h-full antialiased`}
+      // C-6: Canvas before any stylesheet arrives (no white first frame on a cold load)
+      style={{ backgroundColor: "#10151d", colorScheme: "dark" }}
+    >
       <body className="min-h-full bg-[#10151d] text-[#F4F1E9]">{children}</body>
     </html>
   );
