@@ -24,6 +24,8 @@ export type SeasonMap = {
   /** HoloMapExtra extras (optional: the layer degrades without them) */
   shared?: { uFocus?: { value: THREE.Vector3 }; uViewR?: { value: number } };
   district?: District;
+  /** to find C-8's cloud layer ("holo:clouds"): its `uFrost` uniform, when present, follows the season fade */
+  scene?: THREE.Scene;
 };
 export type SeasonBlocks = {
   readonly focused: string | null;
@@ -501,6 +503,16 @@ export function mountSeasonWorld(map: SeasonMap, blocks: SeasonBlocks, opts: { r
   applyTier();
   root.add(tree, lights, snow);
 
+  // ---- frosty clouds: C-8's cloud material exposes uFrost (0..1); looked up once it exists ----
+  let cloudFrost: { value: number } | null = null;
+  const frostUniform = () => {
+    if (cloudFrost) return cloudFrost;
+    const m = map.scene?.getObjectByName("holo:clouds") as THREE.Mesh | undefined;
+    const u = (m?.material as THREE.ShaderMaterial | undefined)?.uniforms?.uFrost as { value: number } | undefined;
+    cloudFrost = u ?? null;
+    return cloudFrost;
+  };
+
   // ---- on / off: one eased fade drives every season uniform ----
   let target = 0;
   let easing = false;
@@ -516,6 +528,8 @@ export function mountSeasonWorld(map: SeasonMap, blocks: SeasonBlocks, opts: { r
     if (Math.abs(target - fade.value) < 0.003) fade.value = target;
     if (Math.abs(sTo - snowFade.value) < 0.003) snowFade.value = sTo;
     seasonUniforms.uSnow.value = fade.value;
+    const frost = frostUniform();
+    if (frost) frost.value = fade.value;
     easing = fade.value !== target || snowFade.value !== sTo;
     if (fade.value === 0 && target === 0) {
       root.visible = false;
@@ -559,6 +573,7 @@ export function mountSeasonWorld(map: SeasonMap, blocks: SeasonBlocks, opts: { r
     dispose() {
       offFrame();
       seasonUniforms.uSnow.value = 0;
+      if (cloudFrost) cloudFrost.value = 0;
       root.remove(tree, lights, snow);
       for (const g of [lightGeo, treeGeo, snowGeo]) g.dispose();
       for (const m of [lightMat, treeMat, snowMat]) m.dispose();
