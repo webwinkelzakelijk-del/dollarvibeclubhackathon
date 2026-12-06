@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { FlagSchema } from "@/features/holo/flags/schema";
+import { BrandSpaceSpecSchema } from "@/features/holo/custom/spec";
 
 /**
  * The public business profile shown when a visitor clicks a room's mainframe.
@@ -116,6 +117,8 @@ export const SpaceSchema = z.object({
     .default({ effect: "none" }),
   /** The brand's own glTF, uploaded + validated by Lane N (asset id), placed via a placement with asset "custom". */
   customModel: z.object({ id: z.string().max(60), scale: z.number().min(0.1).max(3).default(1) }).optional(),
+  /** R-2: the walk-in BRAND SPACE (2.0) customisation: theme, surfaces, lighting, signage, items, media, ambience, door. */
+  room: BrandSpaceSpecSchema.optional().describe("The walk-in 3D brand space (theme, lighting, signage, furniture on the grid, media slots, ambience, door policy). See GET /api/space/room for the catalog."),
 });
 export type Space = z.infer<typeof SpaceSchema>;
 

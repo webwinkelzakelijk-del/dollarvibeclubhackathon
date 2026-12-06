@@ -62,6 +62,7 @@ export function ConsoleNav({
       ],
     },
     ...(flags.space ? [{ href: "/dashboard/space", label: "Space editor", icon: ICON.room }] : []),
+    { href: "/dashboard/space/room", label: "Brand space 3D", icon: ICON.room },
     ...(flags.building ? [{ href: "/dashboard/building", label: "Building", icon: ICON.build }] : []),
     { href: "/dashboard/flag", label: "Flag", icon: ICON.build }, // FLAGS lane: rooftop brand flag
     ...(flags.showcase ? [{ href: "/dashboard/showcase", label: "Showcase", icon: ICON.analytics }] : []),
