@@ -45,9 +45,17 @@ window.dispatchEvent(new CustomEvent("vt:world", { detail: evt }));
 * Two grouped SQL queries over indexed tables, cached 60 s per flag. `?demo=0` (or env `VT_CHARTS_DEMO=0`) leaves out
   the fictional DEMO brands (seeded rooms outside the brief's ten; C-9's `isDemo`) and the synthetic `is_demo` analytics.
 * Room views now record an analytics `enter` hit (feeds the visit boards).
-* Big screens (C-5 billboards / Tribe Center): `subscribeCharts(cb)` from `@/features/discover/client/charts-data`
-  (non-React, refreshes every 60 s while subscribed).
+* Big screens: the Tribe Center landmark screen (C-5 billboards, the "HOT" landmark) cycles one card per board:
+  leader's name big, "#1 MOST VOTES · +3", #2 and #3 below; click = fly to the leader. Same atlas, no extra draw
+  calls; redrawn only when the standings change. API for other screens: `subscribeCharts(cb)` from
+  `@/features/discover/client/charts-data` (non-React, refreshes every 60 s while subscribed).
+
+## #15 Room templates per industry (`client/TemplatePicker.tsx`)
+* Owner console overview: "Furnish your walk-in space in one click": R-2's 8 templates, the one for the brand's
+  category marked SUGGESTED, Apply = `POST /api/space/room {action:"preset"}` (working copy; visitors keep the approved
+  space), then Review in 3D (`/dashboard/space/room`) or Submit for review. Shown only when R-2's editor route exists.
 
 ## Checks
 `BASE_URL=http://localhost:3504 node e2e/discover-shots.mjs` (PART=1,2,4): how-to tour button, tour stops, Open room
 from the card + return, Esc, follow pins, reminder + update toasts, bell badge, charts, phone 390 px.
+`node e2e/templates-shots.mjs` (needs R-2 merged): template section, suggestion, apply, desktop + phone.
