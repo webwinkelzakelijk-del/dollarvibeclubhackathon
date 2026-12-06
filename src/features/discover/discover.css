@@ -52,19 +52,19 @@
 .dsc-chipbtn:focus-visible { color: var(--holo-ice); border-color: rgba(244, 241, 233, 0.38); }
 .dsc-chipbtn.is-on { color: var(--holo-teal); border-color: rgba(114, 198, 189, 0.55); }
 
-/* ---------------------------------------------------------------- dock (right edge, vertically centred) */
+/* ---------------------------------------------------------------- dock (desktop: a row under the top bar's MENU,
+   clear of C-10's day/night column at the right edge and the next-launch chip in the middle) */
 .dsc-dock {
   position: absolute;
   z-index: 6;
-  right: calc(var(--holo-frame-inset, 30px) + 14px + var(--holo-safe-r, 0px));
-  top: 50%;
-  transform: translateY(-50%);
+  right: calc(var(--holo-frame-inset, 30px) + 12px + var(--holo-safe-r, 0px));
+  top: calc(var(--holo-frame-inset, 30px) + 64px + var(--holo-safe-t, 0px));
   display: flex;
-  flex-direction: column;
-  gap: 8px;
+  flex-direction: row;
+  gap: 6px;
   transition: opacity 0.45s var(--holo-ease), transform 0.45s var(--holo-ease), visibility 0.45s;
 }
-.dsc-dock.is-hidden { opacity: 0; visibility: hidden; transform: translate(16px, -50%); pointer-events: none; }
+.dsc-dock.is-hidden { opacity: 0; visibility: hidden; transform: translateY(-10px); pointer-events: none; }
 .dsc-dock-btn {
   position: relative;
   appearance: none;
@@ -73,8 +73,8 @@
   align-items: center;
   justify-content: center;
   gap: 5px;
-  width: 64px;
-  height: 58px;
+  width: 62px;
+  height: 52px;
   border: 0;
   background: rgba(16, 21, 29, 0.78);
   color: var(--holo-ice);
@@ -137,11 +137,10 @@
 .dsc-panel {
   position: absolute;
   z-index: 58;
-  right: calc(var(--holo-frame-inset, 30px) + 92px + var(--holo-safe-r, 0px));
-  top: 50%;
-  transform: translateY(-50%);
+  right: calc(var(--holo-frame-inset, 30px) + 12px + var(--holo-safe-r, 0px));
+  top: calc(var(--holo-frame-inset, 30px) + 126px + var(--holo-safe-t, 0px));
   width: min(360px, calc(100vw - 2 * var(--holo-frame-inset, 30px) - 120px));
-  max-height: min(560px, calc(100dvh - 220px));
+  max-height: min(560px, calc(100dvh - 2 * var(--holo-frame-inset, 30px) - 250px));
   overflow: auto;
   overscroll-behavior: contain;
   padding: 14px 16px 16px;
@@ -305,7 +304,8 @@
 .dsc-tour {
   position: absolute;
   z-index: 9;
-  right: calc(var(--holo-frame-inset, 30px) + 22px + var(--holo-safe-r, 0px));
+  /* left of C-10's day/night column (right edge, vertically centred) */
+  right: calc(var(--holo-frame-inset, 30px) + 96px + var(--holo-safe-r, 0px));
   top: 50%;
   transform: translateY(-50%);
   width: min(380px, calc(100vw - 2 * var(--holo-frame-inset, 30px) - 40px));
@@ -355,8 +355,8 @@
   .dsc-dock {
     top: auto;
     bottom: calc(var(--holo-frame-inset, 12px) + 46px + 150px + var(--holo-safe-b, 0px));
-    transform: none;
     right: calc(var(--holo-frame-inset, 12px) + 8px + var(--holo-safe-r, 0px));
+    flex-direction: column;
     gap: 6px;
   }
   .dsc-dock.is-hidden { transform: translateX(16px); }

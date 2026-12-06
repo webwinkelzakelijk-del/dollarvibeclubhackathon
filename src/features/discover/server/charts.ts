@@ -1,6 +1,7 @@
 import "server-only";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/db";
+import { bus, type WorldEvent } from "@/lib/events";
 import { listLiveRooms, type LiveRoom } from "@/lib/rooms";
 import { BRIEF_SLUGS } from "../brands";
 import { CHARTS_TTL_MS, type ChartBoard, type ChartRow, type ChartsDTO } from "../types";
@@ -35,6 +36,14 @@ export function isDemoRoom(r: Pick<LiveRoom, "slug" | "isSeed"> & { isDemo?: boo
 
 const g = globalThis as unknown as { __vtCharts?: Map<string, { at: number; p: Promise<ChartsDTO> }> };
 const cache = (g.__vtCharts ??= new Map());
+// standings change with votes and new rooms: drop the cache on those (every instance relays all events to its bus)
+const gb = globalThis as unknown as { __vtChartsBus?: boolean };
+if (!gb.__vtChartsBus) {
+  gb.__vtChartsBus = true;
+  bus.on("event", (e: WorldEvent) => {
+    if (e.type === "room.voted" || e.type === "room.placed" || e.type === "world.refresh") cache.clear();
+  });
+}
 
 export function chartsDemoDefault(): boolean {
   return process.env.VT_CHARTS_DEMO !== "0";

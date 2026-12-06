@@ -44,18 +44,19 @@ async function waitMap(page) {
 if (PARTS.has("1")) {
   const { ctx, page } = await ctxFor({ width: 1440, height: 900 }, false);
   await page.goto(`${BASE}/?boot=1`, { waitUntil: "domcontentloaded" });
-  // skip the CRT boot as a visitor would (any key), then the how-to shows the tour button
-  for (let i = 0; i < 80 && !(await page.$(".holo-howto")); i++) {
-    if (i % 6 === 5 && !(await page.$(".holo-howto"))) await page.keyboard.press("Enter").catch(() => {});
-    await sleep(500);
+  // first visit: CRT boot (Enter skips) -> C-6 home screen "Take the tour · Start here" (older builds: the how-to)
+  let tourBtn = null;
+  for (let i = 0; i < 90 && !tourBtn; i++) {
+    tourBtn = await page.$(".vt-home-tour, .holo-howto-tour");
+    if (!tourBtn && i % 6 === 5) await page.keyboard.press("Enter").catch(() => {});
+    if (!tourBtn) await sleep(500);
   }
-  const tourBtn = await page.waitForSelector(".holo-howto-tour", { timeout: 30_000 }).catch(() => null);
-  ok("how-to shows Take the tour", !!tourBtn);
-  await sleep(900);
-  await page.screenshot({ path: path.join(OUT, "1-howto-start-here.png") });
+  ok("home screen shows Take the tour", !!tourBtn);
+  await sleep(1500);
+  await page.screenshot({ path: path.join(OUT, "1-home-start-here.png") });
   if (tourBtn) await tourBtn.click();
-  const card = await page.waitForSelector(".dsc-tour", { timeout: 30_000 }).catch(() => null);
-  ok("tour starts from the how-to", !!card);
+  const card = await page.waitForSelector(".dsc-tour", { timeout: 45_000 }).catch(() => null);
+  ok("tour starts from the home screen", !!card);
   await sleep(2200);
   await page.screenshot({ path: path.join(OUT, "2-tour-hub.png") });
   await page.click(".dsc-tour-actions button:has-text('Start')");
