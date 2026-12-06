@@ -22,7 +22,7 @@ export type SeasonMap = {
   onFrame: (cb: (dt: number, t: number) => void) => () => void;
   timeUniform: { value: number };
   /** HoloMapExtra extras (optional: the layer degrades without them) */
-  shared?: { uFocus?: { value: THREE.Vector3 }; uViewR?: { value: number } };
+  shared?: { uFocus?: { value: THREE.Vector3 }; uViewR?: { value: number }; uDayLight?: { value: THREE.Vector4 } };
   district?: District;
   /** to find C-8's cloud layer ("holo:clouds"): its `uFrost` uniform, when present, follows the season fade */
   scene?: THREE.Scene;
@@ -519,6 +519,9 @@ export function mountSeasonWorld(map: SeasonMap, blocks: SeasonBlocks, opts: { r
   const offFrame = map.onFrame((dt) => {
     const h = map.renderer.domElement.height;
     if (h && h !== pxH.value) pxH.value = h;
+    // C-10 day/night (when present): snow reads brighter by day
+    const day = map.shared?.uDayLight?.value.x ?? 0;
+    if (seasonUniforms.uSnowDay.value !== day) seasonUniforms.uSnowDay.value = day;
     const inRoom = blocks.focused ? 1 : 0;
     const sTo = target * (1 - inRoom);
     if (!easing && fade.value === target && snowFade.value === sTo) return;
