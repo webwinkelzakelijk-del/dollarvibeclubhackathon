@@ -865,6 +865,11 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
   let revealTween: gsap.core.Timeline | null = null;
   /** entry tile assembly. instant (= fromHome): keep the camera at home and only bring the tiles up (CRT match-cut, ~0.5 s) */
   const reveal = (o: { instant?: boolean; fromHome?: boolean; ms?: number } = {}) => {
+    // a deep link (/p/<slug>) starts fully built at the room: never collapse the city / zoom out after that
+    if (opts.startAt && shared.uReveal.value >= 1) {
+      performance.mark("holo:revealed");
+      return Promise.resolve();
+    }
     revealTween?.kill();
     if ((o.instant || o.fromHome) && !reduced) {
       revealing = true;
