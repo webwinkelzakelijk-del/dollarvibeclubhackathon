@@ -37,6 +37,24 @@ async function run(name, viewport, phone) {
     await page.waitForTimeout(wait);
   };
   const frames = [];
+  // full-rate fps while forcing a draw every frame (clouds drawn at the far view, hidden at home)
+  const fps = () =>
+    page.evaluate(async () => {
+      const rr = window.__vt3d.ctx.requestRender;
+      let n = 0;
+      const t0 = performance.now();
+      await new Promise((res) => {
+        const f = () => {
+          rr();
+          n++;
+          if (performance.now() - t0 < 2500) requestAnimationFrame(f);
+          else res();
+        };
+        requestAnimationFrame(f);
+      });
+      return Math.round((n / ((performance.now() - t0) / 1000)) * 10) / 10;
+    });
+  const fpsReport = {};
   const shot = async (tag) => {
     const p = await probe();
     const file = path.join(OUT, `${name}-${String(frames.length).padStart(2, "0")}-${tag}-y${p.camY}.png`);
@@ -44,8 +62,10 @@ async function run(name, viewport, phone) {
     frames.push({ file, ...p, tag });
   };
   await shot("home");
+  fpsReport.home = await fps();
   await wheel(400, 14, 2600);
   await shot("far");
+  fpsReport.far = await fps();
   // zoom in step by step through the layer
   for (let i = 0; i < 18; i++) {
     // mid-motion frame (the camera eases toward the wheel goal), then the settled one
@@ -56,7 +76,7 @@ async function run(name, viewport, phone) {
     await shot("in");
     if (p.camY < 900) break;
   }
-  report[name] = frames.map(({ file, ...r }) => ({ file: path.basename(file), ...r }));
+  report[name] = { fps: fpsReport, frames: frames.map(({ file, ...r }) => ({ file: path.basename(file), ...r })) };
   // strip: far, two frames inside the layer (or the closest to it), the first clear frame below
   const zoom = frames.filter((f) => f.tag !== "home");
   const above = zoom.filter((f) => f.camY > 2300);

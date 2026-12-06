@@ -33,6 +33,8 @@ const MIST_ABOVE = 380;
 /** world metres per noise tile */
 const TILE_M = 2400;
 const STEPS = [0, 0, 10, 16, 24];
+/** light-march steps on the volumetric path (tiers 3-4) */
+const LIGHT_STEPS = [0, 0, 0, 2, 3];
 /** coverage threshold (lower = more cloud) */
 const COVER = 0.4;
 
@@ -70,15 +72,19 @@ export function mountClouds(scene: THREE.Scene, o: CloudsOptions): CloudsHandle 
   const base = o.base ?? CLOUD_BASE;
   const top = o.top ?? CLOUD_TOP;
 
-  const tex = new THREE.DataTexture(bakeCloudNoise(NOISE_N), NOISE_N, NOISE_N, THREE.RGBAFormat);
-  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.magFilter = THREE.LinearFilter;
-  tex.minFilter = THREE.LinearMipmapLinearFilter;
-  tex.generateMipmaps = true;
-  tex.colorSpace = THREE.NoColorSpace;
-  tex.needsUpdate = true;
-
-  shared.uCloudTex.value = tex;
+  // the noise is baked on first use (tiers 0-1 never pay for it)
+  let tex: THREE.DataTexture | null = null;
+  const ensureTex = () => {
+    if (tex) return;
+    tex = new THREE.DataTexture(bakeCloudNoise(NOISE_N), NOISE_N, NOISE_N, THREE.RGBAFormat);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.magFilter = THREE.LinearFilter;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.generateMipmaps = true;
+    tex.colorSpace = THREE.NoColorSpace;
+    tex.needsUpdate = true;
+    shared.uCloudTex.value = tex;
+  };
   // gentle wind from the north-west; field B a little faster and veered -> the shapes slowly morph
   shared.uCloudWind.value.set(9, 5, 12.5, 2.5);
   shared.uCloudBox.value.set(base, top, o.bounds, 0.0);
@@ -87,8 +93,16 @@ export function mountClouds(scene: THREE.Scene, o: CloudsOptions): CloudsHandle 
   const mid = new THREE.Color(CITY_HEX.shadows).multiplyScalar(1.05);
   const rim = new THREE.Color(CITY_HEX.outline).multiplyScalar(0.2);
   const under = new THREE.Color(CITY_HEX.active).multiplyScalar(0.05);
+  // tier 3-4: the upper-left light (Outline, dimmed: lit tops stay well below the bloom blow-out)
+  const sun = new THREE.Color(CITY_HEX.shadows).multiplyScalar(0.5).add(new THREE.Color(CITY_HEX.outline).multiplyScalar(0.035));
   const look = new THREE.Vector4(0.005, 70, 1, 0);
 
+  const defs = () => ({
+    CLOUD_STEPS: STEPS[Math.max(2, tier)],
+    CLOUD_DETAIL: tier >= 3 ? 1 : 0,
+    CLOUD_HQ: tier >= 3 ? 1 : 0,
+    CLOUD_LIGHT_STEPS: Math.max(1, LIGHT_STEPS[tier] ?? 0),
+  });
   const mat = new THREE.ShaderMaterial({
     uniforms: {
       ...(shared as unknown as Record<string, THREE.IUniform>),
@@ -96,9 +110,10 @@ export function mountClouds(scene: THREE.Scene, o: CloudsOptions): CloudsHandle 
       uMid: { value: mid },
       uRim: { value: rim },
       uUnder: { value: under },
+      uSun: { value: sun },
       uCloudLook: { value: look },
     },
-    defines: { CLOUD_STEPS: STEPS[Math.max(2, tier)], CLOUD_DETAIL: tier >= 3 ? 1 : 0 },
+    defines: defs(),
     vertexShader: CLOUD_VERT,
     fragmentShader: cloudFrag(HOLO_COMMON),
     transparent: true,
@@ -125,11 +140,10 @@ export function mountClouds(scene: THREE.Scene, o: CloudsOptions): CloudsHandle 
   const state = { camY: 0, inside: 0, visible: false };
   const applyTier = () => {
     const on = tier >= 2;
-    const steps = STEPS[Math.max(2, tier)];
-    const detail = tier >= 3 ? 1 : 0;
-    if (mat.defines.CLOUD_STEPS !== steps || mat.defines.CLOUD_DETAIL !== detail) {
-      mat.defines.CLOUD_STEPS = steps;
-      mat.defines.CLOUD_DETAIL = detail;
+    if (on) ensureTex();
+    const d = defs();
+    if ((Object.keys(d) as (keyof typeof d)[]).some((k) => mat.defines[k] !== d[k])) {
+      Object.assign(mat.defines, d);
       mat.needsUpdate = true;
     }
     // ground shadows: x 1/tile, y threshold, z strength, w mid altitude
@@ -179,7 +193,7 @@ export function mountClouds(scene: THREE.Scene, o: CloudsOptions): CloudsHandle 
       scene.remove(mesh);
       geo.dispose();
       mat.dispose();
-      tex.dispose();
+      tex?.dispose();
       shared.uCloudTex.value = null;
       shared.uCloud.value.z = 0;
     },
