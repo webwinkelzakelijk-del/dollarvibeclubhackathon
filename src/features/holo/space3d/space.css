@@ -340,3 +340,11 @@ html[data-holo-space] .lv-roomdoor {
     animation: none;
   }
 }
+
+/* integration: inside the space R-3's live bar sits top-left and its call dock bottom-centre; the site logo and the
+   map's 'Open room list' step aside there (they are map controls) */
+html[data-holo-space="inside"] .holo-topbar-logo,
+html[data-holo-space="inside"] .holo-bottombar-center {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}

@@ -838,7 +838,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
     cam.cancelFlight();
     cam.vx = cam.vz = 0;
     const from = cam.goal.dist;
-    const f = Math.exp(-Math.max(-0.7, Math.min(0.7, dy * 0.0016)));
+    const f = Math.exp(-Math.max(-0.35, Math.min(0.35, dy * 0.0009)));
     const to = Math.min(MAX_DIST, Math.max(home.dist, from * f));
     const lf = Math.log(from);
     const lh = Math.log(home.dist);
