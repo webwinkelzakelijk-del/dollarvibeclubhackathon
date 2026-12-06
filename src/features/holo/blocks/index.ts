@@ -108,6 +108,8 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
   const time = opts.timeUniform ?? { value: 0 };
   const ownsTime = !opts.timeUniform;
   const gain = { value: gainFor(tier) };
+  /** waving names (Kevin): off with reduced motion */
+  const wave = { value: typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? 0 : 1 };
   /** the map's entry reveal (shared uniform on the layer root); 1 = everything built when there is none */
   const reveal: { value: number } = (layerRoot.userData?.holoShared as { uReveal?: { value: number } } | undefined)?.uReveal ?? { value: 1 };
   const requestRender = () => opts.requestRender?.();
@@ -183,6 +185,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       uGain: gain,
       uReveal: reveal,
       uDayLight: dn.uDayLight ?? { value: new THREE.Vector4(0, 0, 1, 1) },
+      uWave: wave,
     },
   });
   // rooftop signs: logo + brand name in Signs gold on a dark plate (one atlas, one instanced mesh)
@@ -208,6 +211,7 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
       uGain: gain,
       uReveal: reveal,
       uTime: time,
+      uWave: wave,
     },
   });
 

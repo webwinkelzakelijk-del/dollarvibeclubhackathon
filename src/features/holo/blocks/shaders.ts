@@ -365,8 +365,14 @@ uniform float uFocusDist;
 uniform float uTime;
 uniform float uReveal;
 varying vec2 vUv;
+varying vec2 vLoc;
 varying float vA;
+varying float vHov;
+varying float vPh;
 void main() {
+  vLoc = uv;
+  vHov = aLab.y;
+  vPh = fract(aLab.x * 0.6180339) * 6.2831853;
   vec4 c = viewMatrix * modelMatrix * vec4(instanceMatrix[3].xyz + vec3(0.0, aLab.w + aLab.y * uLift, 0.0), 1.0);
   float built = smoothstep(0.85, 1.0, clamp((uReveal - (0.6 + 0.2 * fract(aLab.x * 0.618))) / 0.13, 0.0, 1.0));
   float wpp = -c.z * 2.0 / (projectionMatrix[1][1] * uViewportH);
@@ -391,11 +397,21 @@ uniform sampler2D uMap;
 uniform float uGain;
 uniform float uTime;
 uniform vec4 uDayLight; // C-10: x = day -> the cream / gold names turn into dark ink on the pale city
+uniform float uRows;
+uniform float uWave;       // 0 = off (reduced motion)
 varying vec2 vUv;
+varying vec2 vLoc;
 varying float vA;
+varying float vHov;
+varying float vPh;
 void main() {
   if (vA < 0.01) discard;
-  vec4 t = texture2D(uMap, vUv);
+  // a slow wave travelling through the letters (~0.3 Hz, ~1.5 px; stronger on hover): each column of the name
+  // samples a little higher / lower, so the glyphs ride the wave with a slight tilt
+  float amp = uWave * (0.055 + 0.08 * vHov);
+  float w = sin(vLoc.x * 9.0 - uTime * 1.9 + vPh);
+  vec2 uv = vUv + vec2(0.0, amp * w / uRows);
+  vec4 t = texture2D(uMap, uv);
   float a = t.a * vA;
   if (a < 0.01) discard;
   vec3 c = t.rgb * (0.8 + 0.2 * uGain);
@@ -416,8 +432,12 @@ uniform float uLift;
 uniform float uReveal;
 uniform float uTime;
 varying vec2 vUv;
+varying vec2 vLoc;
 varying float vA;
+varying float vPh;
 void main() {
+  vLoc = uv;
+  vPh = fract(aSign.x * 0.6180339) * 6.2831853;
   vec3 base = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz + vec3(0.0, aSign.z, 0.0);
   // entry: the gold sign flickers on (neon start) just after its building completes
   float done = (uReveal - (0.6 + 0.2 * fract(aSign.x * 0.618))) / 0.13;
@@ -441,11 +461,20 @@ void main() {
 export const SIGN_FRAG = /* glsl */ `
 uniform sampler2D uMap;
 uniform float uGain;
+uniform float uTime;
+uniform float uRows;
+uniform float uWave;
 varying vec2 vUv;
+varying vec2 vLoc;
 varying float vA;
+varying float vPh;
 void main() {
   if (vA < 0.01) discard;
-  vec4 t = texture2D(uMap, vUv);
+  // the name on the plate waves gently (the plate frame stays put: only the text band, away from the border)
+  float band = smoothstep(0.12, 0.2, vLoc.y) * (1.0 - smoothstep(0.8, 0.88, vLoc.y)) * smoothstep(0.04, 0.1, vLoc.x) * (1.0 - smoothstep(0.9, 0.96, vLoc.x));
+  float w = sin(vLoc.x * 7.0 - uTime * 1.9 + vPh);
+  vec2 uv = vUv + vec2(0.0, uWave * 0.02 * w * band / uRows);
+  vec4 t = texture2D(uMap, uv);
   float a = t.a * vA;
   if (a < 0.02) discard;
   gl_FragColor = vec4(t.rgb * (0.78 + 0.22 * uGain), a);

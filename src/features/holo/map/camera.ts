@@ -359,7 +359,7 @@ export class HoloCamera {
     // C-2 hover parallax: the camera floats around its target after the pointer (+-4 deg yaw, +-2.5 deg pitch,
     // a tiny lateral drift); full at home / far zoom, ~15 % up close, 0 while dragging / flying / in a room view
     const p = this.par;
-    const amp = !p.on || this.dragging || this.flying || this.locked ? 0 : 0.15 + 0.85 * sstep(Math.log(170), Math.log(420), Math.log(this.cur.dist));
+    const amp = !p.on || this.dragging || this.flying || this.locked ? 0 : 0.15 + 0.85 * sstep(Math.log(450), Math.log(1100), Math.log(this.cur.dist));
     const kp = 1 - Math.exp(-(amp > 0 ? 3.2 : 6) * dt);
     const px = p.x + (p.tx * amp - p.x) * kp;
     const py = p.y + (p.ty * amp - p.y) * kp;
