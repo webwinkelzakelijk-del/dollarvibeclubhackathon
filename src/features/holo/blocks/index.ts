@@ -1410,8 +1410,20 @@ export function mountBlocks(layerRoot: THREE.Object3D, opts: BlocksOptions): Blo
   let signKey = "";
   let logoTimer = 0;
   const logos = new Map<string, HTMLImageElement | null>();
+  // the sign atlas (big canvas + upload) is only needed when zoomed in: never on the first frame's critical path
+  let signsReady = false;
+  if (typeof window !== "undefined") {
+    const ric = (window as unknown as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+    const go = () => {
+      signsReady = true;
+      drawSigns();
+      requestRender();
+    };
+    if (ric) ric(go, { timeout: 1500 });
+    else setTimeout(go, 400);
+  }
   function drawSigns() {
-    if (!signCanvas || !signTex) return;
+    if (!signCanvas || !signTex || !signsReady) return;
     const key = cap + "|" + blocks.map((b) => `${b.idx}:${b.room.profile.name}:${b.gold}:${logos.get(b.slug) ? 1 : 0}`).join(",");
     if (key === signKey) return;
     signKey = key;
