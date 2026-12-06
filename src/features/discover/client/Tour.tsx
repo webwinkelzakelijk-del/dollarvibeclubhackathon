@@ -139,7 +139,6 @@ export function Tour({ host, nonce, onEnd }: { host: DiscoverHost; nonce: number
             const cur = m.camera3.getState() as { heading?: number } | null;
             const hd = ((typeof cur?.heading === "number" ? cur.heading : 0) * Math.PI) / 180;
             const cam = m.camera() as { fov?: number };
-            const vw = window.innerWidth;
             const vh = window.innerHeight;
             const wpp = (2 * dist * Math.tan((((cam.fov ?? 40) * Math.PI) / 180) / 2)) / Math.max(1, vh);
             const sx = phone ? 0 : Math.min(230, (cardRef.current?.offsetWidth ?? 380) / 2 + 20) * wpp;
