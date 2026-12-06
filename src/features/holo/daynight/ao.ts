@@ -44,16 +44,22 @@ export function createGroundAO(scene: THREE.Scene, half: number): GroundAO {
     return `${f ? f.uuid : "-"}:${fc}:${b ? `${b.uuid}:${b.instanceMatrix.version}:${b.count}` : "-"}`;
   };
 
+  /** the footprints are drawn sharp into a scratch canvas, then blurred ONCE onto the AO map per pass (a filter per
+   *  rect would mean thousands of blurs: seconds of main-thread work) */
+  const scratch = canvas ? document.createElement("canvas") : null;
+  if (scratch) scratch.width = scratch.height = SIZE;
+  const sctx = scratch?.getContext("2d") ?? null;
   const rect = (x: number, z: number, rot: number, w: number, d: number, a: number) => {
-    if (!ctx) return;
-    ctx.save();
-    ctx.translate(toPx(x), toPx(z));
-    ctx.rotate(rot);
-    ctx.globalAlpha = a;
+    if (!sctx) return;
+    const cx = toPx(x);
+    const cz = toPx(z);
+    const c = Math.cos(rot);
+    const sn = Math.sin(rot);
+    sctx.setTransform(c, sn, -sn, c, cx, cz);
+    sctx.globalAlpha = a;
     const pw = w * k;
     const pd = d * k;
-    ctx.fillRect(-pw / 2, -pd / 2, pw, pd);
-    ctx.restore();
+    sctx.fillRect(-pw / 2, -pd / 2, pw, pd);
   };
 
   return {
@@ -69,7 +75,11 @@ export function createGroundAO(scene: THREE.Scene, half: number): GroundAO {
       ctx.fillStyle = "#fff";
       // a soft halo first (wide, faint), then the contact shadow (tight, darker)
       const pass = (grow: number, blur: number, alpha: number) => {
-        ctx.filter = `blur(${blur}px)`;
+        if (!sctx || !scratch) return;
+        sctx.setTransform(1, 0, 0, 1, 0, 0);
+        sctx.globalAlpha = 1;
+        sctx.clearRect(0, 0, SIZE, SIZE);
+        sctx.fillStyle = "#fff";
         const f = fillers();
         const g = f?.geometry as THREE.InstancedBufferGeometry | undefined;
         const aA = g?.getAttribute("aA") as THREE.InstancedBufferAttribute | undefined;
@@ -94,6 +104,14 @@ export function createGroundAO(scene: THREE.Scene, half: number): GroundAO {
             rect(p.x, p.z, 0, s.x + grow * 1.5, s.z + grow * 1.5, alpha);
           }
         }
+        sctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = "lighter";
+        ctx.filter = `blur(${blur}px)`;
+        ctx.drawImage(scratch, 0, 0);
+        ctx.filter = "none";
+        ctx.globalCompositeOperation = "source-over";
       };
       pass(10, 6, 0.32);
       pass(2, 2, 0.6);

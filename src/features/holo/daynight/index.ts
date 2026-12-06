@@ -10,7 +10,7 @@
  * TWO LOOKS, ONE SWEEP: the night share p (0 maquette .. 1 neon) moves ONE world-space terminator across the slab
  * (shared uniform uTerm, daynight/glsl.ts): behind it the city flips building by building (windows switch on with
  * a stagger, traffic starts glowing, billboards power up, labels invert); reversed at dawn. DAY / NIGHT taps play
- * the sweep in ~3 s; AUTO follows the visitor's clock (the dusk sweep then takes an hour of real time); the
+ * the sweep in ~3 s; NIGHT is the default; AUTO follows the visitor's clock (the dusk sweep then takes an hour of real time); the
  * scrubber drags it through 24 h.
  * TIME OF DAY = only the sun's shadow (direction + length) and the light colour; no sun object. The shadow map is
  * rendered on demand (sun turned > 2 deg, casters changed), tiers 2+; tiers 0-1 keep the baked ground AO only.
@@ -45,7 +45,7 @@ export type DayNightMap = {
 export type DayNightOptions = {
   tier: Tier;
   reducedMotion?: boolean;
-  /** start mode (else ?time=, then the stored choice, then AUTO) */
+  /** start mode (else ?time=, then the stored choice, then NIGHT) */
   mode?: DayMode;
 };
 
@@ -125,8 +125,8 @@ function readStart(o: DayNightOptions): { mode: DayMode; cycle: boolean; hour: n
     const s = JSON.parse(window.localStorage.getItem(KEY) || "null") as { mode?: DayMode } | null;
     if (s && isMode(s.mode)) return { mode: s.mode, cycle: false, hour: null };
   } catch {}
-  // default: follow the visitor's clock
-  return { mode: "auto", cycle: false, hour: null };
+  // default: NIGHT (the signature neon look); AUTO follows the visitor's clock only when chosen
+  return { mode: "night", cycle: false, hour: null };
 }
 
 export function mountDayNight(map: DayNightMap, o: DayNightOptions): DayNightHandle {
