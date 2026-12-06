@@ -8,6 +8,7 @@ import { fitToLimits, PRESETS, presetById } from "@/features/space/presets";
 import { getWorking, LimitError, mutateWorking, readKitManifest, saveSpaceDraft, spaceContext, statusOf } from "@/features/space/server/space";
 import { uploadMedia } from "@/features/space/server/media";
 import { MEDIA_LIMITS } from "@/features/space/limits";
+import { ROOM_TOOLS } from "@/features/holo/custom/mcp";
 
 /**
  * MCP tools contributed by: Lane N - space editor. Owner-only (the authenticated user's own room),
@@ -256,7 +257,7 @@ const raw: McpToolExtension[] = [
  * The MCP server's generic hints for 400/402 talk about SVG rules and the $10 listing; space
  * validation and plan-limit errors carry their own guidance, so they are re-raised as 422.
  */
-export const tools: McpToolExtension[] = raw.map((t) => ({
+export const tools: McpToolExtension[] = [...raw, ...ROOM_TOOLS].map((t) => ({
   ...t,
   handler: async (ctx, args) => {
     try {
