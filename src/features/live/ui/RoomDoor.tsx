@@ -11,7 +11,7 @@ import { LiveDoor, BellIcon } from "./LiveDoor";
 import "./live.css";
 
 /** `placement="top"`: phones put the chip/panel under the header (hosts whose room bar sits low, e.g. the 2D FlatWorld). */
-export function RoomDoor({ slug, onEnter, placement = "bottom" }: { slug: string; onEnter?: (slug: string) => void; placement?: "bottom" | "top" }) {
+export function RoomDoor({ slug, onEnter, placement = "bottom", hideStep = false }: { slug: string; onEnter?: (slug: string) => void; placement?: "bottom" | "top"; hideStep?: boolean }) {
   const [narrow, setNarrow] = useState(false);
   const [openFor, setOpenFor] = useState<string | null>(null);
   const open = openFor === slug;
@@ -41,7 +41,7 @@ export function RoomDoor({ slug, onEnter, placement = "bottom" }: { slug: string
               </button>
             )}
           </div>
-          <LiveDoor slug={slug} onEnter={enter} />
+          <LiveDoor slug={slug} onEnter={enter} hideStep={hideStep} />
         </>
       )}
     </div>

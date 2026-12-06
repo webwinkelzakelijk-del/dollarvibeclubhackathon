@@ -987,7 +987,12 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
 
       {roomViewRoom && entry === "map" && !profileRoom && (
         <Suspense fallback={null}>
-          <RoomDoor slug={roomViewRoom.slug} onEnter={(s) => void (engine?.blocks as unknown as SpaceApi | undefined)?.enterSpace(s)} />
+          <RoomDoor
+            slug={roomViewRoom.slug}
+            onEnter={(s) => void (engine?.blocks as unknown as SpaceApi | undefined)?.enterSpace(s)}
+            // R-1's gold STEP INSIDE is the one entry; R-3's panel keeps the ring / host switch only
+            hideStep={typeof (engine?.blocks as unknown as Partial<SpaceApi> | undefined)?.enterSpace === "function"}
+          />
         </Suspense>
       )}
 
