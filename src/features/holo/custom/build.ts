@@ -60,6 +60,12 @@ export type BrandSpace = {
   /** the doorway on the entrance wall (z = d/2), local units */
   door: { x: number; w: number; h: number; z: number };
   setCeiling(visible: boolean): void;
+  /**
+   * Cutaway for an orbiting third-person camera: (dirX, dirZ) = normalised horizontal view direction (camera ->
+   * target, in the group's local frame). Walls whose inward normal points along it (smoothstep 0.2..0.55) fold down
+   * to a 0.35 skirting, with their trim, strips, door frame, signs and wall-mounted items. One uniform write.
+   */
+  setCutaway(dirX: number, dirZ: number, on?: boolean | number): void;
   drawCalls(): number;
   dispose(): void;
 };
@@ -217,7 +223,14 @@ function shellGeometry(dims: { w: number; d: number; h: number }): THREE.BufferG
 function shellParts(dims: { w: number; d: number; h: number }, strips: boolean): Part[] {
   const { w, d, h } = dims;
   const P: Part[] = [];
-  const box = (x: number, y: number, z: number, sx: number, sy: number, sz: number, c: Role, e = false): Part => ({ s: "box", p: [x, y + sy / 2, z], d: [sx, sy, sz], c, e });
+  const BACK: [number, number] = [0, 1];
+  const LEFT: [number, number] = [1, 0];
+  const RIGHT: [number, number] = [-1, 0];
+  const FRONT: [number, number] = [0, -1];
+  // the wall (inward normal) a part at (x, z) belongs to, for the cutaway
+  const wallOf = (x: number, z: number): [number, number] | undefined =>
+    z <= -d / 2 + 0.2 ? BACK : z >= d / 2 - 0.2 ? FRONT : x <= -w / 2 + 0.2 ? LEFT : x >= w / 2 - 0.2 ? RIGHT : undefined;
+  const box = (x: number, y: number, z: number, sx: number, sy: number, sz: number, c: Role, e = false): Part => ({ s: "box", p: [x, y + sy / 2, z], d: [sx, sy, sz], c, e, n: wallOf(x, z) });
   const bb = 0.14;
   const t = 0.05;
   // baseboards
@@ -238,29 +251,34 @@ function shellParts(dims: { w: number; d: number; h: number }, strips: boolean):
   return P;
 }
 
-function shellEdges(dims: { w: number; d: number; h: number }, out: number[]): void {
+function shellEdges(dims: { w: number; d: number; h: number }, out: number[], cut: number[]): void {
   const { w, d, h } = dims;
   const x0 = -w / 2;
   const x1 = w / 2;
   const z0 = -d / 2;
   const z1 = d / 2;
-  const L = (a: number[], b: number[]) => out.push(a[0], a[1], a[2], b[0], b[1], b[2]);
+  const r = Math.SQRT1_2;
+  const L = (a: number[], b: number[], n: [number, number]) => {
+    out.push(a[0], a[1], a[2], b[0], b[1], b[2]);
+    cut.push(n[0], n[1], n[0], n[1]);
+  };
   for (const y of [0.002, h]) {
-    L([x0, y, z0], [x1, y, z0]);
-    L([x0, y, z0], [x0, y, z1]);
-    L([x1, y, z0], [x1, y, z1]);
-    L([x0, y, z1], [-DOOR_W / 2, y, z1]);
-    L([DOOR_W / 2, y, z1], [x1, y, z1]);
+    L([x0, y, z0], [x1, y, z0], [0, 1]);
+    L([x0, y, z0], [x0, y, z1], [1, 0]);
+    L([x1, y, z0], [x1, y, z1], [-1, 0]);
+    L([x0, y, z1], [-DOOR_W / 2, y, z1], [0, -1]);
+    L([DOOR_W / 2, y, z1], [x1, y, z1], [0, -1]);
   }
-  L([x0, 0, z0], [x0, h, z0]);
-  L([x1, 0, z0], [x1, h, z0]);
-  L([x0, 0, z1], [x0, h, z1]);
-  L([x1, 0, z1], [x1, h, z1]);
+  // corners fold with either of their walls (diagonal normal)
+  L([x0, 0, z0], [x0, h, z0], [r, r]);
+  L([x1, 0, z0], [x1, h, z0], [-r, r]);
+  L([x0, 0, z1], [x0, h, z1], [r, -r]);
+  L([x1, 0, z1], [x1, h, z1], [-r, -r]);
 }
 
 /* ------------------------------------------------------------- signs + media ------------------------------------------------------------- */
 
-type Plane = { corners: THREE.Vector3[]; aspect: number; content: CellContent; itemId?: string; double?: boolean };
+type Plane = { corners: THREE.Vector3[]; aspect: number; content: CellContent; itemId?: string; double?: boolean; n?: [number, number] };
 
 function signPlanes(spec: BrandSpaceSpec, dims: { w: number; d: number; h: number }, o: BrandSpaceOptions, c: Colours, parts: Part[]): Plane[] {
   const out: Plane[] = [];
@@ -280,8 +298,8 @@ function signPlanes(spec: BrandSpaceSpec, dims: { w: number; d: number; h: numbe
       h = logo ? 1.7 : w * 0.2;
       cy = dims.h - 0.55 - h / 2;
       cz = -dims.d / 2 + 0.1;
-      parts.push({ s: "box", p: [0, cy, cz - 0.05], d: [w + 0.5, h + 0.4, 0.08], c: "dark", e: true });
-      parts.push({ s: "box", p: [0, cy - h / 2 - 0.26, cz - 0.02], d: [w + 0.3, 0.04, 0.04], c: s.style === "gold" ? "glowGold" : s.style === "neon" ? "glow" : "glowCream" });
+      parts.push({ s: "box", p: [0, cy, cz - 0.05], d: [w + 0.5, h + 0.4, 0.08], c: "dark", e: true, n: [0, 1] });
+      parts.push({ s: "box", p: [0, cy - h / 2 - 0.26, cz - 0.02], d: [w + 0.3, 0.04, 0.04], c: s.style === "gold" ? "glowGold" : s.style === "neon" ? "glow" : "glowCream", n: [0, 1] });
     } else if (s.at === "roof") {
       w = logo ? 1.6 : Math.min(4.2, dims.w * 0.3);
       h = logo ? 1.6 : w * 0.26;
@@ -296,10 +314,10 @@ function signPlanes(spec: BrandSpaceSpec, dims: { w: number; d: number; h: numbe
       cy = Math.min(dims.h - 0.4 - h / 2, DOOR_H + 0.25 + h / 2);
       cz = dims.d / 2 - 0.1;
       face = -1;
-      parts.push({ s: "box", p: [0, cy, cz + 0.05], d: [w + 0.3, h + 0.2, 0.08], c: "dark", e: true });
+      parts.push({ s: "box", p: [0, cy, cz + 0.05], d: [w + 0.3, h + 0.2, 0.08], c: "dark", e: true, n: [0, -1] });
     }
     const corners = [new THREE.Vector3(cx - (w / 2) * face, cy - h / 2, cz), new THREE.Vector3(cx + (w / 2) * face, cy - h / 2, cz), new THREE.Vector3(cx + (w / 2) * face, cy + h / 2, cz), new THREE.Vector3(cx - (w / 2) * face, cy + h / 2, cz)];
-    out.push({ corners, aspect: w / h, content });
+    out.push({ corners, aspect: w / h, content, n: s.at === "lobby" ? [0, 1] : s.at === "entrance" ? [0, -1] : undefined });
     if (s.at === "roof") {
       const bz = cz - 0.112;
       out.push({ corners: [new THREE.Vector3(w / 2, cy - h / 2, bz), new THREE.Vector3(-w / 2, cy - h / 2, bz), new THREE.Vector3(-w / 2, cy + h / 2, bz), new THREE.Vector3(w / 2, cy + h / 2, bz)], aspect: w / h, content });
@@ -311,6 +329,7 @@ function signPlanes(spec: BrandSpaceSpec, dims: { w: number; d: number; h: numbe
 function atlasGeometry(planes: Plane[], atlas: Atlas): THREE.BufferGeometry {
   const pos: number[] = [];
   const uv: number[] = [];
+  const cut: number[] = [];
   planes.slice(0, CELLS).forEach((p, i) => {
     const [u0, v0, u1, v1] = atlas.uvRect(i, p.aspect);
     const uvs = [
@@ -322,13 +341,27 @@ function atlasGeometry(planes: Plane[], atlas: Atlas): THREE.BufferGeometry {
     for (const k of [0, 1, 2, 0, 2, 3]) {
       pos.push(p.corners[k].x, p.corners[k].y, p.corners[k].z);
       uv.push(uvs[k][0], uvs[k][1]);
+      cut.push(p.n?.[0] ?? 0, p.n?.[1] ?? 0);
     }
   });
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute("aCut", new THREE.Float32BufferAttribute(cut, 2));
   g.computeBoundingSphere();
   return g;
+}
+
+/** inward normal of the wall a wall-mounted item hugs (none when it stands free) */
+function itemWall(it: Pick<Item, "kind" | "x" | "z" | "r">, dims: { w: number; d: number }): [number, number] {
+  if (!catalogItem(it.kind)?.wall) return [0, 0];
+  const [fw, fd] = footprint(it.kind, it.r);
+  const r = it.r % 4;
+  if (r === 0 && it.z === 0) return [0, 1];
+  if (r === 1 && it.x === 0) return [1, 0];
+  if (r === 2 && it.z + fd >= dims.d) return [0, -1];
+  if (r === 3 && it.x + fw >= dims.w) return [-1, 0];
+  return [0, 0];
 }
 
 /* ---------------------------------------------------------------- build ---------------------------------------------------------------- */
@@ -343,7 +376,7 @@ export function buildBrandSpace(initial: BrandSpaceSpec, opts: BrandSpaceOptions
   const surfaceMat = makeSurfaceMaterial(L);
   const toonMat = makeToonMaterial(L);
   const glowMat = makeGlowMaterial(L);
-  const edgeMat = makeEdgeMaterial();
+  const edgeMat = makeEdgeMaterial(L);
   const atlas = new Atlas(
     { mediaUrl: opts.mediaUrl ?? ((id) => `/api/space/media/${id}`), ytThumb: opts.ytThumb ?? defaultYt },
     () => opts.onDirty?.(),
@@ -413,7 +446,7 @@ export function buildBrandSpace(initial: BrandSpaceSpec, opts: BrandSpaceOptions
     const acc = new MeshAcc(lo);
     const I = new THREE.Matrix4();
     acc.add(shellParts(dims, !!c.strip), I, palette(c, "neutral"), undefined, true);
-    shellEdges(dims, acc.epos);
+    shellEdges(dims, acc.epos, acc.ecut);
     boxes.clear();
     const planes: Plane[] = [];
     // signage first (its plates go into the toon mesh)
@@ -437,14 +470,15 @@ export function buildBrandSpace(initial: BrandSpaceSpec, opts: BrandSpaceOptions
         continue;
       }
       const box = new THREE.Box3();
-      acc.add(d.parts, M, palette(c, it.tint), box);
+      const wallN = itemWall(it, dims);
+      acc.add(d.parts, M, palette(c, it.tint), box, true, wallN);
       boxes.set(it.id, { box, kind: it.kind, media: it.media });
       if (meta.media && d.slot && planes.length < CELLS) {
         const sl = d.slot;
         S.makeRotationFromEuler(new THREE.Euler(sl.rx ?? 0, sl.ry ?? 0, 0, "YXZ")).setPosition(sl.p[0], sl.p[1], sl.p[2]).premultiply(M);
         const z = 0.006;
         const corners = [new THREE.Vector3(-sl.w / 2, -sl.h / 2, z), new THREE.Vector3(sl.w / 2, -sl.h / 2, z), new THREE.Vector3(sl.w / 2, sl.h / 2, z), new THREE.Vector3(-sl.w / 2, sl.h / 2, z)].map((v) => v.applyMatrix4(S));
-        planes.push({ corners, aspect: sl.w / sl.h, content: { t: "media", media: it.media, name: spec.name || opts.name, brand: brandHex, kind: it.kind, downloads: opts.downloads }, itemId: it.id });
+        planes.push({ n: wallN, corners, aspect: sl.w / sl.h, content: { t: "media", media: it.media, name: spec.name || opts.name, brand: brandHex, kind: it.kind, downloads: opts.downloads }, itemId: it.id });
         slots.push({ id: it.id, kind: it.kind, media: it.media, center: corners[0].clone().add(corners[2]).multiplyScalar(0.5) });
       }
     }
@@ -553,6 +587,10 @@ export function buildBrandSpace(initial: BrandSpaceSpec, opts: BrandSpaceOptions
     door,
     setCeiling(v) {
       surfaceMat.uniforms.uHideCeil.value = v ? 0 : 1;
+    },
+    setCutaway(dx, dz, on = true) {
+      const l = Math.hypot(dx, dz) || 1;
+      L.uCut.value.set(dx / l, dz / l, typeof on === "number" ? on : on ? 1 : 0);
     },
     drawCalls: () => group.children.filter((c) => c.visible && ((c as THREE.Mesh).geometry?.getAttribute("position")?.count ?? 0) > 0).length,
     dispose() {

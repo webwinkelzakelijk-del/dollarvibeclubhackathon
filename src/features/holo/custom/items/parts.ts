@@ -45,6 +45,8 @@ export type Part = {
   rz?: number;
   /** false = no crease lines for this part */
   e?: boolean;
+  /** cutaway: inward normal (x, z) of the wall this part belongs to (shell trim, signs); overrides the item's */
+  n?: [number, number];
 };
 
 /** a media plane (front faces +z in item space), centre + size */
