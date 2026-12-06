@@ -56,4 +56,8 @@ export type RoomOptions = {
   onOpenProfile?: (slug: string) => void;
   onRoomView?: (slug: string | null) => void;
   viewport?: () => { width: number; height: number };
+  /** device tier 0..4 (tier 0-1: no edge lines, flat shading) */
+  tier?: 0 | 1 | 2 | 3 | 4;
+  /** the map canvas (drag = a small orbit inside a 3D room) */
+  canvas?: HTMLElement | null;
 };
