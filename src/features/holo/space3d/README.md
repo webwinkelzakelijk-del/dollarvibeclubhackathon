@@ -17,6 +17,21 @@ Back / Escape reverses it (push out of the space's entrance, flash, pull back ou
 `?roomslow=N` slows both transitions (frame strips); reduced motion = instant.
 
 ## The space
+**Default look = R-2's customisation library**: `buildBrandSpace(effectiveSpec(slug, profile))` (templates, items,
+themes, signage the owner edits in /dashboard/space/room or via MCP / API), with R-2's `setCutaway` folding the walls
+the camera looks through. `./fromCustom.ts` derives walking data from the same spec: navmesh (item footprints),
+seats (seating items, chairs around tables), zones (`spec.zones`), live-video planes on screens (R-2's exact media
+planes), interaction spots (media items -> info card / link, reception = mainframe -> profile, zone seat spots).
+`?space=classic` (or a spec passed to `applySpec`) uses R-1's own procedural space below.
+
+**R-3 realtime**: the host's `RoomDoor` gets `onEnter = enterSpace`; the gold STEP INSIDE follows R-3's door
+(OPEN / host / pass walks in, RING rings through R-3's panel, LOCKED is disabled). Inside, `LiveSpace` is mounted
+(chat, presence, audio / video dock, host controls; guests join as their saved door name or "Guest NNN"); every frame
+`setLocalPose(x, z, heading, "walk" | "sit:<seat>")` + `stepRemotes(dt)` and the remotes + roster drive the avatars;
+a screen share (`onMeetingChange`) plays on the meeting screen as a VideoTexture. `?live=0` turns the layer off.
+Walk out through the doorway, press Back or Escape to return to the first room view.
+
+### R-1 procedural space (fallback)
 Zones on a grid, presets by plan: **S** (Starter, 16x16 m: lobby, meeting, showcase, lounge), **M** (Pro, 25.5x17 m,
 + stage, 2nd showcase), **L** (Flagship, 27x27 m: wide stage, 2 meeting rooms, gallery, 2 lounges). Default size:
 `spec.size` > `spec.plan` > premium (gold) brand = M > S; `?spacesize=S|M|L` for reviews.
@@ -38,5 +53,6 @@ Zones on a grid, presets by plan: **S** (Starter, 16x16 m: lobby, meeting, showc
   `walkTo(x, z)`, `useSpot(id)`, `spots()`, `dismiss()`.
 - Interactions emit `interact` with `kind`: `doorbell` | `seat` | `screen` | `plinth` | `mainframe` | `exit`.
 
-Frame strip: `BASE_URL=http://localhost:3401 node e2e/space-strip.mjs` (desktop + phone; `ONLY=phone`, `SIZE=L`).
+Frame strip: `BASE_URL=http://localhost:3401 SLUG=hey-quad node e2e/space-strip.mjs` (desktop + phone; `ONLY=phone`; `QS=space=classic` for the procedural space,
+`SIZE=L`). Stills: `SLUGS=a,b PHONE=1 node e2e/space-shots.mjs` (joins R-3's live layer).
 Screens: `docs/holo/space/`.

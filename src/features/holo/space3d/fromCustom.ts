@@ -143,12 +143,15 @@ export function buildFromCustom(room: LiveRoom, u: SpaceUniforms, tier: number, 
     const md = mediaById.get(it.id);
     if (SCREEN_KINDS.has(it.kind) && md) {
       const c = md.center;
+      // R-2's exact media plane (w, h, normal); a footprint estimate for older builds
+      const exact = md as { w?: number; h?: number; normal?: THREE.Vector3 };
       const along = Math.max(fw, fd);
-      const sw = it.kind === "projector" ? along * 0.82 : along * 0.86;
-      const sh = Math.min(sw * 0.5625, 2.2);
+      const sw = exact.w ?? (it.kind === "projector" ? along * 0.82 : along * 0.86);
+      const sh = exact.h ?? Math.min(sw * 0.5625, 2.2);
+      const sh2 = exact.normal ? Math.atan2(exact.normal.x, exact.normal.z) : heading;
       const zid = zoneAt(c.x, c.z);
       const zk = zones.find((z) => z.id === zid)?.kind ?? "lobby";
-      slots.push({ id: it.id, zone: zid, kind: zk, label: `${(zones.find((z) => z.id === zid)?.label ?? "Space").toLowerCase()} screen`, w: sw, h: sh, x: c.x + Math.sin(heading) * 0.03, y: c.y, z: c.z + Math.cos(heading) * 0.03, heading });
+      slots.push({ id: it.id, zone: zid, kind: zk, label: `${(zones.find((z) => z.id === zid)?.label ?? "Space").toLowerCase()} screen`, w: sw, h: sh, x: c.x + Math.sin(sh2) * 0.012, y: c.y, z: c.z + Math.cos(sh2) * 0.012, heading: sh2 });
     }
     // spots
     const fx = Math.sin(heading);

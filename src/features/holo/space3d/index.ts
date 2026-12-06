@@ -124,7 +124,7 @@ export function withSpace<B extends SpaceBlocks>(blocks: B, map: SpaceMap, opts:
   }
   function attachLive() {
     // ?live=0: no realtime layer (reviews / frame strips with scripted avatars)
-    if (live || typeof window === "undefined" || /[?&]live=0/.test(window.location.search)) return;
+    if (live || typeof window === "undefined" || /[?&]live=0\b/.test(window.location.search)) return;
     void import("@/features/live")
       .then((m) => {
         if (phase === "off" || live) return;
@@ -241,7 +241,7 @@ export function withSpace<B extends SpaceBlocks>(blocks: B, map: SpaceMap, opts:
     let size = resolveSize(spec, !!blocks.info(s)?.gold);
     const t0 = performance.now();
     // R-2's customisation library is the look (what owners edit); ?space=classic keeps R-1's procedural space
-    if (room && !specOverride && !/[?&]space=classic/.test(window.location.search)) {
+    if (room && !specOverride && !/[?&]space=classic\b/.test(window.location.search)) {
       try {
         const b = buildFromCustom(room, U, tier, () => map.requestRender());
         custom = b.custom as unknown as CustomHooks;
@@ -375,8 +375,9 @@ export function withSpace<B extends SpaceBlocks>(blocks: B, map: SpaceMap, opts:
   /** the space's entrance pose (just outside the door, looking in) */
   function doorPose(out: THREE.Vector3, tgt: THREE.Vector3) {
     const d = built!.door;
-    out.set(d.x, 1.7 + SPACE_Y, d.z + 0.9);
-    tgt.set(d.x, 1.4 + SPACE_Y, d.z - 4);
+    // at lintel height, so the pull-back passes over the visitor standing just inside
+    out.set(d.x, 3.1 + SPACE_Y, d.z + 1.2);
+    tgt.set(d.x, 0.9 + SPACE_Y, d.z - 5.5);
   }
   function setCam(pos: THREE.Vector3, tgt: THREE.Vector3, fov: number) {
     const c = cam();

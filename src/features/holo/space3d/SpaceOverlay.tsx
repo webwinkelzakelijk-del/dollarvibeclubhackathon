@@ -40,7 +40,7 @@ export function SpaceOverlay({ space, focused, profileOpen = false }: Props) {
   const tagRefs = useRef<Array<HTMLDivElement | null>>([]);
   const spotRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [touch] = useState(touchUI);
-  const [noLive] = useState(() => typeof window !== "undefined" && /[?&]live=0/.test(window.location.search));
+  const [noLive] = useState(() => typeof window !== "undefined" && /[?&]live=0\b/.test(window.location.search));
   // a guest walks in at once: R-3's saved door name, else a generated one (members join with their profile name)
   const [guestName] = useState(() => {
     try {
