@@ -19,6 +19,7 @@ import type { HoloCameraState, HoloMap, HoloMapOptions, P3, Tier } from "@/compo
 import { CITY_HEX, CITY_CSS } from "./palette";
 import { createCity } from "./city";
 import { createTraffic } from "./traffic";
+import { holoSound } from "@/features/holo/ui/sound";
 import { createSlab } from "./slab";
 import { CELL, CORE_R, MAP_HALF, generateDistrict, type District } from "./district";
 import { bakeData, bakeMinimap } from "./bake";
@@ -816,6 +817,7 @@ export function createHoloMap(canvas: HTMLCanvasElement, opts: HoloMapOptions): 
   /** GSAP-timed kinetic pulse (0 -> strength -> 0) for transitions; radial > 0 = fly-in, < 0 = pull-out */
   const kineticPulse = (strength = 1, duration = 0.9, radial = 0.6) => {
     if (!kineticPass) return;
+    holoSound.play("glitch", { gain: 0.5 + 0.5 * Math.min(1, strength) }); // C-7: a quiet glitch burst on every RGB pulse
     pulseTl?.kill();
     requestRender();
     pulseTl = gsap

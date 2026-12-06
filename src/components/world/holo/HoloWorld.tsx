@@ -20,7 +20,7 @@ import { BlocksOverlay } from "@/features/holo/blocks/BlocksOverlay";
 import type { BlocksHandle } from "@/features/holo/blocks/types";
 import type { BillboardsBlocks, BillboardsHandle, BillboardsMap } from "@/features/holo/billboards";
 import { prefersReducedMotion } from "@/features/holo/tokens";
-import { holoSound, useHoloSound } from "@/features/holo/ui/sound";
+import { holoSound, useHoloAudioScene, useHoloSound } from "@/features/holo/ui/sound";
 import "../world.css";
 import "./holo-world.css";
 
@@ -88,6 +88,8 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
   const [viewer, setViewer] = useState<Viewer | undefined>(undefined);
   const [highlighted, setHighlighted] = useState<string[] | null>(null);
   const sound = useHoloSound();
+  // C-7 ambient score: home bed (+ CRT hum) through the boot and how-to, the city bed on the map, the room bed inside
+  useHoloAudioScene(entry === "boot" ? "boot" : entry === "howto" ? "home" : roomView ? "room" : "city");
 
   const rootRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -174,9 +176,12 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
   const enterRoom = useCallback(async (slug: string) => {
     const b = blocksRef.current;
     if (!b || !roomsRef.current.some((r) => r.slug === slug)) return;
+    // C-7: fly-to whoosh, a riser under the dive, the room "opens" (scan) on arrival
     holoSound.play("whoosh");
+    holoSound.play("riser", { delay: 0.35 });
     setRoomView(slug);
     await b.focus(slug);
+    if (roomViewRef.current === slug) holoSound.play("door", { gain: 0.8 });
   }, []);
   useEffect(() => {
     enterRoomRef.current = (slug: string) => void enterRoom(slug);
@@ -193,6 +198,8 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
   }, []);
   const exitRoom = useCallback(async () => {
     if (profileRef.current) closeProfile();
+    holoSound.play("back");
+    holoSound.play("whoosh", { gain: 0.6, pitch: 0.85, delay: 0.05 });
     setRoomView(null);
     await blocksRef.current?.focus(null);
   }, [closeProfile]);
@@ -432,6 +439,7 @@ export function HoloWorld({ initialRooms, initialSlug = null, initialTab = null 
     const onMove = (e: PointerEvent) => {
       if (down && e.pointerId === down.id && Math.hypot(e.clientX - down.x, e.clientY - down.y) > DRAG_PX) moved = true;
       if (e.pointerType !== "mouse" || down) return;
+      if (e.target === canvas) holoSound.trafficBlip(); // C-7: soft data blips while the cursor roams the streets
       last = { x: e.clientX, y: e.clientY };
       if (!raf)
         raf = requestAnimationFrame(() => {
