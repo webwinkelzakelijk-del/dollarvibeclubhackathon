@@ -5,7 +5,7 @@
  * near the visitor, the info card, Back / Escape (space -> first room view; the room's own Escape then -> city).
  * Positions are written to element styles from a rAF loop; React renders only when frame.rev changes.
  */
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { holoSound } from "@/features/holo/ui/sound";
 import type { SpaceApi, SpaceFrame } from "./types";
 import "./space.css";
@@ -23,6 +23,10 @@ type Snap = Pick<SpaceFrame, "phase" | "name" | "size" | "zone" | "seat" | "view
   spots: Array<{ id: string; kind: string; label: string; near: boolean }>;
 };
 
+/** R-3's realtime layer over the space (presence, chat, voice / video, meeting screen, host controls) */
+const LiveSpace = lazy(() => import("@/features/live/ui/LiveSpace").then((m) => ({ default: m.LiveSpace })));
+type Door = { access: "open" | "ring" | "locked"; canManage: boolean; hasPass: boolean; blocked: boolean } | null;
+
 const ICON: Record<string, string> = { screen: "▣", seat: "◫", doorbell: "◉", plinth: "◆", mainframe: "▤", exit: "◂" };
 const touchUI = () => typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches;
 
@@ -36,6 +40,14 @@ export function SpaceOverlay({ space, focused, profileOpen = false }: Props) {
   const tagRefs = useRef<Array<HTMLDivElement | null>>([]);
   const spotRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [touch] = useState(touchUI);
+  // a guest walks in at once: R-3's saved door name, else a generated one (members join with their profile name)
+  const [guestName] = useState(() => {
+    try {
+      const saved = localStorage.getItem("vt_live_name");
+      if (saved) return saved;
+    } catch {}
+    return `Guest ${Math.floor(100 + Math.random() * 900)}`;
+  });
 
   useEffect(() => {
     if (!space || !focused) {
@@ -129,11 +141,37 @@ export function SpaceOverlay({ space, focused, profileOpen = false }: Props) {
     return () => window.removeEventListener("keydown", onKey, { capture: true });
   }, [space, profileOpen]);
 
-  if (!space || !snap) return null;
-  const enter = () => {
+  // R-3's door decides who may step in: OPEN (or a host / an admit pass) walks in, RING rings the bell through
+  // R-3's door panel, LOCKED stays out. Without the live layer the door is open.
+  const [door, setDoor] = useState<Door>(null);
+  useEffect(() => {
+    if (!focused) return;
+    let dead = false;
+    import("@/features/live/client/store")
+      .then((m) => m.fetchDoor(focused))
+      .then((d) => !dead && setDoor({ access: d.access, canManage: d.canManage, hasPass: d.hasPass, blocked: d.blocked }))
+      .catch(() => !dead && setDoor(null));
+    return () => {
+      dead = true;
+    };
+  }, [focused]);
+  const mayEnter = !door || door.access === "open" || door.canManage || door.hasPass;
+  const enter = useCallback(() => {
+    if (!space) return;
+    if (!mayEnter) {
+      if (door?.access === "ring") {
+        // R-3's panel rings the bell (phones: open its chip first) and steps us in once the host lets us in
+        const chip = document.querySelector<HTMLButtonElement>('[data-testid="live-room-door-chip"]');
+        chip?.click();
+        window.setTimeout(() => document.querySelector<HTMLButtonElement>('[data-testid="live-ring"]')?.click(), chip ? 60 : 0);
+      }
+      return;
+    }
     holoSound.play("whoosh");
     void space.enterSpace();
-  };
+  }, [space, mayEnter, door]);
+
+  if (!space || !snap) return null;
   const inside = snap.phase === "inside";
   const moving = snap.phase === "in" || snap.phase === "out";
   return (
@@ -143,9 +181,9 @@ export function SpaceOverlay({ space, focused, profileOpen = false }: Props) {
           <button ref={doorRef} type="button" className="sp-door" style={{ opacity: 0 }} onClick={enter} aria-label={`Step inside ${snap.name || "the brand space"} (door)`} data-testid="holo-space-door">
             <span className="sp-door-ring" />
           </button>
-          <button ref={stepRef} type="button" className="sp-step holo-cut holo-cut-br" onClick={enter} data-testid="holo-step-inside">
-            <span className="sp-step-k">Brand space</span>
-            <span className="sp-step-l">Step inside ▸</span>
+          <button ref={stepRef} type="button" className="sp-step holo-cut holo-cut-br" onClick={enter} data-testid="holo-step-inside" data-access={door?.access ?? "open"} disabled={!mayEnter && door?.access === "locked"}>
+            <span className="sp-step-k">Brand space{door && door.access !== "open" ? ` · ${door.access === "ring" ? "ring to enter" : "locked"}` : ""}</span>
+            <span className="sp-step-l">{mayEnter ? "Step inside ▸" : door?.access === "ring" ? "Ring the bell ◉" : "Locked"}</span>
           </button>
         </>
       )}
@@ -201,6 +239,13 @@ export function SpaceOverlay({ space, focused, profileOpen = false }: Props) {
                   Open ↗
                 </a>
               )}
+            </div>
+          )}
+          {inside && focused && (
+            <div className="sp-live">
+              <Suspense fallback={null}>
+                <LiveSpace slug={focused} name={guestName} onLeave={() => void space.exitSpace()} hideTiles={false} />
+              </Suspense>
             </div>
           )}
           <div className="sp-bar">

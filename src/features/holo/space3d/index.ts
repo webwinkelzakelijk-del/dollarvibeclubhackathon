@@ -110,6 +110,54 @@ export function withSpace<B extends SpaceBlocks>(blocks: B, map: SpaceMap, opts:
   /** R-2's space handle when it renders the space (tick, cutaway when R-2 ships it) */
   type CustomHooks = { tick: (t: number) => void; setCutaway?: (x: number, z: number, on?: boolean) => void; setCeiling: (v: boolean) => void };
   let custom: CustomHooks | null = null;
+  /* R-3 realtime (lazy): poses, roster, the meeting screen */
+  type LiveMod = typeof import("@/features/live");
+  type Person = { pid: string; name: string; avatar?: { color?: string; initials?: string }; host?: boolean; media?: { mic?: boolean } };
+  let live: LiveMod | null = null;
+  let liveOffs: Array<() => void> = [];
+  const roster = new Map<string, Person>();
+  const rosterInfo = (pid: string) => roster.get(pid);
+  const seatYOf = (id: string) => built?.seats.find((st) => st.id === id)?.y ?? null;
+  function meetingSlot() {
+    const sl = built?.slots ?? [];
+    return sl.find((x) => x.kind === "meeting") ?? sl.find((x) => /meet/i.test(x.label)) ?? sl.find((x) => x.kind === "stage") ?? sl[0] ?? null;
+  }
+  function attachLive() {
+    if (live || typeof window === "undefined") return;
+    void import("@/features/live")
+      .then((m) => {
+        if (phase === "off" || live) return;
+        live = m;
+        const refresh = () => {
+          const sp = (m.getLive() as { space?: { me?: Person; roster?: Person[] } | null }).space;
+          roster.clear();
+          for (const p of sp?.roster ?? []) roster.set(p.pid, p);
+          if (sp?.me && !selfSet) {
+            self.id = sp.me.pid;
+            avatars.applyLook(self, sp.me.name, sp.me.avatar?.color, sp.me.avatar?.initials);
+          }
+          frame.rev++;
+          map.requestRender();
+        };
+        liveOffs.push(m.subscribeLive(refresh));
+        refresh();
+        const show = (v: HTMLVideoElement | null) => {
+          const sl = meetingSlot();
+          if (sl) built?.setScreenSource(sl.id, v);
+          map.requestRender();
+        };
+        liveOffs.push(m.onMeetingChange((v) => show(v)));
+        const v0 = m.liveMeetingVideo();
+        if (v0) show(v0);
+      })
+      .catch((e) => console.warn("[space] live layer unavailable", e));
+  }
+  function detachLive() {
+    for (const off of liveOffs) off();
+    liveOffs = [];
+    live = null;
+    roster.clear();
+  }
   let tStart = 0;
   let resolveT: (() => void) | null = null;
   let swapped = false;
@@ -226,7 +274,7 @@ export function withSpace<B extends SpaceBlocks>(blocks: B, map: SpaceMap, opts:
     frame.card = null;
     lastZone = null;
     const portrait = cam().aspect < 0.8;
-    const base = Math.max(10, Math.max(built.width, built.depth) * 0.72);
+    const base = Math.min(24, Math.max(13, Math.max(built.width, built.depth) * 1.05));
     camG.dist = camS.dist = base * (portrait ? 1.3 : 1);
     camG.yaw = camS.yaw = Math.PI / 4;
     camG.el = camS.el = 0.74;
@@ -756,7 +804,12 @@ export function withSpace<B extends SpaceBlocks>(blocks: B, map: SpaceMap, opts:
         followPose(FP, FT);
         setCam(FP, FT, FOV);
       }
-      busy = busy || path.length > 0 || keys.size > 0 || self.speed > 0 || avatars.moving() || built.liveVideo();
+      if (live && roster.size) {
+        live.setLocalPose(self.x, self.z, self.heading, self.seat ? `sit:${self.seat}` : self.speed > 0.05 ? "walk" : "");
+        live.stepRemotes(dt);
+        avatars.syncRemotes(live.remotes, rosterInfo, seatYOf);
+      }
+      busy = busy || path.length > 0 || keys.size > 0 || self.speed > 0 || avatars.moving() || built.liveVideo() || (!!live && live.remotes.size > 0);
     }
     const tSec = map.timeUniform?.value ?? now / 1000;
     custom?.tick(tSec);
@@ -810,6 +863,7 @@ export function withSpace<B extends SpaceBlocks>(blocks: B, map: SpaceMap, opts:
     blocks.hover(null);
     swapped = false;
     pulsed = false;
+    attachLive();
     emit("space", target);
     if (o.instant || reduced()) {
       root.visible = true;
@@ -832,6 +886,7 @@ export function withSpace<B extends SpaceBlocks>(blocks: B, map: SpaceMap, opts:
   }
 
   function finishExit() {
+    detachLive();
     phase = "off";
     frame.phase = "room";
     frame.flash = 0;
@@ -908,7 +963,7 @@ export function withSpace<B extends SpaceBlocks>(blocks: B, map: SpaceMap, opts:
       const d = Math.hypot(a.x - b.x, a.y - b.y);
       const ang = Math.atan2(b.y - a.y, b.x - a.x);
       const my = (a.y + b.y) / 2;
-      if (pinch.d > 0) camG.dist = Math.min(28, Math.max(6, camG.dist * (pinch.d / Math.max(1, d))));
+      if (pinch.d > 0) camG.dist = Math.min(34, Math.max(6, camG.dist * (pinch.d / Math.max(1, d))));
       camG.yaw -= angWrap(ang - pinch.a);
       camG.el = Math.min(1.2, Math.max(0.38, camG.el + (my - pinch.my) * 0.004));
       pinch = { d, a: ang, my };
@@ -926,7 +981,7 @@ export function withSpace<B extends SpaceBlocks>(blocks: B, map: SpaceMap, opts:
     if (!inside()) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    camG.dist = Math.min(28, Math.max(6, camG.dist * Math.exp(e.deltaY * 0.0012)));
+    camG.dist = Math.min(34, Math.max(6, camG.dist * Math.exp(e.deltaY * 0.0012)));
     map.requestRender();
   };
   const typing = (t: EventTarget | null) => {
@@ -1004,7 +1059,7 @@ export function withSpace<B extends SpaceBlocks>(blocks: B, map: SpaceMap, opts:
     },
     spec: () => spec,
     setAvatars: (list: SpaceAvatar[]) => {
-      avatars.sync(list, (id) => built?.seats.find((s) => s.id === id)?.y ?? null);
+      avatars.sync(list, seatYOf);
       frame.rev++;
       map.requestRender();
     },

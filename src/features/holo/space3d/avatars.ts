@@ -140,6 +140,45 @@ export class Avatars {
     }
   }
 
+  private byId = new Map<string, Av>();
+  /**
+   * R-3's eased poses (`remotes` from @/features/live, mutated in place) -> the avatar list, every frame, no
+   * allocations except for newcomers. anim "sit:<seatId>" sits, "walk" bobs.
+   */
+  syncRemotes(
+    remotes: Map<string, { pid: string; x: number; z: number; r: number; anim: string }>,
+    info: (pid: string) => { name: string; avatar?: { color?: string; initials?: string }; host?: boolean; media?: { mic?: boolean } } | undefined,
+    seatY: (seat: string) => number | null,
+  ) {
+    const self = this.list[0];
+    this.list.length = self ? 1 : 0;
+    for (const r of remotes.values()) {
+      if (self && r.pid === self.id) continue;
+      if (this.list.length >= MAX_AVATARS) break;
+      let av = this.byId.get(r.pid);
+      if (!av) {
+        av = this.make(r.pid, false);
+        av.x = av.tx = r.x;
+        av.z = av.tz = r.z;
+        av.heading = av.th = r.r;
+        this.byId.set(r.pid, av);
+      }
+      av.tx = r.x;
+      av.tz = r.z;
+      av.th = r.r;
+      const p = info(r.pid);
+      if (p && (p.name !== av.name || (p.avatar?.color ?? "") !== av.hex)) this.applyLook(av, p.name, p.avatar?.color, p.avatar?.initials);
+      av.role = p?.host ? "host" : "guest";
+      av.speaking = !!p?.media?.mic;
+      const sit = r.anim.startsWith("sit:") ? r.anim.slice(4) : null;
+      if (sit !== av.seat) {
+        av.seat = sit;
+        av.seatY = sit ? (seatY(sit) ?? 0.5) : 0.5;
+      }
+      this.list.push(av);
+    }
+  }
+
   applyLook(av: Av, name: string, hex?: string, initials?: string) {
     av.name = name || "Guest";
     av.initials = (initials || initialsOf(av.name)).slice(0, 2).toUpperCase();
