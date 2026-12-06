@@ -3,8 +3,13 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import "@/styles/holo.css";
 import "@/components/ui/holo-profile.css";
+import "@/features/holo/grain/grain.css";
 import { holoFontVars } from "@/features/holo/fonts";
 import { LiveInboxMount } from "@/features/live/ui/LiveInboxMount";
+import "@/features/holo/season/season.css";
+import { SeasonSync } from "@/features/holo/season/SeasonSync";
+import { getSeasonSafe } from "@/features/holo/season/server";
+import { seasonClass } from "@/features/holo/season/types";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -41,18 +46,27 @@ export const viewport: Viewport = {
   colorScheme: "dark",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  // F-2 seasons: the active season as ONE class on <html> (none = no class, no seasonal trace)
+  const season = await getSeasonSafe();
+  const build = process.env.NEXT_PHASE === "phase-production-build";
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} ${holoFontVars} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} ${holoFontVars} h-full antialiased ${seasonClass(season)}`.trimEnd()}
+      data-season={season === "none" ? undefined : season}
+      data-season-src={build ? undefined : "ssr"}
       // C-6: Canvas before any stylesheet arrives (no white first frame on a cold load)
       style={{ backgroundColor: "#10151d", colorScheme: "dark" }}
+      suppressHydrationWarning
     >
       <body className="min-h-full bg-[#10151d] text-[#F4F1E9]">
         {children}
         {/* R-3: doorbell pop-ups for room owners / co-owners, anywhere on the site */}
         <LiveInboxMount />
+        {/* H-TV: site-wide film grain (CSS only; the map carries it in its own output pass instead) */}
+        <div className="vt-grain" aria-hidden />
+        <SeasonSync />
       </body>
     </html>
   );

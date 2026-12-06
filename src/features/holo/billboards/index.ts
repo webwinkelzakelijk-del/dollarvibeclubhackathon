@@ -80,6 +80,8 @@ export type BillboardsHandle = {
   /** slots as placed (dev / e2e) */
   slots: () => readonly Slot[];
   stats: () => { instances: number; cards: number; reflection: boolean; mirror: boolean };
+  /** F-2 seasons: a greeting card shown first on the landmark + info screens and on the plaza banners (null = none) */
+  setGreeting?: (g: { title: string; line1: string; line2: string; banner: string } | null) => void;
   dispose: () => void;
 };
 
@@ -333,6 +335,7 @@ export function mountBillboards(layerRoot: THREE.Object3D, opts: BillboardsOptio
     return { x: b.x, z: b.z, w: b.w, d: b.d, h: b.h };
   };
 
+  let greeting: { title: string; line1: string; line2: string; banner: string } | null = null;
   const plan = () => {
     const nowMs = Date.now();
     // the brands' plots as C-2 lays them out (zigzag ring around the plaza), for the clear zone
@@ -487,6 +490,13 @@ export function mountBillboards(layerRoot: THREE.Object3D, opts: BillboardsOptio
           } else p.tag = "INFO";
           p.cards.push(advertise);
         }
+      }
+      // F-2 seasons: the greeting leads the landmark / info screens, every other plaza banner carries it
+      if (greeting && (s.kind === "landmark" || (s.kind === "arterial" && i % 3 === 2))) {
+        p.cards.unshift({ key: "season:greeting", spec: { kind: "city", title: greeting.title, line1: greeting.line1, line2: greeting.line2, accent: "gold" } as CardSpec, action: null });
+      } else if (greeting && s.kind === "banner" && i % 2 === 1) {
+        p.cards = [{ key: `season:banner`, spec: { kind: "banner", text: greeting.banner, accent: "gold" } as CardSpec, action: null }];
+        p.accent = COL.signs.clone();
       }
       p.cards = p.cards.slice(0, 4);
       return p;
@@ -759,6 +769,11 @@ export function mountBillboards(layerRoot: THREE.Object3D, opts: BillboardsOptio
     },
     slots: () => slots,
     stats: () => ({ instances: slots.length, cards: cardCount, reflection: !!refl && refl.mesh.visible, mirror: screensMir.visible }),
+    setGreeting(g) {
+      if (JSON.stringify(g) === JSON.stringify(greeting)) return;
+      greeting = g;
+      rebuild();
+    },
     dispose() {
       disposed = true;
       offCharts?.();

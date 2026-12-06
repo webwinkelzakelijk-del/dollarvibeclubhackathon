@@ -405,3 +405,82 @@
     opacity: 1;
   }
 }
+
+/* ---------------- H-TV: the TV is drawn on the map canvas under this layer (./tv.ts) */
+.vt-home.has-tv {
+  background: transparent;
+  --tv-p: 0;
+}
+/* before the map arrives the stage stays Canvas (the TV powers on when it is there) */
+.vt-home.has-tv:not(.is-tv-on) {
+  background: var(--holo-bg);
+}
+.vt-home-ui {
+  position: absolute;
+  inset: 0;
+}
+.vt-home.has-tv .vt-home-ui {
+  opacity: calc(1 - var(--tv-p) * 3.2);
+  transform: translate3d(0, calc(var(--tv-p) * -48px), 0);
+}
+.vt-home.has-tv .vt-home-vignette {
+  opacity: calc(1 - var(--tv-p) * 1.5);
+}
+.vt-home.has-tv .vt-home-scan {
+  display: none;
+}
+.vt-home.is-diving .vt-home-ui {
+  pointer-events: none;
+}
+/* desktop: the copy stays legible left, the TV gets the right; lighter scrim than the monument's */
+.vt-home.has-tv .vt-home-vignette {
+  background:
+    radial-gradient(ellipse 80% 75% at 68% 48%, transparent 45%, rgba(12, 16, 23, 0.7) 100%),
+    linear-gradient(90deg, rgba(16, 21, 29, 0.78), rgba(16, 21, 29, 0.3) 36%, rgba(16, 21, 29, 0) 52%);
+}
+.vt-home-hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(20px + var(--holo-safe-b));
+  translate: -50% 0;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: rgba(244, 241, 233, 0.62);
+  pointer-events: none;
+}
+.vt-home-hint i {
+  width: 1px;
+  height: 18px;
+  background: linear-gradient(180deg, transparent, var(--holo-teal));
+  animation: vt-home-hint 1.8s cubic-bezier(0.6, 0, 0.4, 1) infinite;
+  transform-origin: top;
+}
+@keyframes vt-home-hint {
+  0% {
+    transform: scaleY(0);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+  100% {
+    transform: scaleY(1) translateY(12px);
+    opacity: 0;
+  }
+}
+@media (max-width: 899px) {
+  .vt-home.has-tv .vt-home-vignette {
+    background:
+      radial-gradient(ellipse 90% 60% at 50% 30%, transparent 40%, rgba(12, 16, 23, 0.72) 100%),
+      linear-gradient(0deg, rgba(16, 21, 29, 0.9) 34%, rgba(16, 21, 29, 0) 62%);
+  }
+  .vt-home-hint {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vt-home-hint i {
+    animation: none;
+  }
+}
